@@ -55,8 +55,6 @@ const WIND_REACH = 225.0
 const SLAM_RADIUS = 106.0
 const SLAM_WINDUP = 0.92
 const SLAM_REACH = 158.0
-const WALL_HALF = 155.0
-const ICE_ANGLE = 0.95
 const SWING_TIME = 0.16
 const BLADE_EDGE = 0.62
 const TELEGRAPH = 1.65
@@ -525,7 +523,7 @@ func do_dash():
 func pursuit_entry(mask,mult):
 	choose_aim()
 	# Resolve at the actual bounded endpoint, including a pillar under the player.
-	entry(mask,hero,aim,hero,mult)
+	entry(mask,hero,aim,hero,mult,PURSUIT)
 	fx("ring",hero,Book.COLORS[PURSUIT],0.28,76)
 	burst(hero,Book.COLORS[PURSUIT],8)
 	play_fx("pursuit")
@@ -571,10 +569,18 @@ func cast_point(mask,card,mark):
 func wind_center():
 	return bound(hero+aim*86)
 
-func wall_center(requested,dir):
-	# Keep both ends inside the playable area, even on diagonal casts at a corner.
-	var extents=dir.orthogonal().abs()*WALL_HALF
-	return requested.clamp(FIELD.position+extents,FIELD.end-extents)
+func fire_wall(origin,dir,card):
+	var move=Book.technique(WOLF,card)
+	var axis=(dir if Book.techniques.styles[card]=="贯" else dir.orthogonal())*move.half_length
+	var center=origin if card==THROW else origin+dir*move.offset
+	return [center.clamp(FIELD.position+axis.abs(),FIELD.end-axis.abs()),axis]
+
+func ranked(card):
+	return collection.count(card)>=2
+
+func in_technique(move,origin,dir,p,extra=0):
+	var d=origin.distance_to(p)
+	return d<=move.radius+extra and (not move.has("half_angle") or d<24 or origin.direction_to(p).dot(dir)>=cos(move.half_angle))
 
 func request_swap():
 	if swap_cd<=0: switch_mask()
@@ -597,7 +603,7 @@ func switch_mask():
 	combo = 0
 	attack_cd = 0.1
 	attacking=0.0
-	last_card = MASKS[current()]+"  ·  "+CARDS[card]+("  ✦" if plus else "")
+	last_card = Book.technique(current(),card).name+" · "+CARDS[card]+("Ⅱ" if ranked(card) else "")+(" ✦" if plus else "")
 	announcement = 1.05
 	var mark = cursor if manual else (target.p if target!=null else hero+aim*140)
 	var point = cast_point(current(),card,mark)
@@ -624,12 +630,10 @@ func switch_mask():
 				fx("bolt",hero,HUES[3],0.25,0,origin)
 				for e in enemies:
 					if Geometry2D.get_closest_point_to_segment(e.p,hero,origin).distance_to(e.p)<e.r+10: hit(e,15,STAG)
-			elif current()==WOLF:
-				origin -= aim*75
-			if plus: entry(current(),hero,dir,hero,0.7)
+			if plus: entry(current(),hero,dir,hero,0.7,card)
 		ECHO:
 			for t in ([0.5,1.0] if plus else [0.5]):
-				delayed.append([elapsed+t,current(),hero,dir,point])
+				delayed.append([elapsed+t,current(),hero,dir,point,card])
 		SHADE:
 			var z = zone("shade",hero,3)
 			z.mask = old
@@ -638,7 +642,7 @@ func switch_mask():
 			z.attack_at = -1.0
 		BAIT:
 			zone("bait",hero,2)
-			if plus: delayed.append([elapsed+2,current(),hero,dir,point])
+			if plus: delayed.append([elapsed+2,current(),hero,dir,point,card])
 		FUSE:
 			var victim=fuse_target()
 			if victim!=null: arm_fuse(victim,current(),plus)
@@ -647,10 +651,11 @@ func switch_mask():
 		swing_dir=dir
 		attacking=SWING_TIME
 	if trial_day: trial.on_swap(self)
-	entry(current(),origin,dir,origin if card==THROW else point,0.7 if plus and card==THROW else 1.0,buff,plus)
+	entry(current(),origin,dir,origin if card==THROW else point,0.7 if plus and card==THROW else 1.0,card,buff,plus)
 	shaken = 0.11
 	impact_time = maxf(impact_time,0.045)
 	play_fx("swap")
+	play_fx(["frost","slash","gun","zap"][current()])
 
 func pull(center,origin):
 	fx("pull",origin,MINT,0.25,WIND_REACH,center)
@@ -668,38 +673,48 @@ func zone(kind,p,time):
 	zones.append(z)
 	return z
 
-func entry(mask,origin,dir,point,mult,element=-1,plus=false):
+func entry(mask,origin,dir,point,mult,card=WIND,element=-1,plus=false):
+	var move=Book.technique(mask,card)
+	var wide=Book.techniques.styles[card]=="环"
+	if ranked(card): mult*=Book.techniques.duplicate_multiplier
 	match mask:
 		CROW:
-			fx("fan",origin,HUES[0],0.25,355,Vector2.ZERO,dir.angle(),2*ICE_ANGLE)
-			for i in range(-4,5):
-				fx("bolt",origin,HUES[0],0.19,0,origin+dir.rotated(i*0.22)*355)
+			if wide: fx("frost_ring",origin,HUES[0],0.32,move.radius)
+			else:
+				fx("fan",origin,HUES[0],0.25,move.radius,Vector2.ZERO,dir.angle(),2*move.half_angle)
+				for i in range(-4,5):
+					fx("bolt",origin,HUES[0],0.19,0,origin+dir.rotated(i*move.half_angle/4)*move.radius)
 			for e in enemies:
-				if e.p.distance_to(origin)<=355 and (e.p.distance_to(origin)<30 or origin.direction_to(e.p).dot(dir)>=cos(ICE_ANGLE)):
+				if e.hp>0 and in_technique(move,origin,dir,e.p):
 					chill(e,3)
-					hit(e,26*mult,mask,element,plus)
+					hit(e,move.damage*mult,mask,element,plus)
 		FOX:
-			deflect(origin,mult)
-			slash(origin,dir,136,TAU,38*mult,element,plus)
+			deflect(origin,mult,move,dir)
+			slash(origin,dir,move.radius,TAU if wide else 2*move.half_angle,move.damage*mult,element,plus)
 		WOLF,STAG:
 			var z
 			if mask==WOLF:
-				z = zone("wall",wall_center(origin+dir*75,dir),6.0)
-				z.axis = dir.orthogonal()*WALL_HALF
+				var wall=fire_wall(origin,dir,card)
+				z = zone("wall",wall[0],6.0)
+				z.axis = wall[1]
+				fx("fireline",z.p-z.axis,HUES[WOLF],0.31,20,z.p+z.axis)
 			else:
 				var posts = zones.filter(func(a): return a.k=="post")
 				if posts.size()>=3: zones.erase(posts.front())
 				z = zone("post",bound(point),8)
 				fx("bolt",z.p-Vector2(0,200),HUES[3],0.28,0,z.p)
+			z.technique=move
+			z.pulse=wide and mask==STAG
 			z.mult = mult
 			z.element = element
 			z.plus = plus
 
-func deflect(origin,mult):
+func deflect(origin,mult,move=null,dir=Vector2.RIGHT):
+	if move==null: move=Book.technique(FOX,WIND)
 	# Resolve at the slash site. A thrown or echoed blade protects that location.
 	var count=0
 	for b in shots.duplicate():
-		if b.mask!=-1 or origin.distance_to(b.p)>136: continue
+		if b.mask!=-1 or not in_technique(move,origin,dir,b.p): continue
 		shots.erase(b)
 		count+=1
 		parries+=1
@@ -846,7 +861,7 @@ func bound(p):
 func update_zones(dt):
 	for a in delayed.duplicate():
 		if elapsed>=a[0]:
-			entry(a[1],a[2],a[3],a[4],0.6)
+			entry(a[1],a[2],a[3],a[4],0.6,a[5])
 			delayed.erase(a)
 	for z in zones.duplicate():
 		z.t-=dt
@@ -859,9 +874,19 @@ func update_zones(dt):
 		var element = z.element if elapsed<z.until else -1
 		match z.k:
 			"post":
-				var t = nearest(z.p,248)
+				var move=z.get("technique",Book.technique(STAG,ECHO))
+				var t = nearest(z.p,move.radius)
 				if t!=null:
-					chain(z.p,t,12*z.mult,3,element,z.plus)
+					if z.get("pulse",false):
+						fx("pulse",z.p,HUES[STAG],0.28,move.radius)
+						var used=[]
+						for i in int(move.targets):
+							if t==null: break
+							used.append(t)
+							fx("bolt",z.p,HUES[STAG],0.18,1,t.p)
+							hit(t,move.damage*z.mult,STAG,element,z.plus)
+							t=nearest(z.p,move.radius,used)
+					else: chain(z.p,t,move.damage*z.mult,int(move.targets),element,z.plus)
 					z.cd=0.95
 			"wind":
 				z.cd=0.26
@@ -873,7 +898,7 @@ func update_zones(dt):
 						ignite(e)
 						if not e in z.seen:
 							z.seen.append(e)
-							hit(e,28*z.mult,WOLF,element,z.plus)
+							hit(e,z.technique.damage*z.mult,WOLF,element,z.plus)
 			"shade":
 				var t = nearest(z.p)
 				if t!=null:

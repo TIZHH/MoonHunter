@@ -110,7 +110,7 @@ func run():
 			await process_frame
 			await process_frame
 			click(252,337)
-			check(g.collection.back()==g.choices[0] and g.preview_choice==-1,"mouse overrides keyboard preview")
+			check(g.collection.back()==g.choices[0] and g.preview_choice==-1 and g.deck==[0,1,2],"mouse overrides keyboard preview and equips")
 		elif turn==2:
 			g.hover=Vector2(250,210)
 			key(KEY_LEFT)
@@ -150,6 +150,10 @@ func run():
 			check(g.awake==1,"confirm selected card")
 		check(g.mode=="deck","arrange")
 		if turn==0:
+			await process_frame
+			await process_frame
+			click(790,196,true)
+			check(g.deck.size()==2,"put auto-equipped card away")
 			await process_frame
 			await process_frame
 			click(258,362)

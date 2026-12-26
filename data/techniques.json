@@ -1,0 +1,16 @@
+{
+  "styles": ["环", "环", "贯", "贯", "贯", "环", "环", "贯", "环", "贯"],
+  "duplicate_multiplier": 1.2,
+  "环": [
+    {"name":"霜环","damage":26,"radius":216},
+    {"name":"回旋斩","damage":38,"radius":136},
+    {"name":"横火墙","damage":28,"half_length":155,"offset":75},
+    {"name":"雷池","damage":11,"radius":190,"targets":4}
+  ],
+  "贯": [
+    {"name":"冰羽扇","damage":30,"radius":460,"half_angle":0.55},
+    {"name":"裂空斩","damage":41,"radius":285,"half_angle":0.53},
+    {"name":"火径","damage":28,"half_length":170,"offset":170},
+    {"name":"跳雷柱","damage":12,"radius":248,"targets":3}
+  ]
+}

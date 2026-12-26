@@ -1,4 +1,5 @@
 param(
+    [switch]$Full,
     [string]$Engine = 'D:\godot\Godot_v4.6.1-stable_win64.exe\Godot_v4.6.1-stable_win64_console.exe'
 )
 $ErrorActionPreference = 'Stop'
@@ -10,7 +11,8 @@ try {
     if ((& $Engine --version) -notmatch '^4\.6\.1\.') { throw 'Expected Godot 4.6.1' }
     $suites = 'aim','animation','boss_cards','cards','checkpoint','close','controls','feedback',
         'hammer','interrupt','ledger','movement','opening','paths','queen','relay','run',
-        'totals','trial','waves','draft','embers','forge','trial_save','offer_pilot','volley','balance-2','balance-3','balance-4','balance-2-focus'
+        'totals','trial','waves','draft','embers','forge','trial_save','techniques'
+    if ($Full) { $suites += 'offer_pilot','volley','balance-2','balance-3','balance-4','balance-2-focus' }
     foreach ($suite in $suites) {
         $env:APPDATA = Join-Path $PWD $(if ($suite -eq 'trial_save') { '.build\trial-save-test' } else { '.build\verify' })
         $name, $length, $branch = $suite.Split('-')
@@ -25,6 +27,7 @@ try {
         }
         Write-Output "PASS $suite"
     }
+    if (!$Full) { return }
     foreach ($length in '2','3','4','2-focus') {
         $runs = Get-Content -Raw ".build/balance-$length.json" | ConvertFrom-Json
         if ($runs.Count -ne 24) { throw 'Incomplete simulation' }

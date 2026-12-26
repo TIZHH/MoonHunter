@@ -10,11 +10,12 @@ func check(ok,desc):
 		printerr("FAIL ",desc)
 		errors+=1
 
-func key(k,shift=false):
+func key(k,shift=false,ctrl=false):
 	var event=InputEventKey.new()
 	event.keycode=k
 	event.pressed=true
 	event.shift_pressed=shift
+	event.ctrl_pressed=ctrl
 	g._input(event)
 
 func _initialize():
@@ -92,11 +93,11 @@ func run():
 	check(g.Checkpoint.restore(g,reward) and g.hunt.copy_id==4 and g.collection[4]==g.collection[0] and g.awake==0,"copy is ordinary")
 	g.hunt.claim(g)
 	check(g.collection.size()==5,"no double payout")
-	key(KEY_1)
+	key(KEY_1,false,true)
 	key(KEY_ENTER)
 	g.elapsed=29.999
 	g._process(0.02)
-	key(KEY_2)
+	key(KEY_2,false,true)
 	key(KEY_3,true)
 	check(g.reserve_cards().size()==5 and g.collection.size()==7,"seven cards")
 	var seven=g.Checkpoint.read_state(FILE)

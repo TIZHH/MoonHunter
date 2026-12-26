@@ -13,7 +13,7 @@ const PIGMENT=Book.COLORS
 const CARD_BEATS=["聚拢打断","异地出招","延迟重放","离场助攻","攻击点燃","攻击附霜","假身诱敌","标记引爆","冲刺补招","下次收线"]
 const AWAKE_BEATS=["持续聚拢","两地齐发","两次重放","残影随行","两代传火","全员碎冰","假身补招","传爆强化","两端补招","收线聚拢"]
 const PASSIVES = ["穿透整列，三次命中冻结","第三刀回旋，击碎冰壳","五弹齐发，三枚命中点燃","电弧在相邻目标间跳跃"]
-const SKILLS = ["扇形霜箭冻结前方","环斩弹反，刀尖伤害更高","横铺火墙，持续 6 秒","雷柱持续 8 秒，接力截弹"]
+const SKILLS = ["霜环护身  /  冰扇封路","环斩护身  /  裂空远斩","横墙阻截  /  火径追击","雷池围击  /  雷柱跳电"]
 const TIPS=Book.TIPS
 const UP=Book.UP
 var emblems=[]
@@ -366,7 +366,11 @@ func draw_picker():
 		mid(SKILLS[i],x,500,16,col)
 	if pair.size()==2:
 		var opening=starter()
-		var text=opening[0]+"      /      "+MASKS[pair[1]]+" · "+CARDS[opening[1]]+"     →     "+MASKS[pair[0]]+" · "+CARDS[opening[2]]
+		var text=opening[0]
+		for i in 2:
+			var m=pair[1-i]
+			var c=opening[i+1]
+			text+=("     →     " if i else "      /      ")+MASKS[m]+" · "+CARDS[c]+" · "+Book.technique(m,c).name
 		mid("%d / %d    "%[variant_index+1,variant_count()]+text,640,573,21,GOLD,true)
 		if variant_index==2:
 			var lines=PackedStringArray()
@@ -389,7 +393,7 @@ func draw_help():
 	for i in rows.size():
 		label(rows[i][0],222,242+i*60,19,GOLD,true)
 		label(rows[i][1],363,242+i*60,17,WHITE)
-	mid("赤狐环斩可弹反。烬狼一枪命中三枚可震退。鸣鹿瞄准雷柱接力，普攻可截掉连线上的一枚敌弹。",640,620,17,GOLD)
+	mid("环式适合近身控场，贯式适合打纵队。拿第二张同名牌可提升换面技威力，留在备用也生效。",640,620,17,GOLD)
 	button(Rect2(355,641,270,55),"卡牌图鉴  C","library")
 	button(Rect2(655,641,270,55),"挑选面具  Enter","pick",0,true)
 
@@ -410,7 +414,7 @@ func library_status(card):
 func draw_library():
 	mid("循环牌图鉴",640,71,36,WHITE,true)
 	button(Rect2(33,31,168,46),"返回  Esc","library")
-	mid("换面冷却     2 张  4 秒      /      3 张  3.6 秒      /      4 张  3.25 秒",640,119,18,PALE)
+	mid("环式   ·   霜环 / 回旋斩 / 横火墙 / 雷池          贯式   ·   冰羽扇 / 裂空斩 / 火径 / 跳雷柱",640,119,18,PALE)
 	label("卡牌",177,175,18,GOLD,true)
 	label("基础效果",328,175,18,GOLD,true)
 	label("觉醒后   ·   每局限一张",759,175,18,GOLD,true)
@@ -419,7 +423,7 @@ func draw_library():
 		draw_rect(Rect2(89,y,1102,46),Color("152644dd") if i%2==0 else Color("0a132bdd"))
 		sprite(icons[i],Vector2(133,y+23),3,PIGMENT[i])
 		var status=library_status(i)
-		label(CARDS[i],177,y+(20 if status else 30),18,PIGMENT[i],true)
+		label(Book.techniques.styles[i]+" · "+CARDS[i],166,y+(20 if status else 30),17,PIGMENT[i],true)
 		if library_from=="reward" and choices.has(i):
 			draw_rect(Rect2(253,y+6,53,24),Color("483625"))
 			mid("候选",280,y+24,15,GOLD,true)
@@ -429,8 +433,7 @@ func draw_library():
 		label("3 秒后炸出直伤的 30%，着火时追击圈外两敌" if i==FUSE else TIPS[i],328,y+30,17,WHITE)
 		label(UP[i],759,y+30,17,PALE)
 	draw_line(Vector2(728,188),Vector2(728,666),BLUE,2)
-	if library_from in ["reward","deck","awaken","pause"]:
-		mid("数字表示张数，+ 表示其中一张已觉醒。按 C 或 Esc 返回。",640,688,16,PALE)
+	mid("两张同名牌升至Ⅱ级，换面技威力提高 20%。+ 只标记已觉醒的那一张。",640,694,16,PALE)
 
 func draw_settings():
 	heading("游戏设置","设置将保存在本机")
@@ -450,7 +453,7 @@ func wave_name():
 	return "织夜女王" if queen and wave==4 else WAVE_NAMES[wave]
 
 func card_name(id):
-	return CARDS[collection[id]]+(" +" if id==awake else "")
+	return CARDS[collection[id]]+("Ⅱ" if ranked(collection[id]) else "")+(" +" if id==awake else "")
 
 func draft_slot():
 	return mini(preview_slot,deck.size())
@@ -529,6 +532,7 @@ func chain_hint(turns,i):
 	if after: tags.append("下轮起收线" if i==0 else "收线")
 	if c==SILK: tags.append("留线")
 	if c==PURSUIT: tags.append("冲刺补招")
+	if tags.is_empty(): tags.append(Book.technique(turns[i][0],c).name)
 	return " · ".join(tags)
 
 func choice_rect(i):
@@ -561,21 +565,35 @@ func draw_reward():
 	for i in 3:
 		var c=choices[i]
 		var r=choice_rect(i)
-		click_area(r,"take",i)
+		if deck.size()<4: click_area(Rect2(r.end.x-95,r.position.y+10,84,34),"take",i)
+		click_area(r,"pick_reward",i)
 		var hot=focus==i
 		box(r,Color("22305a") if hot else PANEL,PIGMENT[c] if hot else BLUE)
 		var x=r.get_center().x
-		sprite(icons[c],Vector2(x,198),5,PIGMENT[c])
-		mid(CARDS[c],x,259,28,PIGMENT[c],true)
-		mid(TIPS[c],x,298,16,WHITE)
-		if c==FUSE: mid("目标燃烧时，火花追击圈外两敌",x,322,15,GOLD)
-		elif c==FIRE and FUSE in collection: mid("点燃引信目标可触发燃爆",x,322,15,GOLD)
+		var style=Book.techniques.styles[c]
+		label(style+"式",x-151,171,17,PIGMENT[c],true)
+		if deck.size()<4:
+			var reserve=Rect2(r.end.x-95,r.position.y+10,84,34)
+			box(reserve,BLUE if reserve.has_point(hover) else PANEL,BLUE)
+			mid("存备用",reserve.get_center().x,171,15,WHITE)
+		sprite(icons[c],Vector2(x,184),4,PIGMENT[c])
+		mid(CARDS[c],x,236,26,PIGMENT[c],true)
+		mid(TIPS[c],x,265,16,WHITE)
+		var turns=preview_chain(c)
+		var moves=PackedStringArray()
+		for turn in turns:
+			if turn[2]==-1: moves.append(MASKS[turn[0]]+" · "+Book.technique(turn[0],c).name)
+		mid("  /  ".join(moves),x,294,16,MINT,true)
 		var copies=collection.count(c)
 		var active_count=0
 		for id in deck:
 			if collection[id]==c: active_count+=1
 		var hint="出战 "+str(active_count)+"    备用 "+str(copies-active_count) if copies else "尚未拥有"
-		mid("按 "+str(i+1)+"  选取     /     "+hint,x,349,16,PALE)
+		if copies==1: mid("升至Ⅱ级   ·   同名换面技威力 +20%",x,321,16,GOLD,true)
+		elif copies>1: mid("已达Ⅱ级   ·   可另排一格",x,321,15,GOLD)
+		elif c==FUSE: mid("燃烧目标爆炸，追击圈外两敌",x,321,15,GOLD)
+		elif c==FIRE and FUSE in collection: mid("点燃引信目标可触发燃爆",x,321,15,GOLD)
+		mid("按 "+str(i+1)+("  收入备用" if deck.size()==4 else "  装入")+"    /    "+hint,x,353,16,PALE)
 	draw_rect(Rect2(56,393,1168,205),Color("081023db"))
 	var full=deck.size()==4
 	var width=185
@@ -598,7 +616,8 @@ func draw_reward():
 	label("Tab 或点击换位",1051,439,16,PALE)
 	mid(draft_summary(candidate),640,485,18,GOLD if full and candidate>=0 and deck[preview_slot]==awake else WHITE,true)
 	draw_chain(558,candidate)
-	mid("悬停或 ← → 预览      /      左键或 Enter 收入备用      /      右键或 Shift + Enter 按预览装入",640,630,17,PALE)
+	var instruction="左键或 Enter 存备用    /    右键或 Shift + Enter 按预览替换" if full else "左键或 Enter 直接装入    /    点击存备用或 Ctrl + 数字保留原牌序"
+	mid("悬停或 ← → 预览    /    "+instruction,640,630,17,PALE)
 	button(Rect2(510,649,260,50),"跳过并整牌   0","skip")
 	button(Rect2(1024,649,176,50),"卡牌图鉴  C","library")
 
@@ -709,8 +728,14 @@ func draw_deck():
 			box(r,Color("202e50") if hot else PANEL,GOLD if selected==id or id==awake else (PIGMENT[c] if hot else BLUE))
 			label(str(1+i+(deck.size() if row==1 else 0)),r.position.x+17,r.position.y+29,16,PALE,true)
 			var x=r.get_center().x
-			sprite(icons[c],Vector2(x,199+row*151),5,PIGMENT[c])
-			mid(card_name(id),x,261+row*151,22,PIGMENT[c],true)
+			sprite(icons[c],Vector2(x,190+row*151),4,PIGMENT[c])
+			mid(card_name(id),x,237+row*151,21,PIGMENT[c],true)
+			var note=Book.techniques.styles[c]+"式"
+			if row==0:
+				var m=pair[(i+1)%2]
+				note+= " · "+Book.technique(m,c).name
+				if deck.size()==3: note+=" / "+Book.technique(pair[i%2],c).name
+			mid(note,x,268+row*151,15,GOLD if ranked(c) else PALE)
 			if id==hunt.copy_id: label("复制",r.end.x-59,r.position.y+29,15,MINT,true)
 	if focus>=0:
 		var c=collection[focus]
@@ -809,7 +834,9 @@ func draw_stats(paused):
 	if paused:
 		var id=deck[slot]
 		var c=collection[id]
-		mid("下一招    "+MASKS[pair[1-hand]]+" · "+card_name(id)+"    /    "+TIPS[c],640,439,18,WHITE)
+		var move=Book.technique(pair[1-hand],c)
+		var damage=move.damage*(Book.techniques.duplicate_multiplier if ranked(c) else 1.0)
+		mid("下一招    "+MASKS[pair[1-hand]]+" · "+move.name+"   基础 %.1f"%damage+"    /    "+card_name(id)+"   "+TIPS[c],640,439,18,WHITE)
 		mid("觉醒   "+UP[c] if id==awake else SKILLS[pair[1-hand]],640,470,16,PALE)
 	else:
 		mid(note,640,437,18,WHITE)
@@ -1076,6 +1103,8 @@ func draw_area(z):
 			draw_arc(z.p,40+sin(clock_time*6)*6,0,TAU,32,MINT,2)
 			sprite(players[current()],z.p,3,Color(0.3,1,0.7,0.65))
 		"post":
+			if z.get("pulse",false):
+				draw_arc(z.p,z.technique.radius,0,TAU,48,Color(HUES[STAG],0.31),2)
 			draw_arc(z.p,32,0,TAU*z.t/8,30,HUES[3],3)
 			draw_line(z.p,z.p-Vector2(0,47),HUES[3],5)
 			diamond(z.p-Vector2(0,44),13,HUES[3])
@@ -1104,6 +1133,17 @@ func draw_blade(f,t):
 	draw_arc(f.p,f.r-5,start,end,56,Color(f.c,alpha*0.40),10)
 	draw_arc(f.p,f.r,start,end,56,Color(WHITE,alpha*0.86),2)
 	draw_arc(f.p,f.r*BLADE_EDGE,start,end,48,Color(f.c,alpha*0.35),2)
+	if f.arc<PI and f.r>210:
+		# Draw the full crescent on impact, even before the moving blade reaches it.
+		for i in 20:
+			var a=lerpf(start,end,i/20.0)
+			var b=lerpf(start,end,(i+1)/20.0)
+			var w=sin(PI*(i+0.5)/20)*22*alpha
+			draw_arc(f.p,f.r-w*0.5,a,b,3,Color(f.c,alpha),maxf(1,w))
+		if not subtle:
+			for side in [-1,0,1]:
+				var axis=Vector2.from_angle(f.a+side*f.arc*0.34)
+				draw_line(f.p+axis*f.r*(0.23+t*0.6),f.p+axis*f.r*0.94,Color(WHITE,alpha*0.55),3)
 	var signum=-1 if f.stroke==1 else 1
 	for i in 10:
 		var a=tip-signum*0.14*i
@@ -1141,6 +1181,20 @@ func draw_effect(f):
 			mid(f.text,x,y+2,18,Color(INK,c.a),true)
 			mid(f.text,x,y,18,c,true)
 		"ring": draw_arc(p,maxf(f.r*t,1),0,TAU,44,c,4)
+		"pulse","frost_ring":
+			draw_arc(p,f.r,0,TAU,64,c,3)
+			draw_arc(p,maxf(1,f.r*(1-pow(1-t,3))),0,TAU,64,Color(WHITE,c.a),4)
+			if not subtle:
+				for i in 16:
+					var axis=Vector2.from_angle(i*TAU/16)
+					var tip=p+axis*f.r
+					var root=tip-axis*(45 if f.k=="frost_ring" else 17)*(1-t)
+					var wing=axis.orthogonal()*7
+					draw_colored_polygon(PackedVector2Array([tip,root+wing,root-axis*6,root-wing]),c)
+					draw_line(root,tip,Color(WHITE,c.a),2)
+		"fireline":
+			draw_line(p,f.to,Color(c,c.a*0.4),f.r*2)
+			draw_line(p,f.to,Color(WHITE,c.a),5)
 		"slam":
 			draw_arc(p,f.r,0,TAU,48,c,5)
 			for i in 12:
@@ -1357,7 +1411,7 @@ func draw_fight():
 		protect=cast_point(FOX,THROW,cursor if manual else (near.p if near!=null else hero+aim*140))
 	for b in shots:
 		if b.mask<0:
-			if fox_ready and (protect.distance_to(b.p)<=136 or (dual_guard and hero.distance_to(b.p)<=136)):
+			if fox_ready and (in_technique(Book.technique(FOX,collection[deck[slot]]),protect,aim,b.p) or (dual_guard and in_technique(Book.technique(FOX,THROW),hero,aim,b.p))):
 				draw_arc(b.p,14,0,TAU,12,INK,4)
 				draw_arc(b.p,14,0,TAU,12,GOLD,2)
 			draw_circle(b.p,12,Color("ff11365e"))
@@ -1482,24 +1536,26 @@ func draw_preview():
 	elif next==STAG and card==THROW:
 		draw_dashed_line(hero,point,color,3,9)
 	if card==THROW and deck[slot]==awake:
-		preview_at(next,hero,hero,Color(HUES[next],0.4),false)
-	preview_at(next,p,point,color,card==THROW)
+		preview_at(next,hero,hero,Color(HUES[next],0.4),card)
+	preview_at(next,p,point,color,card)
 
-func preview_at(next,p,point,color,thrown):
+func preview_at(next,p,point,color,card):
+	var move=Book.technique(next,card)
 	match next:
-		CROW:
-			for side in [-1,1]: draw_dashed_line(p,p+aim.rotated(side*ICE_ANGLE)*355,color,2,8)
-			draw_arc(p,355,aim.angle()-ICE_ANGLE,aim.angle()+ICE_ANGLE,36,color,2)
-		FOX:
-			draw_arc(p,136,0,TAU,52,color,2)
+		CROW,FOX:
+			var angle=move.get("half_angle",PI)
+			if angle<PI:
+				for side in [-1,1]: draw_dashed_line(p,p+aim.rotated(side*angle)*move.radius,color,2,8)
+			draw_arc(p,move.radius,aim.angle()-angle,aim.angle()+angle,52,color,2)
 		WOLF:
-			var center=wall_center(p if thrown else p+aim*75,aim)
-			var axis=aim.orthogonal()*WALL_HALF
+			var wall=fire_wall(p,aim,card)
+			var center=wall[0]
+			var axis=wall[1]
 			draw_dashed_line(center-axis,center+axis,color,4,9)
 			for signum in [-1,1]: diamond(center+axis*signum,6,color)
 		STAG:
 			diamond(point,10,color)
-			draw_arc(point,30,0,TAU,26,color,2)
+			preview_radius(point,move.radius,color)
 
 func opening_tip():
 	if wave!=0 or trial_day or not guide or trained or swaps>=2: return ""
@@ -1568,10 +1624,10 @@ func draw_hud(slam_left=0.0):
 		var x=501+i*226
 		var id=deck[(slot+i)%deck.size()]
 		var next=pair[(1-hand+i)%2]
-		var caption="下一招" if i==0 else "再下一招"
-		if i==0 and thread_anchor!=null: caption+="   ·   收线聚怪" if thread_plus else "   ·   收线"
-		elif collection[id]==SILK: caption+="   ·   留线"
-		elif collection[id]==PURSUIT: caption+="   ·   冲刺补招"
+		var caption=("下一招" if i==0 else "随后")+" · "+Book.technique(next,collection[id]).name
+		if i==0 and thread_anchor!=null: caption+=" / 收线"
+		elif collection[id]==SILK: caption+=" / 留线"
+		elif collection[id]==PURSUIT: caption+=" / 补招"
 		label(caption,x,671,14,PIGMENT[SILK] if i==0 and thread_anchor!=null else PALE)
 		sprite(icons[collection[id]],Vector2(x-35,682),4,PIGMENT[collection[id]])
 		label(MASKS[next]+" · "+card_name(id),x,701,19,HUES[next],true)
@@ -1604,8 +1660,8 @@ func draw_hud(slam_left=0.0):
 		var beat=AWAKE_BEATS[card] if id==awake else CARD_BEATS[card]
 		if card==WIND and boss!=null: beat="首领易伤"
 		var y=597 if hero.y<168 else 109
-		draw_rect(Rect2(449,y-28,382,40),Color("080e20df"))
-		sprite(icons[card],Vector2(481,y-8),3,PIGMENT[card])
+		draw_rect(Rect2(429,y-28,422,40),Color("080e20df"))
+		sprite(icons[card],Vector2(458,y-8),3,PIGMENT[card])
 		mid(last_card+"    /    "+beat,655,y,21,GOLD if id==awake else HUES[current()],true)
 	elif hunt.active() and elapsed<2.6:
 		mid("金线分担伤害   /   冻结祭司或用聚风断线" if hunt.route==1 else "虚线预警   /   避开荆棘或冲刺穿越",640,118,18,GOLD,true)

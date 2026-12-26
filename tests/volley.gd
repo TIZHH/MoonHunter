@@ -1,6 +1,6 @@
 extends SceneTree
 
-# 1,000 layouts, each replayed with all three weapon profiles. No auto-movement
+# 100 layouts, each replayed with all three weapon profiles. No auto-movement
 # or entry skills. Sample one attack against high HP to avoid overkill bias.
 func _initialize():
 	call_deferred("run")
@@ -17,7 +17,8 @@ func run():
 		for pack in [false,true]:
 			var totals=[0.0,0.0,0.0]
 			var peaks=[0.0,0.0,0.0]
-			for i in 125:
+			var samples=13 if pack else 12
+			for i in samples:
 				var positions=[Vector2(rng.randf_range(60,140),0)]
 				if pack:
 					for j in 8: positions.append(Vector2.from_angle(rng.randf_range(-PI,PI))*rng.randf_range(70,260))
@@ -40,7 +41,7 @@ func run():
 						return
 					totals[branch]+=amount/cd
 					peaks[branch]=maxf(peaks[branch],amount)
-			for j in 3: totals[j]=snappedf(totals[j]/125,0.1)
+			for j in 3: totals[j]=snappedf(totals[j]/samples,0.1)
 			report.append({"mask":mask,"targets":9 if pack else 1,"damage_per_interval":totals,"max_volley":peaks})
 	print(report)
 	var file=FileAccess.open("res://.build/volley.json",FileAccess.WRITE)

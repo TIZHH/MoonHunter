@@ -1,6 +1,10 @@
 extends RefCounted
 
 static var balance=JSON.parse_string(FileAccess.get_file_as_string("res://data/balance.json"))
+static var techniques=JSON.parse_string(FileAccess.get_file_as_string("res://data/techniques.json"))
+
+static func technique(mask,card):
+	return techniques[techniques.styles[card]][mask]
 
 # Stable IDs for drafts, checkpoints, results and sprites. Append new cards at the end.
 const LEGACY=8

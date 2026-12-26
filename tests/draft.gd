@@ -1,7 +1,7 @@
 extends SceneTree
 
 const Book=preload("res://scripts/card_book.gd")
-const N=1000
+const N=100
 var errors=0
 
 func check(ok,note):

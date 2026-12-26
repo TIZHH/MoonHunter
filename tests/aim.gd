@@ -87,7 +87,7 @@ func run():
 			if mask==g.STAG:
 				check(g.zones[0].p==g.hero and g.zones[1].p==expected,"local and remote post")
 			else:
-				check(g.zones[1].p.is_equal_approx(g.wall_center(expected,g.aim)),"wall preview")
+				check(g.zones[1].p.is_equal_approx(g.fire_wall(expected,g.aim,g.THROW)[0]),"wall preview")
 				for z in g.zones:
 					for s in [-1,1]:
 						check(g.FIELD.grow(0.01).has_point(z.p+s*z.axis),"wall bounds")

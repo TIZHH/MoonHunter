@@ -69,6 +69,7 @@ func make_audio():
 		channels.append(player)
 	var specs={"arrow":[880,260,0.09,0.45],"slash":[380,65,0.14,0.64],"zap":[940,110,0.11,0.35],
 		"ember":[1160,96,0.16,0.54],
+		"frost":[1860,320,0.23,0.32],
 		"weave":[410,1010,0.32,0.08],"pluck":[1540,198,0.21,0.16],
 		"pursuit":[330,1130,0.19,0.14],"silk":[1250,175,0.22,0.18],
 		"raise":[210,548,0.32,0.10],"thud":[155,37,0.28,0.29],"lantern":[600,1420,0.44,0.01],
@@ -159,6 +160,9 @@ func edit_card(id,right):
 		selected=-1
 
 func activate(action,v=0,right=false):
+	if action=="pick_reward":
+		action="take"
+		right=right or deck.size()<4
 	play_fx("click")
 	buttons.clear()
 	match action:
@@ -343,7 +347,7 @@ func _input(event):
 			request_swap()
 			return
 		for b in buttons:
-			if b[0].has_point(event.position) and (not right or b[1] in ["card","take"]):
+			if b[0].has_point(event.position) and (not right or b[1] in ["card","take","pick_reward"]):
 				activate(b[1],b[2],right)
 				return
 	if not event is InputEventKey or not event.pressed or event.echo: return
@@ -427,9 +431,10 @@ func _input(event):
 				if choice<0: preview_choice=0 if direction==1 else choices.size()-1
 				else: preview_choice=posmod(choice+direction,choices.size())
 				hover=Vector2(-1,-1)
-			if k==KEY_ENTER and choice>=0: activate("take",choice,event.shift_pressed)
+			var pick_action="take" if event.ctrl_pressed else "pick_reward"
+			if k==KEY_ENTER and choice>=0: activate(pick_action,choice,event.shift_pressed)
 			if k==KEY_0: activate("skip")
-			if k>=KEY_1 and k<=KEY_3: activate("take",k-KEY_1,event.shift_pressed)
+			if k>=KEY_1 and k<=KEY_3: activate(pick_action,k-KEY_1,event.shift_pressed)
 			if k==KEY_TAB: preview_slot=(draft_slot()+1)%mini(4,deck.size()+1)
 		"awaken":
 			if k==KEY_ENTER: activate("confirm_awake")
