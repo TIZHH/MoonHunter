@@ -617,6 +617,7 @@ func draw_reward():
 	var instruction="左键或 Enter 存备用    /    右键或 Shift + Enter 按预览替换" if full else "左键或 Enter 直接装入    /    点击存备用或 Ctrl + 数字保留原牌序"
 	mid("悬停或 ← → 预览    /    "+instruction,640,630,17,PALE)
 	button(Rect2(510,649,260,50),"跳过并整牌   0","skip")
+	button(Rect2(80,649,225,50),"先试招   V","practice",0,true)
 	button(Rect2(1024,649,176,50),"卡牌图鉴  C","library")
 
 func reserve_cards():

@@ -8,6 +8,7 @@ var accumulator = 0.0
 const Checkpoint=preload("res://scripts/checkpoint.gd")
 var save_path=""
 var menu_press=false
+var practice=null
 
 func _ready():
 	prepare_view()
@@ -118,6 +119,7 @@ func manual_input():
 	return not menu_press and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 
 func _process(dt):
+	if practice!=null: return
 	if mode not in ["pause","end"]: clock_time+=dt
 	if mode=="fight":
 		walking=Vector2(int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W)))
@@ -160,6 +162,10 @@ func edit_card(id,right):
 		selected=-1
 
 func activate(action,v=0,right=false):
+	if action=="practice" and mode=="reward" and practice==null:
+		practice=preload("res://scripts/practice.gd").new()
+		add_child(practice)
+		return
 	if action=="pick_reward":
 		action="take"
 		right=right or deck.size()<4
@@ -328,6 +334,9 @@ func activate(action,v=0,right=false):
 	queue_redraw()
 
 func _input(event):
+	if practice!=null:
+		practice.handle(event)
+		return
 	# A press that starts on a menu must not aim the first shot at the button.
 	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
 		menu_press=event.pressed and mode!="fight"
@@ -425,6 +434,7 @@ func _input(event):
 				manual=manual_input()
 				request_swap()
 		"reward":
+			if k==KEY_V: activate("practice")
 			var choice=focused_choice()
 			if k in [KEY_LEFT,KEY_RIGHT]:
 				var direction=1 if k==KEY_RIGHT else -1
