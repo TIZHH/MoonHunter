@@ -951,22 +951,22 @@ func chain(p,first,amount,count,element,plus):
 		e = nearest(from,166,used)
 		amount *= 0.81
 
-func manual_arc(p,dir):
+func manual_arc(p,dir,reach=ARC_REACH):
 	var post=null
 	var best=50.0
 	for z in zones:
 		if z.k!="post": continue
 		var d=z.p.distance_to(cursor)
-		if d<best and nearest(z.p,ARC_REACH)!=null:
+		if d<best and nearest(z.p,reach)!=null:
 			best=d
 			post=z
-	if post!=null: return [post.p,nearest(post.p,ARC_REACH)]
+	if post!=null: return [post.p,nearest(post.p,reach)]
 	var target=null
 	best=0.74
-	var end=p+dir*ARC_REACH
+	var end=p+dir*reach
 	var focus=Geometry2D.get_closest_point_to_segment(cursor,p,end)
 	for e in enemies:
-		if e.hp<=0 or p.distance_to(e.p)>=ARC_REACH: continue
+		if e.hp<=0 or p.distance_to(e.p)>=reach: continue
 		var score=p.direction_to(e.p).dot(dir)-e.p.distance_to(focus)*0.0004
 		if score>best:
 			target=e
@@ -1003,35 +1003,57 @@ func forge_mask():
 func weapon(mask):
 	return Armory.profiles[mask][forms[mask]]
 
+func opener_name(mask,card):
+	if card<0: return ""
+	var style=Book.techniques.styles[card]
+	if not Armory.matches(mask,forms[mask],style): return ""
+	return Armory.openers[mask][style].title
+
+func next_weapon():
+	var m=current()
+	if combo==0 and not opener_name(m,previous_card).is_empty():
+		return Armory.boosted(m,forms[m])
+	return weapon(m)
+
 func thunder_beam(origin,target,w,mult,element,plus):
-	var path=Armory.beam_path(enemies,origin,target,ARC_REACH,w)
+	var path=Armory.beam_path(enemies,origin,target,w.get("reach",ARC_REACH),w)
 	fx("beam",origin,HUES[STAG],0.19,w.width,path.end)
 	for e in path.hits:
 		burst(e.p,HUES[STAG],3)
 		hit(e,w.damage*mult,STAG,element,plus)
 
-func attack(mask,p,dir,index,mult,element,plus,controlled):
-	var w=weapon(mask)
+func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
+	var w=weapon(mask) if profile==null else profile
 	var target = auto_target(p,mask) if not controlled and mult==1.0 else nearest(p)
 	if target==null and not controlled: return 0.05
 	if mask==FOX:
 		if not controlled and p.distance_to(target.p)>w.reach-2+target.r: return 0.04
+		if w.get("parry",false): deflect(p,1.0,{"radius":w.reach},dir)
 		slash(p,dir,w.reach,TAU if index%3==2 or forms[FOX]==1 else w.arc,w.damage*mult,element,plus,index%3==1)
 	elif mask==STAG:
 		var from = p
 		if controlled:
-			var route=manual_arc(p,dir)
+			var route=manual_arc(p,dir,w.get("reach",ARC_REACH))
 			from=route[0]
 			target=route[1]
 		else:
 			from=auto_relay(p,target)
-		if target!=null and from.distance_to(target.p)<ARC_REACH:
+		if target!=null and from.distance_to(target.p)<w.get("reach",ARC_REACH):
 			if from!=p:
 				fx("bolt",p,HUES[STAG],0.17,1,from)
 				if mult==1.0: ground_shot(p,from)
-			if w.beam: thunder_beam(from,target,w,mult,element,plus)
+			if w.get("radial",false):
+				var struck=[]
+				fx("pulse",from,HUES[STAG],0.27,ARC_REACH)
+				for i in int(w.count):
+					var victim=target if i==0 else nearest(from,ARC_REACH,struck)
+					if victim==null: break
+					struck.append(victim)
+					fx("bolt",from,HUES[STAG],0.25,1,victim.p)
+					hit(victim,w.damage*mult,STAG,element,plus)
+			elif w.beam: thunder_beam(from,target,w,mult,element,plus)
 			else: chain(from,target,w.damage*mult,int(w.count),element,plus)
-		elif controlled: fx("bolt",p,HUES[3],0.13,1,p+dir*365)
+		elif controlled and not w.has("title"): fx("bolt",p,HUES[3],0.13,1,p+dir*365)
 		else: return 0.06
 	else:
 		if mask==WOLF and not controlled and p.distance_to(target.p)>w.reach+target.r:
@@ -1047,6 +1069,10 @@ func attack(mask,p,dir,index,mult,element,plus,controlled):
 		for i in lanes:
 			shots.append({"p":p,"v":dir.rotated(i*w.spread)*w.speed,"mask":mask,"weapon":w,
 				"t":w.reach/w.speed,"seen":[],"volley":volley,"heated":false,"mult":mult,"element":element,"plus":plus})
+	if w.has("title"):
+		fx("note",p,GOLD,0.82,0,Vector2.ZERO,0,0,w.title)
+		fx("ring",p,GOLD,0.22,54)
+		play_fx("split")
 	if mult==1.0: play_fx(["arrow","slash","gun","zap"][mask])
 	return w.interval / (1.0+wave*hunter.wave_haste)
 
@@ -1198,12 +1224,13 @@ func update_shots(dt):
 			for e in enemies:
 				if e.hp<=0 or e.p.distance_to(b.p)>e.r+7 or e in b.seen: continue
 				if b.mask==CROW and e in group: continue
+				if b.weapon.has("hit_cap") and group.count(e)>=b.weapon.hit_cap: continue
 				b.seen.append(e)
 				group.append(e)
 				var el = b.element
 				if b.heated: ignite(e,0,b.mask)
 				if b.mask==CROW:
-					chill(e,1)
+					chill(e,int(b.weapon.get("frost",1)))
 					hit(e,b.weapon.damage*b.mult,CROW,el,b.plus)
 					if b.heated: split_volley(b,e)
 					if b.seen.size()>=b.weapon.pierce:
@@ -1211,7 +1238,7 @@ func update_shots(dt):
 						break
 				else:
 					var count = group.count(e)
-					if count==3: ignite(e)
+					if count==3 or b.weapon.get("ignite",false): ignite(e)
 					hit(e,b.weapon.damage*b.mult,WOLF,-1 if count>1 and el==ICE else el,b.plus)
 					if b.heated: split_volley(b,e)
 					# One shockwave on the third connected pellet, even across a pack.
@@ -1225,8 +1252,9 @@ func update_shots(dt):
 							if nearby!=e: damage(nearby,13*power*b.mult,false,WOLF)
 							if nearby.k!=BOSS and nearby.windup<=0 and nearby.charge<=0:
 								nearby.push=b.v.normalized()*26
-					b.t=0
-					break
+					if b.seen.size()>=b.weapon.get("pierce",1):
+						b.t=0
+						break
 		if b.t<=0 or not Rect2(-50,-50,1380,820).has_point(b.p):
 			shots.erase(b)
 
@@ -1545,7 +1573,7 @@ func step(dt):
 	if elapsed>=next_spawn: spawn_pack()
 	choose_aim()
 	if attack_cd<=0:
-		attack_cd=attack(current(),hero,aim,combo,1.0,buff if elapsed<buff_end else -1,buff_plus,manual)
+		attack_cd=attack(current(),hero,aim,combo,1.0,buff if elapsed<buff_end else -1,buff_plus,manual,next_weapon())
 		if attack_cd>0.1:
 			combo+=1
 			attacking=SWING_TIME

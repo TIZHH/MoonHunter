@@ -162,7 +162,7 @@ func edit_card(id,right):
 		selected=-1
 
 func activate(action,v=0,right=false):
-	if action=="practice" and mode=="reward" and practice==null:
+	if action=="practice" and (mode=="reward" or (mode=="deck" and forge_mask()>=0)) and practice==null:
 		practice=preload("res://scripts/practice.gd").new()
 		add_child(practice)
 		return
@@ -449,6 +449,7 @@ func _input(event):
 		"awaken":
 			if k==KEY_ENTER: activate("confirm_awake")
 		"deck":
+			if k==KEY_V and forge_mask()>=0: activate("practice")
 			if k in [KEY_LEFT,KEY_RIGHT]: activate("forge",1 if k==KEY_LEFT else 2)
 			if k==KEY_TAB: activate("reverse")
 			if k==KEY_G: activate("destination")

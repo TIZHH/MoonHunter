@@ -1,0 +1,6 @@
+[
+  {"环":{"title":"九箭环射","count":9,"radial":true}, "贯":{"title":"五穿冻结","frost":3}},
+  {"环":{"title":"大环弹反","reach":230,"parry":true}, "贯":{"title":"远斩碎冰","reach":388,"arc":1.12}},
+  {"环":{"title":"环射点火","count":15,"radial":true,"ignite":true,"hit_cap":3}, "贯":{"title":"三弹各穿三敌","pierce":3}},
+  {"环":{"title":"八方落雷","count":8,"radial":true}, "贯":{"title":"贯穿整列","reach":830,"count":100,"width":22}}
+]

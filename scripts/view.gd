@@ -526,10 +526,15 @@ func draw_chain(y,candidate=-1,focus=-1):
 		draw_rect(r,Color("392c36") if highlighted else PANEL)
 		draw_rect(Rect2(x-86,y-22,4,44),HUES[m])
 		if highlighted: draw_rect(r,GOLD,false,2)
+		var opener=opener_name(m,c)
+		if not opener.is_empty():
+			draw_rect(Rect2(x-86,y-23,172,3),GOLD)
+			mid("★ "+opener,x+18,y+17,14,GOLD,true)
 		sprite(players[m],Vector2(x-60,y),2)
 		var name_text=CARDS[c] if id<0 else card_name(id)
-		label(MASKS[m],x-37,y+6,17,HUES[m],true)
-		label(name_text,x+6,y+6,17,GOLD if highlighted else WHITE,true)
+		var baseline=y+6 if opener.is_empty() else y-2
+		label(MASKS[m],x-37,baseline,17,HUES[m],true)
+		label(name_text,x+6,baseline,17,GOLD if highlighted else WHITE,true)
 		var tag=chain_hint(turns,i)
 		if tag!="":
 			mid(tag,x,y+39,14,PIGMENT[SILK] if tag.contains("线") else MINT,true)
@@ -693,20 +698,28 @@ func draw_forge(m):
 	var hue=HUES[m]
 	sprite(players[m],Vector2(67,65),4)
 	label(MASKS[m]+"锻造",105,60,23,hue,true)
-	label("←  →  二选一",105,91,16,PALE)
+	label("← → 选择",105,91,16,PALE)
+	button(Rect2(1080,85,167,45),"试锻   V","practice")
+	var turns=preview_chain()
 	for choice in [1,2]:
 		var w=Armory.profiles[m][choice]
 		var x=246+(choice-1)*412
 		var active=forms[m]==choice
-		var r=Rect2(x,18,401,88)
+		var r=Rect2(x,10,401,105)
 		var hot=click_area(r,"forge",choice)
 		box(r,Color("203455") if active else PANEL,GOLD if active else (WHITE if hot else BLUE))
-		label(("←  " if choice==1 else "→  ")+w.name,x+18,53,22,GOLD if active else hue,true)
+		label(("←  " if choice==1 else "→  ")+w.name,x+18,40,22,GOLD if active else hue,true)
 		var shots="×%d"%int(w.count) if m in [CROW,WOLF] and w.count>1 else ""
-		label("基础 %d%s  ·  %.2f 秒"%[int(w.damage),shots,w.interval],x+135,51,16,PALE)
-		if active: label("已选",x+341,51,16,GOLD,true)
-		label(w.tip,x+19,85,17,WHITE)
-	mid("选好武器形态后按 Enter 迎战并锁定。下方可用数字换牌，Shift + 数字收起。",640,134,16,PALE)
+		label("基础 %d%s  ·  %.2f 秒"%[int(w.damage),shots,w.interval],x+135,38,16,PALE)
+		if active: label("已选",x+341,38,16,GOLD,true)
+		label(w.tip,x+19,69,16,WHITE)
+		var style=Armory.styles[choice]
+		var times=0
+		for turn in turns:
+			if turn[0]==m and Book.techniques.styles[turn[1]]==style: times+=1
+		label(style+"式首击 · "+Armory.openers[m][style].title,x+19,98,17,GOLD,true)
+		label("换%d次触发%d次"%[turns.size(),times] if times else "暂未匹配",x+270,98,16,MINT if times else PALE)
+	mid("★ 这副面具打出同式牌，第一轮普攻变招。交换牌序或按 Tab 换首发，Enter 锁定。",640,139,16,PALE)
 
 func draw_deck():
 	var waking=mode=="awaken"
@@ -1433,7 +1446,7 @@ func draw_fire_guide():
 	for z in zones:
 		if z.k=="wall": left=maxf(left,z.t)
 	if left<=0: return
-	var w=weapon(current())
+	var w=next_weapon()
 	var half=int(w.count/2)
 	for i in range(-half,half+1):
 		var dir=aim.rotated(i*w.spread)
@@ -1466,12 +1479,13 @@ func draw_fight():
 	if trial_day and trial.open(elapsed): draw_site()
 	var route=[hero,null]
 	if current()==STAG:
-		if manual: route=manual_arc(hero,aim)
+		var reach=next_weapon().get("reach",ARC_REACH)
+		if manual: route=manual_arc(hero,aim,reach)
 		else:
 			var target=auto_target(hero,current())
 			if target!=null:
 				var source=auto_relay(hero,target)
-				if source.distance_to(target.p)<ARC_REACH: route=[source,target]
+				if source.distance_to(target.p)<reach: route=[source,target]
 		if route[0]!=hero:
 			draw_dashed_line(hero,route[0],Color(MINT,0.68),2,7)
 			diamond(route[0]-Vector2(0,44),8,MINT)
@@ -1498,13 +1512,17 @@ func draw_fight():
 	if manual:
 		if hero.distance_to(cursor)>40 and route[0]==hero:
 			draw_dashed_line(hero+aim*40,cursor,Color("fff7d988"),1,7)
-		var w=weapon(current())
-		if current()==WOLF or (current()==CROW and w.count>1):
+		var w=next_weapon()
+		if current() in [WOLF,CROW] and w.get("radial",false):
+			for i in int(w.count):
+				var ray=aim.rotated(i*w.spread)
+				draw_line(hero+ray*45,hero+ray*110,Color(GOLD,0.5),2)
+		elif current()==WOLF or (current()==CROW and w.count>1):
 			for s in [-1,1]:
 				var side=aim.rotated(s*int(w.count/2)*w.spread)
 				draw_dashed_line(hero+side*44,hero+side*w.reach,Color(GOLD,0.39),2,9)
 		if current()==STAG and w.beam and route[1]!=null:
-			var path=Armory.beam_path(enemies,route[0],route[1],ARC_REACH,w)
+			var path=Armory.beam_path(enemies,route[0],route[1],w.get("reach",ARC_REACH),w)
 			draw_dashed_line(route[0],path.end,HUES[STAG],2,9)
 		if swap_cd<=0: draw_preview()
 		if route[1]!=null:
@@ -1758,17 +1776,21 @@ func draw_hud(slam_left=0.0):
 	draw_rect(Rect2(0,646,1280,74),Color("080e20e6"))
 	sprite(players[current()],Vector2(55,682),3)
 	label(MASKS[current()]+"  /  "+weapon(current()).name,96,681,19,HUES[current()],true)
-	if fire_hint.is_empty(): label("手动瞄准" if manual else "自动攻击",97,706,15,PALE)
+	var pending=next_weapon().get("title","")
+	if not pending.is_empty(): label("★ "+pending,97,706,15,GOLD,true)
+	elif fire_hint.is_empty(): label("手动瞄准" if manual else "自动攻击",97,706,15,PALE)
 	else: label(fire_hint,97,706,15,GOLD if fire_aligned else PALE,true)
 	for i in 2:
 		var x=501+i*226
 		var id=deck[(slot+i)%deck.size()]
 		var next=pair[(1-hand+i)%2]
 		var caption=("下一招" if i==0 else "随后")+" · "+Book.technique(next,collection[id]).name
+		var opener=opener_name(next,collection[id])
 		if i==0 and thread_anchor!=null: caption+=" / 收线"
 		elif collection[id]==SILK: caption+=" / 留线"
 		elif collection[id]==PURSUIT: caption+=" / 补招"
-		label(caption,x,667,14,PIGMENT[SILK] if i==0 and thread_anchor!=null else PALE)
+		if not opener.is_empty(): caption+=" ★"
+		label(caption,x,667,14,GOLD if not opener.is_empty() else (PIGMENT[SILK] if i==0 and thread_anchor!=null else PALE))
 		sprite(icons[collection[id]],Vector2(x-35,682),4,PIGMENT[collection[id]])
 		label(MASKS[next]+" · "+card_name(id),x,689,18,HUES[next],true)
 		var prior=previous_card if i==0 else collection[deck[slot]]

@@ -2,6 +2,22 @@ extends RefCounted
 
 # Each row uses the mask ID. Column zero is the unmodified weapon.
 static var profiles=JSON.parse_string(FileAccess.get_file_as_string("res://data/weapons.json"))
+static var openers=JSON.parse_string(FileAccess.get_file_as_string("res://data/openers.json"))
+static var styles=["","环","贯"]
+static var enhanced={}
+
+static func matches(mask,form,style):
+	return form>0 and styles[form]==style and openers[mask].has(style)
+
+static func boosted(mask,form):
+	var key=mask*3+form
+	if not enhanced.has(key):
+		var result=profiles[mask][form].duplicate()
+		result.merge(openers[mask][styles[form]],true)
+		if result.get("radial",false) and result.has("spread"):
+			result.spread=TAU/result.count
+		enhanced[key]=result
+	return enhanced[key]
 
 static func valid(forms,pair):
 	if not forms is Array or forms.size()!=4: return false

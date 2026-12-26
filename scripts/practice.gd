@@ -9,6 +9,9 @@ var live_fire=false
 var hits_taken=0
 var traps_fired=0
 var blocked=0
+var forge_id=-1
+var forge_choice=1
+var reversed=false
 
 func _ready():
 	prepare_view()
@@ -17,13 +20,18 @@ func _ready():
 	sound_hook=game.sound_hook
 	shake_on=game.shake_on
 	subtle=game.subtle
-	choice=maxi(0,game.focused_choice())
-	insert_at=game.draft_slot()
+	if game.mode=="deck":
+		forge_id=game.forge_mask()
+		forge_choice=game.forms[forge_id]
+	else:
+		choice=maxi(0,game.focused_choice())
+		insert_at=game.draft_slot()
 	restart()
 
 func restart():
 	var game=get_parent()
 	pair=game.pair.duplicate()
+	if reversed: pair.reverse()
 	hunt_seed=731
 	begin_hunt(true)
 	forms=game.forms.duplicate()
@@ -31,9 +39,12 @@ func restart():
 	awake=game.awake
 	collection=game.collection.duplicate()
 	deck=game.deck.duplicate()
-	if deck.size()==4: deck.remove_at(insert_at)
-	deck.insert(insert_at,collection.size())
-	collection.append(game.choices[choice])
+	if forge_id>=0:
+		forms[forge_id]=forge_choice
+	else:
+		if deck.size()==4: deck.remove_at(insert_at)
+		deck.insert(insert_at,collection.size())
+		collection.append(game.choices[choice])
 	enemies.clear()
 	var spots=[Vector2(115,-45),Vector2(155,12),Vector2(217,63),Vector2(285,0),Vector2(-170,0),Vector2(-240,60),Vector2(0,175)]
 	if live_fire: spots=[Vector2(-235,0),Vector2(235,0),Vector2(0,-227),Vector2(90,196)]
@@ -92,10 +103,14 @@ func handle(event):
 		KEY_SPACE:
 			if not waiting: do_dash()
 		KEY_TAB:
-			insert_at=(insert_at+1)%deck.size()
+			if forge_id>=0: reversed=not reversed
+			else: insert_at=(insert_at+1)%deck.size()
 			restart()
 		KEY_LEFT,KEY_RIGHT,KEY_1,KEY_2,KEY_3:
-			if event.keycode in [KEY_LEFT,KEY_RIGHT]:
+			if forge_id>=0:
+				if event.keycode==KEY_3: return
+				forge_choice=1 if event.keycode in [KEY_LEFT,KEY_1] else 2
+			elif event.keycode in [KEY_LEFT,KEY_RIGHT]:
 				choice=posmod(choice+(1 if event.keycode==KEY_RIGHT else -1),3)
 			else: choice=event.keycode-KEY_1
 			restart()
@@ -108,8 +123,9 @@ func cast_next():
 
 func leave():
 	var game=get_parent()
-	game.preview_choice=choice
-	game.preview_slot=insert_at
+	if forge_id<0:
+		game.preview_choice=choice
+		game.preview_slot=insert_at
 	game.practice=null
 	game.buttons.clear()
 	game.queue_redraw()
@@ -136,13 +152,20 @@ func draw_hud(slam_left=0.0):
 	super.draw_hud(slam_left)
 	draw_rect(Rect2(0,0,1280,66),INK)
 	button(Rect2(24,10,146,46),"重试   R","reset")
-	button(Rect2(1075,10,181,46),"返回选牌   Esc","back")
+	button(Rect2(1075,10,181,46),"返回锻造   Esc" if forge_id>=0 else "返回选牌   Esc","back")
 	var toggle="F 回木桩" if live_fire else "F 练弹反与诱敌"
-	mid("试招   "+str(choice+1)+" · "+CARDS[collection.back()]+"     /     ← → 换牌     Tab 换位     /     "+toggle,640,26,19,GOLD,true)
+	if forge_id>=0:
+		var style=Armory.styles[forge_choice]
+		mid("试锻   "+weapon(forge_id).name+" · "+style+"式首击"+Armory.openers[forge_id][style].title+"    /    ← → 换武器    Tab 换首发    /    "+toggle,640,26,17,GOLD,true)
+	else:
+		mid("试招   "+str(choice+1)+" · "+CARDS[collection.back()]+"     /     ← → 换牌     Tab 换位     /     "+toggle,640,26,19,GOLD,true)
 	var names=PackedStringArray()
 	for i in deck.size():
 		var name_text=card_name(deck[i])
-		if i==insert_at: name_text="【"+name_text+"】"
+		if forge_id>=0:
+			var upcoming=pair[(1-hand+posmod(i-slot,deck.size()))%2]
+			if not opener_name(upcoming,collection[deck[i]]).is_empty(): name_text="★"+name_text
+		elif i==insert_at: name_text="【"+name_text+"】"
 		names.append(("▶ " if slot==i else "")+name_text)
 	mid("    →    ".join(names),640,53,18,WHITE,true)
 	if live_fire:
