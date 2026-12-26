@@ -69,7 +69,7 @@ func make_audio():
 		add_child(player)
 		channels.append(player)
 	var specs={"arrow":[880,260,0.09,0.45],"slash":[380,65,0.14,0.64],"zap":[940,110,0.11,0.35],
-		"ember":[1160,96,0.16,0.54],
+		"ember":[1160,96,0.16,0.54],"split":[480,1570,0.12,0.24],
 		"frost":[1860,320,0.23,0.32],
 		"weave":[410,1010,0.32,0.08],"pluck":[1540,198,0.21,0.16],
 		"pursuit":[330,1130,0.19,0.14],"silk":[1250,175,0.22,0.18],
@@ -102,7 +102,7 @@ func emit_sound(id):
 	if not sound_on: return
 	var ch=channels[channel]
 	ch.stream=sounds[id]
-	ch.volume_db=-7 if id in ["arrow","gun","zap","slash","crack"] else -3
+	ch.volume_db=-7 if id in ["arrow","gun","zap","slash","crack","split"] else -3
 	ch.pitch_scale=visual_rng.randf_range(0.96,1.04)
 	ch.play()
 	channel=(channel+1)%channels.size()

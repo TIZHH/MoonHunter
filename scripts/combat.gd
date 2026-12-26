@@ -51,6 +51,8 @@ const SHOT_HIT_RADIUS = 21.0
 const ARC_REACH = 448.0
 const RELAY_WIDTH = 18.0
 var fuse=Book.balance.fuse
+var crossing=Book.balance.fire_crossing
+var crossing_notice_at=0.0
 const WIND_REACH = 225.0
 const SLAM_RADIUS = 106.0
 const SLAM_WINDUP = 0.92
@@ -214,6 +216,7 @@ func begin_hunt(repeat_seed=false):
 	start_wave()
 
 func start_wave():
+	crossing_notice_at=0.0
 	previous_card=-1
 	link_notice=""
 	loom=Loom.new()
@@ -894,7 +897,8 @@ func attack(mask,p,dir,index,mult,element,plus,controlled):
 	else:
 		if mask==WOLF and not controlled and p.distance_to(target.p)>w.reach+target.r:
 			return 0.04
-		var touched = []
+		# Share only this volley's contacts and one opportunity to split.
+		var volley={"hits":[],"spent":false}
 		var half=int(w.count/2)
 		# When several arrows overlap at point-blank range, spend the central arrow first.
 		var lanes=range(-half,half+1)
@@ -903,7 +907,7 @@ func attack(mask,p,dir,index,mult,element,plus,controlled):
 			lanes.push_front(0)
 		for i in lanes:
 			shots.append({"p":p,"v":dir.rotated(i*w.spread)*w.speed,"mask":mask,"weapon":w,
-				"t":w.reach/w.speed,"seen":[],"group":touched,"mult":mult,"element":element,"plus":plus})
+				"t":w.reach/w.speed,"seen":[],"volley":volley,"heated":false,"mult":mult,"element":element,"plus":plus})
 	if mult==1.0: play_fx(["arrow","slash","gun","zap"][mask])
 	return w.interval / (1.0+wave*hunter.wave_haste)
 
@@ -955,7 +959,7 @@ func update_zones(dt):
 			"wall":
 				z.cd=0.12
 				for e in enemies:
-					if Geometry2D.get_closest_point_to_segment(e.p,z.p-z.axis,z.p+z.axis).distance_to(e.p)<e.r+20:
+					if Geometry2D.get_closest_point_to_segment(e.p,z.p-z.axis,z.p+z.axis).distance_to(e.p)<e.r+crossing.wall_half_width:
 						ignite(e)
 						if not e in z.seen:
 							z.seen.append(e)
@@ -988,8 +992,53 @@ func hurt(source,towards=Vector2.ZERO):
 func projectile(p,v):
 	shots.append({"mask":-1,"p":p,"v":v,"t":6.0})
 
+# Shared by actual projectile travel and the aiming guide. Parallel fire lanes count.
+func fire_crossing(start,finish):
+	var first=null
+	var best=INF
+	for z in zones:
+		if z.k!="wall" or z.t<=0: continue
+		var a=z.p-z.axis
+		var b=z.p+z.axis
+		if Geometry2D.get_closest_point_to_segment(start,a,b).distance_to(start)<=crossing.wall_half_width:
+			return start
+		if start==finish: continue
+		var pair_points=Geometry2D.get_closest_points_between_segments(start,finish,a,b)
+		if pair_points[0].distance_to(pair_points[1])>crossing.wall_half_width: continue
+		var d=start.distance_squared_to(pair_points[0])
+		if d<best:
+			best=d
+			first=pair_points[0]
+	return first
+
+func split_volley(b,victim):
+	if b.volley.spent: return
+	b.volley.spent=true
+	var excluded=[victim]
+	var ice=b.mask==CROW
+	var col=HUES[b.mask]
+	for i in int(crossing.max_targets):
+		var other=nearest(victim.p,crossing.split_range,excluded)
+		if other==null: break
+		excluded.append(other)
+		fx("fork",victim.p,col,0.24,0,other.p,1 if i==0 else -1)
+		burst(other.p,col,4)
+		if ice: chill(other,1,CROW)
+		else: ignite(other,0,WOLF)
+		# Indirect, no extra projectile, mark charge, pellet count or second fork.
+		damage(other,b.weapon.damage*b.mult*power*crossing.damage_share,false,b.mask)
+	if excluded.size()>1:
+		impact_time=maxf(impact_time,0.024)
+		play_fx("split")
+	if elapsed>=crossing_notice_at:
+		crossing_notice_at=elapsed+crossing.notice_interval
+		var note="借火 · 点燃"
+		if excluded.size()>1: note="火箭 · 分叉叠霜" if ice else "跳弹 · 传火"
+		fx("note",victim.p,GOLD,0.66,0,Vector2.ZERO,0,0,note)
+
 func update_shots(dt):
 	for b in shots.duplicate():
+		var old=b.p
 		b.p+=b.v*minf(b.t,dt)
 		b.t-=dt
 		if b.mask==-1:
@@ -997,24 +1046,33 @@ func update_shots(dt):
 				hurt("敌方弹幕",-b.v)
 				b.t=0
 		else:
+			if not b.heated and not zones.is_empty():
+				var contact=fire_crossing(old,b.p)
+				if contact!=null:
+					b.heated=true
+					fx("ring",contact,GOLD,0.16,16)
+			var group=b.volley.hits
 			for e in enemies:
 				if e.hp<=0 or e.p.distance_to(b.p)>e.r+7 or e in b.seen: continue
-				if b.mask==CROW and e in b.group: continue
+				if b.mask==CROW and e in group: continue
 				b.seen.append(e)
-				b.group.append(e)
+				group.append(e)
 				var el = b.element
+				if b.heated: ignite(e,0,b.mask)
 				if b.mask==CROW:
 					chill(e,1)
 					hit(e,b.weapon.damage*b.mult,CROW,el,b.plus)
+					if b.heated: split_volley(b,e)
 					if b.seen.size()>=b.weapon.pierce:
 						b.t=0
 						break
 				else:
-					var count = b.group.count(e)
+					var count = group.count(e)
 					if count==3: ignite(e)
 					hit(e,b.weapon.damage*b.mult,WOLF,-1 if count>1 and el==ICE else el,b.plus)
+					if b.heated: split_volley(b,e)
 					# One shockwave on the third connected pellet, even across a pack.
-					if b.group.size()==3:
+					if group.size()==3:
 						combo_hits[WOLF]+=1
 						fx("ring",e.p,HUES[2],0.18,b.weapon.shock)
 						if b.mult>=1.0: impact_time=maxf(impact_time,0.024)

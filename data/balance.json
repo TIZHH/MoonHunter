@@ -18,6 +18,13 @@
     "unseen_weight": 3,
     "repeat_weight": 1
   },
+  "fire_crossing": {
+    "wall_half_width": 20,
+    "split_range": 242,
+    "max_targets": 2,
+    "damage_share": 0.55,
+    "notice_interval": 0.8
+  },
   "fuse": {
     "duration": 3.0,
     "radius": 132,

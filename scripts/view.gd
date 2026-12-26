@@ -9,6 +9,9 @@ const SCREEN = Rect2(0,0,1280,720)
 const PALE = Color("b5c7e7")
 const BLUE = Color("4a608b")
 const PANEL = Color("0d162e")
+const FLAME = Color("ff8041")
+var fire_hint=""
+var fire_aligned=false
 const PIGMENT=Book.COLORS
 const CARD_BEATS=["聚拢打断","异地出招","延迟重放","离场助攻","攻击点燃","攻击附霜","假身诱敌","标记引爆","冲刺补招","下次收线"]
 const AWAKE_BEATS=["持续聚拢","两地齐发","两次重放","残影随行","两代传火","全员碎冰","假身补招","传爆强化","两端补招","收线聚拢"]
@@ -344,7 +347,10 @@ func variant_count():
 func draw_picker():
 	var title="逐灯试炼   /   "+Trial.date_text(pending_day) if pending_day else ("同局再战" if rematch else "选择面具")
 	if not invite.is_empty(): title=("同局再战" if invite.has("seed") else "讨伐")+"    /    "+("织夜女王" if invite.queen else "守钟者")
-	heading(title,"点击或按 1 – 4 选择两副面具，再按一次取消。第一次换面时，后备打出第一张牌。")
+	var hint="点击或按 1 – 4 选择两副面具，再按一次取消。第一次换面时，后备打出第一张牌。"
+	if WOLF in pair and pair.size()==2:
+		hint="烬狼铺火后，隔着火墙射击。霰弹向两侧传火，霜鸦的冰箭分叉叠霜。" if CROW in pair else "用烬狼铺火，隔着火墙射击。霰弹命中会点燃目标和附近两名敌人。"
+	heading(title,hint)
 	button(Rect2(1080,31,167,46),"卡牌图鉴  C","library")
 	for i in 4:
 		var r=Rect2(78+i*285,198,268,333)
@@ -1167,6 +1173,17 @@ func draw_effect(f):
 	var c=Color(f.c,1-t)
 	var p=f.p
 	match f.k:
+		"fork":
+			var side=p.direction_to(f.to).orthogonal()*minf(39,p.distance_to(f.to)*0.23)*f.a
+			var prior=p
+			for i in range(1,9):
+				var u=i/8.0
+				var next=p.lerp(f.to,u)+side*sin(PI*u)
+				draw_line(prior,next,Color(INK,c.a),8)
+				draw_line(prior,next,Color(FLAME.lerp(f.c,u),c.a),5)
+				if not subtle: draw_line(prior,next,Color(WHITE,c.a),1.5)
+				prior=next
+			diamond(f.to,9*(1-t),c)
 		"web":
 			draw_line(p,f.to,Color(WHITE,0.25*(1-t)),f.r*2)
 			draw_line(p,f.to,c,8)
@@ -1355,6 +1372,31 @@ func draw_thorns(live):
 		diamond(p,5,WHITE)
 	if live: draw_line(a,b,Color("ffcf92"),3)
 
+func draw_fire_guide():
+	fire_hint=""
+	fire_aligned=false
+	if current() not in [WOLF,CROW] or not WOLF in pair: return
+	var left=0.0
+	for z in zones:
+		if z.k=="wall": left=maxf(left,z.t)
+	if left<=0: return
+	var w=weapon(current())
+	var half=int(w.count/2)
+	for i in range(-half,half+1):
+		var dir=aim.rotated(i*w.spread)
+		var point=fire_crossing(hero,hero+dir*w.reach)
+		if point==null: continue
+		fire_aligned=true
+		if not manual or i!=0: continue
+		var start=point if point.distance_to(hero)>40 else hero+dir*40
+		var end=hero+dir*minf(w.reach,hero.distance_to(start)+172)
+		draw_dashed_line(start,end,Color(GOLD,0.82),3,7)
+		diamond(start,8,GOLD)
+		diamond(start,4,INK)
+	var hint="穿过火墙可点燃"
+	if fire_aligned: hint="穿火分叉叠霜" if current()==CROW else "穿火跳弹点燃"
+	fire_hint=hint+"  %.1f 秒"%left
+
 func draw_fight():
 	draw_texture_rect(COURT if queen and boss!=null else FOREST,SCREEN,false)
 	if shaken>0 and shake_on: draw_set_transform(Vector2(3*sin(elapsed*187),3*cos(elapsed*129)))
@@ -1362,6 +1404,7 @@ func draw_fight():
 		diamond(p,8,Color("1f7ebc66"))
 		diamond(p,4,Color("68e1ff"))
 	for z in zones: draw_area(z)
+	draw_fire_guide()
 	draw_movement_cards()
 	draw_elite_field()
 	if trial_day and trial.open(elapsed): draw_site()
@@ -1385,6 +1428,11 @@ func draw_fight():
 	for b in shots:
 		if b.mask>=0:
 			var heavy_shot=b.mask in [CROW,WOLF] and forms[b.mask]==2
+			if b.heated:
+				var tail=b.p-b.v*0.068
+				draw_line(b.p,tail,FLAME,8 if not subtle else 5)
+				draw_line(b.p,tail.lerp(b.p,0.2),GOLD,4)
+				diamond(b.p,10,FLAME)
 			draw_line(b.p,b.p-b.v*(0.06 if heavy_shot else 0.035),HUES[b.mask],9 if heavy_shot else 5)
 			if heavy_shot: draw_line(b.p,b.p-b.v*0.046,WHITE,3)
 			diamond(b.p,5,WHITE)
@@ -1642,7 +1690,8 @@ func draw_hud(slam_left=0.0):
 	draw_rect(Rect2(0,646,1280,74),Color("080e20e6"))
 	sprite(players[current()],Vector2(55,682),3)
 	label(MASKS[current()]+"  /  "+weapon(current()).name,96,681,19,HUES[current()],true)
-	label("手动瞄准" if manual else "自动攻击",97,706,15,PALE)
+	if fire_hint.is_empty(): label("手动瞄准" if manual else "自动攻击",97,706,15,PALE)
+	else: label(fire_hint,97,706,15,GOLD if fire_aligned else PALE,true)
 	for i in 2:
 		var x=501+i*226
 		var id=deck[(slot+i)%deck.size()]
