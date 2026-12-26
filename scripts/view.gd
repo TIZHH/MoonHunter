@@ -1,0 +1,1573 @@
+extends "res://scripts/combat.gd"
+
+const Pixels = preload("res://scripts/sprites.gd")
+const MOON = preload("res://art/moon.png")
+const FOREST = preload("res://art/forest.png")
+const COURT = preload("res://art/cemetery.png")
+var queens=[]
+const SCREEN = Rect2(0,0,1280,720)
+const PALE = Color("b5c7e7")
+const BLUE = Color("4a608b")
+const PANEL = Color("0d162e")
+const PIGMENT=Book.COLORS
+const WEAPONS = ["穿透冰弓","回旋狐刃","霰弹火铳","连锁雷杖"]
+const PASSIVES = ["穿透整列，三次命中冻结","第三刀回旋，击碎冰壳","五弹齐发，三枚命中点燃","电弧在相邻目标间跳跃"]
+const SKILLS = ["扇形霜箭冻结前方","环斩弹反，刀尖伤害更高","横铺火墙，持续 6 秒","雷柱持续 8 秒，接力截弹"]
+const TIPS=Book.TIPS
+const UP=Book.UP
+var emblems=[]
+var font = SystemFont.new()
+var heavy = SystemFont.new()
+var brush = SystemFont.new()
+var icons = []
+var players = []
+var run_frames = []
+var arms = []
+var keepers=[]
+var bell
+var mobs = []
+var moths=[]
+var clock_time = 0.0
+var sound_on = true
+var shake_on = true
+var guide=true
+var trained=false
+var buttons = []
+var hover = Vector2(-1,-1)
+var selected = -1
+var best = 0
+var title_index = 0
+var checkpoint={}
+var save_failed=false
+var preview_slot = 3
+var preview_choice = -1
+var library_from = "help"
+var best_win = false
+var pending_day=0
+var rematch=false
+var comparing=false
+var route_focus=1
+var copy_focus=-1
+var elites=[]
+var page=0
+var invite={}
+var code_text=""
+var copied_until=0
+
+func prepare_view():
+	keepers=[Pixels.keeper(false),Pixels.keeper(true)]
+	bell=Pixels.texture(Pixels.BELL,GOLD)
+	font.font_names=PackedStringArray(["Microsoft YaHei UI","Microsoft YaHei","SimHei"])
+	heavy.font_names=font.font_names
+	heavy.font_weight=800
+	brush.font_names=PackedStringArray(["STKaiti","KaiTi","SimSun"])
+	brush.font_weight=800
+	for i in 4:
+		players.append(Pixels.texture(Pixels.PEOPLE[i],HUES[i]))
+		run_frames.append(Pixels.strides(i,HUES[i]))
+		arms.append(Pixels.weapons(i,HUES[i]))
+	for rows in Pixels.MONSTERS: mobs.append(Pixels.texture(rows,RED))
+	for rows in Pixels.MOTHS: moths.append(Pixels.texture(rows,GOLD))
+	for i in 2: elites.append(Pixels.elite(i))
+	for i in 2: queens.append(Pixels.queen(i==1))
+	for rows in Book.GLYPHS: icons.append(Pixels.texture(rows,Color.WHITE))
+	for rows in Pixels.SIGNS: emblems.append(Pixels.texture(rows,Color.WHITE))
+
+func label(s,x,y,size=20,col=WHITE,bold=false,width=0):
+	draw_string(heavy if bold else font,Vector2(x,y),str(s),HORIZONTAL_ALIGNMENT_CENTER if width>0 else HORIZONTAL_ALIGNMENT_LEFT,width if width>0 else -1,size,col)
+
+func mid(s,x,y,size=20,col=WHITE,bold=false):
+	label(s,x-495,y,size,col,bold,990)
+
+func box(r,fill=PANEL,edge=BLUE):
+	draw_rect(r,INK)
+	draw_rect(r.grow(-2),edge)
+	draw_rect(r.grow(-4),fill)
+	for p in [r.position+Vector2(2,2),r.end-Vector2(7,7),Vector2(r.end.x-7,r.position.y+2),Vector2(r.position.x+2,r.end.y-7)]:
+		draw_rect(Rect2(p,Vector2(5,5)),edge.lightened(0.38))
+
+func sprite(tex,at,scale_factor,col=Color.WHITE,flip=false):
+	var size=tex.get_size()*scale_factor
+	draw_texture_rect(tex,Rect2((at-size*0.5).round(),size*Vector2(-1 if flip else 1,1)),false,col)
+
+func diamond(p,r,c):
+	draw_colored_polygon(PackedVector2Array([p+Vector2.UP*r,p+Vector2.RIGHT*r,p+Vector2.DOWN*r,p+Vector2.LEFT*r]),c)
+
+func ornament(x,y,w):
+	for side in [-1,1]:
+		draw_line(Vector2(x+side*14,y),Vector2(x+side*w,y),BLUE,2)
+		diamond(Vector2(x+side*(w+5),y),4,PALE)
+	diamond(Vector2(x,y),7,RED)
+
+func click_area(r,action,value=0):
+	buttons.append([r,action,value])
+	return r.has_point(hover)
+
+func button(r,s,action,value=0,primary=false,icon=-1):
+	var hot=click_area(r,action,value)
+	var color=Color("c82b4b") if primary else PANEL
+	var edge=Color("ff8c8e") if primary else BLUE
+	if hot:
+		color=color.lightened(0.12)
+		edge=WHITE
+	box(r,color,edge)
+	var center=r.get_center()
+	if icon>=0: sprite(emblems[icon],Vector2(r.position.x+41,center.y),3,WHITE if primary else PALE)
+	mid(s,center.x+(9 if icon>=0 else 0),center.y+7,20,WHITE,true)
+	if primary or hot:
+		diamond(Vector2(r.end.x-20,center.y),4,WHITE)
+
+func menu_back():
+	draw_texture_rect(MOON,SCREEN,false)
+	for i in 58:
+		var t=clock_time*(0.35+i%4*0.13)+i*27.19
+		var p=Vector2(fposmod(i*311+clock_time*(12+i%7),1280),710-fposmod(i*113+clock_time*(8+i%9)+9*sin(t),645))
+		var c=Color(RED if i%3 else WHITE,0.43+sin(t)*0.36)
+		draw_rect(Rect2(p,Vector2(2+i%3,2+i%3)),c)
+	if mode!="title":
+		draw_rect(SCREEN,Color("091025cf"))
+
+func draw_title():
+	var face=FontVariation.new()
+	face.base_font=brush
+	face.variation_embolden=0.85
+	for i in 4:
+		var at=Vector2(88+i*109,248+[0,7,-3,4][i])
+		var s="月影猎手"[i]
+		draw_string_outline(face,at+Vector2(2,6),s,0,-1,117,9,INK)
+		draw_string(face,at,s,0,-1,117,WHITE if i<2 else Color("ff405e"))
+	ornament(309,322,175)
+	mid("M  O  O  N      H  U  N  T  E  R",309,304,17,WHITE,true)
+	var saved=not checkpoint.is_empty()
+	var start=1 if saved else 0
+	if saved:
+		var kind="继续试炼第 " if checkpoint.get("trial_day",0) else "继续第 "
+		button(Rect2(163,345,292,57),kind+str(checkpoint.wave+1)+" 幕","restore",0,title_index==0,0)
+		var place="本幕起点" if checkpoint.mode=="fight" else "波间整备"
+		mid(MASKS[checkpoint.pair[0]]+" + "+MASKS[checkpoint.pair[1]]+"    /    "+place,309,427,16,GOLD)
+	for i in 3:
+		var r=Rect2(163,442+i*63 if saved else 371+i*76,292,54 if saved else 57)
+		if i==2: draw_trial_button(title_index==start+2)
+		button(r,["新 的 狩 猎" if saved else "开 始 狩 猎","猎 人 手 册","游 戏 设 置"][i],["pick","help","settings"][i],0,start+[0,1,5][i]==title_index,i)
+	label("月影猎手    /    试玩版  "+str(ProjectSettings.get_setting("application/config/version")),36,690,15,PALE)
+	if best>0: label("最佳猎杀   "+str(best)+("    ·    已通关" if best_win else ""),36,664,17,GOLD)
+	for i in 2:
+		var trophy=Rect2(868+i*182,662,172,46)
+		var hot=click_area(trophy,"code" if i else "ledger") or title_index==start+3+i
+		box(trophy,Color("293654") if hot else PANEL,WHITE if hot else BLUE)
+		mid("好友同局   J" if i else "讨伐册  %d/12   B"%ledger.records.size(),954+i*182,692,17,GOLD,true)
+	button(Rect2(1152,28,98,43),"退出","quit")
+
+func draw_ledger():
+	heading("讨 伐 册     %d / 12"%ledger.records.size(),"普通狩猎   /   每对面具分别挑战两位首领，保存最快通关牌序。方向键或点击选择。")
+	button(Rect2(1032,31,214,46),"输入同局码   J","code")
+	var r=ledger.records.get(page,{})
+	var code=Ledger.encode(r)
+	var p=Ledger.PAIRS[int(page/2)]
+	var target="织夜女王" if page%2 else "守钟者"
+	for j in 2:
+		var x=380+168*j
+		sprite(queens[0] if j else keepers[0],Vector2(x-54,201),1.7)
+		mid("织夜女王" if j else "守钟者",x+15,207,19,PALE,true)
+	for row in 6:
+		var y=262+row*61
+		for j in 2:
+			var m=Ledger.PAIRS[row][j]
+			sprite(players[m],Vector2(87+112*j,y),3)
+			label(MASKS[m],114+112*j,y+7,19,HUES[m],true)
+			var i=row*2+j
+			var rect=Rect2(301+j*168,y-27,158,54)
+			var hot=click_area(rect,"page",i)
+			var done=ledger.records.has(i)
+			var edge=GOLD if page==i else (WHITE if hot else BLUE)
+			box(rect,Color("31304a") if page==i else PANEL,edge)
+			if done:
+				mid(Trial.time_text(ledger.records[i].time),rect.get_center().x,y+6,18,GOLD,true)
+				if i in ledger.duo: diamond(Vector2(rect.position.x+15,y),5,MINT)
+				if i in ledger.elite: diamond(Vector2(rect.end.x-15,y),5,RED)
+			else: mid("待讨伐",rect.get_center().x,y+6,17,WHITE if page==i else PALE)
+	box(Rect2(663,186,539,410),PANEL,BLUE)
+	mid(MASKS[p[0]]+" × "+MASKS[p[1]]+"    /    "+target,932,236,25,WHITE,true)
+	ornament(932,260,195)
+	if r.is_empty():
+		sprite(queens[0] if page%2 else keepers[0],Vector2(932,338),4)
+		mid("使用这对面具，击败"+target,932,419,20,GOLD,true)
+		mid("首胜后保留通关时间、牌序与觉醒位置",932,457,17,PALE)
+	else:
+		mid("首领战首发   "+MASKS[r.pair[0]]+"     /     剩余生命 %d     /     击杀 %d"%[r.hp,r.kills],932,302,18,PALE)
+		for j in r.cards.size():
+			var c=r.cards[j]
+			var x=932+(j-(r.cards.size()-1)*0.5)*115
+			box(Rect2(x-50,325,100,97),Color("182242"),GOLD if j==r.awake else BLUE)
+			sprite(icons[c],Vector2(x,358),4,PIGMENT[c])
+			mid(CARDS[c]+("+" if j==r.awake else ""),x,404,18,GOLD if j==r.awake else WHITE,true)
+		if not code.is_empty():
+			button(Rect2(732,441,400,48),copy_caption(code),"copy_code")
+		else: mid("早期记录    /    起手未知，重新开局",932,469,17,PALE)
+	diamond(Vector2(705,527),6,MINT)
+	diamond(Vector2(705,560),6,RED)
+	label("双牌    只带两张出战牌击败首领",726,533,18,MINT if page in ledger.duo else PALE)
+	label("斩将    同一局获得精英复制奖励并通关",726,566,18,RED if page in ledger.elite else PALE)
+	mid(ledger.rank_name()+"      /      "+"八灯破晓"+("   已达成" if ledger.lanterns else "   未达成"),355,649,19,GOLD,true)
+	mid("双牌  %d / 12      ·      斩将  %d / 12      ·      八灯需逐灯试炼满灯通关"%[ledger.duo.size(),ledger.elite.size()],355,687,16,PALE)
+	button(Rect2(732,614,400,56),"再战原局    Enter" if code else "发起讨伐    Enter","replay",0,true)
+	mid("带回起手，从第一幕重新选牌。" if code else "带入面具与目标，仍可更换。",932,699,16,PALE)
+
+func copy_caption(code):
+	return ("已复制   " if Time.get_ticks_msec()<copied_until else "同局码  C   ")+code
+
+func draw_code():
+	heading("好 友 同 局","输入朋友在普通狩猎结算页分享的 9 位同局码。只需相同版本，各自离线游玩。")
+	box(Rect2(205,201,870,313),PANEL,GOLD)
+	var info=Ledger.decode(code_text)
+	var bad=code_text=="?" or (code_text.length()==9 and info.is_empty())
+	for i in 9:
+		var x=337+71*i+19*int(i/4)
+		box(Rect2(x-29,250,58,68),Color("162444"),RED if bad else (GOLD if i==code_text.length() else BLUE))
+		if i<code_text.length(): mid(code_text[i],x,296,31,WHITE,true)
+	if info.is_empty():
+		mid("同局码有误，请重新输入" if bad else "直接键入，横线可省略。退格删除，Del 清空。",640,381,21,RED if bad else WHITE,true)
+	else:
+		var p=info.pair
+		mid(MASKS[p[0]]+" → "+MASKS[p[1]]+"    /    "+BUILDS[p.min()*10+p.max()][info.variant][0]+"    /    "+("织夜女王" if info.queen else "守钟者"),640,381,23,GOLD,true)
+	mid("同一起手、怪潮编排、候选牌和预选首领。走位、选牌和精英岔路由你决定。",640,451,18,PALE)
+	button(Rect2(256,560,332,58),"粘贴同局码   Ctrl + V","paste")
+	if not info.is_empty(): button(Rect2(692,560,332,58),"选择面具   Enter","replay",0,true)
+	else: button(Rect2(692,560,332,58),"讨伐册   Esc","ledger")
+
+func lantern(p,scale_px):
+	var palette={"a":Color("883b38"),"b":Trial.COLOR,"c":Color("fff8c4"),"d":Color("f47839"),"e":Color("46213a")}
+	var rows=["....bbbbb....","...ba...ab...","...a..b..a...","..bbbbbbbbb..",".aaadddddaaa.","eeeeeeeeeeeee",".abddbbbddba.",".abdbbcbbdba.",".abdbcccbdba.",".abdbcccbdba.",".abdbbcbbdba.",".abddbbbddba.","..aaaaaaaaa..","..bbbbbbbbb..",".....ada.....","......b......",".....ddd.....",".....d.d....."]
+	draw_circle(p,scale_px*11,Color(Trial.COLOR,0.09+sin(clock_time*5)*0.025))
+	for y in rows.size():
+		for x in rows[y].length():
+			var key=rows[y][x]
+			if key!=".": draw_rect(Rect2((p+Vector2(x-6.5,y-9)*scale_px).round(),Vector2.ONE*scale_px),palette[key])
+
+func draw_trial_button(active):
+	var r=Rect2(868,548,354,104)
+	var hot=click_area(r,"daily") or active
+	box(r,Color("402837") if hot else Color("18182e"),WHITE if hot else GOLD)
+	lantern(Vector2(921,598+sin(clock_time*3)*3),4)
+	label("逐 灯 试 炼",971,592,25,GOLD,true)
+	box(Rect2(1159,569,39,34),PANEL,BLUE)
+	mid("D",1178,593,18,WHITE,true)
+	var line="每日同局    ·    收集八盏灯"
+	if daily_best.get("day")==Trial.today() and daily_best.get("pool",Book.LEGACY)==CARDS.size():
+		line="今日最佳    %d / 8    %s"%[daily_best.lit,"破晓" if daily_best.win else "第 %d 幕"%(daily_best.wave+1)]
+	label(line,971,626,17,WHITE)
+
+func draw_daily():
+	heading("逐 灯 试 炼",Trial.date_text(pending_day)+"      /      同一天的灯位、怪潮编排和候选牌固定，可反复挑战。")
+	box(Rect2(204,178,872,218),PANEL,GOLD)
+	lantern(Vector2(316,282+sin(clock_time*3)*4),8)
+	label("前四幕各有两盏金灯，每盏最多停留 9 秒。",436,220,22,WHITE,true)
+	label("圈内累计 0.8 秒，或换面立即点亮。",436,258,20,GOLD,true)
+	label("点灯释放霜环，冻结附近敌人并消去敌弹。",436,291,18,PALE)
+	sprite(moths[int(clock_time*7)%2],Vector2(407,318),2)
+	label("第二幕起窃灯蛾会抢灯。击杀、冻结或用假身引开它。",436,325,18,Color("ff9c90"))
+	label("守钟者增加 800 生命。每次换面烧一盏灯，追加 100 伤害。",436,361,18,PALE)
+	if daily_best.get("day")==pending_day and daily_best.get("pool",Book.LEGACY)==CARDS.size():
+		result_row(daily_best,408,"今日最佳",GOLD)
+	else:
+		box(Rect2(204,408,872,128),PANEL,BLUE)
+		mid("今日还没有挑战记录",640,461,23,WHITE,true)
+		mid("先比通关，再比灯数。同灯数下，通关越快越好，未通关则比存活时间。",640,501,17,PALE)
+	button(Rect2(460,577,360,62),"选择面具      Enter","trial_pick",0,true)
+	mid("仅记录本机成绩    /    与普通狩猎共用一个续玩位置",640,682,16,PALE)
+
+func draw_site():
+	var p=trial.sites[trial.index]
+	var remaining=Trial.STARTS[trial.index]+Trial.WINDOW-elapsed
+	var inside=trial.contains_hero(self)
+	var col=MINT if inside else (RED if remaining<2 else Trial.COLOR)
+	draw_circle(p,Trial.RADIUS,Color(col,0.12+0.03*sin(elapsed*6)))
+	draw_arc(p,Trial.RADIUS,0,TAU,48,INK,6)
+	draw_arc(p,Trial.RADIUS,-PI/2,TAU*remaining/Trial.WINDOW-PI/2,48,col,4)
+	for side in [Vector2.LEFT,Vector2.RIGHT]:
+		diamond(p+side*Trial.RADIUS,6,WHITE)
+	lantern(p+Vector2(0,-12+sin(elapsed*4)*3),3)
+	draw_rect(Rect2(p+Vector2(-51,28),Vector2(102,32)),Color("090e20ec"))
+	mid("Q 点亮" if inside and swap_cd<=0 else ("剩 %.1f 秒"%(ceilf(remaining*10)/10)),p.x,p.y+48,16,col,true)
+	draw_rect(Rect2(p+Vector2(-46,52),Vector2(92,4)),BLUE)
+	if trial.progress>0: draw_rect(Rect2(p+Vector2(-46,52),Vector2(92*trial.progress/Trial.HOLD,4)),MINT)
+
+func result_row(r,y,caption,col):
+	box(Rect2(204,y,872,128),PANEL,col)
+	label(caption,231,y+40,19,PALE if col==BLUE else col,true)
+	label("通关" if r.win else "第 %d 幕"%(r.wave+1),231,y+89,24,WHITE,true)
+	for i in 2:
+		var m=r.pair[i]
+		sprite(players[m],Vector2(362+i*137,y+35),3)
+		label(MASKS[m],393+i*137,y+43,20,HUES[m],true)
+	for i in r.cards.size():
+		var c=r.cards[i]
+		sprite(icons[c],Vector2(354+i*115,y+86),3,PIGMENT[c])
+		label(CARDS[c]+("+" if r.awake==i else ""),380+i*115,y+93,18,GOLD if r.awake==i else WHITE,true)
+	if r.day: label("%d / 8 灯"%r.lit,654,y+43,19,GOLD,true)
+	elif r.wave==4: label("织夜女王" if r.get("queen",false) else "守钟者",654,y+43,17,PALE,true)
+	label(Trial.time_text(r.time),851,y+47,27,WHITE,true)
+	if r.get("route",0):
+		var tag=["","祭司","猎手"][r.route]+(" ✓" if r.get("bonus",false) else "")
+		label(tag,778,y+43,15,MINT if r.get("bonus",false) else PALE,true)
+	label("生命 %d     击杀 %d"%[r.hp,r.kills],851,y+92,19,PALE)
+
+func draw_compare():
+	result_row(last_result,155,"本局",GOLD)
+	result_row(prior_result,297,"此前最佳" if prior_best else "上局",BLUE)
+	var delta=last_result.time-prior_result.time
+	var timing=("用时" if win else "生存")+" %+.2f 秒"%(delta/100.0)
+	if win!=prior_result.win: timing="本局通关" if win else "上局通关"
+	var line=timing+"     /     生命 %+d     /     击杀 %+d"%[hp-prior_result.hp,kills-prior_result.kills]
+	if trial_day: line="灯火 %+d     /     "%(lit-prior_result.lit)+line
+	mid(line,640,468,19,WHITE,true)
+
+func draw_replace():
+	box(Rect2(275,191,730,339),PANEL,BLUE)
+	mid("开始新的狩猎？",640,260,34,WHITE,true)
+	mid("将替换第 "+str(checkpoint.wave+1)+" 幕的本地进度，原有记录无法继续。",640,325,20,PALE)
+	mid("最高击杀与设置会保留。",640,362,17,PALE)
+	button(Rect2(337,414,294,60),"保留进度  N","title",0,true)
+	button(Rect2(651,414,294,60),"开始新局  Y","replace")
+
+func heading(s,hint):
+	mid(s,640,83,40,WHITE,true)
+	ornament(640,109,165)
+	mid(hint,640,151,19,PALE)
+	button(Rect2(33,31,112,46),"返回","title")
+
+func variant_count():
+	return 2 if rematch and pool_size==Book.LEGACY else 3
+
+func draw_picker():
+	var title="逐灯试炼   /   "+Trial.date_text(pending_day) if pending_day else ("同局再战" if rematch else "选择面具")
+	if not invite.is_empty(): title=("同局再战" if invite.has("seed") else "讨伐")+"    /    "+("织夜女王" if invite.queen else "守钟者")
+	heading(title,"点击或按 1 – 4 选择两副面具，再按一次取消。第一次换面时，后备打出第一张牌。")
+	button(Rect2(1080,31,167,46),"卡牌图鉴  C","library")
+	for i in 4:
+		var r=Rect2(78+i*285,198,268,333)
+		var hot=click_area(r,"mask",i)
+		var active=pair.has(i)
+		var col=HUES[i]
+		box(r,Color("192749") if hot or active else PANEL,col if active or hot else BLUE)
+		label(str(i+1),r.position.x+18,230,18,col if active else PALE,true)
+		var x=r.get_center().x
+		if active:
+			draw_rect(Rect2(x-44,198,88,30),col)
+			mid("首 发" if pair[0]==i else "后 备",x,220,16,INK,true)
+		draw_circle(Vector2(x,306),64,Color(col,0.08))
+		draw_arc(Vector2(x,306),64,0,TAU,52,Color(col,0.44),2)
+		sprite(players[i],Vector2(x,304+sin(clock_time*3+i)*3),6)
+		mid(MASKS[i],x,401,31,col,true)
+		mid(WEAPONS[i],x,433,19,WHITE,true)
+		mid(PASSIVES[i],x,471,16,PALE)
+		mid(SKILLS[i],x,500,16,col)
+	if pair.size()==2:
+		var opening=starter()
+		var text=opening[0]+"      /      "+MASKS[pair[1]]+" · "+CARDS[opening[1]]+"     →     "+MASKS[pair[0]]+" · "+CARDS[opening[2]]
+		mid("%d / %d    "%[variant_index+1,variant_count()]+text,640,573,21,GOLD,true)
+		if variant_index==2:
+			var lines=PackedStringArray()
+			for c in opening.slice(1): lines.append(CARDS[c]+"   "+TIPS[c])
+			mid("      /      ".join(lines),640,693,16,PALE)
+		button(Rect2(238,606,197,51),"换起手牌  Tab","variant")
+		button(Rect2(458,601,364,61),"进入试炼      Enter" if pending_day else "进入夜林      Enter","go",0,true)
+		button(Rect2(845,606,197,51),"交换顺序  Q","reverse")
+	else:
+		var first=MASKS[pair[0]] if pair.size()==1 else "待选"
+		mid("首发    "+first+"        /        后备    待选",640,579,22,WHITE,true)
+		mid("再选一副后备面具，即可查看起手牌" if pair.size()==1 else "先选择首发面具，再选择后备面具",640,637,20,GOLD)
+
+func draw_help():
+	heading("猎人手册","守住四波怪潮，每波 30 秒。普通狩猎最后整牌时，按 G 选择守钟者或织夜女王。")
+	box(Rect2(183,186,914,408))
+	var rows=[["W A S D","移动，敌人靠近时自动攻击。按住鼠标左键接管瞄准，松开恢复自动。"],["空 格","向移动方向冲刺，短暂无敌。利用冲刺穿过弹幕和红色冲锋线。"],["Q / 右键","切换面具，自动打出队首牌并释放入场技。出战牌越多，换面越快。"],["循环牌","打出的牌回到队尾。两张牌固定配对，三张牌轮流作用于两副面具。"],["整   牌","波间点击两张牌交换位置，右键卸下或装回。第二波后觉醒一张。"],["Esc","暂停并查看牌组。F11 切换全屏，M 开关音效。"]]
+	for i in rows.size():
+		label(rows[i][0],222,242+i*60,19,GOLD,true)
+		label(rows[i][1],363,242+i*60,17,WHITE)
+	mid("赤狐环斩可弹反。烬狼一枪命中三枚可震退。鸣鹿瞄准雷柱接力，普攻可截掉连线上的一枚敌弹。",640,620,17,GOLD)
+	button(Rect2(355,641,270,55),"卡牌图鉴  C","library")
+	button(Rect2(655,641,270,55),"挑选面具  Enter","pick",0,true)
+
+func library_status(card):
+	if library_from=="pick":
+		return "起手牌" if pair.size()==2 and starter().slice(1).has(card) else ""
+	if library_from not in ["pause","reward","deck","awaken"]: return ""
+	var active=0
+	for id in deck:
+		if collection[id]==card: active+=1
+	var spare=collection.count(card)-active
+	var upgraded=awake>=0 and collection[awake]==card
+	var tags=PackedStringArray()
+	if active: tags.append("出战 "+str(active)+(" +" if upgraded and deck.has(awake) else ""))
+	if spare: tags.append("备用 "+str(spare)+(" +" if upgraded and not deck.has(awake) else ""))
+	return "  ".join(tags)
+
+func draw_library():
+	mid("循环牌图鉴",640,71,36,WHITE,true)
+	button(Rect2(33,31,168,46),"返回  Esc","library")
+	mid("换面冷却     2 张  4 秒      /      3 张  3.6 秒      /      4 张  3.25 秒",640,119,18,PALE)
+	label("卡牌",177,175,18,GOLD,true)
+	label("基础效果",328,175,18,GOLD,true)
+	label("觉醒后   ·   每局限一张",759,175,18,GOLD,true)
+	for i in CARDS.size():
+		var y=188+i*48
+		draw_rect(Rect2(89,y,1102,46),Color("152644dd") if i%2==0 else Color("0a132bdd"))
+		sprite(icons[i],Vector2(133,y+23),3,PIGMENT[i])
+		var status=library_status(i)
+		label(CARDS[i],177,y+(20 if status else 30),18,PIGMENT[i],true)
+		if library_from=="reward" and choices.has(i):
+			draw_rect(Rect2(253,y+6,53,24),Color("483625"))
+			mid("候选",280,y+24,15,GOLD,true)
+		if status:
+			draw_rect(Rect2(89,y,4,46),PIGMENT[i])
+			label(status,177,y+40,14,GOLD if "+" in status else PALE,true)
+		label(TIPS[i],328,y+30,17,WHITE)
+		label(UP[i],759,y+30,17,PALE)
+	draw_line(Vector2(728,188),Vector2(728,666),BLUE,2)
+	if library_from in ["reward","deck","awaken","pause"]:
+		mid("数字表示张数，+ 表示其中一张已觉醒。按 C 或 Esc 返回。",640,688,16,PALE)
+
+func draw_settings():
+	heading("游戏设置","设置将保存在本机")
+	for i in 5:
+		var state=[sound_on,shake_on,DisplayServer.window_get_mode()==DisplayServer.WINDOW_MODE_FULLSCREEN,subtle,guide and not trained][i]
+		var text="开启" if state else "关闭"
+		if i==4 and trained: text="已学会"
+		button(Rect2(435,181+i*70,410,56),str(i+1)+"    "+["战斗音效","屏幕震动","全屏显示","精简特效","换面引导"][i]+"                  "+text,["sound","shake","fullscreen","subtle","guide"][i])
+	mid("精简特效减少粒子、残影与闪屏，保留危险预警。",640,561,17,PALE)
+	mid("普通狩猎中换面两次后，引导自动结束。按 5 可重新开启。",640,590,17,PALE)
+	button(Rect2(510,620,260,58),"完成  Enter","title",0,true)
+
+func wave_info():
+	return "第 "+str(wave+1)+" 幕   /   "+wave_name()
+
+func wave_name():
+	return "织夜女王" if queen and wave==4 else WAVE_NAMES[wave]
+
+func card_name(id):
+	return CARDS[collection[id]]+(" +" if id==awake else "")
+
+func draft_slot():
+	return mini(preview_slot,deck.size())
+
+func order_with_card(id):
+	var order=deck.duplicate()
+	if order.size()==4: order[preview_slot]=id
+	else: order.insert(draft_slot(),id)
+	return order
+
+func preview_chain(candidate=-1):
+	# The placeholder distinguishes a new copy from an awakened card of the same type.
+	var order=order_with_card(-1) if candidate>=0 else deck
+	var turns=6 if order.size()==3 else order.size()
+	var result=[]
+	for i in turns:
+		var id=order[i%order.size()]
+		var c=candidate if id<0 else collection[id]
+		result.append([pair[(i+1)%2],c,id])
+	return result
+
+func draft_summary(candidate):
+	if candidate<0: return "当前连招    /    换面冷却 "+str(cooldown())+" 秒"
+	if deck.size()==4:
+		var old=deck[preview_slot]
+		var reserve="觉醒随旧牌保留在备用栏" if old==awake else "旧牌转入备用栏"
+		return "试换第 "+str(preview_slot+1)+" 格    "+card_name(old)+"  →  "+CARDS[candidate]+"    /    "+reserve+"    /    冷却 "+str(cooldown())+" 秒"
+	return "插入第 "+str(draft_slot()+1)+" 格    "+CARDS[candidate]+"    /    换面冷却 "+str(cooldown())+" → "+str(cooldown_for(deck.size()+1))+" 秒"
+
+func draft_uses(turns,candidate):
+	var by_mask=[0,0,0,0]
+	for turn in turns:
+		if turn[1]==candidate: by_mask[turn[0]]+=1
+	var parts=PackedStringArray()
+	for m in [pair[1],pair[0]]:
+		if by_mask[m]>0: parts.append(MASKS[m]+" "+str(by_mask[m])+" 次")
+	return CARDS[candidate]+"    /    每 "+str(turns.size())+" 次换面中    "+"，".join(parts)
+
+func draw_chain(y,candidate=-1,focus=-1):
+	var turns=preview_chain(candidate)
+	var alternate=turns.size()==6
+	if candidate>=0:
+		mid("首发 "+MASKS[pair[0]]+"    ·    "+draft_uses(turns,candidate),640,y-33,16,PALE,true)
+	elif alternate:
+		mid("第一轮    ·    首发 "+MASKS[pair[0]]+"，先换 "+MASKS[pair[1]],345,y-33,16,PALE,true)
+		mid("第二轮    ·    同样三张牌，面具对调",935,y-33,16,PALE,true)
+	else:
+		mid("首发 "+MASKS[pair[0]]+"    /    每张牌固定面具，换面 "+str(turns.size())+" 次后重复",640,y-33,16,PALE,true)
+	for i in turns.size():
+		var x=640+(i-(turns.size()-1)*0.5)*190
+		if alternate: x+=-10 if i<3 else 10
+		var m=turns[i][0]
+		var c=turns[i][1]
+		var id=turns[i][2]
+		var highlighted=id<0 or id==focus
+		var r=Rect2(x-86,y-23,172,46)
+		draw_rect(r,Color("392c36") if highlighted else PANEL)
+		draw_rect(Rect2(x-86,y-22,4,44),HUES[m])
+		if highlighted: draw_rect(r,GOLD,false,2)
+		sprite(players[m],Vector2(x-60,y),2)
+		var name_text=CARDS[c] if id<0 else card_name(id)
+		label(MASKS[m],x-37,y+6,17,HUES[m],true)
+		label(name_text,x+6,y+6,17,GOLD if highlighted else WHITE,true)
+		var tag=chain_hint(turns,i)
+		if tag!="":
+			mid(tag,x,y+39,14,PIGMENT[SILK] if tag.contains("线") else MINT,true)
+		if i<turns.size()-1:
+			var seam=alternate and i==2
+			var p=Vector2(x+(105 if seam else 95),y)
+			draw_polyline(PackedVector2Array([p+Vector2(-3,-5),p+Vector2(2,0),p+Vector2(-3,5)]),GOLD if seam else PALE,2)
+
+func chain_hint(turns,i):
+	var c=turns[i][1]
+	var after=turns[i-1][1]==SILK
+	var tags=PackedStringArray()
+	if after: tags.append("下轮起收线" if i==0 else "收线")
+	if c==SILK: tags.append("留线")
+	if c==PURSUIT: tags.append("冲刺补招")
+	return " · ".join(tags)
+
+func choice_rect(i):
+	return Rect2(100+i*365,138,348,238)
+
+func focused_choice():
+	if preview_choice>=0: return preview_choice
+	for i in choices.size():
+		if choice_rect(i).has_point(hover): return i
+	return -1
+
+func scout_report():
+	if wave==4 and not trial_day: return "稍后整牌时按 G 可切换首领"
+	if wave==4: return "少量随从，首领半血后弹幕加密"
+	var names=PackedStringArray()
+	for pattern in raid_order(): names.append(RAID_LABELS[pattern])
+	return "  →  ".join(names)
+
+func draw_reward():
+	if trial_day: label("灯火  %d / 8"%lit,100,94,18,GOLD,true)
+	if wave==3 and hunt.route:
+		var bounty=CARDS[collection[hunt.source]]+"  已复制至备用" if hunt.copy_id>=0 else "精英逃脱  ·  未获得复制牌"
+		mid(bounty+"    /    继续选牌",640,62,29,MINT if hunt.copy_id>=0 else GOLD,true)
+	else: mid("挑选一张新牌",640,62,35,WHITE,true)
+	label("生命 "+str(hp)+"/8  (+"+str(healed)+")",100,58,18,MINT,true)
+	label("攻击力 "+str(roundi(power*100))+"%",1045,58,18,GOLD,true)
+	mid("下一战   "+wave_name()+"    /    "+scout_report(),640,109,19,GOLD)
+	var focus=focused_choice()
+	var candidate=choices[focus] if focus>=0 else -1
+	for i in 3:
+		var c=choices[i]
+		var r=choice_rect(i)
+		click_area(r,"take",i)
+		var hot=focus==i
+		box(r,Color("22305a") if hot else PANEL,PIGMENT[c] if hot else BLUE)
+		var x=r.get_center().x
+		sprite(icons[c],Vector2(x,198),5,PIGMENT[c])
+		mid(CARDS[c],x,259,28,PIGMENT[c],true)
+		mid(TIPS[c],x,298,16,WHITE)
+		var copies=collection.count(c)
+		var active_count=0
+		for id in deck:
+			if collection[id]==c: active_count+=1
+		var hint="出战 "+str(active_count)+"    备用 "+str(copies-active_count) if copies else "尚未拥有"
+		mid("按 "+str(i+1)+"  选取     /     "+hint,x,349,16,PALE)
+	draw_rect(Rect2(56,393,1168,205),Color("081023db"))
+	var full=deck.size()==4
+	var width=185
+	var count=mini(4,deck.size()+1)
+	var start=640-count*width*0.5
+	for i in count:
+		var r=Rect2(start+i*width+4,412,width-8,40)
+		var active=draft_slot()==i
+		var hot=click_area(r,"preview_slot",i)
+		draw_rect(r,Color("26365a") if hot else PANEL)
+		if active: draw_rect(r,GOLD,false,2)
+		if not full and active:
+			mid("＋ 插入这里",r.get_center().x,439,17,GOLD,true)
+			continue
+		var id=deck[i-1 if not full and i>draft_slot() else i]
+		var c=collection[id]
+		sprite(icons[c],r.position+Vector2(28,20),2,PIGMENT[c])
+		mid(card_name(id),r.get_center().x+11,439,17,PIGMENT[c],true)
+	label("替换位置" if full else "插入位置",95,439,17,PALE,true)
+	label("Tab 或点击换位",1051,439,16,PALE)
+	mid(draft_summary(candidate),640,485,18,GOLD if full and candidate>=0 and deck[preview_slot]==awake else WHITE,true)
+	draw_chain(558,candidate)
+	mid("悬停或 ← → 预览      /      左键或 Enter 收入备用      /      右键或 Shift + Enter 按预览装入",640,630,17,PALE)
+	button(Rect2(510,649,260,50),"跳过并整牌   0","skip")
+	button(Rect2(1024,649,176,50),"卡牌图鉴  C","library")
+
+func reserve_cards():
+	var spare=[]
+	for i in collection.size():
+		if not deck.has(i): spare.append(i)
+	return spare
+
+func elite_portrait(index,p,scale_px,tint=Color.WHITE):
+	var swing=sin(clock_time*3.6)*scale_px
+	sprite(elites[index],p,scale_px,tint)
+	if index==0:
+		var hand=p+Vector2(10*scale_px,-3*scale_px)
+		draw_line(hand,hand+Vector2(scale_px*4,0),GOLD,scale_px)
+		draw_line(hand+Vector2(scale_px*4,0),hand+Vector2(scale_px*4+swing,scale_px*5),GOLD,2)
+		lantern(hand+Vector2(scale_px*4+swing,scale_px*6),maxi(1,int(scale_px*0.5)))
+	else:
+		for s in [-1,1]:
+			var hand=p+Vector2(s*scale_px*8,scale_px*3+swing)
+			var tip=hand+Vector2(s*scale_px*5,-scale_px*7)
+			draw_line(hand,tip,INK,scale_px*2)
+			draw_line(hand,tip,Hunt.ROSE,scale_px)
+			draw_line(tip,tip+Vector2(-s*scale_px*4,scale_px*2),WHITE,scale_px)
+			diamond(hand,scale_px*1.4,RED)
+
+func draw_fork():
+	button(Rect2(41,35,179,47),"返回整牌  Esc","back_deck")
+	mid("林 间 岔 路",640,75,36,WHITE,true)
+	mid("第三幕   /   30 秒内击杀精英立即回 1 格血，活到幕末再复制一张牌。原有选牌保留。",640,122,19,PALE)
+	for i in 2:
+		var x=106+i*546
+		var r=Rect2(x,151,522,188)
+		var hot=click_area(r,"choose_route",i+1)
+		var focus=route_focus==i+1
+		var col=Hunt.GOLD if i==0 else Hunt.ROSE
+		box(r,Color("242842") if hot or focus else PANEL,col if focus else BLUE)
+		var p=Vector2(x+90,245)
+		draw_circle(p,69,Color(col,0.08))
+		elite_portrait(i,p,5)
+		label(Hunt.NAMES[i+1],x+190,201,26,col,true)
+		if focus: diamond(Vector2(x+486,191),7,col)
+		var lines=["金线护住三只小怪，分担七成伤害。","可强攻破盾，或用聚风、冻结断线。","留意祭司的五连扇射。"] if not i else ["锁定你的位置，铺设荆棘封路。","可冲刺越过，或留下假身引开它。","冻结、聚风能解除荆棘。"]
+		for j in 3: label(lines[j],x+190,239+j*33,17,WHITE if j==0 else PALE)
+	mid("←  →  选择对手      /      数字键选择复制目标      /      复制品为普通牌，不继承觉醒",640,384,18,GOLD,true)
+	var order=deck+reserve_cards()
+	for i in order.size():
+		var id=order[i]
+		var c=collection[id]
+		var x=640+244*(i-(order.size()-1)/2.0)
+		var rect=Rect2(x-114,409,228,100)
+		var hot=click_area(rect,"choose_copy",id)
+		box(rect,Color("1f2e4e") if hot or copy_focus==id else PANEL,GOLD if copy_focus==id else BLUE)
+		sprite(icons[c],Vector2(x-72,459),4,PIGMENT[c])
+		label(str(i+1)+"    "+card_name(id),x-34,455,20,PIGMENT[c],true)
+		label("出战" if id in deck else "备用",x-34,485,16,PALE)
+	var cost="付出 1 格生命    %d → %d      /      "%[hp,hp-1]
+	mid(cost+"目标   "+Hunt.NAMES[route_focus]+"      /      奖励   "+CARDS[collection[copy_focus]],640,561,20,WHITE,true)
+	button(Rect2(456,591,368,60),"挑战精英     Enter","challenge",0,true)
+	mid("返回整牌后按 Enter 走普通路线，保留全部生命。",640,691,16,PALE)
+
+func draw_deck():
+	var waking=mode=="awaken"
+	button(Rect2(1080,31,167,46),"卡牌图鉴  C","library")
+	mid("觉醒一张牌" if waking else "编排连招",640,70,35,WHITE,true)
+	mid("本局仅一次。点击或按牌面数字选择，按 Enter 确认。备用牌需装入后生效。" if waking else "点击或按数字装牌，依次选两张可交换。右键或 Shift + 数字收起，保留 2 至 4 张。",640,115,18,PALE)
+	var spare=reserve_cards()
+	var focus = selected
+	for row in 2:
+		var cards = deck if row==0 else spare
+		label("出战" if row==0 else "备用",54,229+row*151,19,GOLD,true)
+		if cards.is_empty(): label("暂无备用牌",154,379,18,BLUE)
+		if row==0 and not waking:
+			for i in range(deck.size(),4):
+				var empty=Rect2(147+i*266,155,251,130)
+				draw_rect(empty,Color("0f1a3699"))
+				draw_rect(empty,Color("5974a86f"),false,2)
+				mid("空位  "+str(i+1),empty.get_center().x,226,17,PALE)
+		for i in cards.size():
+			var id=cards[i]
+			var c=collection[id]
+			var stride=212 if cards.size()==5 else 266
+			var r=Rect2(147+i*stride,155+row*151,stride-15,130)
+			var hot=click_area(r,"card",id)
+			if hot and not (waking and selected>=0): focus=id
+			box(r,Color("202e50") if hot else PANEL,GOLD if selected==id or id==awake else (PIGMENT[c] if hot else BLUE))
+			label(str(1+i+(deck.size() if row==1 else 0)),r.position.x+17,r.position.y+29,16,PALE,true)
+			var x=r.get_center().x
+			sprite(icons[c],Vector2(x,199+row*151),5,PIGMENT[c])
+			mid(card_name(id),x,261+row*151,22,PIGMENT[c],true)
+			if id==hunt.copy_id: label("复制",r.end.x-59,r.position.y+29,15,MINT,true)
+	if focus>=0:
+		var c=collection[focus]
+		mid(TIPS[c],640,469,19,WHITE)
+		if waking or awake==focus: mid("觉醒后   "+UP[c],640,498,18,GOLD)
+	elif hunt.copy_id>=0 and not deck.has(hunt.copy_id):
+		var name_text=card_name(hunt.copy_id)
+		mid("四张出战时，把两张"+name_text+"放在 1、3 格，"+MASKS[pair[1]]+"每次登场都能打出。放在 2、4 格则交给"+MASKS[pair[0]]+"。",640,483,17,MINT)
+	else: mid("换面冷却 "+str(cooldown())+" 秒   ·   出战牌越多，换面越快。鼠标移到牌面查看效果。",640,483,17,PALE)
+	draw_chain(562,-1,focus)
+	if waking:
+		if selected>=0:
+			var where="出战" if deck.has(selected) else "备用"
+			button(Rect2(432,612,416,62),"确认觉醒   "+where+" · "+card_name(selected),"confirm_awake",0,true)
+		else: mid("请选择要觉醒的牌",640,647,20,GOLD)
+	else:
+		if wave==2 and hp>=2:
+			button(Rect2(158,617,264,52),"精英岔路   F","fork")
+			mid("押 1 格生命，击杀回血，过幕复制牌",290,695,15,GOLD)
+		if wave==4 and not trial_day:
+			button(Rect2(158,617,264,52),"换首领   G","destination")
+			sprite(queens[0] if queen else keepers[0],Vector2(197,643),1.5)
+			var advice="月下墓园   /   打破编号丝锚可反伤女王。沿青色缺口通行，或冲刺穿过红线。" if queen else "夜林   /   守钟者会冲锋与齐射。按 G 可改走月下墓园，挑战织夜女王。"
+			mid(advice,640,699,16,GOLD)
+		var heading_text="普通路线   Enter" if wave==2 else "迎战  ·  "+wave_name()
+		button(Rect2(476,612,328,62),heading_text,"continue",0,true)
+		button(Rect2(834,617,196,52),"切换首发  Tab","reverse")
+
+func draw_totals():
+	var total=dealt[pair[0]]+dealt[pair[1]]
+	var first=roundi(dealt[pair[0]]*100/total) if total>0 else 0
+	for i in 2:
+		var m=pair[i]
+		var share=first if i==0 else (100-first if total>0 else 0)
+		var hue=HUES[m]
+		var x=230+i*420
+		box(Rect2(x,205,400,139),PANEL,BLUE)
+		sprite(players[m],Vector2(x+51,252),4)
+		label(MASKS[m],x+100,247,23,hue,true)
+		label(str(roundi(dealt[m]))+" 伤害",x+192,246,19,WHITE,true)
+		label(str(share)+"%",x+320,246,18,hue,true)
+		draw_rect(Rect2(x+100,265,266,6),BLUE)
+		if share>0: draw_rect(Rect2(x+100,265,266*share/100.0,6),hue)
+		var action=["冻结","碎冰","冲击波","跳电"][m]
+		var detail="击杀 "+str(final_hits[m])+"      "+action+" "+str(combo_hits[m])+" 次"
+		if m==FOX: detail+="      弹反 "+str(parries)+" 枚"
+		mid(detail,x+200,315,17,PALE)
+
+func draw_outcome():
+	draw_rect(SCREEN,Color("060b1bce"))
+	var paused=mode=="pause"
+	mid("狩猎暂停" if paused else ("破晓将至" if win else "长夜未尽"),640,109,43,GOLD if win else WHITE,true)
+	ornament(640,133,170)
+	if trial_day:
+		label("逐灯试炼    %d / 8"%lit,55,60,22,GOLD,true)
+		label("本日新纪录" if not paused and new_record else Trial.date_text(trial_day),55,91,17,PALE)
+	if hunt.route:
+		var line="挑战中" if wave==2 and paused else "未获复制"
+		if hunt.copy_id>=0: line="复制 "+CARDS[collection[hunt.copy_id]]
+		elif wave==2 and hunt.foe!=null and hunt.foe.hp<=0 and paused: line="存活至幕末领奖"
+		label(Hunt.NAMES[hunt.route]+"   /   "+line,55,125,16,MINT)
+	if not paused and not prior_result.is_empty():
+		button(Rect2(991,37,227,51),"伤害统计  V" if comparing else "两局对比  V","compare")
+	if comparing and not paused: draw_compare()
+	else: draw_stats(paused)
+	if paused:
+		button(Rect2(1080,31,167,46),"卡牌图鉴  C","library")
+		button(Rect2(504,501,272,58),"继续狩猎  Esc","resume",0,true)
+		if not save_failed: mid("返回标题或关闭游戏后，可从本幕起点继续。",640,668,16,PALE)
+	else:
+		button(Rect2(230,501,252,58),"原局重试  R","retry")
+		button(Rect2(504,501,272,58),"今日试炼  Enter" if trial_day else "新一局  Enter","daily" if trial_day else "go",0,true)
+		button(Rect2(798,501,252,58),"换装再战  Tab","redraft")
+		var code=Ledger.encode(last_result)
+		if code: button(Rect2(146,575,336,53),copy_caption(code),"copy_code")
+		button(Rect2(798,575,252,53),"讨伐册   B","ledger")
+		if medals: mid(medals,640,36,18,GOLD,true)
+		mid("R 沿用起手，Tab 可重选面具和起手牌。两者保留怪潮编排与候选牌，走位会影响战况。",640,668,16,PALE)
+	button(Rect2(504,575,272,53),"返回标题  T","title")
+
+func draw_stats(paused):
+	mid(wave_info()+"     /     击杀 "+str(kills)+"     /     换面 "+str(swaps)+"     /     生存 "+str(int(survived))+" 秒",640,179,20,PALE)
+	draw_totals()
+	var names=[]
+	for id in deck: names.append(card_name(id))
+	mid("    →    ".join(names),640,389,22,GOLD)
+	var advice={"敌方弹幕":"迎着弹幕冲刺，利用短暂无敌穿过它。","冲锋":"看到红线后，向侧面移动或冲刺。","触碰敌人":"试着留住换面，等包围圈缩小时再反击。","重甲落锤":"离开橙红圆圈，或用聚风、冻结打断举锤。"}
+	var note="守钟者已倒下，黎明穿过了夜林。" if win else "最后一击 · "+last_hit+"     "+advice.get(last_hit,"")
+	if queen and wave==4:
+		if win: note="织夜女王已倒下，墓园重见月光。    击破丝锚 %d 枚"%loom.broken
+		elif last_hit=="收网": note="最后一击 · 收网    击碎发亮的丝锚，或从青色缺口通过。"
+		if paused: label("月下墓园   ·   已断丝 %d 次"%loom.broken,55,72,18,GOLD,true)
+	if not win and last_hit=="荆棘封路": note="最后一击 · 荆棘封路     趁虚线时离开，或用冲刺穿过亮起的荆棘。"
+	if paused:
+		var id=deck[slot]
+		var c=collection[id]
+		mid("下一招    "+MASKS[pair[1-hand]]+" · "+card_name(id)+"    /    "+TIPS[c],640,439,18,WHITE)
+		mid("觉醒   "+UP[c] if id==awake else SKILLS[pair[1-hand]],640,470,16,PALE)
+	else:
+		mid(note,640,437,18,WHITE)
+		if pursuit_casts or thread_hits:
+			mid("逐影补招  %d 次     /     牵丝命中  %d 个目标"%[pursuit_casts,thread_hits],640,470,17,MINT,true)
+
+func blade_angle(stroke,progress):
+	if stroke==0: return progress*TAU-1.25
+	return (0.5-progress)*2.5*(-1 if stroke==2 else 1)
+
+func actor(id,p,dir,tint=Color.WHITE,shade=null):
+	var running=moving and (shade==null or shade.follow)
+	var frame=int(stride_distance/17.0)%4
+	var strike=clampf(attacking/SWING_TIME if shade==null else 1-(elapsed-shade.attack_at)/SWING_TIME,0,1)
+	var count=combo if shade==null else shade.combo
+	if shade==null and id==FOX and strike>0: dir=swing_dir
+	draw_circle(p+Vector2(0,19),15,Color("0609199a"))
+	if running:
+		p.y-=3 if frame%2==0 else 0
+		p.x+=look.x*2
+	else: p.y+=roundf(sin(elapsed*4)*1.5)
+	if id==WOLF: p-=dir*strike*4
+	if id==FOX: p+=dir*strike*5
+	var flow=Vector2(-1 if dir.x>=0 else 1,0)
+	if running: flow=-look
+	for i in 8:
+		var tail=p+Vector2(0,6)+flow*(13+3*i)+Vector2(0,roundf(4*sin(elapsed*9-i*0.54)))
+		draw_rect(Rect2(tail,Vector2(5,5 if i<6 else 3)),RED*tint)
+	var body=run_frames[id][frame] if running else players[id]
+	var left=dir.x<0
+	if dir.y>=-0.48 or id==FOX: sprite(body,p,3,tint,left)
+	var reach=30.0
+	if id==FOX:
+		var swing=-1.25 if count%3!=2 else 1.25
+		if strike>0: swing=blade_angle(count%3,1-strike)
+		dir=dir.rotated(swing)
+		reach+=strike*7
+	elif id==WOLF: reach-=strike*6
+	else: reach+=strike*5
+	var tip=p+dir*reach
+	var angle_index=posmod(roundi(dir.angle()*Pixels.DIRECTIONS/TAU),Pixels.DIRECTIONS)
+	draw_line(p+dir*12,tip,HUES[id]*tint,4)
+	sprite(arms[id][angle_index],tip,2,tint)
+	if id==CROW and strike<0.4:
+		draw_line(tip-dir*9,tip+dir*12,WHITE*tint,2)
+		diamond(tip+dir*12,3,HUES[id]*tint)
+	if id==WOLF and strike>0.4:
+		for i in range(-1,2): diamond(tip+dir.rotated(i*0.24)*(24-abs(i)*6),strike*(10-abs(i)*4),GOLD*tint)
+	if id==STAG and strike>0:
+		draw_arc(tip+dir*8,6+(1-strike)*14,0,TAU,16,Color(HUES[id],strike)*tint,2)
+	if dir.y< -0.48 and id!=FOX: sprite(body,p,3,tint,left)
+
+func draw_queen(e,p,tint):
+	var phase=int(boss_enraged)
+	var plum=Color("b59afc") if not phase else Color("ff6483")
+	var beat=elapsed*(4.1 if phase else 3.0)
+	var casting=e.windup>0 or (loom.left>0 and loom.left<0.4)
+	var raised=12 if casting else 0
+	var center=p.round()+Vector2(0,roundf(3*sin(beat)))
+	var halo=center-Vector2(0,14)
+	draw_circle(halo,50,Color(plum,0.07))
+	for i in 10:
+		var angle=i*TAU/10+beat*0.09
+		draw_arc(halo,49,angle,angle+0.49,8,Color(plum,0.57),2)
+		diamond(halo+Vector2.from_angle(angle)*49,3,GOLD)
+	for side in [-1,1]:
+		for i in 3:
+			var hand=center+Vector2(side*(12+i*3),10*i-13)
+			var joint=center+Vector2(side*(41+5*i),i*24-39+sin(beat+i)*5-raised)
+			var tip=center+Vector2(side*(66+9*sin(beat+i)),i*32-21+cos(beat+i)*6-raised)
+			var claw=tip+Vector2(side*5,11+i*3)
+			for c in [INK,plum]:
+				var width=8 if c==INK else 3
+				draw_line(hand,joint,c,width)
+				draw_line(joint,tip,c,width)
+				draw_line(tip,claw,c,width)
+			diamond(joint,5,GOLD)
+			diamond(claw,4,WHITE if casting else plum)
+			if i!=2: draw_line(claw,claw+Vector2(0,22),Color(WHITE,0.55),1)
+	var cloth=Color("ffffff") if e.ice<=0 else Color(0.82,1.15,1.35)
+	if e.hurt>0:
+		cloth=Color(1.45,1.26,1.45)
+		draw_arc(center,40,0,TAU,28,Color(WHITE,e.hurt*6),2)
+	sprite(queens[phase],center,3,cloth)
+	diamond(center+Vector2(0,12),7,INK)
+	diamond(center+Vector2(0,12),5+sin(beat)*1.5,WHITE if casting else plum)
+
+func draw_knot(e):
+	var p=e.p
+	var active=e==loom.current()
+	var color=GOLD if active else HUES[STAG]
+	var size=23+sin(elapsed*6)*2 if active else 19
+	if e.hurt>0: color=WHITE
+	draw_circle(p,size+7,Color(color,0.14))
+	diamond(p,size+3,INK)
+	diamond(p,size,color)
+	diamond(p,size-4,Color("27183e"))
+	for side in [-1,1]:
+		diamond(p+Vector2(side*size,0),4,WHITE)
+		if active: diamond(p+Vector2(side*(size+9),0),4,GOLD)
+	mid(str(e.knot+1),p.x,p.y+6,18,WHITE,true)
+	draw_rect(Rect2(p.x-18,p.y+26,36,6),INK)
+	draw_rect(Rect2(p.x-17,p.y+27,34*e.hp/e.maxhp,4),color)
+
+func draw_web():
+	if loom.line.is_empty(): return
+	var active=loom.taut>0
+	var dir=loom.line[0].direction_to(loom.line[3])
+	var normal=dir.orthogonal()
+	var progress=loom.taut/1.45 if active else clampf(loom.left/loom.duration,0,1)
+	var hue=Color("ff5267") if active else Color("ff9669")
+	for i in [0,2]:
+		var a=loom.line[i]
+		var b=loom.line[i+1]
+		draw_line(a,b,Color(RED,0.34 if active else 0.10),Loom.HALF_WIDTH*2)
+		for side in [-1,1]:
+			var offset=normal*side*Loom.HALF_WIDTH
+			draw_line(a+offset,b+offset,INK,4)
+			draw_line(a+offset,b+offset,hue,2)
+		if active:
+			draw_line(a,b,RED,7)
+			draw_line(a,b,WHITE,2)
+			var segments=maxi(1,int(a.distance_to(b)/24))
+			for n in segments: diamond(a.lerp(b,(n+0.5)/segments),5,GOLD)
+		else:
+			draw_dashed_line(a,b,hue,2,8)
+			diamond(a.lerp(b,progress),5,WHITE)
+			diamond(a.lerp(b,1-progress),5,WHITE)
+	var gap=loom.line[1].lerp(loom.line[2],0.5)
+	for side in [-1,1]:
+		var edge=gap+dir*side*(Loom.GAP-20)
+		for s in [-1,1]:
+			var tail=edge+dir*side*12+normal*11*s
+			draw_line(edge,tail,INK,6)
+			draw_line(edge,tail,MINT,3)
+	if gap.distance_to(hero)>50 and gap.distance_to(boss.p)>64:
+		draw_rect(Rect2(gap-Vector2(25,12),Vector2(50,24)),Color("071d29de"))
+		mid("缺口",gap.x,gap.y+5,15,MINT,true)
+	if loom.current()!=null: draw_knot(loom.current())
+
+func draw_web_clock():
+	var k=loom.current()
+	if k==null:
+		mid("断丝  %d"%loom.broken,895,39,17,MINT,true)
+		return
+	var live=loom.taut>0
+	var label_text="收网" if not live else "绷紧"
+	if not live and loom.locked_lure: label_text="诱导"
+	if loom.line.is_empty(): label_text="落丝"
+	var t=loom.taut if live else maxf(0,loom.left)
+	var danger=loom.danger(self,hero)
+	var hue=RED if danger else GOLD
+	mid(label_text if loom.line.is_empty() else label_text+" %.1f"%(ceilf(t*10)/10),895,25,17,hue,true)
+	var order=[]
+	for i in range(loom.index,3):
+		var id=loom.order[i]
+		if loom.knots[id].hp>0: order.append(str(id+1))
+	mid(" → ".join(order),895,50,16,WHITE,true)
+
+func draw_keeper(e,p,tint):
+	var charged=e.windup>0
+	var rushing=e.charge>0
+	var raised=clampf(1.0-e.windup/0.74,0,1) if charged else 0.0
+	var red_phase=1 if boss_enraged else 0
+	var light=Color("ff5167") if boss_enraged else Color("b593ff")
+	var f=elapsed*(6 if boss_enraged else 4)
+	var anchor=p.round()
+	# Broken clock face and twelve ticks behind the hood.
+	var halo=anchor-Vector2(0,16)
+	var radius=46.0+raised*7
+	for i in 12:
+		var a=i*TAU/12.0
+		var dir=Vector2.from_angle(a)
+		var flare=5 if boss_enraged and i%2==1 else 0
+		draw_arc(halo,radius+flare,a+0.055,a+0.46,5,Color(light,0.5),2)
+		draw_line(halo+dir*(radius+flare-4),halo+dir*(radius+flare+3),GOLD if i%3==0 else light,2)
+	for side in [-1,1]:
+		var seam=anchor+Vector2(side*33,-5)
+		for j in 8:
+			var sway=sin(f-j*0.57)*5*side
+			var at=seam+Vector2(sway+side*j*2,j*5)
+			if rushing: at-=e.dir*j*5
+			draw_rect(Rect2(at.round(),Vector2(8,6)),Color("9f2043") if boss_enraged else Color("553679"))
+			draw_rect(Rect2(at.round(),Vector2(3,4)),light)
+		if boss_enraged:
+			for j in 4:
+				var h=fposmod(54*elapsed+j*13,52)
+				diamond(anchor+Vector2(side*(37+sin(f+j)*5),13-h),3,Color(RED,1.0-h/55))
+	var lean=e.dir*5 if rushing else Vector2.ZERO
+	sprite(keepers[red_phase],anchor+lean,4,tint)
+	var swing=sin(f*1.4)*(2+raised*10)
+	var center=anchor+Vector2(swing,14-raised*7).round()+lean
+	if rushing: center+=e.dir*9
+	draw_line(anchor+lean,center,INK,4)
+	diamond(center+Vector2(swing*0.55,17),5,WHITE if charged else GOLD)
+	sprite(bell,center,3,tint)
+	if charged:
+		draw_line(center+Vector2(-13,10),center+Vector2(13,10),Color(WHITE,raised),3)
+
+func draw_hammer(e,p):
+	var lifting=e.windup>0
+	var side=1 if (e.dir.x if lifting else hero.x-e.p.x)>0 else -1
+	var hand=p+Vector2(side*20,10)
+	var lift=clampf((SLAM_WINDUP-e.windup)*3,0.0,1.0) if lifting else 0.0
+	var head=(hand+Vector2(side*(18-12*lift),-17-33*lift)).round()
+	if lifting and e.windup<0.2:
+		var t=1-e.windup/0.2
+		head=head.lerp(e.slam,t)-Vector2(0,sin(PI*t)*42)
+		hand=head+Vector2(-side*16,32*(1-2*t))
+	hammer_shape(hand,head,lifting)
+
+func hammer_shape(hand,head,lifting):
+	draw_line(hand,head,INK,9)
+	draw_line(hand,head,Color("d67c45"),5)
+	draw_rect(Rect2(head-Vector2(17,10),Vector2(34,20)),INK)
+	draw_rect(Rect2(head-Vector2(15,8),Vector2(30,16)),Color("a24132"))
+	for signum in [-1,1]:
+		draw_rect(Rect2(head+Vector2(signum*12-3,-9),Vector2(6,18)),GOLD)
+	diamond(head,6,WHITE if lifting else GOLD)
+
+func draw_monster(e):
+	var p=e.p+Vector2(0,2*sin(elapsed*7+e.phase))
+	var size=[3,3,3,4,6,3,3][e.k]
+	draw_circle(e.p+Vector2(0,e.r),e.r,Color("01061580"))
+	if e.ice>0:
+		diamond(p,e.r+16,Color("70e6ff80"))
+	elif e.burn>0:
+		for i in 4:
+			draw_rect(Rect2(p+Vector2(-17+i*9,-22+sin(clock_time*22+i)*6),Vector2(5,12)),HUES[2])
+	var tint=Color(2,2,3) if e.ice>0 else Color(1.15,1.15,1.3)
+	if e.hurt>0: tint=Color(5,5,5)
+	if e.has("knot"):
+		draw_knot(e)
+		return
+	if e.k==BOSS and queen: draw_queen(e,p,tint)
+	elif e.k==BOSS: draw_keeper(e,p,tint)
+	elif e.k>BOSS: elite_portrait(e.k-Hunt.PRIEST,p,3,tint)
+	elif e.has("moth"):
+		if trial.seeking(e,elapsed):
+			var point=trial.sites[trial.index]
+			draw_dashed_line(p,point,Color(RED,0.75),2,7)
+			if e.drain>0:
+				draw_arc(point,Trial.RADIUS-9,-PI/2,TAU*e.drain/Trial.STEAL_TIME-PI/2,48,RED,6)
+				mid("夺灯",point.x,point.y-44,17,RED,true)
+		sprite(moths[0 if e.ice>0 else int(elapsed*10)%2],p,3,tint)
+	else: sprite(mobs[e.k],p,size,tint,e.p.x>hero.x)
+	if e.has("slam") and e.pattern==0: draw_hammer(e,p)
+	if e.mark>0:
+		draw_arc(p,e.r+12,-PI/2,TAU*e.mark/3-PI/2,32,GOLD,3)
+		diamond(p+Vector2(0,-e.r-17),7,GOLD)
+	if e.k!=BOSS and e.hp<e.maxhp:
+		draw_rect(Rect2(p.x-15,p.y-e.r-14,30,4),INK)
+		draw_rect(Rect2(p.x-15,p.y-e.r-14,30*e.hp/e.maxhp,3),HUES[0] if e.frost else RED)
+
+func draw_area(z):
+	match z.k:
+		"shade": actor(z.mask,z.p,z.facing,Color(0.45,0.87,1,0.65),z)
+		"bait":
+			draw_arc(z.p,40+sin(clock_time*6)*6,0,TAU,32,MINT,2)
+			sprite(players[current()],z.p,3,Color(0.3,1,0.7,0.65))
+		"post":
+			draw_arc(z.p,32,0,TAU*z.t/8,30,HUES[3],3)
+			draw_line(z.p,z.p-Vector2(0,47),HUES[3],5)
+			diamond(z.p-Vector2(0,44),13,HUES[3])
+			diamond(z.p-Vector2(0,44),7,WHITE)
+		"wall":
+			draw_line(z.p-z.axis,z.p+z.axis,Color("ff8c3455"),33)
+			for i in 39:
+				var phase=i*2.38+floor(elapsed*12)*0.82
+				var side=z.axis.orthogonal().normalized()
+				var at=(z.p+z.axis*(i/19.0-1)+side*5*sin(phase)).round()
+				var h=12+4*roundf(2*sin(phase+1.2))
+				var tip=at-Vector2(5,h)
+				draw_rect(Rect2(tip,Vector2(11,h+6)),Color("fa6729d9"))
+				draw_rect(Rect2(tip+Vector2(3,-4),Vector2(6,8)),Color("ff9e33"))
+				draw_rect(Rect2(at-Vector2(3,h/2),Vector2(7,h/2+3)),GOLD)
+				if i%3==0:
+					draw_rect(Rect2(tip+Vector2(5*sin(phase),-8-fposmod(elapsed*44+i*7,18)),Vector2(3,3)),GOLD)
+		"wind": draw_arc(z.p,60,0,TAU,32,MINT,3)
+
+func draw_blade(f,t):
+	var start=f.a-f.arc*0.5
+	var end=f.a+f.arc*0.5
+	var tip=f.a+blade_angle(f.stroke,t)
+	var alpha=1-t
+	# The damage is instantaneous. Keep the outside edge at the hit radius from frame one.
+	draw_arc(f.p,f.r-5,start,end,56,Color(f.c,alpha*0.40),10)
+	draw_arc(f.p,f.r,start,end,56,Color(WHITE,alpha*0.86),2)
+	draw_arc(f.p,f.r*BLADE_EDGE,start,end,48,Color(f.c,alpha*0.35),2)
+	var signum=-1 if f.stroke==1 else 1
+	for i in 10:
+		var a=tip-signum*0.14*i
+		var b=a-signum*0.14
+		if f.stroke!=0:
+			a=clampf(a,start,end)
+			b=clampf(b,start,end)
+		if is_equal_approx(a,b): continue
+		var width=12-i
+		draw_arc(f.p,f.r-0.5*width,minf(a,b),maxf(a,b),4,Color(f.c,alpha),width)
+		draw_arc(f.p,f.r-width,minf(a,b),maxf(a,b),4,Color(WHITE,alpha*(1-i*0.095)),3)
+
+func draw_effect(f):
+	if subtle and f.k in ["trail","cut"]: return
+	var t=1-f.t/f.life
+	var c=Color(f.c,1-t)
+	var p=f.p
+	match f.k:
+		"web":
+			draw_line(p,f.to,Color(WHITE,0.25*(1-t)),f.r*2)
+			draw_line(p,f.to,c,8)
+			draw_line(p,f.to,Color(WHITE,1-t),3)
+		"sever":
+			var side=p.direction_to(f.to).orthogonal()*f.r*sin(PI*t)
+			draw_line(p,f.to,Color(c,0.4*(1-t)),12)
+			for s in [-1,1]:
+				var center=p.lerp(f.to,0.5)+side*s
+				draw_line(p,center,c,3)
+				draw_line(center,f.to,c,3)
+				diamond(p.lerp(f.to,t if s==1 else 1-t),6,c)
+			draw_line(p,f.to,Color(WHITE,c.a),2)
+		"note":
+			var x=clampf(p.x,86,1194)
+			var y=clampf(p.y-46-33*t,98,605)
+			mid(f.text,x,y+2,18,Color(INK,c.a),true)
+			mid(f.text,x,y,18,c,true)
+		"ring": draw_arc(p,maxf(f.r*t,1),0,TAU,44,c,4)
+		"slam":
+			draw_arc(p,f.r,0,TAU,48,c,5)
+			for i in 12:
+				var dir=Vector2.from_angle(i*TAU/12)
+				var end=p+dir*f.r*(0.65+0.25*t if i%2 else 0.5+0.4*t)
+				var crack=PackedVector2Array([p+dir*9,end.lerp(p,0.6)+dir.orthogonal()*10,end.lerp(p,0.4),end])
+				draw_polyline(crack,c,4)
+				diamond(end,4,c)
+			if t<0.4: hammer_shape(p-Vector2(0,32),p,true)
+		"interrupt":
+			for i in 4:
+				var dir=Vector2.from_angle(PI/4+i*PI/2)
+				var a=p+dir*(2+t*16)
+				var b=p+dir*(16+t*11)
+				draw_line(a,b,Color(INK,1-t),7)
+				draw_line(a,b,c,4)
+		"pull": draw_arc(p.lerp(f.to,t),maxf(f.r*(1-t),1),0,TAU,44,c,4)
+		"trail": sprite(players[f.mask],p,3,Color(c,0.36*(1-t)),f.flip)
+		"spark": draw_rect(Rect2(p+f.to*t,Vector2.ONE*f.r),c)
+		"bolt":
+			var path=PackedVector2Array()
+			for i in 9:
+				var offset=Vector2(7*sin(i*13+int(clock_time*22)),9*cos(i*18)) if f.r>0 and i>0 and i<8 else Vector2.ZERO
+				path.append(p.lerp(f.to,i/8.0)+offset)
+			draw_polyline(path,Color(c,0.24*(1-t)),9)
+			draw_polyline(path,c,3)
+		"blade": draw_blade(f,t)
+		"cut":
+			var axis=Vector2.from_angle(f.a+0.55)*f.r*(1-t)
+			draw_line(p-axis,p+axis,c,3)
+			draw_line(p-axis.orthogonal()*0.7,p+axis.orthogonal()*0.7,c,3)
+			diamond(p,5*(1-t),Color(WHITE,1-t))
+		"fan":
+			var points=PackedVector2Array([p])
+			for i in 41:
+				points.append(p+Vector2.from_angle(f.a-f.arc/2+i*f.arc/40)*f.r)
+			draw_colored_polygon(points,Color(c,0.13*(1-t)))
+			draw_arc(p,f.r-3,f.a-f.arc/2,f.a+f.arc/2,40,c,6)
+			draw_arc(p,f.r,f.a-f.arc/2,f.a+f.arc/2,40,Color(WHITE,1-t),2)
+
+func draw_raid():
+	var progress=1.0-raid.time/TELEGRAPH
+	for mark in raid.entries:
+		var p=mark[0]
+		if hero.distance_to(p)<160:
+			draw_arc(p,12,0,TAU,18,Color("8294bc69"),2)
+			continue
+		var radius=16 if mark[1]==0 else 22
+		var col=RED if mark[1]==0 else Color("ff9969")
+		draw_circle(p,radius,Color("1a0e21d9"))
+		draw_arc(p,radius,-PI/2,TAU*progress-PI/2,28,col,3)
+		var dir=p.direction_to(hero)
+		for s in [-1,1]:
+			draw_line(p+dir*5,p-dir.rotated(0.88*s)*9,col,3)
+	if raid.opening!=Vector2.ZERO:
+		var p=raid.opening
+		draw_rect(Rect2(p-Vector2(46,16),Vector2(92,32)),Color("07181df0"))
+		mid("缺 口",p.x,p.y+6,16,MINT,true)
+		for s in [-1,1]: diamond(p+Vector2(s*36,0),4,MINT)
+
+func draw_movement_cards():
+	if dash_primed and dash_cd<=0:
+		var dir=walking.normalized() if walking.length_squared()>0 else look
+		var end=bound(hero+dir*139.5)
+		draw_dashed_line(hero,end,Color(MINT,0.6),2,6)
+		for i in 2:
+			var tip=end-dir*i*9
+			for s in [-1,1]: draw_line(tip,tip-dir.rotated(s*0.74)*12,MINT,3)
+		if dash_plus: draw_arc(hero,31,0,TAU,24,MINT,2)
+	if thread_anchor==null: return
+	var col=PIGMENT[SILK]
+	var p=thread_anchor
+	var ready=swap_cd<=0
+	if p.distance_squared_to(hero)>1.0:
+		draw_line(p,hero,Color(col,0.12 if ready else 0.055),2*THREAD_WIDTH)
+		draw_dashed_line(p,hero,Color(col,0.95 if ready else 0.53),2,9)
+		for i in 3:
+			diamond(p.lerp(hero,fposmod(elapsed*0.46+i/3.0,1.0)),4,col)
+		if thread_plus:
+			var center=p.lerp(hero,0.5)
+			draw_arc(center,15,0,TAU,16,col,2)
+			diamond(center,6,WHITE)
+	diamond(p,13,INK)
+	diamond(p,10,col)
+	diamond(p,6,INK)
+	draw_arc(p,16+2*sin(elapsed*6),0,TAU,24,col,2)
+	if ready:
+		for e in enemies:
+			if e.hp>0 and on_thread(e): draw_arc(e.p,e.r+5,0,TAU,16,col,2)
+
+func draw_elite_field():
+	if not hunt.active(): return
+	if hunt.route==1:
+		var p=hunt.foe.p
+		for ally in hunt.links:
+			if ally.hp<=0 or p.distance_to(ally.p)>Hunt.WARD_RADIUS: continue
+			draw_line(p,ally.p,INK,5)
+			draw_line(p,ally.p,Color(Hunt.GOLD,0.84),2)
+			diamond(p.lerp(ally.p,fposmod(elapsed,1.0)),5,Hunt.GOLD)
+			draw_arc(ally.p,ally.r+7,0,TAU,12,Color(Hunt.GOLD,0.9),2)
+			diamond(ally.p-Vector2(0,ally.r+7),4,Hunt.GOLD)
+	elif hunt.snare>0: draw_thorns(true)
+
+func draw_thorns(live):
+	var a=hunt.ends[0]
+	var b=hunt.ends[1]
+	var normal=a.direction_to(b).orthogonal()
+	var col=RED if live or not hunt.foe.lured else MINT
+	var size=Hunt.WIDTH
+	var remaining=hunt.snare/Hunt.THORNS if live else hunt.foe.windup/Hunt.CAST
+	draw_line(a,b,Color(col,0.26 if live else 0.12),size*2)
+	if not live:
+		draw_dashed_line(hunt.foe.p,a.lerp(b,0.5),Color(col,0.75),2,8)
+		draw_dashed_line(a,b,col,3,10)
+	for s in [-1,1]:
+		var shift=normal*size*s
+		draw_line(a+shift,b+shift,INK,4)
+		draw_line(a+shift,b+shift,col,2)
+		var start=a if s==1 else b
+		draw_line(start+shift,start.lerp(a.lerp(b,0.5),remaining)+shift,WHITE,3)
+		if live:
+			var count=maxi(2,int(a.distance_to(b)/22))
+			for i in count:
+				var frac=(0.5+i)/count
+				var root=a.lerp(b,frac)
+				var tip=root+shift*(0.89+0.1*sin(elapsed*13+i))
+				draw_colored_polygon(PackedVector2Array([root+normal.orthogonal()*7,root-normal.orthogonal()*7,tip]),RED)
+				diamond(tip,2,GOLD)
+	for p in [a,b]:
+		diamond(p,15,INK)
+		diamond(p,11,col)
+		diamond(p,5,WHITE)
+	if live: draw_line(a,b,Color("ffcf92"),3)
+
+func draw_fight():
+	draw_texture_rect(COURT if queen and boss!=null else FOREST,SCREEN,false)
+	if shaken>0 and shake_on: draw_set_transform(Vector2(3*sin(elapsed*187),3*cos(elapsed*129)))
+	for p in drops:
+		diamond(p,8,Color("1f7ebc66"))
+		diamond(p,4,Color("68e1ff"))
+	for z in zones: draw_area(z)
+	draw_movement_cards()
+	draw_elite_field()
+	if trial_day and trial.open(elapsed): draw_site()
+	var route=[hero,null]
+	if current()==STAG:
+		if manual: route=manual_arc(hero,aim)
+		else:
+			var target=auto_target(hero,current())
+			if target!=null:
+				var source=auto_relay(hero,target)
+				if source.distance_to(target.p)<ARC_REACH: route=[source,target]
+		if route[0]!=hero:
+			draw_dashed_line(hero,route[0],Color(MINT,0.68),2,7)
+			diamond(route[0]-Vector2(0,44),8,MINT)
+	if not raid.is_empty(): draw_raid()
+	# A lethal switch can freeze the frame before the next simulation cleanup.
+	for e in enemies:
+		if e.hp>0: draw_monster(e)
+	for f in effects: draw_effect(f)
+	# Keep the player's volley beneath enemy warnings and incoming shots.
+	for b in shots:
+		if b.mask>=0:
+			draw_line(b.p,b.p-b.v*0.035,HUES[b.mask],5)
+			diamond(b.p,5,WHITE)
+	if swap_cd<=0 and collection[deck[slot]]==FUSE:
+		var victim=fuse_target()
+		if victim!=null: draw_fuse_lock(victim)
+	if manual:
+		if hero.distance_to(cursor)>40 and route[0]==hero:
+			draw_dashed_line(hero+aim*40,cursor,Color("fff7d988"),1,7)
+		if current()==WOLF:
+			for s in [-1,1]:
+				var side=aim.rotated(s*2*PELLET_SPREAD)
+				draw_dashed_line(hero+side*44,hero+side*SHOTGUN_REACH,Color(GOLD,0.39),2,9)
+		if swap_cd<=0: draw_preview()
+		if route[1]!=null:
+			var enemy=route[1]
+			draw_arc(enemy.p,enemy.r+6,0,TAU,22,HUES[STAG],2)
+			if route[0]!=hero: draw_dashed_line(route[0],enemy.p,HUES[STAG],2,5)
+	if queen and boss!=null: draw_web()
+	var guard=null
+	for e in enemies:
+		if e.hp<=0 or (e.windup<=0 and e.charge<=0): continue
+		if e.has("slam"): guard=e
+		else: draw_warning(e)
+	if guard!=null: draw_warning(guard)
+	var fox_ready=swap_cd<=0 and pair[1-hand]==FOX
+	var protect=hero
+	var dual_guard=fox_ready and collection[deck[slot]]==THROW and deck[slot]==awake
+	if fox_ready and collection[deck[slot]]==THROW:
+		var near=auto_target(hero,current())
+		protect=cast_point(FOX,THROW,cursor if manual else (near.p if near!=null else hero+aim*140))
+	for b in shots:
+		if b.mask<0:
+			if fox_ready and (protect.distance_to(b.p)<=136 or (dual_guard and hero.distance_to(b.p)<=136)):
+				draw_arc(b.p,14,0,TAU,12,INK,4)
+				draw_arc(b.p,14,0,TAU,12,GOLD,2)
+			draw_circle(b.p,12,Color("ff11365e"))
+			draw_circle(b.p,10,INK)
+			draw_circle(b.p,8,RED)
+			diamond(b.p,5,WHITE)
+	actor(current(),hero,aim,Color(1,1,1,0.52 if invul>0 and not subtle and int(elapsed*16)%2 else 1.0))
+	if hit_left>0 and hit_dir!=Vector2.ZERO:
+		var angle=hit_dir.angle()
+		var fade=minf(hit_left*5,1)
+		draw_arc(hero,41,angle-0.5,angle+0.5,14,Color(INK,fade),9)
+		draw_arc(hero,41,angle-0.5,angle+0.5,14,Color(RED,fade),5)
+		var edge=hero+hit_dir*44
+		var wing=hit_dir.orthogonal()*8
+		draw_colored_polygon(PackedVector2Array([edge-wing,edge+hit_dir*11,edge+wing]),Color(WHITE,fade))
+	if invul>0.27:
+		draw_arc(hero,30,-PI/2,TAU*invul/1.05-PI/2,38,WHITE,2)
+	if current()==FOX:
+		for i in 3:
+			diamond(hero+Vector2((i-1)*11,32),4,GOLD if combo%3==2 else (HUES[FOX] if i<combo%3 else BLUE))
+	if swap_cd<=0: diamond(hero-Vector2(0,36),6,HUES[pair[1-hand]])
+	if manual:
+		draw_arc(cursor,12,0,TAU,16,WHITE,2)
+	draw_set_transform(Vector2.ZERO)
+	if flash>0 and not subtle: draw_rect(SCREEN,Color(RED,flash*0.76))
+	if mode=="fight": draw_hud(guard.windup if guard!=null and in_slam(guard.slam) else 0.0)
+
+func draw_warning(e):
+	if e.k==Hunt.TRAPPER:
+		draw_thorns(false)
+		return
+	if e.has("slam"):
+		var p=e.slam
+		var r=SLAM_RADIUS
+		var inside=in_slam(p)
+		var edge=WHITE if inside and e.windup<=0.24 else Color("ffae52")
+		var countdown=maxf(1,r*e.windup/SLAM_WINDUP)
+		draw_circle(p,r,Color(RED,0.15 if inside else 0.08))
+		draw_arc(p,r,0,TAU,48,INK,8)
+		draw_arc(p,r,0,TAU,48,RED,4)
+		draw_arc(p,countdown,0,TAU,48,INK,5)
+		draw_arc(p,countdown,0,TAU,48,edge,2)
+		for i in 8:
+			var dir=Vector2.from_angle(i*TAU/8)
+			for side in [-1,1]:
+				draw_line(p+dir*(r-15),p+dir*(r-5)+dir.orthogonal()*side*7,edge,3)
+		draw_dashed_line(e.p,p,edge,2,7)
+		return
+	var urgent=e.windup<0.2
+	var edge=Color("ff937c") if urgent else RED
+	if e.rays.is_empty():
+		var length=e.charge if e.charge>0 else charge_length(e.p,e.dir)
+		var dest=e.p+e.dir*length
+		var r=e.r+PLAYER_RADIUS
+		var perp=e.dir.orthogonal()*r
+		var tint=Color(RED,0.29 if urgent else 0.15)
+		draw_line(e.p,dest,tint,2*r)
+		for signum in [-1,1]:
+			draw_line(e.p+perp*signum,dest+perp*signum,Color(INK,0.9),5)
+			draw_line(e.p+perp*signum,dest+perp*signum,edge,2)
+		var angle=e.dir.angle()
+		draw_arc(dest,r,angle-PI/2,angle+PI/2,20,edge,2)
+		if length>0:
+			draw_dashed_line(e.p,dest,edge,2,10)
+			var arrow=e.p.lerp(dest,clampf(1-e.windup/0.74,0.1,1.0))
+			for s in [-1,1]: draw_line(arrow-e.dir*10+perp*s*0.27,arrow,WHITE,3)
+	else:
+		var ring=e.rays.size()>7
+		for ray in e.rays:
+			var dir=ray.normalized()
+			var extent=194 if ring else (405 if e.k==BOSS else 620)
+			var start=e.p+dir*e.r
+			var end=e.p+dir*extent
+			if e.k==2: draw_line(start,end,Color(RED,0.10),SHOT_HIT_RADIUS*2)
+			draw_dashed_line(start,end,Color(INK,0.9),5,9)
+			draw_dashed_line(start,end,Color(edge,1.0 if urgent else 0.85),2,9)
+			diamond(e.p+dir*(e.r+18),5,edge)
+		if ring:
+			var gap=TAU/(e.rays.size()+1)
+			for side in [-1,1]:
+				draw_line(e.p+e.dir*88,e.p+e.dir*88-e.dir.rotated(side*0.67)*15,MINT,4)
+			draw_arc(e.p,122,e.dir.angle()-gap*0.5,e.dir.angle()+gap*0.5,14,MINT,3)
+
+func preview_radius(center,radius,color):
+	for i in 32:
+		var a=i*TAU/32
+		draw_arc(center,radius,a,a+0.105,4,color,2)
+
+func draw_fuse_lock(victim):
+	var p=victim.p
+	var radius=victim.r+13
+	var col=GOLD if victim.mark<=0 else WHITE
+	if manual: preview_radius(p,FUSE_RADIUS,Color(GOLD,0.55))
+	for x in [-1,1]:
+		for y in [-1,1]:
+			var corner=p+Vector2(x,y)*radius
+			var bracket=PackedVector2Array([corner-Vector2(0,10*y),corner,corner-Vector2(10*x,0)])
+			draw_polyline(bracket,INK,5)
+			draw_polyline(bracket,col,3)
+
+func draw_preview():
+	var next=pair[1-hand]
+	var card=collection[deck[slot]]
+	var point=cast_point(next,card,cursor)
+	var p=point if card==THROW else hero
+	var color=Color(HUES[next],0.72)
+	if card==WIND:
+		preview_radius(hero,WIND_REACH,Color(MINT,0.57))
+		var center=wind_center()
+		for i in 4:
+			var dir=Vector2.from_angle(i*PI/2)
+			for s in [-1,1]:
+				draw_line(center+dir*9,center+dir.rotated(s*0.31)*18,MINT,3)
+	elif next==STAG and card==THROW:
+		draw_dashed_line(hero,point,color,3,9)
+	if card==THROW and deck[slot]==awake:
+		preview_at(next,hero,hero,Color(HUES[next],0.4),false)
+	preview_at(next,p,point,color,card==THROW)
+
+func preview_at(next,p,point,color,thrown):
+	match next:
+		CROW:
+			for side in [-1,1]: draw_dashed_line(p,p+aim.rotated(side*ICE_ANGLE)*355,color,2,8)
+			draw_arc(p,355,aim.angle()-ICE_ANGLE,aim.angle()+ICE_ANGLE,36,color,2)
+		FOX:
+			draw_arc(p,136,0,TAU,52,color,2)
+		WOLF:
+			var center=wall_center(p if thrown else p+aim*75,aim)
+			var axis=aim.orthogonal()*WALL_HALF
+			draw_dashed_line(center-axis,center+axis,color,4,9)
+			for signum in [-1,1]: diamond(center+axis*signum,6,color)
+		STAG:
+			diamond(point,10,color)
+			draw_arc(point,30,0,TAU,26,color,2)
+
+func opening_tip():
+	if wave!=0 or trial_day or not guide or trained or swaps>=2: return ""
+	if swaps==0 and elapsed<2.6: return "WASD 移动    /    自动攻击    /    空格冲刺"
+	if dash_primed and dash_cd<=0: return "逐影已就绪    /    按空格冲刺，终点再出一招"
+	var name_text=MASKS[pair[1-hand]]+" · "+card_name(deck[slot])
+	if queued_swap: return "已预备    /    "+name_text
+	if swap_cd>0: return "用过的牌排到队尾    /    接下来是 "+name_text
+	return "按 Q 或鼠标右键    →    "+name_text+"    /    "+TIPS[collection[deck[slot]]]
+
+func draw_hud(slam_left=0.0):
+	draw_rect(Rect2(0,0,1280,65),Color("080e20d6"))
+	for i in 8: sprite(emblems[3],Vector2(38+i*31,32),3,RED if hp>i else Color("394362"))
+	label("攻击 "+str(roundi(power*100))+"%",300,25 if trial_day else 40,18,GOLD,true)
+	if trial_day:
+		label("灯火  %d / 8"%lit if not boss else "剩余  %d 灯"%(lit-trial.spent),300,51,17,Trial.COLOR,true)
+	if boss!=null:
+		var title="守钟者   ·   碎钟" if boss_enraged else "守钟者   ·   初鸣"
+		if queen: title="织夜女王   ·   逆织" if boss_enraged else "织夜女王   ·   落丝"
+		mid(title,640,27,19,GOLD if boss_enraged else WHITE,true)
+		draw_rect(Rect2(444,39,392,11),BLUE)
+		draw_rect(Rect2(444,39,392*maxf(0,boss.hp)/boss.maxhp,11),RED)
+		diamond(Vector2(640,44),6,GOLD)
+		if boss.weak>0: mid("易伤 %.1f 秒"%(ceilf(boss.weak*10)/10),490,26,16,MINT,true)
+		if boss.mark>0: mid("引信 %.1f 秒"%(ceilf(boss.mark*10)/10),790,26,16,GOLD,true)
+		if queen:
+			draw_web_clock()
+		elif boss.windup>0:
+			var move=["冲锋","扇形齐射","环形弹幕"][boss.pattern%3]
+			if boss.lured: move="诱导冲锋" if boss.pattern%3==0 else "诱导齐射"
+			mid(move,891,39,18,MINT if boss.lured else WHITE,true)
+			draw_rect(Rect2(844,48,94*boss.windup/0.74,3),RED)
+		elif boss.charge<=0 and boss.cd<=1.9 and can_lure(boss) and swap_cd<=0 and collection[deck[slot]]==BAIT:
+			mid("可诱冲锋" if boss.pattern%3==0 else "可诱齐射",891,39,18,MINT,true)
+	elif hunt.active():
+		var foe=hunt.foe
+		var state="金盾 %d"%ceili(hunt.ward) if hunt.ward>0 else "盾已破"
+		if hunt.silence>0 and hunt.ward>0: state="断线 %.1f 秒"%hunt.silence
+		if hunt.route==2:
+			state="追猎中"
+			if foe.windup>0: state="封路 %.1f 秒"%foe.windup
+			elif hunt.snare>0: state="荆棘 %.1f 秒"%hunt.snare
+		mid(Hunt.NAMES[hunt.route]+"    /    "+state+"    /    00:%02d"%ceili(30-elapsed),640,27,18,GOLD,true)
+		draw_rect(Rect2(464,39,352,10),BLUE)
+		draw_rect(Rect2(464,39,352*foe.hp/foe.maxhp,10),RED)
+		if hunt.ward>0 and hunt.silence<=0: draw_rect(Rect2(464,51,352*hunt.ward/Hunt.SHIELD,4),Hunt.GOLD)
+	else:
+		mid(wave_info()+"      00:%02d"%ceili(30-elapsed),640,42,24,WHITE,true)
+		draw_rect(Rect2(0,62,1280*elapsed/30,3),HUES[current()])
+	label("击杀  "+str(kills),970,41,19,WHITE,true)
+	if slam_left>0:
+		var y=39 if raid.is_empty() else 21
+		mid("落锤 %.1f 秒"%(ceilf(slam_left*10)/10),891,y,18,GOLD,true)
+		draw_rect(Rect2(844,y+7,94,3),BLUE)
+		draw_rect(Rect2(844,y+7,94*slam_left/SLAM_WINDUP,3),GOLD)
+	if not raid.is_empty():
+		var y=39 if slam_left<=0 else 50
+		mid(RAID_LABELS[raid.style],891,y,18,RED,true)
+		draw_rect(Rect2(844,y+7,94*raid.time/TELEGRAPH,3),RED)
+	button(Rect2(1110,11,147,43),"暂停  Esc","pause")
+	draw_rect(Rect2(0,646,1280,74),Color("080e20e6"))
+	sprite(players[current()],Vector2(55,682),3)
+	label(MASKS[current()]+"  /  "+WEAPONS[current()],96,681,19,HUES[current()],true)
+	label("手动瞄准" if manual else "自动攻击",97,706,15,PALE)
+	for i in 2:
+		var x=501+i*226
+		var id=deck[(slot+i)%deck.size()]
+		var next=pair[(1-hand+i)%2]
+		var caption="下一招" if i==0 else "再下一招"
+		if i==0 and thread_anchor!=null: caption+="   ·   收线聚怪" if thread_plus else "   ·   收线"
+		elif collection[id]==SILK: caption+="   ·   留线"
+		elif collection[id]==PURSUIT: caption+="   ·   冲刺补招"
+		label(caption,x,671,14,PIGMENT[SILK] if i==0 and thread_anchor!=null else PALE)
+		sprite(icons[collection[id]],Vector2(x-35,682),4,PIGMENT[collection[id]])
+		label(MASKS[next]+" · "+card_name(id),x,701,19,HUES[next],true)
+	var ready=swap_cd<=BUFFER
+	var state="已预备" if queued_swap else ("就绪" if swap_cd<=0 else ("可预按" if ready else "%.1f"%swap_cd))
+	label("Q 换面   "+state,290,691,18,GOLD if queued_swap else (MINT if ready else PALE),true)
+	if ready:
+		draw_rect(Rect2(432,651,221,64),GOLD if queued_swap else HUES[pair[1-hand]],false,2)
+	if thread_anchor!=null:
+		var targets=0
+		for foe in enemies:
+			if foe.hp>0 and on_thread(foe): targets+=1
+		label("沿线  %d 个目标"%targets,290,667,15,PIGMENT[SILK] if targets else PALE,true)
+	if dash_primed:
+		label("逐影   ·   起点与终点补招" if dash_plus else "逐影   ·   终点补招",975,668,15,MINT,true)
+	label("空格 冲刺  "+("%.1f"%dash_cd if dash_cd>0 else "就绪"),975,693,19,MINT if dash_cd<=0 else PALE,true)
+	draw_rect(Rect2(290,701,110*(1-clampf(swap_cd/cooldown(),0,1)),3),MINT)
+	draw_rect(Rect2(975,701,148*(1-clampf(dash_cd/1.65,0,1)),3),MINT)
+	if hit_left>0:
+		var x=1065 if hero.x<275 and hero.y<166 else 38
+		box(Rect2(x,74,177,37),PANEL,RED)
+		mid("−1    "+last_hit,x+88,99,17,WHITE,true)
+	if stage_notice>0: mid("逆织   ·   下一轮改变收网顺序" if queen else "钟声再起   ·   守钟者狂暴",640,118,22,RED,true)
+	elif queen and boss!=null and elapsed<2.4: mid("月下墓园    /    击破发光丝锚，或走青色缺口",640,111,18,WHITE,true)
+	elif hunt.victory_time>0: mid("精英已击败   ·   活到幕末复制"+CARDS[collection[hunt.source]],640,118,21,GOLD,true)
+	elif trial_day and trial.notice_time>0: mid(trial.notice,640,118,23,GOLD,true)
+	elif announcement>0: mid(last_card,640,118,25,HUES[current()],true)
+	elif hunt.active() and elapsed<2.6:
+		mid("金线分担伤害   /   冻结祭司或用聚风断线" if hunt.route==1 else "虚线预警   /   避开荆棘或冲刺穿越",640,118,18,GOLD,true)
+	elif trial_day and elapsed<3:
+		var tip="靠近金灯，累计停留 0.8 秒或换面点亮" if wave==0 else "抢在窃灯蛾之前点灯，或用假身引开它"
+		mid("每次换面消耗一盏灯，雷击守钟者" if boss else tip,640,118,19,GOLD,true)
+	elif not opening_tip().is_empty():
+		var msg=opening_tip()
+		var w=heavy.get_string_size(msg,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x+44
+		var y=601 if hero.y<165 else 74
+		draw_rect(Rect2(640-w/2,y,w,38),Color("080e20db"))
+		mid(msg,640,y+26,18,HUES[pair[1-hand]],true)
+
+func _draw():
+	buttons.clear()
+	if mode in ["fight","pause","end"]:
+		draw_fight()
+		if mode!="fight":
+			buttons.clear()
+			draw_outcome()
+	else:
+		menu_back()
+		match mode:
+			"title": draw_title()
+			"ledger": draw_ledger()
+			"code": draw_code()
+			"daily": draw_daily()
+			"fork": draw_fork()
+			"replace": draw_replace()
+			"pick": draw_picker()
+			"help": draw_help()
+			"library": draw_library()
+			"settings": draw_settings()
+			"reward": draw_reward()
+			"deck","awaken": draw_deck()
+	if save_failed: mid("本地进度写入失败",640,701,16,RED,true)
+

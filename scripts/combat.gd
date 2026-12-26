@@ -1,0 +1,1171 @@
+extends Node2D
+
+const FIELD = Rect2(54, 87, 1172, 528)
+const CENTER = Vector2(640, 354)
+const MASKS = ["霜鸦", "赤狐", "烬狼", "鸣鹿"]
+const Book=preload("res://scripts/card_book.gd")
+const CARDS=Book.NAMES
+var pool_size=CARDS.size()
+const HUES = [Color("80deff"),Color("ff6984"),Color("ffb451"),Color("bda0ff")]
+const INK = Color("090e20")
+const WHITE = Color("fff6de")
+const RED = Color("ff4662")
+const GOLD = Color("ffd485")
+const MINT = Color("6df6d0")
+const WAVE_NAMES = ["林间初猎", "暗影突袭", "荆棘围城", "长夜将尽", "守钟者"]
+const CROW = 0
+const FOX = 1
+const WOLF = 2
+const STAG = 3
+const WIND = 0
+const THROW = 1
+const ECHO = 2
+const SHADE = 3
+const FIRE = 4
+const ICE = 5
+const BAIT = 6
+const FUSE = 7
+const PURSUIT = 8
+const SILK = 9
+const THREAD_WIDTH=26.0
+var dash_primed=false
+var dash_plus=false
+var dash_cast={}
+var thread_anchor=null
+var thread_owner=-1
+var thread_plus=false
+var pursuit_casts=0
+var thread_hits=0
+const BOSS = 4
+const Hunt=preload("res://scripts/elite_hunt.gd")
+var hunt=Hunt.new()
+const PLAYER_RADIUS = 12.0
+const CHARGE_DISTANCE = 307.0
+const CHARGE_SPEED = 590.0
+const SHOT_HIT_RADIUS = 21.0
+const ARC_REACH = 448.0
+const RELAY_WIDTH = 18.0
+const FUSE_RADIUS = 132.0
+const WIND_REACH = 225.0
+const SLAM_RADIUS = 106.0
+const SLAM_WINDUP = 0.92
+const SLAM_REACH = 158.0
+const WALL_HALF = 155.0
+const ICE_ANGLE = 0.95
+const SWING_TIME = 0.16
+const BLADE_EDGE = 0.62
+const SHOTGUN_REACH = 425.0
+const PELLET_SPEED = 625.0
+const PELLET_SPREAD = 0.13
+const TELEGRAPH = 1.65
+const RAID_TIMES = [[10.0,21.0],[8.0,19.0],[7.0,18.0],[5.0,13.0,21.0]]
+const RAID_LABELS = ["兽群奔袭","两翼夹击","重甲推进","暗影合围","纵向夹击","铁壁分进"]
+const MOB_LIMIT = 72
+var visual_rng=RandomNumberGenerator.new()
+var encounter_rng=RandomNumberGenerator.new()
+var hunt_seed=0
+const Trial=preload("res://scripts/trial.gd")
+var trial=Trial.new()
+var trial_day=0
+var lit=0
+var last_result={}
+const Ledger=preload("res://scripts/ledger.gd")
+var ledger=Ledger.new()
+var medals=""
+var prior_result={}
+var prior_best=false
+var daily_best={}
+var new_record=false
+var starting_pair=[]
+var starting_variant=0
+var raid={}
+var raid_index=0
+
+var mode = "title"
+var pair = [0,1]
+var variant_index = 0
+const BUILDS = {
+	1: [["贴身碎冰",WIND,SHADE],["隔空斩首",THROW,FUSE],["踏雪双斩",PURSUIT,SILK]],
+	2: [["贴脸狙击",FUSE,SHADE],["守火墙",WIND,BAIT],["冰火双墙",PURSUIT,ICE]],
+	3: [["守双塔",ECHO,BAIT],["移动长廊",THROW,FIRE],["牵雷穿林",SILK,WIND]],
+	12: [["引信爆破",FUSE,SHADE],["冰弹飞刀",ICE,THROW],["火线收刀",SILK,PURSUIT]],
+	13: [["雷影斩",ECHO,BAIT],["绕柱割草",BAIT,WIND],["跃雷阵",PURSUIT,THROW]],
+	23: [["雷火阵地",ECHO,BAIT],["移动炮组",SHADE,FUSE],["引雷入火",BAIT,SILK]]
+}
+# Each physical card has a unique index in the collection, including duplicates.
+var collection = []
+var deck = []
+var awake = -1
+var hand = 0
+var slot = 0
+var choices = []
+var wave = 0
+var elapsed = 0.0
+var survived = 0.0
+var kills = 0
+var gems = 0
+var power = 1.0
+var hp = 8
+var hero = CENTER
+var aim = Vector2.RIGHT
+var look = Vector2.RIGHT
+var moving = false
+var manual = false
+var cursor = CENTER
+var walking = Vector2.ZERO
+var invul = 0.0
+var swap_cd = 0.0
+const BUFFER=0.20
+var queued_swap=false
+var hit_dir=Vector2.ZERO
+var hit_left=0.0
+var subtle=false
+var dash_cd = 0.0
+var dash = 0.0
+var dash_dir = Vector2.RIGHT
+var attack_cd = 0.0
+var combo = 0
+var buff = -1
+var buff_end = 0.0
+var buff_plus = false
+var shaken = 0.0
+var flash = 0.0
+var next_spawn = 0.0
+var enemies = []
+var shots = []
+var zones = []
+var effects = []
+var delayed = []
+var drops = []
+var boss = null
+const Loom=preload("res://scripts/loom.gd")
+var loom=Loom.new()
+var queen=false
+var win = false
+var swaps = 0
+var parries = 0
+var dealt = [0.0,0.0,0.0,0.0]
+var final_hits = [0,0,0,0]
+var combo_hits = [0,0,0,0]
+var boss_enraged = false
+var stage_notice = 0.0
+var healed = 0
+var last_card = ""
+var impact_time = 0.0
+var attacking = 0.0
+var swing_dir=Vector2.RIGHT
+var stride_distance=0.0
+var last_hit = ""
+var announcement = 0.0
+var sound_hook: Callable
+
+func play_fx(id):
+	if sound_hook.is_valid():
+		sound_hook.call(id)
+
+func current():
+	return pair[hand]
+
+func starter():
+	var build=BUILDS[pair.min()*10+pair.max()][variant_index].duplicate()
+	if pair[0]>pair[1]:
+		var first=build[1]
+		build[1]=build[2]
+		build[2]=first
+	return build
+
+func begin_hunt(repeat_seed=false):
+	hunt=Hunt.new()
+	if not repeat_seed: queen=false
+	starting_pair=pair.duplicate()
+	starting_variant=variant_index
+	if not repeat_seed:
+		pool_size=CARDS.size()
+		hunt_seed=Trial.seed_for(trial_day) if trial_day else randi()
+	lit=0
+	collection = starter().slice(1)
+	choices = []
+	healed = 0
+	deck = [0,1]
+	awake = -1
+	wave = 0
+	hp = 8
+	survived = 0.0
+	kills = 0
+	swaps = 0
+	parries = 0
+	pursuit_casts=0
+	thread_hits=0
+	dealt.fill(0.0)
+	final_hits.fill(0)
+	combo_hits.fill(0)
+	last_hit = ""
+	gems = 0
+	power = 1.0
+	win = false
+	start_wave()
+
+func start_wave():
+	loom=Loom.new()
+	dash_primed=false
+	dash_plus=false
+	dash_cast={}
+	thread_anchor=null
+	thread_owner=-1
+	thread_plus=false
+	trial.reset(self)
+	encounter_rng.seed=hunt_seed*10+wave
+	raid={}
+	raid_index=0
+	for group in [enemies,shots,zones,effects,delayed,drops]:
+		group.clear()
+	hero = CENTER
+	hand = 0
+	slot = 0
+	aim = Vector2.RIGHT
+	look = aim
+	walking = Vector2.ZERO
+	manual = false
+	dash = 0
+	shaken = 0
+	flash = 0
+	impact_time = 0
+	attacking = 0
+	stride_distance=0.0
+	moving=false
+	invul = 0
+	swap_cd = 0
+	queued_swap=false
+	hit_left=0.0
+	hit_dir=Vector2.ZERO
+	dash_cd = 0
+	attack_cd = 0
+	combo = 0
+	buff = -1
+	announcement = 0
+	elapsed = 0
+	next_spawn = 1
+	mode = "fight"
+	boss = null
+	boss_enraged = false
+	stage_notice = 0
+	if wave == 4:
+		boss = spawn(BOSS,Vector2(640,156))
+		if queen:
+			boss.hp=4600.0
+			boss.maxhp=boss.hp
+			boss.speed=91.0
+			boss.cd=0.7
+		if trial_day:
+			boss.hp+=800
+			boss.maxhp=boss.hp
+	elif wave<2:
+		# A short line and an offset flank let the first volley pierce, spread or chain.
+		var angle=0.32 if wave==0 else -0.57
+		for offset in [Vector2(180,0),Vector2(178,36),Vector2(247,0)]:
+			spawn(0,CENTER+offset.rotated(angle))
+		# Stagger the flanks so sprinting away from the first pack leaves time to react.
+		var flank=[Vector2(-412,-135),Vector2(-320,198),Vector2(386,-174)]
+		if wave==1: flank=[Vector2(352,206),Vector2(-350,187),Vector2(-424,0),Vector2(-342,-186)]
+		for offset in flank: spawn(0,CENTER+offset)
+	else:
+		for i in range(6 + wave):
+			spawn(0,CENTER + Vector2(395,218)*Vector2.from_angle(i*TAU/(6+wave)+0.5))
+	hunt.reset(self)
+	play_fx("ready")
+
+func finish_wave():
+	hunt.claim(self)
+	gems += drops.size()
+	drops.clear()
+	power = 1.0 + gems * 0.003 + (wave+1)*0.14
+	healed = mini(8-hp,2)
+	hp += healed
+	wave += 1
+	# Drafts stay comparable even if the player changed the previous encounter.
+	var draft=RandomNumberGenerator.new()
+	draft.seed=hunt_seed*10+5+wave
+	var pool=range(pool_size)
+	choices=[]
+	for i in 3:
+		choices.append(pool.pop_at(draft.randi_range(0,pool.size()-1)))
+	mode = "reward"
+	play_fx("ready")
+
+func spawn(kind, pos):
+	var health = [17,24,29,64,4600,860,980][kind] * (1.0+wave*0.16 if kind<BOSS else 1.0)
+	var e = {"k":kind,"p":pos,"hp":health,"maxhp":health,"r":[13,14,14,22,36,23,23][kind],
+		"speed":[67,74,50,44,52,66,86][kind]*encounter_rng.randf_range(0.90,1.12)+wave*4,
+		"phase":encounter_rng.randf()*TAU,"hurt":0.0,"ice":0.0,"immune":0.0,"frost":0,"burn":0.0,
+		"dot":0.0,"gen":0,"mark":0.0,"stored":0.0,"mark_plus":false,"weak":0.0,
+		"fire_owner":-1,"fuse_owner":-1,"lured":false,
+		"cd":encounter_rng.randf_range(1.0,2.5),"windup":0.0,"charge":0.0,"dir":Vector2.ZERO,"pattern":0,"rays":[],"push":Vector2.ZERO}
+	enemies.append(e)
+	return e
+
+func nearest(pos,limit=1800.0,skip=[],unmarked=false):
+	var result = null
+	for e in enemies:
+		if e.hp<=0 or (unmarked and e.mark>0): continue
+		var d = pos.distance_squared_to(e.p)
+		if d < limit*limit and not e in skip:
+			limit = sqrt(d)
+			result = e
+	return result
+
+func fx(kind,pos,color,duration=0.2,r=0.0,to=Vector2.ZERO,angle=0.0,arc=TAU,label=""):
+	effects.append({"k":kind,"p":pos,"c":color,"t":duration,"life":duration,"r":r,"to":to,"a":angle,"arc":arc,"text":label})
+
+func burst(pos,col,n):
+	if subtle: n=ceili(n*0.2)
+	for i in n:
+		fx("spark",pos,col,visual_rng.randf_range(0.14,0.38),visual_rng.randi_range(2,5),Vector2.from_angle(visual_rng.randf()*TAU)*visual_rng.randf_range(15,64))
+
+func ignite(e,gen=0,owner=WOLF):
+	e.fire_owner=owner
+	if e.burn<=0:
+		e.dot = 0.16
+		e.gen = gen
+	else:
+		e.gen = maxi(e.gen,gen)
+	e.burn = 4.0
+
+func interrupt_attack(e,color):
+	if e.k>BOSS: hunt.disrupt()
+	elif e.k!=1 and e.k!=2 and not e.has("slam"): return
+	# Longer than the 0.26 s between wind pulses. Never shorten a spent attack's cooldown.
+	e.cd=maxf(e.cd,0.45)
+	if e.charge<=0 and e.windup<=0: return
+	if e.has("slam"): e.pattern=1
+	e.windup=0.0
+	e.charge=0.0
+	e.rays.clear()
+	e.lured=false
+	fx("interrupt",e.p,color,0.34)
+
+func chill(e,layers,owner=CROW):
+	if e.immune>0 or e.ice>0: return
+	e.frost += layers
+	if e.frost>=3:
+		if owner==CROW: combo_hits[CROW]+=1
+		e.frost = 0
+		e.ice = 1.5
+		e.immune = 2.1
+		interrupt_attack(e,HUES[CROW])
+		burst(e.p,HUES[0],4)
+
+func fuse_target():
+	return nearest(cursor if manual else hero)
+
+func arm_fuse(victim,owner,plus):
+	# A second copy can catch a transferred fuse before its timer ends.
+	if victim.mark>0: explode(victim)
+	if victim.hp<=0: return
+	victim.mark=3.0
+	victim.stored=0.0
+	victim.mark_plus=plus
+	victim.fuse_owner=owner
+
+func explode(e):
+	var amount = e.stored*0.30
+	var extra = e.mark_plus
+	var owner = e.fuse_owner
+	e.mark = 0
+	e.stored = 0
+	e.mark_plus = false
+	if extra and nearest(e.p,420,[e])==null: amount *= 1.5
+	fx("ring",e.p,GOLD,0.33,FUSE_RADIUS)
+	burst(e.p,GOLD,13)
+	play_fx("boom")
+	for other in enemies:
+		if other.p.distance_to(e.p)<FUSE_RADIUS+other.r:
+			damage(other,amount,false,owner)
+	if extra:
+		var survivor=nearest(e.p,420,[e],true)
+		if survivor!=null:
+			arm_fuse(survivor,owner,false)
+			fx("bolt",e.p,GOLD,0.24,0,survivor.p)
+
+func damage(e,amount,direct=true,owner=-1):
+	if e.hp<=0 or amount<=0: return
+	if e.weak>0: amount*=1.25
+	if e.has("warded"): amount=hunt.intercept(self,e,amount)
+	# Credit the casting mask, even if it has left play. Do not count overkill.
+	if owner<0: owner=current()
+	dealt[owner]+=minf(amount,e.hp)
+	if e.mark>0 and direct: e.stored += amount
+	e.hp -= amount
+	e.hurt = 0.075
+	if e.hp>0: return
+	if e.has("knot"):
+		loom.cut(self,e,owner)
+		return
+	if e.k>BOSS: hunt.defeat(self)
+	kills += 1
+	final_hits[owner]+=1
+	burst(e.p,RED if e.k!=BOSS else GOLD,6)
+	drops.append(e.p)
+	if e.gen>0 and e.burn>0:
+		var targets = []
+		for j in 2:
+			var q = nearest(e.p,230,targets)
+			if q!=null:
+				targets.append(q)
+				ignite(q,e.gen-1,e.fire_owner)
+				fx("bolt",e.p,HUES[2],0.2,0,q.p)
+	if e.mark>0: explode(e)
+
+func hit(e,base,mask,element=-1,plus=false):
+	if e.hp<=0: return
+	if e.ice>0 and (mask==FOX or (element==ICE and plus)):
+		if mask==FOX: combo_hits[FOX]+=1
+		e.ice = 0
+		var reach = 123 if element==ICE and plus and mask==FOX else 83
+		fx("ring",e.p,HUES[0],0.18,reach)
+		burst(e.p,WHITE,6)
+		impact_time=maxf(impact_time,0.035)
+		play_fx("crack")
+		for other in enemies:
+			if other.p.distance_to(e.p)<reach:
+				damage(other,17*power,false,mask)
+	if element==FIRE: ignite(e,2 if plus else 0,mask)
+	if element==ICE: chill(e,1,mask)
+	damage(e,base*power,true,mask)
+
+func auto_target(p,mask):
+	var t=nearest(p)
+	return loom.prefer(self,p,mask,t) if queen and boss!=null else t
+
+func choose_aim():
+	var target = auto_target(hero,current())
+	if manual:
+		if cursor.distance_to(hero)>4: aim = hero.direction_to(cursor)
+	elif target!=null and target.p!=hero:
+		aim = hero.direction_to(target.p)
+	else: aim = look
+	return target
+
+func do_dash():
+	if dash_cd>0: return
+	dash_dir = walking.normalized() if walking.length()>0 else look
+	if dash_primed:
+		dash_primed=false
+		dash_cast={"mask":current(),"plus":dash_plus}
+		if dash_plus: pursuit_entry(current(),0.4)
+	dash = 0.145
+	dash_cd = 1.65
+	invul = maxf(invul,0.26)
+	play_fx("dash")
+
+func pursuit_entry(mask,mult):
+	choose_aim()
+	# Resolve at the actual bounded endpoint, including a pillar under the player.
+	entry(mask,hero,aim,hero,mult)
+	fx("ring",hero,Book.COLORS[PURSUIT],0.28,76)
+	burst(hero,Book.COLORS[PURSUIT],8)
+	play_fx("pursuit")
+	pursuit_casts+=1
+
+func on_thread(e):
+	if thread_anchor==null: return false
+	var closest=thread_anchor
+	if hero.distance_squared_to(thread_anchor)>0.001:
+		closest=Geometry2D.get_closest_point_to_segment(e.p,thread_anchor,hero)
+	return e.p.distance_squared_to(closest)<=pow(THREAD_WIDTH+e.r,2)
+
+func reap_thread():
+	var middle=(thread_anchor+hero)*0.5
+	var hue=Book.COLORS[SILK]
+	var before=thread_hits
+	fx("sever",thread_anchor,hue,0.32,THREAD_WIDTH,hero)
+	play_fx("silk")
+	for e in enemies:
+		if e.hp<=0 or not on_thread(e): continue
+		thread_hits+=1
+		burst(e.p,hue,4)
+		damage(e,34*power,true,thread_owner)
+		if thread_plus and e.k!=BOSS and not e.has("knot") and e.hp>0:
+			interrupt_attack(e,hue)
+			fx("bolt",e.p,hue,0.17,0,middle)
+			e.push=Vector2.ZERO
+			e.p=middle+(e.p-middle).limit_length(34)
+	if thread_hits>before:
+		fx("note",middle,hue,0.62,0,Vector2.ZERO,0,0,"牵丝 × %d"%(thread_hits-before))
+	thread_anchor=null
+
+func cooldown():
+	return cooldown_for(deck.size())
+
+func cooldown_for(slots):
+	return [4.0,3.6,3.25][slots-2]
+
+func cast_point(mask,card,mark):
+	var reach=495 if mask==STAG and card==THROW else 300
+	return bound(hero+(mark-hero).limit_length(reach))
+
+func wind_center():
+	return bound(hero+aim*86)
+
+func wall_center(requested,dir):
+	# Keep both ends inside the playable area, even on diagonal casts at a corner.
+	var extents=dir.orthogonal().abs()*WALL_HALF
+	return requested.clamp(FIELD.position+extents,FIELD.end-extents)
+
+func request_swap():
+	if swap_cd<=0: switch_mask()
+	elif swap_cd<=BUFFER: queued_swap=true
+
+func switch_mask():
+	if swap_cd>0: return
+	queued_swap=false
+	dash_primed=false
+	if thread_anchor!=null: reap_thread()
+	var target = choose_aim()
+	var old = current()
+	hand = 1-hand
+	var id = deck[slot]
+	var card = collection[id]
+	var plus = id==awake
+	slot = (slot+1)%deck.size()
+	swap_cd = cooldown()
+	swaps += 1
+	combo = 0
+	attack_cd = 0.1
+	attacking=0.0
+	last_card = MASKS[current()]+"  ·  "+CARDS[card]+("  ✦" if plus else "")
+	announcement = 1.05
+	var mark = cursor if manual else (target.p if target!=null else hero+aim*140)
+	var point = cast_point(current(),card,mark)
+	buff = card if card in [FIRE,ICE] else -1
+	buff_plus = plus
+	buff_end = elapsed + 3.0
+	var origin = hero
+	var dir = aim
+	match card:
+		PURSUIT:
+			dash_primed=true
+			dash_plus=plus
+		SILK:
+			thread_anchor=hero
+			thread_owner=current()
+			thread_plus=plus
+		WIND:
+			var center = wind_center()
+			pull(center,hero)
+			if plus: zone("wind",center,1.5)
+		THROW:
+			origin = point
+			if current()==STAG:
+				fx("bolt",hero,HUES[3],0.25,0,origin)
+				for e in enemies:
+					if Geometry2D.get_closest_point_to_segment(e.p,hero,origin).distance_to(e.p)<e.r+10: hit(e,15,STAG)
+			elif current()==WOLF:
+				origin -= aim*75
+			if plus: entry(current(),hero,dir,hero,0.7)
+		ECHO:
+			for t in ([0.5,1.0] if plus else [0.5]):
+				delayed.append([elapsed+t,current(),hero,dir,point])
+		SHADE:
+			var z = zone("shade",hero,3)
+			z.mask = old
+			z.follow = plus
+			z.facing = dir
+			z.attack_at = -1.0
+		BAIT:
+			zone("bait",hero,2)
+			if plus: delayed.append([elapsed+2,current(),hero,dir,point])
+		FUSE:
+			var victim=fuse_target()
+			if victim!=null: arm_fuse(victim,current(),plus)
+	fx("ring",hero,HUES[current()],0.25,65)
+	if current()==FOX:
+		swing_dir=dir
+		attacking=SWING_TIME
+	if trial_day: trial.on_swap(self)
+	entry(current(),origin,dir,origin if card==THROW else point,0.7 if plus and card==THROW else 1.0,buff,plus)
+	shaken = 0.11
+	impact_time = maxf(impact_time,0.045)
+	play_fx("swap")
+
+func pull(center,origin):
+	fx("pull",origin,MINT,0.25,WIND_REACH,center)
+	for e in enemies:
+		if e.hp>0 and e.p.distance_to(origin)<WIND_REACH:
+			if e.k==BOSS or e.has("knot"): e.weak = 1.0
+			else:
+				interrupt_attack(e,MINT)
+				fx("bolt",e.p,MINT,0.16,0,center)
+				e.p = center + (e.p-center).limit_length(26)
+
+func zone(kind,p,time):
+	var z = {"k":kind,"p":p,"t":time,"cd":0.0,"mask":0,"follow":false,"combo":0,"axis":Vector2.ZERO,
+		"mult":1.0,"element":-1,"plus":false,"until":elapsed+3,"seen":[]}
+	zones.append(z)
+	return z
+
+func entry(mask,origin,dir,point,mult,element=-1,plus=false):
+	match mask:
+		CROW:
+			fx("fan",origin,HUES[0],0.25,355,Vector2.ZERO,dir.angle(),2*ICE_ANGLE)
+			for i in range(-4,5):
+				fx("bolt",origin,HUES[0],0.19,0,origin+dir.rotated(i*0.22)*355)
+			for e in enemies:
+				if e.p.distance_to(origin)<=355 and (e.p.distance_to(origin)<30 or origin.direction_to(e.p).dot(dir)>=cos(ICE_ANGLE)):
+					chill(e,3)
+					hit(e,26*mult,mask,element,plus)
+		FOX:
+			deflect(origin,mult)
+			slash(origin,dir,136,TAU,38*mult,element,plus)
+		WOLF,STAG:
+			var z
+			if mask==WOLF:
+				z = zone("wall",wall_center(origin+dir*75,dir),6.0)
+				z.axis = dir.orthogonal()*WALL_HALF
+			else:
+				var posts = zones.filter(func(a): return a.k=="post")
+				if posts.size()>=3: zones.erase(posts.front())
+				z = zone("post",bound(point),8)
+				fx("bolt",z.p-Vector2(0,200),HUES[3],0.28,0,z.p)
+			z.mult = mult
+			z.element = element
+			z.plus = plus
+
+func deflect(origin,mult):
+	# Resolve at the slash site. A thrown or echoed blade protects that location.
+	var count=0
+	for b in shots.duplicate():
+		if b.mask!=-1 or origin.distance_to(b.p)>136: continue
+		shots.erase(b)
+		count+=1
+		parries+=1
+		fx("ring",b.p,WHITE,0.16,23)
+		if count<=3:
+			var target=nearest(b.p,550)
+			if target!=null:
+				fx("bolt",b.p,GOLD,0.18,0,target.p)
+				damage(target,16.0*power*mult,true,FOX)
+	if count>0:
+		impact_time=maxf(impact_time,0.055)
+		fx("note",origin,GOLD,0.64,0,Vector2.ZERO,0,0,"弹反 × "+str(count))
+		play_fx("parry")
+
+func slash(p,dir,r,arc,amount,element,plus,backhand=false):
+	fx("blade",p,HUES[FOX],SWING_TIME,r,Vector2.ZERO,dir.angle(),arc)
+	effects.back().stroke=0 if arc==TAU else (2 if backhand else 1)
+	var flashes=0
+	for e in enemies:
+		var d = e.p.distance_to(p)
+		if d<r+e.r and (arc==TAU or d<24 or p.direction_to(e.p).dot(dir)>cos(arc/2)):
+			var edge=d>r*BLADE_EDGE
+			if flashes<6 and e.hp>0:
+				fx("cut",p+(e.p-p).limit_length(r),GOLD if edge else WHITE,0.12,13 if edge else 8,Vector2.ZERO,(e.p-p).angle())
+				flashes+=1
+			hit(e,amount*(1.35 if edge else 1.0),FOX,element,plus)
+			if e.k!=BOSS and e.windup<=0 and e.charge<=0:
+				e.push=p.direction_to(e.p)*(31 if arc==TAU else 15)
+
+func chain(p,first,amount,count,element,plus):
+	var used = []
+	var from = p
+	var e = first
+	for i in count:
+		if e==null: break
+		if i>0: combo_hits[STAG]+=1
+		fx("bolt",from,HUES[3],0.17,1,e.p)
+		hit(e,amount,STAG,element,plus)
+		used.append(e)
+		from = e.p
+		e = nearest(from,166,used)
+		amount *= 0.81
+
+func manual_arc(p,dir):
+	var post=null
+	var best=50.0
+	for z in zones:
+		if z.k!="post": continue
+		var d=z.p.distance_to(cursor)
+		if d<best and nearest(z.p,ARC_REACH)!=null:
+			best=d
+			post=z
+	if post!=null: return [post.p,nearest(post.p,ARC_REACH)]
+	var target=null
+	best=0.74
+	var end=p+dir*ARC_REACH
+	var focus=Geometry2D.get_closest_point_to_segment(cursor,p,end)
+	for e in enemies:
+		if e.hp<=0 or p.distance_to(e.p)>=ARC_REACH: continue
+		var score=p.direction_to(e.p).dot(dir)-e.p.distance_to(focus)*0.0004
+		if score>best:
+			target=e
+			best=score
+	return [p,target]
+
+func auto_relay(p,target):
+	var source=p
+	for z in zones:
+		if z.k=="post" and z.p.distance_squared_to(target.p)<source.distance_squared_to(target.p):
+			source=z.p
+	return source
+
+func ground_shot(p,post):
+	# One enemy shot per live staff cast. The post's own pulses never intercept.
+	if p.is_equal_approx(post): return
+	var closest=null
+	for b in shots:
+		if b.mask!=-1: continue
+		var point=Geometry2D.get_closest_point_to_segment(b.p,p,post)
+		if b.p.distance_squared_to(point)>RELAY_WIDTH*RELAY_WIDTH: continue
+		if closest==null or p.distance_squared_to(b.p)<p.distance_squared_to(closest.p): closest=b
+	if closest==null: return
+	shots.erase(closest)
+	fx("ring",closest.p,MINT,0.18,26)
+	fx("note",closest.p+p.direction_to(post)*48,MINT,0.55,0,Vector2.ZERO,0,0,"截弹")
+	burst(closest.p,MINT,5)
+
+func attack(mask,p,dir,index,mult,element,plus,controlled):
+	var target = auto_target(p,mask) if not controlled and mult==1.0 else nearest(p)
+	if target==null and not controlled: return 0.05
+	if mask==FOX:
+		if not controlled and p.distance_to(target.p)>135+target.r: return 0.04
+		slash(p,dir,137,TAU if index%3==2 else 3.15,25*mult,element,plus,index%3==1)
+	elif mask==STAG:
+		var from = p
+		if controlled:
+			var route=manual_arc(p,dir)
+			from=route[0]
+			target=route[1]
+		else:
+			from=auto_relay(p,target)
+		if target!=null and from.distance_to(target.p)<ARC_REACH:
+			if from!=p:
+				fx("bolt",p,HUES[STAG],0.17,1,from)
+				if mult==1.0: ground_shot(p,from)
+			chain(from,target,13*mult,3,element,plus)
+		elif controlled: fx("bolt",p,HUES[3],0.13,1,p+dir*365)
+		else: return 0.06
+	else:
+		if mask==WOLF and not controlled and p.distance_to(target.p)>SHOTGUN_REACH+target.r:
+			return 0.04
+		var touched = []
+		for i in (range(-2,3) if mask==WOLF else [0]):
+			shots.append({"p":p,"v":dir.rotated(i*PELLET_SPREAD)*(745 if mask==CROW else PELLET_SPEED),"mask":mask,
+				"t":1.35 if mask==CROW else SHOTGUN_REACH/PELLET_SPEED,"seen":[],"group":touched,"mult":mult,"element":element,"plus":plus})
+	if mult==1.0: play_fx(["arrow","slash","gun","zap"][mask])
+	return [0.30,0.29,0.49,0.43][mask] / (1.0+wave*0.065)
+
+func bound(p):
+	return p.clamp(FIELD.position,FIELD.end)
+
+func update_zones(dt):
+	for a in delayed.duplicate():
+		if elapsed>=a[0]:
+			entry(a[1],a[2],a[3],a[4],0.6)
+			delayed.erase(a)
+	for z in zones.duplicate():
+		z.t-=dt
+		if z.t<=0:
+			zones.erase(z)
+			continue
+		z.cd-=dt
+		if z.follow: z.p=hero-Vector2(32,20)
+		if z.cd>0: continue
+		var element = z.element if elapsed<z.until else -1
+		match z.k:
+			"post":
+				var t = nearest(z.p,248)
+				if t!=null:
+					chain(z.p,t,12*z.mult,3,element,z.plus)
+					z.cd=0.95
+			"wind":
+				z.cd=0.26
+				pull(z.p,z.p)
+			"wall":
+				z.cd=0.12
+				for e in enemies:
+					if Geometry2D.get_closest_point_to_segment(e.p,z.p-z.axis,z.p+z.axis).distance_to(e.p)<e.r+20:
+						ignite(e)
+						if not e in z.seen:
+							z.seen.append(e)
+							hit(e,28*z.mult,WOLF,element,z.plus)
+			"shade":
+				var t = nearest(z.p)
+				if t!=null:
+					var control = z.follow and manual
+					var direction=aim if control else z.p.direction_to(t.p)
+					if direction!=Vector2.ZERO: z.facing=direction
+					z.cd=attack(z.mask,z.p,z.facing,z.combo,0.5,-1,false,control)
+					if z.cd>0.1:
+						z.combo+=1
+						z.attack_at=elapsed
+
+func hurt(source,towards=Vector2.ZERO):
+	if invul>0: return
+	hit_dir=towards.normalized()
+	hit_left=0.72
+	hp-=1
+	last_hit=source
+	impact_time=0.055
+	invul=1.05
+	flash=0.22
+	shaken=0.18
+	fx("note",hero,RED,0.54,0,Vector2.ZERO,0,0,"−1")
+	burst(hero,RED,14)
+	play_fx("hurt")
+
+func projectile(p,v):
+	shots.append({"mask":-1,"p":p,"v":v,"t":6.0})
+
+func update_shots(dt):
+	for b in shots.duplicate():
+		b.p+=b.v*minf(b.t,dt)
+		b.t-=dt
+		if b.mask==-1:
+			if b.p.distance_to(hero)<SHOT_HIT_RADIUS:
+				hurt("敌方弹幕",-b.v)
+				b.t=0
+		else:
+			for e in enemies:
+				if e.hp<=0 or e.p.distance_to(b.p)>e.r+7 or e in b.seen: continue
+				b.seen.append(e)
+				var el = b.element
+				if b.mask==CROW:
+					chill(e,1)
+					hit(e,19*b.mult,CROW,el,b.plus)
+					if b.seen.size()>=3:
+						b.t=0
+						break
+				else:
+					b.group.append(e)
+					var count = b.group.count(e)
+					if count==3: ignite(e)
+					hit(e,12*b.mult,WOLF,-1 if count>1 and el==ICE else el,b.plus)
+					# One shockwave on the third connected pellet, even across a pack.
+					if b.group.size()==3:
+						combo_hits[WOLF]+=1
+						fx("ring",e.p,HUES[2],0.18,86)
+						if b.mult>=1.0: impact_time=maxf(impact_time,0.024)
+						for nearby in enemies:
+							if e.p.distance_to(nearby.p)>=86: continue
+							if el==ICE: chill(nearby,1,WOLF)
+							if nearby!=e: damage(nearby,13*power*b.mult,false,WOLF)
+							if nearby.k!=BOSS and nearby.windup<=0 and nearby.charge<=0:
+								nearby.push=b.v.normalized()*26
+					b.t=0
+					break
+		if b.t<=0 or not Rect2(-50,-50,1380,820).has_point(b.p):
+			shots.erase(b)
+
+func raid_order():
+	# Use distinct seed bits so inspecting the next encounter never advances either RNG.
+	match wave:
+		0: return [0,0]
+		1: return [1,4] if (hunt_seed & 256)==0 else [4,1]
+		2: return [2,5] if (hunt_seed & 512)==0 else [5,2]
+		3: return [1 if (hunt_seed & 1024)==0 else 4,2 if (hunt_seed & 2048)==0 else 5,3]
+	return []
+
+func plan_raid(style):
+	var entries=[]
+	var side=-1 if hero.x>CENTER.x else 1
+	var vertical=-1 if hero.y>CENTER.y else 1
+	var opening=Vector2.ZERO
+	match style:
+		0:
+			# One tightly packed column, good for piercing arrows.
+			var line=clampf(hero.y,218,492)
+			for i in range(-3,4):
+				entries.append([Vector2(CENTER.x+side*(570-abs(i)*16),line+i*37),0])
+		1:
+			for signum in [-1,1]:
+				for i in range(-2,3):
+					entries.append([CENTER+Vector2(signum*565,signum*99+i*43),1 if i==0 else 0])
+		2:
+			var gap=clampi(roundi((hero.x-640)/88.0),-4,4)
+			opening=Vector2(640+gap*88,CENTER.y+vertical*238)
+			for i in range(-6,7):
+				if abs(i-gap)<=1: continue
+				entries.append([Vector2(640+i*88,opening.y),3 if abs(i-gap)==2 else 0])
+		3:
+			var toward=hero-CENTER
+			var angle=(toward/Vector2(560,235)).angle() if toward.length()>60 else 0.0
+			opening=CENTER+Vector2(560,235)*Vector2.from_angle(angle)
+			for i in range(2,19):
+				var p=CENTER+Vector2(560,235)*Vector2.from_angle(angle+i*TAU/20)
+				entries.append([p,1 if i in [5,15] else 0])
+		4:
+			# The tips are offset so a single vertical dash doesn't line up both charges.
+			var column=clampf(hero.x,320,960)
+			opening=Vector2(column-side*246,CENTER.y)
+			for s in [-1,1]:
+				for i in range(-2,3):
+					var p=Vector2(column+s*42+i*54,CENTER.y+s*(194+abs(i)*21))
+					entries.append([p,1 if i==0 else 0])
+		5:
+			# A split flank with the two armored enemies guarding the central lane.
+			opening=Vector2(hero.x+side*318,CENTER.y)
+			for s in [-1,1]:
+				for i in 5:
+					var p=opening+Vector2(side*(i*30-50),s*(126+i*27))
+					entries.append([p,3 if i==0 else 0])
+	return {"entries":entries,"opening":opening,"style":style,"time":TELEGRAPH}
+
+func direct_wave(dt):
+	if wave==4: return
+	if raid.is_empty():
+		if raid_index>=RAID_TIMES[wave].size() or elapsed<RAID_TIMES[wave][raid_index]: return
+		raid=plan_raid(raid_order()[raid_index])
+		raid_index+=1
+		next_spawn=elapsed+TELEGRAPH+0.8
+		play_fx("warning")
+		return
+	raid.time-=dt
+	if raid.time>0: return
+	for mark in raid.entries:
+		if enemies.size()>=MOB_LIMIT: break
+		# Cancel endangered spawn sites instead of silently moving them.
+		if hero.distance_to(mark[0])<160: continue
+		var foe=spawn(mark[1],mark[0])
+		if foe.k==0: foe.speed*=1.34
+		if foe.k==1: foe.cd=0.65
+		if foe.k==3:
+			foe.slam=Vector2.ZERO
+			foe.cd=0.4
+		fx("ring",mark[0],RED,0.21,27)
+	raid={}
+
+func spawn_pack():
+	var rate = 1.03-wave*0.113-minf(0.26,elapsed*0.01)
+	next_spawn = elapsed + (2.7 if boss!=null else rate)
+	if enemies.size()>=MOB_LIMIT: return
+	var n = 2 + int(wave>=2) + int(elapsed>17)
+	if boss!=null: n=2
+	for i in mini(n,MOB_LIMIT-enemies.size()):
+		var origin = CENTER+Vector2(605,290)*Vector2.from_angle(encounter_rng.randf()*TAU)
+		if origin.distance_to(hero)<245: origin = CENTER*2-origin
+		var roll=encounter_rng.randf()
+		var k=0
+		if (elapsed>9 or wave>0) and roll<0.13: k=1
+		elif wave>=1 and roll<0.25: k=2
+		elif wave>=2 and roll<0.36 and boss==null: k=3
+		if boss!=null: k=0
+		spawn(k,origin)
+
+func charge_length(p,dir):
+	var distance=CHARGE_DISTANCE
+	for i in 2:
+		if absf(dir[i])<0.0001: continue
+		var edge=FIELD.end[i] if dir[i]>0 else FIELD.position[i]
+		distance=minf(distance,(edge-p[i])/dir[i])
+	return maxf(0,distance)
+
+func can_lure(e):
+	return e.k!=BOSS or queen or e.pattern%3!=2
+
+func slam_available():
+	for foe in enemies:
+		if foe.k==3 and foe.hp>0 and foe.windup>0: return false
+	return true
+
+func in_slam(point):
+	return hero.distance_squared_to(point)<=SLAM_RADIUS*SLAM_RADIUS
+
+func strike_ground(point):
+	fx("slam",point,Color("ffa25a"),0.32,SLAM_RADIUS)
+	play_fx("thud")
+	if in_slam(point): hurt("重甲落锤",point-hero)
+
+func start_warning(e,dir,lured=false):
+	if e.k==BOSS: play_fx("weave" if queen else "bell")
+	e.lured=lured
+	e.windup=0.74 if e.k!=2 else 0.58
+	e.dir=dir if dir!=Vector2.ZERO else Vector2.DOWN
+	# Lock the telegraphed pattern until it fires, even across the half-health threshold.
+	e.rays=[]
+	if e.k==BOSS and queen:
+		var count=3 if boss_enraged else 2
+		if not lured and e.pattern%2==1:
+			var lead=e.p.direction_to(bound(hero+walking.normalized()*200))
+			if lead!=Vector2.ZERO: e.dir=lead
+		for i in range(-count,count+1): e.rays.append(e.dir.rotated(i*0.36)*310)
+	elif e.k==Hunt.PRIEST:
+		for i in range(-2,3): e.rays.append(e.dir.rotated(i*0.21)*213)
+	elif e.k==2:
+		e.rays.append(e.dir*205)
+	elif e.k==BOSS and e.pattern%3==1:
+		for i in range(-3,4): e.rays.append(e.dir.rotated(i*0.18)*236)
+	elif e.k==BOSS and e.pattern%3==2:
+		var n=18 if boss_enraged else 12
+		for i in range(1,n): e.rays.append(e.dir.rotated(i*TAU/n)*155)
+
+func update_enemy(e,dt,lure):
+	if e.has("knot"): e.push=Vector2.ZERO
+	if e.push.length_squared()>0.1:
+		if e.windup<=0 and e.charge<=0:
+			var shift=e.push*minf(1,dt*24)
+			e.p=bound(e.p+shift)
+			e.push-=shift
+		else: e.push=Vector2.ZERO
+	e.hurt-=dt
+	e.immune-=dt
+	e.ice-=dt
+	e.weak-=dt
+	if e.burn>0:
+		e.burn-=dt
+		e.dot-=dt
+		if e.dot<=0:
+			damage(e,5*power,false,e.fire_owner)
+			e.dot=0.5
+	if e.mark>0:
+		e.mark-=dt
+		if e.mark<=0: explode(e)
+	if e.hp<=0 or e.has("knot"): return
+	var lured=lure!=null and can_lure(e)
+	var target=lure if lured else hero
+	var d = target-e.p
+	var dir = d.normalized()
+	var dist = d.length()
+	if e.ice>0 and e.k!=BOSS: return
+	var speed = e.speed*(0.72 if e.frost>0 else 1.0)
+	e.cd-=dt
+	var was_charging=e.charge>0
+	if e.has("moth") and trial.seeking(e,elapsed):
+		trial.fly(self,e,dt,lure)
+	elif e.charge>0:
+		var travel=minf(e.charge,CHARGE_SPEED*dt)
+		e.charge-=travel
+		e.p=bound(e.p+e.dir*travel)
+	elif e.windup>0:
+		e.windup-=dt
+		if e.windup<=0:
+			if e.k==Hunt.TRAPPER:
+				hunt.snare=Hunt.THORNS
+				play_fx("thud")
+			elif e.has("slam"):
+				strike_ground(e.slam)
+			elif e.rays.is_empty():
+				e.charge=charge_length(e.p,e.dir)
+			else:
+				for ray in e.rays: projectile(e.p,ray)
+			e.pattern+=1
+			e.cd= (1.08 if boss_enraged else 1.6) if e.k==BOSS else 3.35
+			if e.k==BOSS and queen: e.cd=1.84 if boss_enraged else 2.52
+			if e.k==Hunt.TRAPPER: e.cd=4.0
+	elif e.k==3 and e.has("slam") and e.pattern==0 and e.cd<=0 and dist<SLAM_REACH+SLAM_RADIUS-12 and slam_available():
+		# A single locked strike per formation guard. Lures only affect initial aim.
+		e.slam=bound(e.p+d.limit_length(SLAM_REACH))
+		e.dir=dir
+		e.windup=SLAM_WINDUP
+		e.push=Vector2.ZERO
+		play_fx("raise")
+	elif e.cd<=0 and e.k>BOSS and dist<660:
+		start_warning(e,dir,lured)
+		if e.k==Hunt.TRAPPER: hunt.lock_trap(self,target)
+	elif e.cd<=0 and ((e.k==1 and dist<335) or (e.k==2 and dist<560) or e.k==BOSS):
+		start_warning(e,dir,lured)
+	else:
+		if e.k==2 and dist<375: dir=dir.orthogonal()*0.42
+		e.p+=dir*speed*dt
+		if e.k!=0: e.p=bound(e.p)
+	if e.p.distance_to(hero)<e.r+PLAYER_RADIUS:
+		hurt("冲锋" if was_charging else "触碰敌人",e.p-hero)
+		if e.k!=BOSS and not was_charging and e.windup<=0 and e.charge<=0: e.p+=hero.direction_to(e.p)*14
+
+func step(dt):
+	elapsed+=dt
+	survived+=dt
+	for effect in effects.duplicate():
+		effect.t-=dt
+		if effect.t<=0: effects.erase(effect)
+	for i in range(drops.size()-1,-1,-1):
+		var d=hero.distance_to(drops[i])
+		if d<18:
+			drops.remove_at(i)
+			gems+=1
+		elif d<160 or elapsed>27: drops[i]=drops[i].move_toward(hero,480*dt)
+	invul-=dt
+	dash_cd-=dt
+	swap_cd-=dt
+	hit_left-=dt
+	shaken-=dt
+	flash-=dt
+	announcement-=dt
+	stage_notice-=dt
+	attack_cd-=dt
+	attacking-=dt
+	moving=walking.length()>0
+	if moving: look=walking.normalized()
+	var old_pos=hero
+	if dash>0:
+		dash-=dt
+		fx("trail",hero,HUES[current()],0.16,12)
+		effects.back().mask=current()
+		effects.back().flip=aim.x<0
+		hero+=dash_dir*dt*930
+	else: hero+=walking.normalized()*dt*230
+	hero=bound(hero)
+	if dash<=0 and not dash_cast.is_empty():
+		pursuit_entry(dash_cast.mask,0.4 if dash_cast.plus else 0.5)
+		dash_cast={}
+	moving=hero.distance_squared_to(old_pos)>0.001
+	if moving: stride_distance+=hero.distance_to(old_pos)
+	if queued_swap and swap_cd<=0: switch_mask()
+	if trial_day: trial.tick(self,dt)
+	if hunt.route: hunt.tick(self,dt)
+	direct_wave(dt)
+	if elapsed>=next_spawn: spawn_pack()
+	choose_aim()
+	if attack_cd<=0:
+		attack_cd=attack(current(),hero,aim,combo,1.0,buff if elapsed<buff_end else -1,buff_plus,manual)
+		if attack_cd>0.1:
+			combo+=1
+			attacking=SWING_TIME
+			swing_dir=aim
+	update_zones(dt)
+	update_shots(dt)
+	if boss!=null and not boss_enraged and boss.hp<boss.maxhp*0.5:
+		boss_enraged=true
+		stage_notice=1.7
+		shaken=0.18
+		fx("ring",boss.p,RED,0.65,330)
+		play_fx("boom")
+		boss.speed*=1.35
+	var lure = null
+	for z in zones:
+		if z.k=="bait": lure=z.p
+	if queen and boss!=null: loom.tick(self,dt,lure)
+	for i in enemies.size():
+		var e=enemies[i]
+		if e.hp<=0: continue
+		update_enemy(e,dt,lure)
+		if e.has("knot"): continue
+		for j in i:
+			var other=enemies[j]
+			if other.has("knot"): continue
+			var diff=e.p-other.p
+			var size=e.r+other.r
+			if diff.length_squared()<size*size:
+				var offset=diff.normalized()*(size-diff.length())*0.22
+				if e.k!=BOSS and e.windup<=0 and e.charge<=0: e.p+=offset
+				if other.k!=BOSS and other.windup<=0 and other.charge<=0: other.p-=offset
+	enemies=enemies.filter(func(e):return e.hp>0)
+	if hp<=0 or (boss!=null and boss.hp<=0):
+		win=hp>0
+		mode="end"
+		record_run()
+		play_fx("ready" if win else "boom")
+	elif elapsed>=30 and boss==null: finish_wave()
+
+func record_run():
+	prior_result={}
+	prior_best=false
+	if not last_result.is_empty() and last_result.seed==hunt_seed and last_result.day==trial_day and last_result.get("pool",Book.LEGACY)==pool_size:
+		prior_result=last_result
+	elif trial_day and daily_best.get("day")==trial_day and daily_best.get("pool",Book.LEGACY)==pool_size:
+		prior_result=daily_best
+		prior_best=true
+	last_result=Trial.summary(self)
+	medals=ledger.collect(last_result)
+	new_record=trial_day!=0 and (daily_best.get("day",0)<=trial_day or trial_day==Trial.today()) and Trial.beats(last_result,daily_best)
+	if new_record: daily_best=last_result
+
+

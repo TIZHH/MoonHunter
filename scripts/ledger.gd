@@ -1,0 +1,90 @@
+extends RefCounted
+const Trial=preload("res://scripts/trial.gd")
+const Book=preload("res://scripts/card_book.gd")
+const PAIRS=[[0,1],[0,2],[0,3],[1,2],[1,3],[2,3]]
+const LETTERS="23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
+var records={}
+var elite=[]
+var duo=[]
+var lanterns=false
+
+static func slot(pair,queen):
+	return PAIRS.find([pair.min(),pair.max()])*2+int(queen)
+
+func save():
+	return {"records":records,"elite":elite,"duo":duo,"lanterns":lanterns}
+
+func restore(data):
+	if not data is Dictionary: return
+	lanterns=data.get("lanterns") is bool and data.lanterns
+	var source=data.get("records")
+	if not source is Dictionary: return
+	for i in 12:
+		var r=source.get(i)
+		if not Trial.valid_result(r) or r.day or not r.win or r.wave!=4 or r.hp<=0: continue
+		if slot(r.pair,r.get("queen",false))!=i: continue
+		records[i]=r
+		if data.get("elite") is Array and data.elite.has(i): elite.append(i)
+		if data.get("duo") is Array and data.duo.has(i): duo.append(i)
+
+func collect(r):
+	if not r.win or r.wave!=4 or r.hp<=0: return ""
+	if r.day:
+		if r.lit==8 and not lanterns:
+			lanterns=true
+			return "八灯破晓"
+		return ""
+	var i=slot(r.pair,r.get("queen",false))
+	var tags=PackedStringArray()
+	if not records.has(i) or Trial.beats(r,records[i]):
+		tags.append("首胜" if not records.has(i) else "新纪录")
+		records[i]=r.duplicate(true)
+	if r.get("bonus",false) and not elite.has(i):
+		elite.append(i)
+		tags.append("斩将")
+	if r.cards.size()==2 and not duo.has(i):
+		duo.append(i)
+		tags.append("双牌")
+	return " · ".join(tags)
+
+func rank_name():
+	if records.size()==12: return "十二月影"
+	if lanterns: return "八灯行者"
+	if elite.size()>=3: return "林间破阵者"
+	if duo.size()>=3: return "双刃行者"
+	if records.size()>=1: return "破晓猎人"
+	return "见习猎人"
+
+# 32 seed bits, 6 bits for the ordered starter and one for the destination.
+# Only current normal hunts are shareable. No save files or account data.
+static func encode(r):
+	if r.is_empty() or r.day or r.get("pool")!=Book.NAMES.size() or not r.has("opening"): return ""
+	var p=r.opening
+	var build=slot(p,p[0]>p[1])*3+r.variant
+	var value=(r.seed<<7)|(build<<1)|int(r.get("queen",false))
+	var raw=""
+	var check=1
+	for n in 8:
+		var digit=(value>>((7-n)*5))&31
+		raw+=LETTERS[digit]
+		check=(check*3+digit)%32
+	return raw.substr(0,4)+"-"+raw.substr(4)+"-"+LETTERS[check]
+
+static func clean(text):
+	return text.to_upper().strip_edges().replace("-","").replace(" ","")
+
+static func decode(text):
+	var raw=clean(text)
+	if raw.length()!=9: return {}
+	var value=0
+	var check=1
+	for n in 8:
+		var digit=LETTERS.find(raw[n])
+		if digit<0: return {}
+		value=(value<<5)|digit
+		check=(check*3+digit)%32
+	var build=(value>>1)&63
+	if raw[8]!=LETTERS[check] or build>=36 or value>>39: return {}
+	var p=PAIRS[int(build/6)].duplicate()
+	if int(build/3)%2: p.reverse()
+	return {"seed":value>>7,"pair":p,"variant":build%3,"queen":bool(value&1)}
