@@ -15,6 +15,7 @@ const INK = Color("090e20")
 const WHITE = Color("fff6de")
 const RED = Color("ff4662")
 const GOLD = Color("ffd485")
+const FLAME = Color("ff8041")
 const MINT = Color("6df6d0")
 const WAVE_NAMES = ["林间初猎", "暗影突袭", "荆棘围城", "长夜将尽", "守钟者"]
 const CROW = 0
@@ -167,6 +168,7 @@ var healed = 0
 var last_card = ""
 var previous_card=-1
 var previous_site=Vector2.ZERO
+var throw_site=Vector2.ZERO
 var link_notice=""
 var impact_time = 0.0
 var attacking = 0.0
@@ -232,6 +234,7 @@ func start_wave():
 	banner_notice=""
 	crossing_notice_at=0.0
 	previous_card=-1
+	throw_site=Vector2.ZERO
 	link_notice=""
 	loom=Loom.new()
 	dash_primed=false
@@ -411,6 +414,36 @@ func chill(e,layers,owner=CROW):
 func fuse_target():
 	return nearest(cursor if manual else hero)
 
+func link_info(first,second):
+	if first==THROW and second==FUSE: return Book.links.wire
+	return Book.link(first)
+
+func on_wire(e,start,finish):
+	var foot=start if start.is_equal_approx(finish) else Geometry2D.get_closest_point_to_segment(e.p,start,finish)
+	return e.p.distance_to(foot)<=Book.links.wire.width+e.r
+
+func light_wire(victim):
+	# Save the actual landing point, even if a later throw moves the next preview.
+	victim.wire=throw_site
+	for target in enemies:
+		if target.hp>0 and on_wire(target,throw_site,victim.p):
+			ignite(target,0,victim.fuse_owner)
+	fx("bolt",throw_site,GOLD,0.24,1,victim.p)
+	play_fx("ember")
+
+func backblast(start,finish,owner):
+	var wire=Book.links.wire
+	fx("beam",start,FLAME,0.28,wire.width,finish)
+	fx("ring",finish,FLAME,0.36,wire.radius)
+	fx("note",finish,GOLD,0.82,0,Vector2.ZERO,0,0,"远投回爆")
+	burst(finish,FLAME,9)
+	impact_time=maxf(impact_time,0.045)
+	shaken=maxf(shaken,0.1)
+	for target in enemies:
+		if target.hp<=0: continue
+		if target.p.distance_to(finish)<=wire.radius+target.r or on_wire(target,start,finish):
+			damage(target,wire.damage*power,false,owner)
+
 func arm_fuse(victim,owner,plus):
 	# A second copy can catch a transferred fuse before its timer ends.
 	if victim.mark>0: explode(victim)
@@ -452,6 +485,8 @@ func scatter_embers(center,amount,owner):
 	play_fx("ember")
 
 func explode(e):
+	var landing=e.get("wire")
+	e.erase("wire")
 	var amount = e.stored*fuse.damage_share
 	var extra = e.mark_plus
 	var owner = e.fuse_owner
@@ -467,6 +502,7 @@ func explode(e):
 		if other.p.distance_to(e.p)<fuse.radius+other.r:
 			damage(other,amount,false,owner)
 	if burning and amount>0: scatter_embers(e.p,amount,owner)
+	if landing!=null: backblast(e.p,landing,owner)
 	if extra:
 		var survivor=nearest(e.p,fuse.transfer_range,[e],true)
 		if survivor!=null:
@@ -736,13 +772,15 @@ func extra_cast(kind):
 	var facing=previous_site.direction_to(t.p) if t!=null and t.p!=previous_site else aim
 	return [previous_site,facing]
 
-func apply_link(card,point):
+func apply_link(card,point,wired=false):
 	link_notice=""
 	if previous_card<0: return
 	var kind=Book.links.by_card[previous_card]
 	var effect=Book.link(previous_card)
 	var site=link_site(current(),card,point)
-	link_notice=CARDS[previous_card]+" → "+CARDS[card]+"    "+effect.hint
+	link_notice=CARDS[previous_card]+" → "+CARDS[card]+"    "+link_info(previous_card,card).hint
+	if previous_card==THROW and card==FUSE and not wired:
+		link_notice="远投 → 引信    无目标，仅身后补招"
 	match kind:
 		"pull":
 			pull(site,site,effect.radius)
@@ -795,6 +833,7 @@ func switch_mask():
 	buff_end = elapsed + 3.0
 	var origin = hero
 	var dir = aim
+	var wired=false
 	match card:
 		PURSUIT:
 			dash_primed=true
@@ -809,6 +848,7 @@ func switch_mask():
 			if plus: zone("wind",center,1.5)
 		THROW:
 			origin = point
+			throw_site=origin
 			if current()==STAG:
 				fx("bolt",hero,HUES[3],0.25,0,origin)
 				for e in enemies:
@@ -834,13 +874,17 @@ func switch_mask():
 			if plus: delayed.append([elapsed+decoy.lifetime,current(),hero,dir,point,card])
 		FUSE:
 			var victim=fuse_target()
-			if victim!=null: arm_fuse(victim,current(),plus)
+			if victim!=null:
+				arm_fuse(victim,current(),plus)
+				if previous_card==THROW and victim.mark>0:
+					light_wire(victim)
+					wired=true
 	fx("ring",hero,HUES[current()],0.25,65)
 	if current()==FOX:
 		swing_dir=dir
 		attacking=SWING_TIME
 	if trial_day: trial.on_swap(self)
-	apply_link(card,point)
+	apply_link(card,point,wired)
 	entry(current(),origin,dir,origin if card==THROW else point,0.7 if plus and card==THROW else 1.0,card,buff,plus)
 	previous_card=card
 	previous_site=hero

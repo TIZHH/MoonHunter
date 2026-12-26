@@ -181,6 +181,7 @@ func draw_hud(slam_left=0.0):
 		elif live_decoy()!=null: msg="假身内圈吸弹，外圈是爆炸范围。消失前按空格引爆！"
 		elif post_ready: msg="空格   "+post_hint+"    /    换"+MASKS[pair[1-hand]]+"冲刺可发动"+SURGE_NAMES[pair[1-hand]]
 		elif live_fire and pair[1-hand]==FOX and swap_cd<=0: msg="等红弹亮起金圈，再按 Q 切赤狐弹反"
+		elif previous_card==THROW and c==FUSE: msg="按住左键瞄准另一端的敌人    /    Q 点火，引信爆炸时沿线炸回金环"
 		elif previous_card>=0: msg+="     +     "+CARDS[previous_card]+"让这招"+Book.link(previous_card).hint
 		var y=589 if hero.y<156 else 106
 		draw_rect(Rect2(232,y-26,816,38),Color("080e20dc"))

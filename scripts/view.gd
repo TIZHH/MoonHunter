@@ -9,7 +9,6 @@ const SCREEN = Rect2(0,0,1280,720)
 const PALE = Color("b5c7e7")
 const BLUE = Color("4a608b")
 const PANEL = Color("0d162e")
-const FLAME = Color("ff8041")
 var fire_hint=""
 var fire_aligned=false
 var post_hint=""
@@ -357,6 +356,8 @@ func draw_picker():
 		hint="冲过金顶雷柱可沿冲刺方向放电。鸣鹿能跳电，换"+MASKS[partner]+"再冲可"+["冻结一排敌人","弹反沿线敌弹","点燃沿线敌人"][partner]+"。"
 	if CROW in pair and FOX in pair and SHADE in starter():
 		hint="留身后，朝怪群走出蓝圈或冲刺。两副面具从两端夹击，霜鸦先冰冻，赤狐再碎冰。"
+	if pair.size()==2 and starter().slice(1)==[THROW,FUSE]:
+		hint="先远投留下金环，再用引信锁住另一头的敌人。连线点火，引信爆炸时沿线炸回金环。"
 	heading(title,hint)
 	button(Rect2(1080,31,167,46),"卡牌图鉴  C","library")
 	for i in 4:
@@ -387,7 +388,7 @@ func draw_picker():
 		mid("%d / %d    "%[variant_index+1,variant_count()]+text,640,573,21,GOLD,true)
 		var a=opening[1]
 		var b=opening[2]
-		mid("首次 Q   "+CARDS[a]+" · "+TIPS[a]+"      →      再按 Q   "+CARDS[b]+" · "+TIPS[b]+"  +  "+Book.link(a).hint,640,693,16,PALE)
+		mid("首次 Q   "+CARDS[a]+" · "+TIPS[a]+"      →      再按 Q   "+CARDS[b]+" · "+TIPS[b]+"  +  "+link_info(a,b).hint,640,693,16,PALE)
 		button(Rect2(238,606,197,51),"换起手牌  Tab","variant")
 		button(Rect2(458,601,364,61),"进入试炼      Enter" if pending_day else "进入夜林      Enter","go",0,true)
 		button(Rect2(845,606,197,51),"交换顺序  Q","reverse")
@@ -442,7 +443,10 @@ func draw_library():
 			draw_rect(Rect2(89,y,4,46),PIGMENT[i])
 			label(status,177,y+40,14,GOLD if "+" in status else PALE,true)
 		label(TIPS[i],328,y+30,15,WHITE)
-		label(Book.link(i).hint,589,y+30,16,MINT)
+		if i==THROW:
+			label(Book.link(i).hint,589,y+19,15,MINT)
+			label("接引信再沿线回爆",589,y+39,15,GOLD)
+		else: label(Book.link(i).hint,589,y+30,16,MINT)
 		label(UP[i],759,y+30,17,PALE)
 	draw_line(Vector2(737,188),Vector2(737,666),BLUE,2)
 	mid("两张同名牌升至Ⅱ级，换面技威力提高 20%。+ 只标记已觉醒的那一张。",640,694,16,PALE)
@@ -511,7 +515,7 @@ func draw_chain(y,candidate=-1,focus=-1):
 		var at=draft_slot()
 		var before=turns[at-1][1]
 		var following=turns[(at+1)%turns.size()][1]
-		mid("按预览装入    "+CARDS[before]+" → "+CARDS[candidate]+"  "+Book.link(before).hint+"      /      "+CARDS[candidate]+" → "+CARDS[following]+"  "+Book.link(candidate).hint,640,y-33,17,MINT,true)
+		mid("按预览装入    "+CARDS[before]+" → "+CARDS[candidate]+"  "+link_info(before,candidate).hint+"      /      "+CARDS[candidate]+" → "+CARDS[following]+"  "+link_info(candidate,following).hint,640,y-33,17,MINT,true)
 	elif alternate:
 		mid("第一轮    ·    首发 "+MASKS[pair[0]]+"，先换 "+MASKS[pair[1]],345,y-33,16,PALE,true)
 		mid("第二轮    ·    同样三张牌，面具对调",935,y-33,16,PALE,true)
@@ -547,7 +551,7 @@ func draw_chain(y,candidate=-1,focus=-1):
 
 func chain_hint(turns,i):
 	var prev=turns[i-1][1]
-	var tag=Book.link(prev).label
+	var tag=link_info(prev,turns[i][1]).label
 	if prev==SILK: tag="收线"+tag
 	if i==0: return "循环后 +"+tag
 	return CARD_BEATS[turns[i][1]]+" +"+tag
@@ -608,6 +612,8 @@ func draw_reward():
 		var hint="出战 "+str(active_count)+"    备用 "+str(copies-active_count) if copies else "尚未拥有"
 		if copies==1: mid("升至Ⅱ级   ·   同名换面技威力 +20%",x,321,16,GOLD,true)
 		elif copies>1: mid("已达Ⅱ级   ·   可另排一格",x,321,15,GOLD)
+		elif c==THROW and FUSE in collection: mid("放在引信前   ·   连线点火，沿线回爆",x,321,16,GOLD,true)
+		elif c==FUSE and THROW in collection: mid("放在远投后   ·   连线点火，沿线回爆",x,321,16,GOLD,true)
 		else: mid("下次换面   "+Book.link(c).hint,x,321,16,GOLD,true)
 		mid("按 "+str(i+1)+("  收入备用" if deck.size()==4 else "  装入")+"    /    "+hint,x,353,16,PALE)
 	draw_rect(Rect2(56,393,1168,205),Color("081023db"))
@@ -767,6 +773,8 @@ func draw_deck():
 		mid("这次   "+TIPS[c]+"      /      下次换面   "+Book.link(c).hint,640,469,19,WHITE)
 		if waking or awake==focus: mid("觉醒后   "+UP[c],640,498,18,GOLD)
 		elif c==SHADE: mid("双向夹击    "+Book.technique(pair[0],c).name+" + "+Book.technique(pair[1],c).name+"    /    蓝圈决定起点，出圈位置决定方向",640,498,17,MINT)
+		elif c in [THROW,FUSE] and THROW in collection and FUSE in collection:
+			mid("远投 → 引信    /    先投出金环，下一次换面点燃沿线敌人，爆炸时炸回金环",640,498,17,GOLD)
 	elif hunt.copy_id>=0 and not deck.has(hunt.copy_id):
 		var name_text=card_name(hunt.copy_id)
 		mid("四张出战时，把两张"+name_text+"放在 1、3 格，"+MASKS[pair[1]]+"每次登场都能打出。放在 2、4 格则交给"+MASKS[pair[0]]+"。",640,483,17,MINT)
@@ -863,8 +871,8 @@ func draw_stats(paused):
 		var move=Book.technique(pair[1-hand],c)
 		var damage=move.damage*(Book.techniques.duplicate_multiplier if ranked(c) else 1.0)
 		mid("下一招    "+MASKS[pair[1-hand]]+" · "+move.name+"   基础 %.1f"%damage+"    /    "+card_name(id)+"   "+TIPS[c],640,439,18,WHITE)
-		var extra="上张 "+CARDS[previous_card]+" 让本招"+Book.link(previous_card).hint if previous_card>=0 else "本幕第一次出牌"
-		mid(extra+"     /     再下一招会"+Book.link(c).hint+("     /     觉醒   "+UP[c] if id==awake else ""),640,470,16,MINT)
+		var extra="上张 "+CARDS[previous_card]+" 让本招"+link_info(previous_card,c).hint if previous_card>=0 else "本幕第一次出牌"
+		mid(extra+"     /     再下一招会"+link_info(c,collection[deck[(slot+1)%deck.size()]]).hint+("     /     觉醒   "+UP[c] if id==awake else ""),640,470,16,MINT)
 	else:
 		mid(note,640,437,18,WHITE)
 		var highlights=PackedStringArray()
@@ -1367,7 +1375,33 @@ func draw_pincer(z):
 		draw_dashed_line(p,end,Color(GOLD,0.85),3,8)
 		diamond(end,7,GOLD)
 
+func draw_wire(landing,victim,lit):
+	var color=FLAME if lit else GOLD
+	var r=Book.links.wire.radius
+	preview_radius(landing,r,Color(color,0.78))
+	draw_arc(landing,25,0,TAU,24,color,2)
+	sprite(icons[THROW],landing,3,color)
+	if victim==null or victim.p.is_equal_approx(landing): return
+	var p=victim.p
+	var width=Book.links.wire.width
+	if not subtle:
+		draw_line(p,landing,Color(color,0.11),width*2)
+		var side=p.direction_to(landing).orthogonal()*width
+		for s in [-1,1]: draw_line(p+side*s,landing+side*s,Color(color,0.36),1.5)
+	draw_dashed_line(p,landing,Color(INK,0.85),6,10)
+	draw_dashed_line(p,landing,color,2,10)
+	for i in 3:
+		var spark=p.lerp(landing,(i+fposmod(elapsed*(3.0 if lit else 1.5),1.0))/3.0)
+		diamond(spark,5,color)
+		diamond(spark,2,WHITE)
+
+func next_wire():
+	return previous_card==THROW and collection[deck[slot]]==FUSE
+
 func draw_movement_cards():
+	if next_wire(): draw_wire(throw_site,fuse_target(),false)
+	for foe in enemies:
+		if foe.hp>0 and foe.has("wire"): draw_wire(foe.wire,foe,true)
 	var pending=pending_pincer()
 	if pending!=null: draw_pincer(pending)
 	if previous_card>=0 and Book.links.by_card[previous_card]=="shadow" and live_decoy()==null:
@@ -1827,7 +1861,7 @@ func draw_hud(slam_left=0.0):
 		sprite(icons[collection[id]],Vector2(x-35,682),4,PIGMENT[collection[id]])
 		label(MASKS[next]+" · "+card_name(id),x,689,18,HUES[next],true)
 		var prior=previous_card if i==0 else collection[deck[slot]]
-		var bonus=" + "+Book.link(prior).label if prior>=0 else ""
+		var bonus=" + "+link_info(prior,collection[id]).label if prior>=0 else ""
 		label((AWAKE_BEATS[collection[id]] if id==awake else CARD_BEATS[collection[id]])+bonus,x,709,15,GOLD if prior>=0 else WHITE)
 	var ready=swap_cd<=BUFFER
 	var state="已预备" if queued_swap else ("就绪" if swap_cd<=0 else ("可预按" if ready else "%.1f"%swap_cd))
@@ -1849,6 +1883,15 @@ func draw_hud(slam_left=0.0):
 		label("吸弹 %d/%d   ·   %s   %.1f 秒"%[bait.caught,int(decoy.capacity),prompt,ceilf(bait.t*10)/10],974,667,16,GOLD,true)
 	elif shadow!=null:
 		label("出圈夹击  %.1f 秒   "%[ceilf(shadow.t*10)/10]+pincer_skills(shadow),975,668,16,PIGMENT[SHADE],true)
+	elif next_wire():
+		var victim=fuse_target()
+		var hint="等敌人出现再按 Q 连线"
+		if victim!=null:
+			var count=0
+			for target in enemies:
+				if target.hp>0 and on_wire(target,throw_site,victim.p): count+=1
+			hint="按住左键选敌    Q 点燃 %d 敌"%count
+		label(hint,975,668,16,GOLD,true)
 	elif dash_primed:
 		var extra=" + "+post_hint if post_ready else (" · 起点与终点补招" if dash_plus else " · 终点补招")
 		label("逐影"+extra,975,668,15,MINT,true)
