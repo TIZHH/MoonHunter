@@ -5,6 +5,10 @@ var choice=0
 var insert_at=0
 var remainder=0.0
 var waiting=true
+var live_fire=false
+var hits_taken=0
+var traps_fired=0
+var blocked=0
 
 func _ready():
 	prepare_view()
@@ -31,21 +35,41 @@ func restart():
 	deck.insert(insert_at,collection.size())
 	collection.append(game.choices[choice])
 	enemies.clear()
-	for offset in [Vector2(115,-45),Vector2(155,12),Vector2(217,63),Vector2(285,0),Vector2(-170,0),Vector2(-240,60),Vector2(0,175)]:
-		var dummy=spawn(3,CENTER+offset)
+	var spots=[Vector2(115,-45),Vector2(155,12),Vector2(217,63),Vector2(285,0),Vector2(-170,0),Vector2(-240,60),Vector2(0,175)]
+	if live_fire: spots=[Vector2(-235,0),Vector2(235,0),Vector2(0,-227),Vector2(90,196)]
+	for i in spots.size():
+		var kind=(1 if i==3 else 2) if live_fire else 3
+		var dummy=spawn(kind,CENTER+spots[i])
 		dummy.hp=2000
 		dummy.maxhp=dummy.hp
 		dummy.speed=0
 		dummy.erase("slam")
+		if live_fire: dummy.cd=0.12 if kind==2 else 0.72
 	next_spawn=100
-	waiting=true
+	hits_taken=0
+	traps_fired=0
+	blocked=0
+	waiting=not live_fire
 	remainder=0
+	attack_cd=0.25
 
 func direct_wave(_dt):
 	pass
 
-func hurt(_source,_towards=Vector2.ZERO):
-	pass
+func hurt(source,_towards=Vector2.ZERO):
+	if live_fire and invul<=0:
+		hits_taken+=1
+		invul=hunter.hurt_invulnerability
+		fx("note",hero,RED,0.52,0,Vector2.ZERO,0,0,"中招 · "+source)
+
+func intercept_decoy(z,start,finish):
+	if not super.intercept_decoy(z,start,finish): return false
+	blocked+=1
+	return true
+
+func burst_decoy(z):
+	traps_fired+=1
+	super.burst_decoy(z)
 
 func finish_wave():
 	restart()
@@ -61,6 +85,9 @@ func handle(event):
 	match event.keycode:
 		KEY_ESCAPE,KEY_V: leave()
 		KEY_R: restart()
+		KEY_F:
+			live_fire=not live_fire
+			restart()
 		KEY_Q: cast_next()
 		KEY_SPACE:
 			if not waiting: do_dash()
@@ -110,17 +137,24 @@ func draw_hud(slam_left=0.0):
 	draw_rect(Rect2(0,0,1280,66),INK)
 	button(Rect2(24,10,146,46),"重试   R","reset")
 	button(Rect2(1075,10,181,46),"返回选牌   Esc","back")
-	mid("试招   "+str(choice+1)+" · "+CARDS[collection.back()]+"     /     ← → 换牌     Tab 换位     /     不消耗奖励",640,26,19,GOLD,true)
+	var toggle="F 回木桩" if live_fire else "F 练弹反与诱敌"
+	mid("试招   "+str(choice+1)+" · "+CARDS[collection.back()]+"     /     ← → 换牌     Tab 换位     /     "+toggle,640,26,19,GOLD,true)
 	var names=PackedStringArray()
 	for i in deck.size():
 		var name_text=card_name(deck[i])
 		if i==insert_at: name_text="【"+name_text+"】"
 		names.append(("▶ " if slot==i else "")+name_text)
 	mid("    →    ".join(names),640,53,18,WHITE,true)
+	if live_fire:
+		var stats="弹反 %d    吸弹 %d    引爆 %d    中招 %d"%[parries,blocked,traps_fired,hits_taken]
+		draw_rect(Rect2(430,610,420,32),Color("080e20ed"))
+		mid(stats,640,633,17,MINT,true)
 	if announcement<=0:
 		var c=collection[deck[slot]]
-		var msg="按 Q   "+CARDS[c]+" · "+TIPS[c]
-		if previous_card>=0: msg+="     +     "+CARDS[previous_card]+"让这招"+Book.link(previous_card).hint
+		var msg=("按 Q   " if swap_cd<=0 else "下一招   ")+CARDS[c]+" · "+TIPS[c]
+		if live_decoy()!=null: msg="假身内圈吸弹，外圈是爆炸范围。消失前按空格引爆！"
+		elif live_fire and pair[1-hand]==FOX and swap_cd<=0: msg="等红弹亮起金圈，再按 Q 切赤狐弹反"
+		elif previous_card>=0: msg+="     +     "+CARDS[previous_card]+"让这招"+Book.link(previous_card).hint
 		var y=589 if hero.y<156 else 106
 		draw_rect(Rect2(232,y-26,816,38),Color("080e20dc"))
 		mid(msg,640,y,18,MINT,true)

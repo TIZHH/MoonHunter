@@ -52,6 +52,7 @@ const ARC_REACH = 448.0
 const RELAY_WIDTH = 18.0
 var fuse=Book.balance.fuse
 var crossing=Book.balance.fire_crossing
+var decoy=Book.balance.decoy
 var crossing_notice_at=0.0
 const WIND_REACH = 225.0
 const SLAM_RADIUS = 106.0
@@ -516,8 +517,47 @@ func choose_aim():
 	else: aim = look
 	return target
 
+func live_decoy():
+	for z in zones:
+		if z.k=="bait" and z.t>0: return z
+	return null
+
+func decoy_range(z):
+	return decoy.blast_radius+decoy.radius_per_shot*z.caught
+
+func intercept_decoy(z,start,finish):
+	if z==null or z.caught>=decoy.capacity: return false
+	var contact=finish if start==finish else Geometry2D.get_closest_point_to_segment(z.p,start,finish)
+	if contact.distance_to(z.p)>decoy.catch_radius: return false
+	z.caught+=1
+	fx("bolt",contact,MINT,0.16,0,z.p)
+	fx("ring",z.p,GOLD,0.19,decoy.catch_radius)
+	play_fx("pluck")
+	return true
+
+func burst_decoy(z):
+	zones.erase(z)
+	var reach=decoy_range(z)
+	var amount=(decoy.damage+z.caught*decoy.damage_per_shot)*power
+	var count=0
+	for e in enemies:
+		if e.hp<=0 or z.p.distance_to(e.p)>reach+e.r: continue
+		count+=1
+		if e.k<BOSS: interrupt_attack(e,MINT)
+		damage(e,amount,false,z.mask)
+	fx("pulse",z.p,MINT,0.32,reach)
+	burst(z.p,GOLD,10+3*z.caught)
+	var note="假身炸空" if count==0 else "假身引爆 · 命中 %d"%count
+	fx("note",z.p,GOLD,0.68,0,Vector2.ZERO,0,0,note)
+	if count>0:
+		impact_time=maxf(impact_time,0.04)
+		shaken=maxf(shaken,0.09)
+	play_fx("boom")
+
 func do_dash():
 	if dash_cd>0: return
+	var z=live_decoy()
+	if z!=null: burst_decoy(z)
 	dash_dir = walking.normalized() if walking.length()>0 else look
 	if dash_primed:
 		dash_primed=false
@@ -693,8 +733,11 @@ func switch_mask():
 			z.facing = dir
 			z.attack_at = -1.0
 		BAIT:
-			zone("bait",hero,2)
-			if plus: delayed.append([elapsed+2,current(),hero,dir,point,card])
+			var bait=zone("bait",hero,decoy.lifetime)
+			bait.caught=0
+			bait.mask=current()
+			# The awakened aftercast and next-card shadow outlive early detonation.
+			if plus: delayed.append([elapsed+decoy.lifetime,current(),hero,dir,point,card])
 		FUSE:
 			var victim=fuse_target()
 			if victim!=null: arm_fuse(victim,current(),plus)
@@ -1037,12 +1080,15 @@ func split_volley(b,victim):
 		fx("note",victim.p,GOLD,0.66,0,Vector2.ZERO,0,0,note)
 
 func update_shots(dt):
+	var bait=live_decoy() if not shots.is_empty() else null
 	for b in shots.duplicate():
 		var old=b.p
 		b.p+=b.v*minf(b.t,dt)
 		b.t-=dt
 		if b.mask==-1:
-			if b.p.distance_to(hero)<SHOT_HIT_RADIUS:
+			if intercept_decoy(bait,old,b.p):
+				b.t=0
+			elif b.p.distance_to(hero)<SHOT_HIT_RADIUS:
 				hurt("敌方弹幕",-b.v)
 				b.t=0
 		else:

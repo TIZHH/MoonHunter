@@ -13,7 +13,7 @@ const FLAME = Color("ff8041")
 var fire_hint=""
 var fire_aligned=false
 const PIGMENT=Book.COLORS
-const CARD_BEATS=["聚拢打断","异地出招","延迟重放","离场助攻","攻击点燃","攻击附霜","假身诱敌","标记引爆","冲刺补招","下次收线"]
+const CARD_BEATS=["聚拢打断","异地出招","延迟重放","离场助攻","攻击点燃","攻击附霜","冲刺引爆","标记引爆","冲刺补招","下次收线"]
 const AWAKE_BEATS=["持续聚拢","两地齐发","两次重放","残影随行","两代传火","全员碎冰","假身补招","传爆强化","两端补招","收线聚拢"]
 const PASSIVES = ["穿透整列，三次命中冻结","第三刀回旋，击碎冰壳","五弹齐发，三枚命中点燃","电弧在相邻目标间跳跃"]
 const SKILLS = ["霜环护身  /  冰扇封路","环斩护身  /  裂空远斩","横墙阻截  /  火径追击","雷池围击  /  雷柱跳电"]
@@ -1111,8 +1111,12 @@ func draw_area(z):
 			draw_arc(z.p,maxf(1,radius*z.cd/Book.links.blast.delay),0,TAU,48,GOLD,3)
 		"shade": actor(z.mask,z.p,z.facing,Color(0.45,0.87,1,0.65),z)
 		"bait":
-			draw_arc(z.p,40+sin(clock_time*6)*6,0,TAU,32,MINT,2)
-			sprite(players[current()],z.p,3,Color(0.3,1,0.7,0.65))
+			var loaded=z.caught>=decoy.capacity
+			var col=GOLD if loaded else MINT
+			preview_radius(z.p,decoy_range(z),Color(col,0.72))
+			draw_arc(z.p,decoy.catch_radius,0,TAU,36,Color(col,0.38),2)
+			draw_arc(z.p,decoy.catch_radius,-PI/2,-PI/2+TAU*z.t/decoy.lifetime,36,col,4)
+			sprite(players[z.mask],z.p,3,Color(0.3,1,0.7,0.65))
 		"post":
 			if z.get("pulse",false):
 				draw_arc(z.p,z.technique.radius,0,TAU,48,Color(HUES[STAG],0.31),2)
@@ -1293,7 +1297,7 @@ func draw_raid():
 		for s in [-1,1]: diamond(p+Vector2(s*36,0),4,MINT)
 
 func draw_movement_cards():
-	if previous_card>=0 and Book.links.by_card[previous_card]=="shadow":
+	if previous_card>=0 and Book.links.by_card[previous_card]=="shadow" and live_decoy()==null:
 		draw_arc(previous_site,27,0,TAU,28,GOLD,2)
 		if hero.distance_to(previous_site)>64:
 			sprite(icons[previous_card],previous_site,3,GOLD)
@@ -1482,6 +1486,14 @@ func draw_fight():
 			draw_circle(b.p,8,RED)
 			diamond(b.p,5,WHITE)
 	actor(current(),hero,aim,Color(1,1,1,0.52 if invul>0 and not subtle and int(elapsed*16)%2 else 1.0))
+	# Keep stored bullets visible when a charging foe overlaps the decoy.
+	var trap=live_decoy()
+	if trap!=null:
+		var row=51 if trap.p.y<126 else -51
+		for i in int(decoy.capacity):
+			var pip=trap.p+Vector2((i-(decoy.capacity-1)*0.5)*18,row)
+			diamond(pip,9,INK)
+			diamond(pip,6,GOLD if i<trap.caught else BLUE)
 	if hit_left>0 and hit_dir!=Vector2.ZERO:
 		var angle=hit_dir.angle()
 		var fade=minf(hit_left*5,1)
@@ -1716,7 +1728,12 @@ func draw_hud(slam_left=0.0):
 		for foe in enemies:
 			if foe.hp>0 and on_thread(foe): targets+=1
 		label("沿线  %d 个目标"%targets,290,667,15,PIGMENT[SILK] if targets else PALE,true)
-	if dash_primed:
+	var bait=live_decoy()
+	if bait!=null:
+		var prompt="空格引爆" if dash_cd<=0 else "等冲刺"
+		if dash_cd>bait.t: prompt="冲刺冷却中"
+		label("吸弹 %d/%d   ·   %s   %.1f 秒"%[bait.caught,int(decoy.capacity),prompt,ceilf(bait.t*10)/10],974,667,16,GOLD,true)
+	elif dash_primed:
 		label("逐影   ·   起点与终点补招" if dash_plus else "逐影   ·   终点补招",975,668,15,MINT,true)
 	label("空格 冲刺  "+("%.1f"%dash_cd if dash_cd>0 else "就绪"),975,693,19,MINT if dash_cd<=0 else PALE,true)
 	draw_rect(Rect2(290,701,110*(1-clampf(swap_cd/cooldown(),0,1)),3),MINT)

@@ -18,6 +18,15 @@
     "unseen_weight": 3,
     "repeat_weight": 1
   },
+  "decoy": {
+    "lifetime": 2.0,
+    "capacity": 3,
+    "catch_radius": 43,
+    "blast_radius": 135,
+    "radius_per_shot": 45,
+    "damage": 24,
+    "damage_per_shot": 11
+  },
   "fire_crossing": {
     "wall_half_width": 20,
     "split_range": 242,
