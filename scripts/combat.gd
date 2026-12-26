@@ -53,6 +53,7 @@ const RELAY_WIDTH = 18.0
 var fuse=Book.balance.fuse
 var crossing=Book.balance.fire_crossing
 var decoy=Book.balance.decoy
+var shade_rules=Book.balance.shade
 var surge=Book.balance.post_dash
 const SURGE_NAMES=["霜线冻结","雷刃弹反","雷火点燃","雷束跳电"]
 var crossing_notice_at=0.0
@@ -817,8 +818,11 @@ func switch_mask():
 			for t in ([0.5,1.0] if plus else [0.5]):
 				delayed.append([elapsed+t,current(),hero,dir,point,card])
 		SHADE:
-			var z = zone("shade",hero,3)
+			var z = zone("shade",hero,shade_rules.lifetime)
 			z.mask = old
+			z.anchor=hero
+			z.partner=current()
+			z.armed=true
 			z.follow = plus
 			z.facing = dir
 			z.attack_at = -1.0
@@ -1079,6 +1083,23 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 func bound(p):
 	return p.clamp(FIELD.position,FIELD.end)
 
+func pincer(z):
+	# Keep the original pair and starting point even after a free swap or awakened follow.
+	z.armed=false
+	var dir=z.anchor.direction_to(hero)
+	var middle=(hero+z.anchor)*0.5
+	# Resolve frost before the blade so either order can shatter the same group.
+	var first_old=z.partner!=CROW
+	for old in [first_old,not first_old]:
+		var origin=z.anchor if old else hero
+		var target=hero if old else z.anchor
+		var mask=z.mask if old else z.partner
+		entry(mask,origin,dir if old else -dir,target,shade_rules.pincer_share,SHADE)
+		fx("ring",origin,HUES[mask],0.28,47)
+	fx("sever",z.anchor,GOLD,0.26,18,hero)
+	fx("note",middle,GOLD,0.85,0,Vector2.ZERO,0,0,"留身夹击")
+	play_fx("weave")
+
 func update_zones(dt):
 	for a in delayed.duplicate():
 		if elapsed>=a[0]:
@@ -1091,6 +1112,8 @@ func update_zones(dt):
 			continue
 		z.cd-=dt
 		if z.follow: z.p=hero-Vector2(32,20)
+		if z.k=="shade" and z.armed and z.anchor.distance_to(hero)>=shade_rules.radius:
+			pincer(z)
 		if z.cd>0: continue
 		var element = z.element if elapsed<z.until else -1
 		match z.k:
@@ -1135,7 +1158,7 @@ func update_zones(dt):
 					var control = z.follow and manual
 					var direction=aim if control else z.p.direction_to(t.p)
 					if direction!=Vector2.ZERO: z.facing=direction
-					z.cd=attack(z.mask,z.p,z.facing,z.combo,0.5,-1,false,control)
+					z.cd=attack(z.mask,z.p,z.facing,z.combo,shade_rules.attack_share,-1,false,control)
 					if z.cd>0.1:
 						z.combo+=1
 						z.attack_at=elapsed

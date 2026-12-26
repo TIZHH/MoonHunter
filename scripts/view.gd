@@ -15,7 +15,7 @@ var fire_aligned=false
 var post_hint=""
 var post_ready=false
 const PIGMENT=Book.COLORS
-const CARD_BEATS=["聚拢打断","异地出招","延迟重放","离场助攻","攻击点燃","攻击附霜","冲刺引爆","标记引爆","冲刺补招","下次收线"]
+const CARD_BEATS=["聚拢打断","异地出招","延迟重放","出圈夹击","攻击点燃","攻击附霜","冲刺引爆","标记引爆","冲刺补招","下次收线"]
 const AWAKE_BEATS=["持续聚拢","两地齐发","两次重放","残影随行","两代传火","全员碎冰","假身补招","传爆强化","两端补招","收线聚拢"]
 const PASSIVES = ["穿透整列，三次命中冻结","第三刀回旋，击碎冰壳","五弹齐发，三枚命中点燃","电弧在相邻目标间跳跃"]
 const SKILLS = ["霜环护身  /  冰扇封路","环斩护身  /  裂空远斩","横墙阻截  /  火径追击","雷池围击  /  雷柱跳电"]
@@ -355,6 +355,8 @@ func draw_picker():
 	if STAG in pair and pair.size()==2:
 		var partner=pair[0] if pair[1]==STAG else pair[1]
 		hint="冲过金顶雷柱可沿冲刺方向放电。鸣鹿能跳电，换"+MASKS[partner]+"再冲可"+["冻结一排敌人","弹反沿线敌弹","点燃沿线敌人"][partner]+"。"
+	if CROW in pair and FOX in pair and SHADE in starter():
+		hint="留身后，朝怪群走出蓝圈或冲刺。两副面具从两端夹击，霜鸦先冰冻，赤狐再碎冰。"
 	heading(title,hint)
 	button(Rect2(1080,31,167,46),"卡牌图鉴  C","library")
 	for i in 4:
@@ -764,6 +766,7 @@ func draw_deck():
 		var c=collection[focus]
 		mid("这次   "+TIPS[c]+"      /      下次换面   "+Book.link(c).hint,640,469,19,WHITE)
 		if waking or awake==focus: mid("觉醒后   "+UP[c],640,498,18,GOLD)
+		elif c==SHADE: mid("双向夹击    "+Book.technique(pair[0],c).name+" + "+Book.technique(pair[1],c).name+"    /    蓝圈决定起点，出圈位置决定方向",640,498,17,MINT)
 	elif hunt.copy_id>=0 and not deck.has(hunt.copy_id):
 		var name_text=card_name(hunt.copy_id)
 		mid("四张出战时，把两张"+name_text+"放在 1、3 格，"+MASKS[pair[1]]+"每次登场都能打出。放在 2、4 格则交给"+MASKS[pair[0]]+"。",640,483,17,MINT)
@@ -1336,10 +1339,40 @@ func draw_raid():
 		mid("缺 口",p.x,p.y+6,16,MINT,true)
 		for s in [-1,1]: diamond(p+Vector2(s*36,0),4,MINT)
 
+func pending_pincer():
+	for z in zones:
+		if z.k=="shade" and z.armed and z.t>0: return z
+	return null
+
+func pincer_skills(z):
+	return Book.technique(z.mask,SHADE).name+" + "+Book.technique(z.partner,SHADE).name
+
+func draw_pincer(z):
+	var p=z.anchor
+	var r=shade_rules.radius
+	var hue=PIGMENT[SHADE]
+	if not subtle: draw_circle(p,r,Color(hue,0.07))
+	preview_radius(p,r,hue)
+	draw_arc(p,r-6,-PI/2,-PI/2+TAU*z.t/shade_rules.lifetime,64,Color(hue,0.64),3)
+	for dir in [Vector2.UP,Vector2.DOWN,Vector2.LEFT,Vector2.RIGHT]:
+		var tip=p+dir*(r+9)
+		var flank=dir.orthogonal()*8
+		draw_polyline(PackedVector2Array([tip-dir*9+flank,tip,tip-dir*9-flank]),hue,3)
+	if hero.distance_to(p)>32:
+		var dir=p.direction_to(hero)
+		var end=p+dir*r
+		if not subtle and end.is_equal_approx(bound(end)):
+			preview_at(z.mask,p,end,Color(HUES[z.mask],0.46),SHADE,dir)
+			preview_at(z.partner,end,p,Color(HUES[z.partner],0.46),SHADE,-dir)
+		draw_dashed_line(p,end,Color(GOLD,0.85),3,8)
+		diamond(end,7,GOLD)
+
 func draw_movement_cards():
+	var pending=pending_pincer()
+	if pending!=null: draw_pincer(pending)
 	if previous_card>=0 and Book.links.by_card[previous_card]=="shadow" and live_decoy()==null:
 		draw_arc(previous_site,27,0,TAU,28,GOLD,2)
-		if hero.distance_to(previous_site)>64:
+		if pending==null and hero.distance_to(previous_site)>64:
 			sprite(icons[previous_card],previous_site,3,GOLD)
 			if not subtle: draw_dashed_line(previous_site,hero,Color(GOLD,0.46),2,10)
 			if swap_cd<=0: mid("Q 补招",previous_site.x,previous_site.y-33,15,GOLD,true)
@@ -1808,11 +1841,14 @@ func draw_hud(slam_left=0.0):
 			if foe.hp>0 and on_thread(foe): targets+=1
 		label("沿线  %d 个目标"%targets,290,667,15,PIGMENT[SILK] if targets else PALE,true)
 	var bait=live_decoy()
+	var shadow=pending_pincer()
 	if bait!=null:
 		var prompt="空格引爆" if dash_cd<=0 else "等冲刺"
 		if post_ready: prompt="引爆 + "+SURGE_NAMES[current()]
 		if dash_cd>bait.t: prompt="冲刺冷却中"
 		label("吸弹 %d/%d   ·   %s   %.1f 秒"%[bait.caught,int(decoy.capacity),prompt,ceilf(bait.t*10)/10],974,667,16,GOLD,true)
+	elif shadow!=null:
+		label("出圈夹击  %.1f 秒   "%[ceilf(shadow.t*10)/10]+pincer_skills(shadow),975,668,16,PIGMENT[SHADE],true)
 	elif dash_primed:
 		var extra=" + "+post_hint if post_ready else (" · 起点与终点补招" if dash_plus else " · 终点补招")
 		label("逐影"+extra,975,668,15,MINT,true)
@@ -1841,6 +1877,7 @@ func draw_hud(slam_left=0.0):
 		var card=collection[id]
 		var beat=AWAKE_BEATS[card] if id==awake else CARD_BEATS[card]
 		if card==WIND and boss!=null: beat="首领易伤"
+		if card==SHADE: beat="走出蓝圈夹击" if shadow!=null else "已夹击"
 		var y=597 if hero.y<168 else 109
 		draw_rect(Rect2(429,y-28,422,40 if link_notice.is_empty() else 64),Color("080e20df"))
 		if not link_notice.is_empty(): mid(link_notice,640,y+25,17,GOLD,true)
