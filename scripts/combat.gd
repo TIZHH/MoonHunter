@@ -53,6 +53,8 @@ const RELAY_WIDTH = 18.0
 var fuse=Book.balance.fuse
 var crossing=Book.balance.fire_crossing
 var decoy=Book.balance.decoy
+var surge=Book.balance.post_dash
+const SURGE_NAMES=["霜线冻结","雷刃弹反","雷火点燃","雷束跳电"]
 var crossing_notice_at=0.0
 const WIND_REACH = 225.0
 const SLAM_RADIUS = 106.0
@@ -554,11 +556,83 @@ func burst_decoy(z):
 		shaken=maxf(shaken,0.09)
 	play_fx("boom")
 
+func dash_heading():
+	return walking.normalized() if walking.length_squared()>0 else look
+
+func dash_end(dir):
+	return bound(hero+dir*ceilf(hunter.dash_duration*60)*hunter.dash_speed/60.0)
+
+# Pick only the first charged post on the bounded dash. A dash commits immediately,
+# before Pursuit can create another post or the player can change masks mid-flight.
+func dash_post(dir):
+	if dash_cd>0 or not STAG in pair: return null
+	var finish=dash_end(dir)
+	if hero.is_equal_approx(finish): return null
+	var chosen=null
+	var best=INF
+	for z in zones:
+		if z.k!="post" or z.t<=0 or not z.get("charged",false): continue
+		var contact=Geometry2D.get_closest_point_to_segment(z.p,hero,finish)
+		if contact.distance_to(z.p)>surge.trigger_radius: continue
+		var d=hero.distance_squared_to(contact)
+		if d<best:
+			chosen=z
+			best=d
+	return chosen
+
+func surge_end(p,dir):
+	var length=surge.reach
+	for i in 2:
+		if dir[i]>0: length=minf(length,(FIELD.end[i]-p[i])/dir[i])
+		elif dir[i]<0: length=minf(length,(FIELD.position[i]-p[i])/dir[i])
+	return p+dir*length
+
+func on_surge(p,finish,point,extra=0):
+	var foot=p if p.is_equal_approx(finish) else Geometry2D.get_closest_point_to_segment(point,p,finish)
+	return point.distance_to(foot)<=surge.half_width+extra
+
+func discharge_post(post,dir):
+	post.charged=false
+	var mask=current()
+	var p=post.p
+	var finish=surge_end(p,dir)
+	var element=buff if elapsed<buff_end else -1
+	fx("beam",p,HUES[mask],0.29,surge.half_width,finish)
+	fx("bolt",p,HUES[STAG],0.25,1,finish)
+	fx("ring",p,GOLD,0.26,surge.trigger_radius)
+	fx("note",p,GOLD,0.68,0,Vector2.ZERO,0,0,SURGE_NAMES[mask])
+	play_fx("zap")
+	if mask==FOX: deflect(p,1.0,null,dir,finish)
+	var struck=[]
+	var last=null
+	for e in enemies:
+		if e.hp<=0 or not on_surge(p,finish,e.p,e.r): continue
+		struck.append(e)
+		if last==null or (e.p-p).dot(dir)>(last.p-p).dot(dir): last=e
+		if mask==CROW: chill(e,3,CROW)
+		elif mask==WOLF: ignite(e,0,WOLF)
+		hit(e,surge.damage,mask,element,buff_plus)
+		burst(e.p,HUES[mask],4)
+	if last==null: return
+	impact_time=maxf(impact_time,0.04)
+	shaken=maxf(shaken,0.08)
+	if mask==STAG:
+		for i in int(surge.jump_count):
+			var next=nearest(last.p,surge.jump_range,struck)
+			if next==null: break
+			struck.append(next)
+			combo_hits[STAG]+=1
+			fx("bolt",last.p,HUES[STAG],0.22,1,next.p)
+			hit(next,surge.damage*surge.jump_share,STAG,element,buff_plus)
+			last=next
+
 func do_dash():
 	if dash_cd>0: return
+	dash_dir=dash_heading()
+	var post=dash_post(dash_dir)
 	var z=live_decoy()
 	if z!=null: burst_decoy(z)
-	dash_dir = walking.normalized() if walking.length()>0 else look
+	if post!=null: discharge_post(post,dash_dir)
 	if dash_primed:
 		dash_primed=false
 		dash_cast={"mask":current(),"plus":dash_plus}
@@ -800,6 +874,7 @@ func entry(mask,origin,dir,point,mult,card=WIND,element=-1,plus=false):
 				var posts = zones.filter(func(a): return a.k=="post")
 				if posts.size()>=3: zones.erase(posts.front())
 				z = zone("post",bound(point),8)
+				z.charged=true
 				fx("bolt",z.p-Vector2(0,200),HUES[3],0.28,0,z.p)
 			z.technique=move
 			z.pulse=wide and mask==STAG
@@ -807,12 +882,15 @@ func entry(mask,origin,dir,point,mult,card=WIND,element=-1,plus=false):
 			z.element = element
 			z.plus = plus
 
-func deflect(origin,mult,move=null,dir=Vector2.RIGHT):
+func deflect(origin,mult,move=null,dir=Vector2.RIGHT,beam_end=null):
 	if move==null: move=Book.technique(FOX,WIND)
 	# Resolve at the slash site. A thrown or echoed blade protects that location.
 	var count=0
 	for b in shots.duplicate():
-		if b.mask!=-1 or not in_technique(move,origin,dir,b.p): continue
+		if b.mask!=-1: continue
+		if beam_end!=null:
+			if not on_surge(origin,beam_end,b.p): continue
+		elif not in_technique(move,origin,dir,b.p): continue
 		shots.erase(b)
 		count+=1
 		parries+=1
@@ -824,7 +902,7 @@ func deflect(origin,mult,move=null,dir=Vector2.RIGHT):
 				damage(target,16.0*power*mult,true,FOX)
 	if count>0:
 		impact_time=maxf(impact_time,0.055)
-		fx("note",origin,GOLD,0.64,0,Vector2.ZERO,0,0,"弹反 × "+str(count))
+		fx("note",origin if beam_end==null else origin.lerp(beam_end,0.55),GOLD,0.64,0,Vector2.ZERO,0,0,"弹反 × "+str(count))
 		play_fx("parry")
 
 func slash(p,dir,r,arc,amount,element,plus,backhand=false):

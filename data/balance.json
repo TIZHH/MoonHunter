@@ -18,6 +18,15 @@
     "unseen_weight": 3,
     "repeat_weight": 1
   },
+  "post_dash": {
+    "trigger_radius": 38,
+    "reach": 490,
+    "half_width": 25,
+    "damage": 31,
+    "jump_count": 2,
+    "jump_range": 180,
+    "jump_share": 0.6
+  },
   "decoy": {
     "lifetime": 2.0,
     "capacity": 3,

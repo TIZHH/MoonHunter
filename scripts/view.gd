@@ -12,6 +12,8 @@ const PANEL = Color("0d162e")
 const FLAME = Color("ff8041")
 var fire_hint=""
 var fire_aligned=false
+var post_hint=""
+var post_ready=false
 const PIGMENT=Book.COLORS
 const CARD_BEATS=["聚拢打断","异地出招","延迟重放","离场助攻","攻击点燃","攻击附霜","冲刺引爆","标记引爆","冲刺补招","下次收线"]
 const AWAKE_BEATS=["持续聚拢","两地齐发","两次重放","残影随行","两代传火","全员碎冰","假身补招","传爆强化","两端补招","收线聚拢"]
@@ -350,6 +352,9 @@ func draw_picker():
 	var hint="点击或按 1 – 4 选择两副面具，再按一次取消。第一次换面时，后备打出第一张牌。"
 	if WOLF in pair and pair.size()==2:
 		hint="烬狼铺火后，隔着火墙射击。霰弹向两侧传火，霜鸦的冰箭分叉叠霜。" if CROW in pair else "用烬狼铺火，隔着火墙射击。霰弹命中会点燃目标和附近两名敌人。"
+	if STAG in pair and pair.size()==2:
+		var partner=pair[0] if pair[1]==STAG else pair[1]
+		hint="冲过金顶雷柱可沿冲刺方向放电。鸣鹿能跳电，换"+MASKS[partner]+"再冲可"+["冻结一排敌人","弹反沿线敌弹","点燃沿线敌人"][partner]+"。"
 	heading(title,hint)
 	button(Rect2(1080,31,167,46),"卡牌图鉴  C","library")
 	for i in 4:
@@ -1122,6 +1127,9 @@ func draw_area(z):
 				draw_arc(z.p,z.technique.radius,0,TAU,48,Color(HUES[STAG],0.31),2)
 			draw_arc(z.p,32,0,TAU*z.t/8,30,HUES[3],3)
 			draw_line(z.p,z.p-Vector2(0,47),HUES[3],5)
+			if z.get("charged",false):
+				diamond(z.p-Vector2(0,44),18,GOLD)
+				draw_arc(z.p,surge.trigger_radius,0,TAU,36,Color(GOLD,0.45),1.5)
 			diamond(z.p-Vector2(0,44),13,HUES[3])
 			diamond(z.p-Vector2(0,44),7,WHITE)
 		"wall":
@@ -1304,8 +1312,8 @@ func draw_movement_cards():
 			if not subtle: draw_dashed_line(previous_site,hero,Color(GOLD,0.46),2,10)
 			if swap_cd<=0: mid("Q 补招",previous_site.x,previous_site.y-33,15,GOLD,true)
 	if dash_primed and dash_cd<=0:
-		var dir=walking.normalized() if walking.length_squared()>0 else look
-		var end=bound(hero+dir*ceilf(hunter.dash_duration*60)*hunter.dash_speed/60.0)
+		var dir=dash_heading()
+		var end=dash_end(dir)
 		draw_dashed_line(hero,end,Color(MINT,0.6),2,6)
 		for i in 2:
 			var tip=end-dir*i*9
@@ -1376,6 +1384,28 @@ func draw_thorns(live):
 		diamond(p,5,WHITE)
 	if live: draw_line(a,b,Color("ffcf92"),3)
 
+func draw_post_guide(post,dir):
+	post_hint=""
+	post_ready=post!=null
+	if not STAG in pair: return
+	if post==null:
+		for z in zones:
+			if z.k=="post" and z.get("charged",false):
+				post_hint="向金顶雷柱冲刺放电"
+				break
+		return
+	var finish=surge_end(post.p,dir)
+	# Keep red danger lanes distinct from a friendly parry preview.
+	var col=GOLD if current()==FOX else HUES[current()]
+	post_hint="穿柱 · "+SURGE_NAMES[current()]
+	draw_dashed_line(hero,post.p,GOLD,3,6)
+	draw_arc(post.p,surge.trigger_radius,0,TAU,36,GOLD,3)
+	draw_line(post.p,finish,Color(col,0.16),surge.half_width*2)
+	for signum in [-1,1]:
+		var side=dir.orthogonal()*signum
+		draw_dashed_line(post.p+side*surge.half_width,finish+side*surge.half_width,Color(col,0.83),2,9)
+		draw_line(finish,finish-dir*17+side*12,GOLD,3)
+
 func draw_fire_guide():
 	fire_hint=""
 	fire_aligned=false
@@ -1408,6 +1438,9 @@ func draw_fight():
 		diamond(p,8,Color("1f7ebc66"))
 		diamond(p,4,Color("68e1ff"))
 	for z in zones: draw_area(z)
+	var heading_dir=dash_heading()
+	var charged_post=dash_post(heading_dir)
+	draw_post_guide(charged_post,heading_dir)
 	draw_fire_guide()
 	draw_movement_cards()
 	draw_elite_field()
@@ -1478,7 +1511,8 @@ func draw_fight():
 		protect=cast_point(FOX,THROW,cursor if manual else (near.p if near!=null else hero+aim*140))
 	for b in shots:
 		if b.mask<0:
-			if fox_ready and (in_technique(guard_move,protect,aim,b.p) or (dual_guard and in_technique(guard_move,hero,aim,b.p)) or (not aid.is_empty() and in_technique(guard_move,aid[0],aid[1],b.p))):
+			var can_counter=current()==FOX and charged_post!=null and on_surge(charged_post.p,surge_end(charged_post.p,heading_dir),b.p)
+			if can_counter or (fox_ready and (in_technique(guard_move,protect,aim,b.p) or (dual_guard and in_technique(guard_move,hero,aim,b.p)) or (not aid.is_empty() and in_technique(guard_move,aid[0],aid[1],b.p)))):
 				draw_arc(b.p,14,0,TAU,12,INK,4)
 				draw_arc(b.p,14,0,TAU,12,GOLD,2)
 			draw_circle(b.p,12,Color("ff11365e"))
@@ -1731,10 +1765,14 @@ func draw_hud(slam_left=0.0):
 	var bait=live_decoy()
 	if bait!=null:
 		var prompt="空格引爆" if dash_cd<=0 else "等冲刺"
+		if post_ready: prompt="引爆 + "+SURGE_NAMES[current()]
 		if dash_cd>bait.t: prompt="冲刺冷却中"
 		label("吸弹 %d/%d   ·   %s   %.1f 秒"%[bait.caught,int(decoy.capacity),prompt,ceilf(bait.t*10)/10],974,667,16,GOLD,true)
 	elif dash_primed:
-		label("逐影   ·   起点与终点补招" if dash_plus else "逐影   ·   终点补招",975,668,15,MINT,true)
+		var extra=" + "+post_hint if post_ready else (" · 起点与终点补招" if dash_plus else " · 终点补招")
+		label("逐影"+extra,975,668,15,MINT,true)
+	elif not post_hint.is_empty():
+		label(post_hint,975,668,16,GOLD if post_ready else PALE,true)
 	label("空格 冲刺  "+("%.1f"%dash_cd if dash_cd>0 else "就绪"),975,693,19,MINT if dash_cd<=0 else PALE,true)
 	draw_rect(Rect2(290,701,110*(1-clampf(swap_cd/cooldown(),0,1)),3),MINT)
 	draw_rect(Rect2(975,701,148*(1-clampf(dash_cd/hunter.dash_cooldown,0,1)),3),MINT)
