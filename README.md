@@ -1,10 +1,16 @@
 # 月影猎手
 
-Godot 4.6.1 · Windows x64 · 0.9.0 试玩版
+Godot 4.6.1 · Windows x64 · 0.10.0 试玩版
 
 双击 [dist/MoonHunter.exe](dist/MoonHunter.exe) 即可离线游玩。游戏依赖 Windows 的中文字体显示中文。初次游玩可按两次 Enter 使用默认的「贴身碎冰」起手，或在选人页按 Tab 试试「隔空斩首」。
 
 ![标题画面](art/moon.png)
+
+### 0.10 · 燃爆引信与选牌保底
+
+选人页从默认组合按 **3**，用霜鸦、烬狼的「贴脸狙击」。等前排贴近，按 Q 让烬狼铺墙、上引信。引信存入直接伤害且爆炸时目标正在燃烧，就会追击圈外最近的至多两名敌人。余火也能点燃。长按左键瞄准燃烧目标，橙色箭头预览当前追击对象。结算可见燃爆次数。
+
+四幕的 12 个候选位会展示全部十种牌，单轮不重复，每种最多出现两轮。未出现与已出现的权重为 3 比 1，剩余位置刚好够时优先补齐。跳过、改选和换面具不影响同局候选。旧档和旧码保留原抽取规则。新码需要 0.10.0 或更高版本。
 
 ### 0.9 · 换面时机与受击反馈
 
@@ -14,7 +20,7 @@ Godot 4.6.1 · Windows x64 · 0.9.0 试玩版
 
 ### 0.8 · 讨伐册与好友同局
 
-把 [免安装试玩包](dist/MoonHunter-0.9.0-Win64.zip) 发给朋友。完整解压后运行 MoonHunter.exe，无需联网或安装 Godot。文件未签名，Windows 可能提示未知发布者。请只运行来自可信来源的副本。
+把 [免安装试玩包](dist/MoonHunter-0.10.0-Win64.zip) 发给朋友。完整解压后运行 MoonHunter.exe，无需联网或安装 Godot。文件未签名，Windows 可能提示未知发布者。请只运行来自可信来源的副本。
 
 **一起比一局**　普通狩猎结算按 C 复制同局码，朋友用同版本在标题按 J，粘贴后按两次 Enter。可试试 `EBT6-TD27-J`，从霜鸦、赤狐的「踏雪双斩」出发，终点是月下墓园。各自在本机挑战，起手、怪潮编排、每幕三个候选和预选首领相同。双方可自行改变起手、路线、牌序和终点。代码不含存档、个人信息或即时操作，不支持实时联机。逐灯试炼仍按日期出题。
 
@@ -150,10 +156,13 @@ Godot 4.6.1 · Windows x64 · 0.9.0 试玩版
 
 本机发布模板保存在 .build 目录，未纳入版本控制。在其他电脑导出时可安装匹配的官方模板，并清空 Windows Desktop 导出预设里的自定义发布模板路径。运行已打包的游戏无需安装 Godot。
 
-在工程目录下用 PowerShell 运行检查。图形检查会短暂打开游戏窗口。
+在工程目录下用 PowerShell 运行检查。完成导入后，运行 `./tests/verify.ps1` 隔离存档执行回归、1,000 组候选模拟与 72 局整局对照，结果见 `.build/draft.json` 和 `.build/balance-*.json`。数值表见 [balance.json](data/balance.json)。图形检查会短暂打开游戏窗口。发布说明源文件在根目录，运行 `./tests/release.ps1` 导出和核验，构建目录不入 Git。
 
 ```powershell
 $godot = 'D:\godot\Godot_v4.6.1-stable_win64.exe\Godot_v4.6.1-stable_win64_console.exe'
+$env:APPDATA = Join-Path $PWD '.build\manual-tests'
+& $godot --headless --import
+& $godot --resolution 960x540 --audio-driver Dummy -s tests/embers.gd
 & $godot --headless -s tests/aim.gd
 & $godot --headless -s tests/relay.gd
 & $godot --headless -s tests/animation.gd

@@ -1,5 +1,7 @@
 extends RefCounted
 
+static var balance=JSON.parse_string(FileAccess.get_file_as_string("res://data/balance.json"))
+
 # Stable IDs for drafts, checkpoints, results and sprites. Append new cards at the end.
 const LEGACY=8
 const NAMES=["聚风","远投","回响","留身","余火","寒露","蝉蜕","引信","逐影","牵丝"]
@@ -20,3 +22,36 @@ const GLYPHS=[
 
 static func valid_pool(n):
 	return n is int and n in [LEGACY,NAMES.size()]
+
+# Rebuild the prefix from its seed so no mutable draft history enters saves.
+static func offers(hunt_seed,round_number,size,weighted):
+	var rng=RandomNumberGenerator.new()
+	if not weighted or size==LEGACY:
+		rng.seed=hunt_seed*10+5+round_number
+		var pool=range(size)
+		var original=[]
+		for i in 3:
+			original.append(pool.pop_at(rng.randi_range(0,pool.size()-1)))
+		return original
+	var counts=[]
+	counts.resize(size)
+	counts.fill(0)
+	var unseen=size
+	var row=[]
+	for round_id in range(1,round_number+1):
+		rng.seed=hunt_seed*10+5+round_id
+		row=[]
+		for slot in 3:
+			# Reserve the last available slots for missing cards. Each repeat is unique.
+			var must_cover=unseen==(5-round_id)*3-slot
+			var tickets=[]
+			for id in size:
+				if id in row or counts[id]>=2 or (must_cover and counts[id]>0): continue
+				var weight=balance.draft.unseen_weight if counts[id]==0 else balance.draft.repeat_weight
+				if round_id==1: weight=1
+				for j in int(weight): tickets.append(id)
+			var card=tickets[rng.randi_range(0,tickets.size()-1)]
+			row.append(card)
+			if counts[card]==0: unseen-=1
+			counts[card]+=1
+	return row

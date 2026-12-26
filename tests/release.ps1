@@ -9,6 +9,13 @@ $zip = "dist/MoonHunter-$version-Win64.zip"
 $stage = ".build/MoonHunter-$version.exe"
 if (Test-Path -LiteralPath $zip) { throw 'This release already exists.' }
 if (Get-Process -Name 'MoonHunter*','Godot*' -ErrorAction SilentlyContinue) { throw 'Game or Godot already running. Keep the previous release.' }
+if (!(Select-String -LiteralPath '试玩说明.txt' -SimpleMatch $version)) { throw 'Update the play guide before export' }
+$null = New-Item -ItemType Directory -Force -Path '.build','dist'
+if (!(Test-Path -LiteralPath 'dist/.gdignore')) { $null = New-Item -ItemType File -Path 'dist/.gdignore' }
+if (!(Test-Path -LiteralPath 'dist/Godot-Notices.txt')) {
+    & $Engine --headless -s tests/licenses.gd
+    if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath 'dist/Godot-Notices.txt')) { throw 'Missing Godot notices' }
+}
 & $Engine --headless --export-release 'Windows Desktop' $stage
 if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $stage)) { throw 'Export failed' }
 $proc = Start-Process -FilePath $stage -ArgumentList '--quit-after','120','--verbose' -WindowStyle Hidden -PassThru -Wait -RedirectStandardError .build/guiError.txt -RedirectStandardOutput .build/guiOut.txt
@@ -17,7 +24,12 @@ if (!(Select-String -Path .build/guiOut.txt -SimpleMatch 'res://scripts/game.gdc
 $hash=(Get-FileHash -LiteralPath $stage).Hash
 if (Get-Process -Name MoonHunter -ErrorAction SilentlyContinue) { throw 'Game is in use' }
 $backup=Join-Path -Path (Resolve-Path -LiteralPath .build).Path -ChildPath "previous-release.exe"
-[System.IO.File]::Replace((Resolve-Path -LiteralPath $stage).Path,(Resolve-Path -LiteralPath dist/MoonHunter.exe).Path,$backup)
+if (Test-Path -LiteralPath dist/MoonHunter.exe) {
+    [System.IO.File]::Replace((Resolve-Path -LiteralPath $stage).Path,(Resolve-Path -LiteralPath dist/MoonHunter.exe).Path,$backup)
+} else {
+    Copy-Item -LiteralPath $stage -Destination 'dist/MoonHunter.exe'
+}
+Copy-Item -LiteralPath '试玩说明.txt' -Destination 'dist/试玩说明.txt'
 Compress-Archive -LiteralPath 'dist/MoonHunter.exe','dist/试玩说明.txt','dist/Godot-Notices.txt' -DestinationPath $zip
 $archive=[System.IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $zip).Path)
 try {

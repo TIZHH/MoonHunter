@@ -10,10 +10,12 @@ const FIELDS = ["mode","wave","hunt_seed","starting_pair","starting_variant","pa
 static func snapshot(game):
 	var state={"version":1,"trial_day":game.trial_day,"lit":game.lit}
 	state.pool=game.pool_size
+	state.weighted=game.weighted_draft
 	state.hunt=game.hunt.save()
 	state.queen=game.queen
 	state.pursuit_casts=game.pursuit_casts
 	state.thread_hits=game.thread_hits
+	state.ember_bursts=game.ember_bursts
 	for field in FIELDS: state[field]=game.get(field)
 	return state.duplicate(true)
 
@@ -31,7 +33,8 @@ static func valid(s):
 		if not s[k] is int or s[k]<0 or s[k]>4294967295: return false
 	var pool=s.get("pool",Book.LEGACY)
 	if not Book.valid_pool(pool): return false
-	for k in ["pursuit_casts","thread_hits"]:
+	if not s.get("weighted",false) is bool: return false
+	for k in ["pursuit_casts","thread_hits","ember_bursts"]:
 		if not s.get(k,0) is int or s.get(k,0)<0 or s.get(k,0)>1000000: return false
 	if s.wave>4 or s.starting_variant>(1 if pool==Book.LEGACY else 2) or s.hp<1 or s.hp>8 or s.healed>2: return false
 	var day=s.get("trial_day",0)
@@ -95,12 +98,14 @@ static func restore(game,data):
 	game.queen=copy.get("queen",false)
 	game.lit=copy.get("lit",0)
 	game.pool_size=copy.get("pool",Book.LEGACY)
+	game.weighted_draft=game.pool_size!=Book.LEGACY and copy.get("weighted",false)
 	var hunt=copy.get("hunt",[0,-1,-1])
 	game.hunt.route=hunt[0]
 	game.hunt.source=hunt[1]
 	game.hunt.copy_id=hunt[2]
 	game.pursuit_casts=copy.get("pursuit_casts",0)
 	game.thread_hits=copy.get("thread_hits",0)
+	game.ember_bursts=copy.get("ember_bursts",0)
 	game.variant_index=game.starting_variant
 	game.selected=-1
 	game.preview_slot=3

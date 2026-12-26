@@ -55,13 +55,13 @@ func rank_name():
 	if records.size()>=1: return "破晓猎人"
 	return "见习猎人"
 
-# 32 seed bits, 6 bits for the ordered starter and one for the destination.
+# Draft flag, 32 seed bits, 6 bits for the ordered starter and one for the destination.
 # Only current normal hunts are shareable. No save files or account data.
 static func encode(r):
 	if r.is_empty() or r.day or r.get("pool")!=Book.NAMES.size() or not r.has("opening"): return ""
 	var p=r.opening
 	var build=slot(p,p[0]>p[1])*3+r.variant
-	var value=(r.seed<<7)|(build<<1)|int(r.get("queen",false))
+	var value=(int(r.get("weighted",false))<<39)|(r.seed<<7)|(build<<1)|int(r.get("queen",false))
 	var raw=""
 	var check=1
 	for n in 8:
@@ -84,7 +84,7 @@ static func decode(text):
 		value=(value<<5)|digit
 		check=(check*3+digit)%32
 	var build=(value>>1)&63
-	if raw[8]!=LETTERS[check] or build>=36 or value>>39: return {}
+	if raw[8]!=LETTERS[check] or build>=36: return {}
 	var p=PAIRS[int(build/6)].duplicate()
 	if int(build/3)%2: p.reverse()
-	return {"seed":value>>7,"pair":p,"variant":build%3,"queen":bool(value&1)}
+	return {"weighted":bool(value>>39),"seed":(value>>7)&0xffffffff,"pair":p,"variant":build%3,"queen":bool(value&1)}

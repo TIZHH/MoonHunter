@@ -68,6 +68,7 @@ func make_audio():
 		add_child(player)
 		channels.append(player)
 	var specs={"arrow":[880,260,0.09,0.45],"slash":[380,65,0.14,0.64],"zap":[940,110,0.11,0.35],
+		"ember":[1160,96,0.16,0.54],
 		"weave":[410,1010,0.32,0.08],"pluck":[1540,198,0.21,0.16],
 		"pursuit":[330,1130,0.19,0.14],"silk":[1250,175,0.22,0.18],
 		"raise":[210,548,0.32,0.10],"thud":[155,37,0.28,0.29],"lantern":[600,1420,0.44,0.01],
@@ -248,6 +249,7 @@ func activate(action,v=0,right=false):
 				if not invite.is_empty():
 					hunt_seed=invite.get("seed",randi())
 					queen=invite.queen
+					weighted_draft=invite.get("weighted",true)
 					pool_size=CARDS.size()
 					begin_hunt(true)
 					invite={}

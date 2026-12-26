@@ -9,6 +9,7 @@ func run():
 	g.set_process(false)
 	var args=OS.get_cmdline_user_args()
 	var length=int(args[0]) if args.size()>0 else 2
+	var runs=[]
 	var total=0
 	var slams={"raise":0,"thud":0,"hits":0}
 	g.sound_hook=func(cue):
@@ -39,11 +40,21 @@ func run():
 					if g.swap_cd<=0 and g.elapsed>1.25: g.switch_mask()
 					if g.dash_cd<=0 and g.nearest(g.hero,62)!=null: g.do_dash()
 					g.step(1.0/60)
+				if g.mode!="end":
+					printerr("Timed out for ",g.pair," seed ",g.hunt_seed)
+					quit(1)
+					return
 				times.append(int(g.survived))
+				runs.append({"seed":g.hunt_seed,"pair":g.pair.duplicate(),"slots":length,
+					"seconds":snappedf(g.survived,0.01),"hp":g.hp,"boss":g.boss!=null,
+					"win":g.win,"kills":g.kills,"bursts":g.ember_bursts,"cards":g.last_result.cards})
 				if g.win: wins+=1
 				if g.boss!=null: reached+=1
 			print(g.pair," reached ",reached," won ",wins," times ",times)
 			total+=wins
 	print("Slots ",length,", total wins: ",total,"/24")
 	print("Ground strikes: ",slams)
+	var file=FileAccess.open("res://.build/balance-%d.json"%length,FileAccess.WRITE)
+	file.store_string(JSON.stringify(runs,"  "))
+	file.close()
 	quit()

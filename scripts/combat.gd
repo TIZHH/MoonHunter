@@ -6,6 +6,7 @@ const MASKS = ["霜鸦", "赤狐", "烬狼", "鸣鹿"]
 const Book=preload("res://scripts/card_book.gd")
 const CARDS=Book.NAMES
 var pool_size=CARDS.size()
+var weighted_draft=true
 const HUES = [Color("80deff"),Color("ff6984"),Color("ffb451"),Color("bda0ff")]
 const INK = Color("090e20")
 const WHITE = Color("fff6de")
@@ -36,6 +37,7 @@ var thread_owner=-1
 var thread_plus=false
 var pursuit_casts=0
 var thread_hits=0
+var ember_bursts=0
 const BOSS = 4
 const Hunt=preload("res://scripts/elite_hunt.gd")
 var hunt=Hunt.new()
@@ -45,7 +47,7 @@ const CHARGE_SPEED = 590.0
 const SHOT_HIT_RADIUS = 21.0
 const ARC_REACH = 448.0
 const RELAY_WIDTH = 18.0
-const FUSE_RADIUS = 132.0
+var fuse=Book.balance.fuse
 const WIND_REACH = 225.0
 const SLAM_RADIUS = 106.0
 const SLAM_WINDUP = 0.92
@@ -135,6 +137,8 @@ var enemies = []
 var shots = []
 var zones = []
 var effects = []
+var free_effects=[]
+const MAX_FREE_EFFECTS=384
 var delayed = []
 var drops = []
 var boss = null
@@ -181,6 +185,7 @@ func begin_hunt(repeat_seed=false):
 	starting_variant=variant_index
 	if not repeat_seed:
 		pool_size=CARDS.size()
+		weighted_draft=true
 		hunt_seed=Trial.seed_for(trial_day) if trial_day else randi()
 	lit=0
 	collection = starter().slice(1)
@@ -196,6 +201,7 @@ func begin_hunt(repeat_seed=false):
 	parries = 0
 	pursuit_casts=0
 	thread_hits=0
+	ember_bursts=0
 	dealt.fill(0.0)
 	final_hits.fill(0)
 	combo_hits.fill(0)
@@ -217,7 +223,8 @@ func start_wave():
 	encounter_rng.seed=hunt_seed*10+wave
 	raid={}
 	raid_index=0
-	for group in [enemies,shots,zones,effects,delayed,drops]:
+	tick_effects(INF)
+	for group in [enemies,shots,zones,delayed,drops]:
 		group.clear()
 	hero = CENTER
 	hand = 0
@@ -283,12 +290,7 @@ func finish_wave():
 	hp += healed
 	wave += 1
 	# Drafts stay comparable even if the player changed the previous encounter.
-	var draft=RandomNumberGenerator.new()
-	draft.seed=hunt_seed*10+5+wave
-	var pool=range(pool_size)
-	choices=[]
-	for i in 3:
-		choices.append(pool.pop_at(draft.randi_range(0,pool.size()-1)))
+	choices=Book.offers(hunt_seed,wave,pool_size,weighted_draft)
 	mode = "reward"
 	play_fx("ready")
 
@@ -314,7 +316,35 @@ func nearest(pos,limit=1800.0,skip=[],unmarked=false):
 	return result
 
 func fx(kind,pos,color,duration=0.2,r=0.0,to=Vector2.ZERO,angle=0.0,arc=TAU,label=""):
-	effects.append({"k":kind,"p":pos,"c":color,"t":duration,"life":duration,"r":r,"to":to,"a":angle,"arc":arc,"text":label})
+	var f={} if free_effects.is_empty() else free_effects.pop_back()
+	f.k=kind
+	f.p=pos
+	f.c=color
+	f.t=duration
+	f.life=duration
+	f.r=r
+	f.to=to
+	f.a=angle
+	f.arc=arc
+	f.text=label
+	effects.append(f)
+
+func tick_effects(dt):
+	# Compact in drawing order without copying or repeatedly erasing the array.
+	var live=0
+	for f in effects:
+		f.t-=dt
+		if f.t>0:
+			effects[live]=f
+			live+=1
+		elif free_effects.size()<MAX_FREE_EFFECTS:
+			# Common fields are overwritten by fx. Remove only optional per-kind data.
+			if f.k=="trail":
+				f.erase("mask")
+				f.erase("flip")
+			elif f.k=="blade": f.erase("stroke")
+			free_effects.append(f)
+	effects.resize(live)
 
 func burst(pos,col,n):
 	if subtle: n=ceili(n*0.2)
@@ -361,27 +391,60 @@ func arm_fuse(victim,owner,plus):
 	# A second copy can catch a transferred fuse before its timer ends.
 	if victim.mark>0: explode(victim)
 	if victim.hp<=0: return
-	victim.mark=3.0
+	victim.mark=fuse.duration
 	victim.stored=0.0
 	victim.mark_plus=plus
 	victim.fuse_owner=owner
 
+func ember_targets(center):
+	var targets=[]
+	for i in int(fuse.ember_count):
+		var best=null
+		var limit=fuse.ember_range
+		for enemy in enemies:
+			if enemy.hp<=0 or enemy in targets: continue
+			var distance=enemy.p.distance_to(center)
+			if distance>=fuse.radius+enemy.r and distance<limit:
+				best=enemy
+				limit=distance
+		if best==null: break
+		targets.append(best)
+	return targets
+
+func scatter_embers(center,amount,owner):
+	var targets=ember_targets(center)
+	if targets.is_empty(): return
+	ember_bursts+=1
+	var hit_amount=minf(amount*fuse.ember_share,fuse.ember_cap*power)
+	for enemy in targets:
+		if enemy.hp<=0: continue
+		fx("ember",center,HUES[WOLF],0.26,0,enemy.p)
+		burst(enemy.p,GOLD,4)
+		# Indirect damage cannot charge another fuse or apply a new burn.
+		damage(enemy,hit_amount,false,owner)
+	fx("note",center,GOLD,0.48,0,Vector2.ZERO,0,0,"燃爆")
+	impact_time=maxf(impact_time,0.042)
+	shaken=maxf(shaken,0.10)
+	play_fx("ember")
+
 func explode(e):
-	var amount = e.stored*0.30
+	var amount = e.stored*fuse.damage_share
 	var extra = e.mark_plus
 	var owner = e.fuse_owner
+	var burning=e.burn>0
 	e.mark = 0
 	e.stored = 0
 	e.mark_plus = false
-	if extra and nearest(e.p,420,[e])==null: amount *= 1.5
-	fx("ring",e.p,GOLD,0.33,FUSE_RADIUS)
+	if extra and nearest(e.p,fuse.transfer_range,[e])==null: amount *= fuse.solo_multiplier
+	fx("ring",e.p,GOLD,0.33,fuse.radius)
 	burst(e.p,GOLD,13)
 	play_fx("boom")
 	for other in enemies:
-		if other.p.distance_to(e.p)<FUSE_RADIUS+other.r:
+		if other.p.distance_to(e.p)<fuse.radius+other.r:
 			damage(other,amount,false,owner)
+	if burning and amount>0: scatter_embers(e.p,amount,owner)
 	if extra:
-		var survivor=nearest(e.p,420,[e],true)
+		var survivor=nearest(e.p,fuse.transfer_range,[e],true)
 		if survivor!=null:
 			arm_fuse(survivor,owner,false)
 			fx("bolt",e.p,GOLD,0.24,0,survivor.p)
@@ -1073,9 +1136,7 @@ func update_enemy(e,dt,lure):
 func step(dt):
 	elapsed+=dt
 	survived+=dt
-	for effect in effects.duplicate():
-		effect.t-=dt
-		if effect.t<=0: effects.erase(effect)
+	tick_effects(dt)
 	for i in range(drops.size()-1,-1,-1):
 		var d=hero.distance_to(drops[i])
 		if d<18:
@@ -1158,9 +1219,9 @@ func step(dt):
 func record_run():
 	prior_result={}
 	prior_best=false
-	if not last_result.is_empty() and last_result.seed==hunt_seed and last_result.day==trial_day and last_result.get("pool",Book.LEGACY)==pool_size:
+	if not last_result.is_empty() and last_result.seed==hunt_seed and last_result.day==trial_day and last_result.get("pool",Book.LEGACY)==pool_size and last_result.get("weighted",false)==weighted_draft:
 		prior_result=last_result
-	elif trial_day and daily_best.get("day")==trial_day and daily_best.get("pool",Book.LEGACY)==pool_size:
+	elif trial_day and daily_best.get("day")==trial_day and daily_best.get("pool",Book.LEGACY)==pool_size and daily_best.get("weighted",false)==weighted_draft:
 		prior_result=daily_best
 		prior_best=true
 	last_result=Trial.summary(self)

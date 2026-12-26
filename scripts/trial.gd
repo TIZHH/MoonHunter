@@ -135,7 +135,7 @@ static func summary(game):
 	for id in game.deck: cards.append(game.collection[id])
 	var result={"day":game.trial_day,"seed":game.hunt_seed,"pool":game.pool_size,"lit":game.lit,"hp":game.hp,"win":game.win,
 		"route":game.hunt.route,"bonus":game.hunt.copy_id>=0,
-		"queen":game.queen,
+		"queen":game.queen,"weighted":game.weighted_draft,
 		"pair":game.pair.duplicate(),"cards":cards,"awake":game.deck.find(game.awake),
 		"time":roundi(game.survived*100),"kills":game.kills,"wave":game.wave}
 	if not game.trial_day:
@@ -153,6 +153,7 @@ static func valid_result(r):
 		if not r[k] is int or r[k]<(-1 if k=="awake" else 0): return false
 	var pool=r.get("pool",Book.LEGACY)
 	if not Book.valid_pool(pool): return false
+	if not r.get("weighted",false) is bool: return false
 	for c in r.cards:
 		if not c is int or c<0 or c>=pool: return false
 	for m in r.pair:
@@ -170,6 +171,7 @@ static func valid_result(r):
 static func beats(a,b):
 	if b.is_empty() or a.day!=b.day: return true
 	if a.get("pool",Book.LEGACY)!=b.get("pool",Book.LEGACY): return a.get("pool",Book.LEGACY)>b.get("pool",Book.LEGACY)
+	if a.day and a.get("weighted",false)!=b.get("weighted",false): return a.get("weighted",false)
 	if a.win!=b.win: return a.win
 	if a.lit!=b.lit: return a.lit>b.lit
 	if a.time!=b.time: return a.time<b.time if a.win else a.time>b.time

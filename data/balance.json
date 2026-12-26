@@ -1,0 +1,17 @@
+{
+  "draft": {
+    "unseen_weight": 3,
+    "repeat_weight": 1
+  },
+  "fuse": {
+    "duration": 3.0,
+    "radius": 132,
+    "damage_share": 0.30,
+    "transfer_range": 420,
+    "solo_multiplier": 1.5,
+    "ember_range": 320,
+    "ember_count": 2,
+    "ember_share": 0.5,
+    "ember_cap": 18
+  }
+}

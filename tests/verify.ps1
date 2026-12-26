@@ -1,0 +1,37 @@
+param(
+    [string]$Engine = 'D:\godot\Godot_v4.6.1-stable_win64.exe\Godot_v4.6.1-stable_win64_console.exe'
+)
+$ErrorActionPreference = 'Stop'
+$originalAppData = $env:APPDATA
+Push-Location -LiteralPath (Split-Path -Parent $PSScriptRoot)
+try {
+    $null = New-Item -ItemType Directory -Force -Path .build
+    $env:APPDATA = Join-Path $PWD '.build\verify'
+    if ((& $Engine --version) -notmatch '^4\.6\.1\.') { throw 'Expected Godot 4.6.1' }
+    $suites = 'aim','animation','boss_cards','cards','checkpoint','close','controls','feedback',
+        'hammer','interrupt','ledger','movement','opening','paths','queen','relay','run',
+        'totals','trial','waves','draft','embers','trial_save','offer_pilot','balance-2','balance-3','balance-4'
+    foreach ($suite in $suites) {
+        $env:APPDATA = Join-Path $PWD $(if ($suite -eq 'trial_save') { '.build\trial-save-test' } else { '.build\verify' })
+        $name, $length = $suite.Split('-')
+        $arguments = @('--headless','-s',"tests/$name.gd")
+        if ($length) { $arguments += @('--',$length) }
+        $output = & $Engine @arguments 2>&1
+        $output | Set-Content -LiteralPath ".build/verify-$suite.log"
+        if ($LASTEXITCODE -ne 0 -or ($output -match 'SCRIPT ERROR|^ERROR:|^FAIL')) {
+            $output
+            throw "Failed $suite"
+        }
+        Write-Output "PASS $suite"
+    }
+    foreach ($length in 2,3,4) {
+        $runs = Get-Content -Raw ".build/balance-$length.json" | ConvertFrom-Json
+        if ($runs.Count -ne 24) { throw 'Incomplete simulation' }
+        $won = @($runs | Where-Object win).Count
+        $bursts = ($runs | Measure-Object -Property bursts -Sum).Sum
+        Write-Output "$length slots | wins $won/24 | ember bursts $bursts"
+    }
+} finally {
+    $env:APPDATA = $originalAppData
+    Pop-Location
+}

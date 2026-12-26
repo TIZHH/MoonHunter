@@ -253,7 +253,7 @@ func draw_trial_button(active):
 	box(Rect2(1159,569,39,34),PANEL,BLUE)
 	mid("D",1178,593,18,WHITE,true)
 	var line="每日同局    ·    收集八盏灯"
-	if daily_best.get("day")==Trial.today() and daily_best.get("pool",Book.LEGACY)==CARDS.size():
+	if daily_best.get("day")==Trial.today() and daily_best.get("pool")==CARDS.size() and daily_best.get("weighted",false):
 		line="今日最佳    %d / 8    %s"%[daily_best.lit,"破晓" if daily_best.win else "第 %d 幕"%(daily_best.wave+1)]
 	label(line,971,626,17,WHITE)
 
@@ -267,7 +267,7 @@ func draw_daily():
 	sprite(moths[int(clock_time*7)%2],Vector2(407,318),2)
 	label("第二幕起窃灯蛾会抢灯。击杀、冻结或用假身引开它。",436,325,18,Color("ff9c90"))
 	label("守钟者增加 800 生命。每次换面烧一盏灯，追加 100 伤害。",436,361,18,PALE)
-	if daily_best.get("day")==pending_day and daily_best.get("pool",Book.LEGACY)==CARDS.size():
+	if daily_best.get("day")==pending_day and daily_best.get("pool")==CARDS.size() and daily_best.get("weighted",false):
 		result_row(daily_best,408,"今日最佳",GOLD)
 	else:
 		box(Rect2(204,408,872,128),PANEL,BLUE)
@@ -370,6 +370,8 @@ func draw_picker():
 			var lines=PackedStringArray()
 			for c in opening.slice(1): lines.append(CARDS[c]+"   "+TIPS[c])
 			mid("      /      ".join(lines),640,693,16,PALE)
+		elif FUSE in opening and WOLF in pair:
+			mid("燃爆    /    让引信目标在火墙里爆炸，火花会追击圈外的敌人",640,693,17,GOLD)
 		button(Rect2(238,606,197,51),"换起手牌  Tab","variant")
 		button(Rect2(458,601,364,61),"进入试炼      Enter" if pending_day else "进入夜林      Enter","go",0,true)
 		button(Rect2(845,606,197,51),"交换顺序  Q","reverse")
@@ -422,7 +424,7 @@ func draw_library():
 		if status:
 			draw_rect(Rect2(89,y,4,46),PIGMENT[i])
 			label(status,177,y+40,14,GOLD if "+" in status else PALE,true)
-		label(TIPS[i],328,y+30,17,WHITE)
+		label("3 秒后炸出直伤的 30%，着火时追击圈外两敌" if i==FUSE else TIPS[i],328,y+30,17,WHITE)
 		label(UP[i],759,y+30,17,PALE)
 	draw_line(Vector2(728,188),Vector2(728,666),BLUE,2)
 	if library_from in ["reward","deck","awaken","pause"]:
@@ -564,6 +566,8 @@ func draw_reward():
 		sprite(icons[c],Vector2(x,198),5,PIGMENT[c])
 		mid(CARDS[c],x,259,28,PIGMENT[c],true)
 		mid(TIPS[c],x,298,16,WHITE)
+		if c==FUSE: mid("目标燃烧时，火花追击圈外两敌",x,322,15,GOLD)
+		elif c==FIRE and FUSE in collection: mid("点燃引信目标可触发燃爆",x,322,15,GOLD)
 		var copies=collection.count(c)
 		var active_count=0
 		for id in deck:
@@ -783,8 +787,11 @@ func draw_stats(paused):
 		mid("觉醒   "+UP[c] if id==awake else SKILLS[pair[1-hand]],640,470,16,PALE)
 	else:
 		mid(note,640,437,18,WHITE)
-		if pursuit_casts or thread_hits:
-			mid("逐影补招  %d 次     /     牵丝命中  %d 个目标"%[pursuit_casts,thread_hits],640,470,17,MINT,true)
+		var highlights=PackedStringArray()
+		if pursuit_casts: highlights.append("逐影补招  %d 次"%pursuit_casts)
+		if thread_hits: highlights.append("牵丝命中  %d 个目标"%thread_hits)
+		if ember_bursts: highlights.append("燃爆追击  %d 次"%ember_bursts)
+		if not highlights.is_empty(): mid("     /     ".join(highlights),640,470,17,MINT,true)
 
 func blade_angle(stroke,progress):
 	if stroke==0: return progress*TAU-1.25
@@ -1028,8 +1035,10 @@ func draw_monster(e):
 	else: sprite(mobs[e.k],p,size,tint,e.p.x>hero.x)
 	if e.has("slam") and e.pattern==0: draw_hammer(e,p)
 	if e.mark>0:
-		draw_arc(p,e.r+12,-PI/2,TAU*e.mark/3-PI/2,32,GOLD,3)
+		draw_arc(p,e.r+12,-PI/2,TAU*e.mark/fuse.duration-PI/2,32,GOLD,3)
 		diamond(p+Vector2(0,-e.r-17),7,GOLD)
+		if e.burn>0:
+			for dx in [-12,12]: diamond(p+Vector2(dx,-e.r-17),4,HUES[WOLF])
 	if e.k!=BOSS and e.hp<e.maxhp:
 		draw_rect(Rect2(p.x-15,p.y-e.r-14,30,4),INK)
 		draw_rect(Rect2(p.x-15,p.y-e.r-14,30*e.hp/e.maxhp,3),HUES[0] if e.frost else RED)
@@ -1125,6 +1134,16 @@ func draw_effect(f):
 		"pull": draw_arc(p.lerp(f.to,t),maxf(f.r*(1-t),1),0,TAU,44,c,4)
 		"trail": sprite(players[f.mask],p,3,Color(c,0.36*(1-t)),f.flip)
 		"spark": draw_rect(Rect2(p+f.to*t,Vector2.ONE*f.r),c)
+		"ember":
+			var tail=p.lerp(f.to,t*t)
+			draw_line(tail,f.to,Color(INK,c.a),6 if subtle else 10)
+			draw_line(tail,f.to,c,3 if subtle else 7)
+			if not subtle: draw_line(tail,f.to,Color(WHITE,c.a),2)
+			var axis=p.direction_to(f.to)
+			for side in [-1,1]:
+				var wing=f.to-axis*(17+t*10)+side*axis.orthogonal()*10
+				draw_line(wing,f.to,Color(GOLD,c.a),4)
+			diamond(f.to,8*(1-t),Color(WHITE,c.a))
 		"bolt":
 			var path=PackedVector2Array()
 			for i in 9:
@@ -1394,7 +1413,15 @@ func draw_fuse_lock(victim):
 	var p=victim.p
 	var radius=victim.r+13
 	var col=GOLD if victim.mark<=0 else WHITE
-	if manual: preview_radius(p,FUSE_RADIUS,Color(GOLD,0.55))
+	if manual:
+		preview_radius(p,fuse.radius,Color(GOLD,0.55))
+		if victim.burn>0:
+			for enemy in ember_targets(p):
+				var tip=enemy.p-Vector2(0,enemy.r+15)
+				var chevron=PackedVector2Array([tip+Vector2(-9,-7),tip,tip+Vector2(9,-7)])
+				draw_polyline(chevron,INK,8)
+				draw_polyline(chevron,HUES[WOLF],4)
+				diamond(tip-Vector2(0,10),4,WHITE)
 	for x in [-1,1]:
 		for y in [-1,1]:
 			var corner=p+Vector2(x,y)*radius

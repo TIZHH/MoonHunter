@@ -2,3 +2,11 @@
 .build/
 dist/
 *.tmp
+*.exe
+*.pck
+*.dll
+*.zip
+*.tpz
+*.log
+*.dat
+export_credentials.cfg
