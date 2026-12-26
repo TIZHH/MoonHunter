@@ -11,12 +11,13 @@ try {
     if ((& $Engine --version) -notmatch '^4\.6\.1\.') { throw 'Expected Godot 4.6.1' }
     $suites = 'aim','animation','boss_cards','cards','checkpoint','close','controls','feedback',
         'hammer','interrupt','ledger','movement','opening','paths','queen','relay','run',
-        'totals','trial','waves','draft','embers','forge','trial_save','techniques'
+        'totals','trial','waves','draft','embers','forge','trial_save','techniques','links'
     if ($Full) { $suites += 'offer_pilot','volley','balance-2','balance-3','balance-4','balance-2-focus' }
     foreach ($suite in $suites) {
         $env:APPDATA = Join-Path $PWD $(if ($suite -eq 'trial_save') { '.build\trial-save-test' } else { '.build\verify' })
         $name, $length, $branch = $suite.Split('-')
         $arguments = @('--headless','-s',"tests/$name.gd")
+        if ($Full -and $name -eq 'techniques') { $arguments += @('--','--sample') }
         if ($length) { $arguments += @('--',$length) }
         if ($branch) { $arguments += $branch }
         $output = & $Engine @arguments 2>&1

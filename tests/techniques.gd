@@ -101,7 +101,7 @@ func run():
 	g.activate("continue")
 	g.activate("pause")
 	await snap("pause")
-	if DisplayServer.get_name()=="headless": sample()
+	if "--sample" in OS.get_cmdline_user_args(): sample()
 	print("technique failures: ",errors)
 	quit(1 if errors else 0)
 

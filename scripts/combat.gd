@@ -153,6 +153,9 @@ var boss_enraged = false
 var stage_notice = 0.0
 var healed = 0
 var last_card = ""
+var previous_card=-1
+var previous_site=Vector2.ZERO
+var link_notice=""
 var impact_time = 0.0
 var attacking = 0.0
 var swing_dir=Vector2.RIGHT
@@ -211,6 +214,8 @@ func begin_hunt(repeat_seed=false):
 	start_wave()
 
 func start_wave():
+	previous_card=-1
+	link_notice=""
 	loom=Loom.new()
 	dash_primed=false
 	dash_plus=false
@@ -586,6 +591,50 @@ func request_swap():
 	if swap_cd<=0: switch_mask()
 	elif swap_cd<=BUFFER: queued_swap=true
 
+# A card only passes its effect to the next actual swap. Replays call entry directly.
+func link_site(mask,card,point):
+	if card==THROW or mask==STAG: return point
+	return wind_center()
+
+func rear_site():
+	return bound(hero-aim*Book.links.rear.offset)
+
+func extra_cast(kind):
+	if kind=="rear": return [rear_site(),-aim]
+	var t=nearest(previous_site)
+	var facing=previous_site.direction_to(t.p) if t!=null and t.p!=previous_site else aim
+	return [previous_site,facing]
+
+func apply_link(card,point):
+	link_notice=""
+	if previous_card<0: return
+	var kind=Book.links.by_card[previous_card]
+	var effect=Book.link(previous_card)
+	var site=link_site(current(),card,point)
+	link_notice=CARDS[previous_card]+" → "+CARDS[card]+"    "+effect.hint
+	match kind:
+		"pull":
+			pull(site,site,effect.radius)
+			play_fx("weave")
+		"freeze":
+			fx("frost_ring",site,HUES[CROW],0.36,effect.radius)
+			for e in enemies:
+				if e.hp>0 and site.distance_to(e.p)<effect.radius: chill(e,3,current())
+			play_fx("frost")
+		"blast":
+			var bomb=zone("blast",site,effect.delay+1.0)
+			bomb.mask=current()
+			bomb.cd=effect.delay
+			for e in enemies:
+				if e.hp>0 and site.distance_to(e.p)<effect.radius: ignite(e,0,current())
+		"shadow","rear":
+			var cast=extra_cast(kind)
+			var source=cast[0]
+			fx("bolt",hero,GOLD,0.23,0,source)
+			fx("note",source,GOLD,0.68,0,Vector2.ZERO,0,0,effect.label)
+			entry(current(),source,cast[1],source,effect.power,card,buff,buff_plus)
+			play_fx("pursuit")
+
 func switch_mask():
 	if swap_cd>0: return
 	queued_swap=false
@@ -651,16 +700,19 @@ func switch_mask():
 		swing_dir=dir
 		attacking=SWING_TIME
 	if trial_day: trial.on_swap(self)
+	apply_link(card,point)
 	entry(current(),origin,dir,origin if card==THROW else point,0.7 if plus and card==THROW else 1.0,card,buff,plus)
+	previous_card=card
+	previous_site=hero
 	shaken = 0.11
 	impact_time = maxf(impact_time,0.045)
 	play_fx("swap")
 	play_fx(["frost","slash","gun","zap"][current()])
 
-func pull(center,origin):
-	fx("pull",origin,MINT,0.25,WIND_REACH,center)
+func pull(center,origin,radius=WIND_REACH):
+	fx("pull",origin,MINT,0.25,radius,center)
 	for e in enemies:
-		if e.hp>0 and e.p.distance_to(origin)<WIND_REACH:
+		if e.hp>0 and e.p.distance_to(origin)<radius:
 			if e.k==BOSS or e.has("knot"): e.weak = 1.0
 			else:
 				interrupt_attack(e,MINT)
@@ -873,6 +925,15 @@ func update_zones(dt):
 		if z.cd>0: continue
 		var element = z.element if elapsed<z.until else -1
 		match z.k:
+			"blast":
+				zones.erase(z)
+				var blast=Book.links.blast
+				fx("ring",z.p,HUES[WOLF],0.3,blast.radius)
+				burst(z.p,HUES[WOLF],14)
+				play_fx("ember")
+				for e in enemies:
+					if e.hp>0 and z.p.distance_to(e.p)<blast.radius:
+						damage(e,blast.damage*power,false,z.mask)
 			"post":
 				var move=z.get("technique",Book.technique(STAG,ECHO))
 				var t = nearest(z.p,move.radius)

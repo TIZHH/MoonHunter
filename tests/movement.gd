@@ -113,7 +113,7 @@ func run():
 	check(g.draft_slot()==0 and g.preview_chain(9)[0][2]==-1,"front insert")
 	key(KEY_TAB)
 	var plan=g.preview_chain(9)
-	check(g.chain_hint(plan,0)=="下轮起收线 · 冲刺补招" and g.chain_hint(plan,3)=="收线 · 冲刺补招","first switch has no old anchor")
+	check(g.chain_hint(plan,0)=="循环后 +收线聚怪" and g.chain_hint(plan,3)=="冲刺补招 +收线聚怪","first switch has no old anchor")
 	g.activate("take",1,true)
 	check(g.deck==[0,2,1] and plan[1]==[0,9,-1] and plan[4]==[1,9,-1],"two-pass preview and applied middle insert")
 	check(g.Checkpoint.restore(g,save) and g.starter().slice(1)==[8,9],"restore starter")

@@ -2,6 +2,10 @@ extends RefCounted
 
 static var balance=JSON.parse_string(FileAccess.get_file_as_string("res://data/balance.json"))
 static var techniques=JSON.parse_string(FileAccess.get_file_as_string("res://data/techniques.json"))
+static var links=JSON.parse_string(FileAccess.get_file_as_string("res://data/links.json"))
+
+static func link(card):
+	return links[links.by_card[card]]
 
 static func technique(mask,card):
 	return techniques[techniques.styles[card]][mask]
@@ -9,7 +13,7 @@ static func technique(mask,card):
 # Stable IDs for drafts, checkpoints, results and sprites. Append new cards at the end.
 const LEGACY=8
 const NAMES=["聚风","远投","回响","留身","余火","寒露","蝉蜕","引信","逐影","牵丝"]
-const TIPS = ["拉怪到刀尖并打断，首领易伤 25%","在瞄准点释放入场技","半秒后再放一次入场技","上一副面具留下残影攻击 3 秒","入场技与 3 秒内的普攻点燃敌人","入场技与 3 秒内的普攻叠霜","假身诱敌 2 秒，可骗冲锋和齐射","3 秒后引爆标记期间直接伤害的 30%","下次冲刺终点补放半威力入场技","留线，下次换面时割伤沿线敌人"]
+const TIPS = ["聚怪并打断，首领多受 25% 伤害","把换面招式扔到瞄准点","半秒后在原地再放一次","离场的面具留下来帮打 3 秒","换面招式和 3 秒内的普攻点火","换面招式和 3 秒内的普攻叠霜","假身诱敌 2 秒，骗冲锋和齐射","标记敌人，3 秒后炸出三成直伤","下次冲刺终点补一招，威力减半","拉线走位，下次换面割伤沿线敌人"]
 const UP = ["持续吸引周围敌人 1.5 秒","原地和远处同时出招，各 70% 威力","连续追加两次入场技","残影跟随你移动并同步瞄准","燃烧的敌人死亡后传火两代","所有攻击都能碎冰，狐刃扩大溅射","假身消失时补放一次入场技","引爆后传递标记，单体额外增伤","冲刺起点与终点各补放一次，威力各 40%","收线时把沿线小怪拉到中点并打断攻击"]
 const COLORS = [Color("6df6d0"),Color("ffcf79"),Color("b5a4ff"),Color("83c3ff"),Color("ff9150"),Color("7fe7ff"),Color("91edc7"),Color("ff6984"),Color("52f6d5"),Color("f6a1eb")]
 const GLYPHS=[
