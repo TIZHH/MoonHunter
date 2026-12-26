@@ -16,6 +16,7 @@ static func snapshot(game):
 	state.pursuit_casts=game.pursuit_casts
 	state.thread_hits=game.thread_hits
 	state.ember_bursts=game.ember_bursts
+	state.forms=game.forms
 	for field in FIELDS: state[field]=game.get(field)
 	return state.duplicate(true)
 
@@ -45,6 +46,11 @@ static func valid(s):
 	if day!=0 and (day<20000101 or day>99991231 or s.hunt_seed!=preload("res://scripts/trial.gd").seed_for(day)): return false
 	if s.wave==0 and s.mode!="fight": return false
 	if not valid_ids(s.starting_pair,2,2,4) or not valid_ids(s.pair,2,2,4): return false
+	if s.has("forms"):
+		if not preload("res://scripts/armory.gd").valid(s.forms,s.pair): return false
+		for i in 2:
+			var unlock=1+2*i
+			if s.forms[s.starting_pair[i]] and (s.wave<unlock or (s.wave==unlock and s.mode=="reward")): return false
 	if not s.pair.has(s.starting_pair[0]) or not s.pair.has(s.starting_pair[1]): return false
 	if not valid_ids(s.collection,2,3+s.wave,pool,false): return false
 	if not preload("res://scripts/elite_hunt.gd").valid(s): return false
@@ -106,6 +112,7 @@ static func restore(game,data):
 	game.pursuit_casts=copy.get("pursuit_casts",0)
 	game.thread_hits=copy.get("thread_hits",0)
 	game.ember_bursts=copy.get("ember_bursts",0)
+	game.forms=game.Armory.recovered(copy)
 	game.variant_index=game.starting_variant
 	game.selected=-1
 	game.preview_slot=3

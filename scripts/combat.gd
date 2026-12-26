@@ -4,6 +4,9 @@ const FIELD = Rect2(54, 87, 1172, 528)
 const CENTER = Vector2(640, 354)
 const MASKS = ["霜鸦", "赤狐", "烬狼", "鸣鹿"]
 const Book=preload("res://scripts/card_book.gd")
+const Armory=preload("res://scripts/armory.gd")
+var forms=[0,0,0,0]
+var hunter=Book.balance.hunter
 const CARDS=Book.NAMES
 var pool_size=CARDS.size()
 var weighted_draft=true
@@ -56,9 +59,6 @@ const WALL_HALF = 155.0
 const ICE_ANGLE = 0.95
 const SWING_TIME = 0.16
 const BLADE_EDGE = 0.62
-const SHOTGUN_REACH = 425.0
-const PELLET_SPEED = 625.0
-const PELLET_SPREAD = 0.13
 const TELEGRAPH = 1.65
 const RAID_TIMES = [[10.0,21.0],[8.0,19.0],[7.0,18.0],[5.0,13.0,21.0]]
 const RAID_LABELS = ["兽群奔袭","两翼夹击","重甲推进","暗影合围","纵向夹击","铁壁分进"]
@@ -179,6 +179,7 @@ func starter():
 	return build
 
 func begin_hunt(repeat_seed=false):
+	forms=[0,0,0,0]
 	hunt=Hunt.new()
 	if not repeat_seed: queen=false
 	starting_pair=pair.duplicate()
@@ -285,7 +286,7 @@ func finish_wave():
 	hunt.claim(self)
 	gems += drops.size()
 	drops.clear()
-	power = 1.0 + gems * 0.003 + (wave+1)*0.14
+	power = 1.0 + gems * hunter.gem_power + (wave+1)*hunter.wave_power
 	healed = mini(8-hp,2)
 	hp += healed
 	wave += 1
@@ -295,9 +296,10 @@ func finish_wave():
 	play_fx("ready")
 
 func spawn(kind, pos):
-	var health = [17,24,29,64,4600,860,980][kind] * (1.0+wave*0.16 if kind<BOSS else 1.0)
-	var e = {"k":kind,"p":pos,"hp":health,"maxhp":health,"r":[13,14,14,22,36,23,23][kind],
-		"speed":[67,74,50,44,52,66,86][kind]*encounter_rng.randf_range(0.90,1.12)+wave*4,
+	var stats=Book.balance.enemies[kind]
+	var health = stats.hp * (1.0+wave*0.16 if kind<BOSS else 1.0)
+	var e = {"k":kind,"p":pos,"hp":health,"maxhp":health,"r":int(stats.radius),
+		"speed":stats.speed*encounter_rng.randf_range(0.90,1.12)+wave*4,
 		"phase":encounter_rng.randf()*TAU,"hurt":0.0,"ice":0.0,"immune":0.0,"frost":0,"burn":0.0,
 		"dot":0.0,"gen":0,"mark":0.0,"stored":0.0,"mark_plus":false,"weak":0.0,
 		"fire_owner":-1,"fuse_owner":-1,"lured":false,
@@ -515,9 +517,9 @@ func do_dash():
 		dash_primed=false
 		dash_cast={"mask":current(),"plus":dash_plus}
 		if dash_plus: pursuit_entry(current(),0.4)
-	dash = 0.145
-	dash_cd = 1.65
-	invul = maxf(invul,0.26)
+	dash = hunter.dash_duration
+	dash_cd = hunter.dash_cooldown
+	invul = maxf(invul,hunter.dash_invulnerability)
 	play_fx("dash")
 
 func pursuit_entry(mask,mult):
@@ -560,7 +562,7 @@ func cooldown():
 	return cooldown_for(deck.size())
 
 func cooldown_for(slots):
-	return [4.0,3.6,3.25][slots-2]
+	return hunter.swap_cooldowns[slots-2]
 
 func cast_point(mask,card,mark):
 	var reach=495 if mask==STAG and card==THROW else 300
@@ -785,12 +787,27 @@ func ground_shot(p,post):
 	fx("note",closest.p+p.direction_to(post)*48,MINT,0.55,0,Vector2.ZERO,0,0,"截弹")
 	burst(closest.p,MINT,5)
 
+func forge_mask():
+	if wave not in [1,3] or starting_pair.size()!=2: return -1
+	return starting_pair[0 if wave==1 else 1]
+
+func weapon(mask):
+	return Armory.profiles[mask][forms[mask]]
+
+func thunder_beam(origin,target,w,mult,element,plus):
+	var path=Armory.beam_path(enemies,origin,target,ARC_REACH,w)
+	fx("beam",origin,HUES[STAG],0.19,w.width,path.end)
+	for e in path.hits:
+		burst(e.p,HUES[STAG],3)
+		hit(e,w.damage*mult,STAG,element,plus)
+
 func attack(mask,p,dir,index,mult,element,plus,controlled):
+	var w=weapon(mask)
 	var target = auto_target(p,mask) if not controlled and mult==1.0 else nearest(p)
 	if target==null and not controlled: return 0.05
 	if mask==FOX:
-		if not controlled and p.distance_to(target.p)>135+target.r: return 0.04
-		slash(p,dir,137,TAU if index%3==2 else 3.15,25*mult,element,plus,index%3==1)
+		if not controlled and p.distance_to(target.p)>w.reach-2+target.r: return 0.04
+		slash(p,dir,w.reach,TAU if index%3==2 or forms[FOX]==1 else w.arc,w.damage*mult,element,plus,index%3==1)
 	elif mask==STAG:
 		var from = p
 		if controlled:
@@ -803,18 +820,25 @@ func attack(mask,p,dir,index,mult,element,plus,controlled):
 			if from!=p:
 				fx("bolt",p,HUES[STAG],0.17,1,from)
 				if mult==1.0: ground_shot(p,from)
-			chain(from,target,13*mult,3,element,plus)
+			if w.beam: thunder_beam(from,target,w,mult,element,plus)
+			else: chain(from,target,w.damage*mult,int(w.count),element,plus)
 		elif controlled: fx("bolt",p,HUES[3],0.13,1,p+dir*365)
 		else: return 0.06
 	else:
-		if mask==WOLF and not controlled and p.distance_to(target.p)>SHOTGUN_REACH+target.r:
+		if mask==WOLF and not controlled and p.distance_to(target.p)>w.reach+target.r:
 			return 0.04
 		var touched = []
-		for i in (range(-2,3) if mask==WOLF else [0]):
-			shots.append({"p":p,"v":dir.rotated(i*PELLET_SPREAD)*(745 if mask==CROW else PELLET_SPEED),"mask":mask,
-				"t":1.35 if mask==CROW else SHOTGUN_REACH/PELLET_SPEED,"seen":[],"group":touched,"mult":mult,"element":element,"plus":plus})
+		var half=int(w.count/2)
+		# When several arrows overlap at point-blank range, spend the central arrow first.
+		var lanes=range(-half,half+1)
+		if mask==CROW and half>0:
+			lanes.erase(0)
+			lanes.push_front(0)
+		for i in lanes:
+			shots.append({"p":p,"v":dir.rotated(i*w.spread)*w.speed,"mask":mask,"weapon":w,
+				"t":w.reach/w.speed,"seen":[],"group":touched,"mult":mult,"element":element,"plus":plus})
 	if mult==1.0: play_fx(["arrow","slash","gun","zap"][mask])
-	return [0.30,0.29,0.49,0.43][mask] / (1.0+wave*0.065)
+	return w.interval / (1.0+wave*hunter.wave_haste)
 
 func bound(p):
 	return p.clamp(FIELD.position,FIELD.end)
@@ -868,7 +892,7 @@ func hurt(source,towards=Vector2.ZERO):
 	hp-=1
 	last_hit=source
 	impact_time=0.055
-	invul=1.05
+	invul=hunter.hurt_invulnerability
 	flash=0.22
 	shaken=0.18
 	fx("note",hero,RED,0.54,0,Vector2.ZERO,0,0,"−1")
@@ -889,26 +913,27 @@ func update_shots(dt):
 		else:
 			for e in enemies:
 				if e.hp<=0 or e.p.distance_to(b.p)>e.r+7 or e in b.seen: continue
+				if b.mask==CROW and e in b.group: continue
 				b.seen.append(e)
+				b.group.append(e)
 				var el = b.element
 				if b.mask==CROW:
 					chill(e,1)
-					hit(e,19*b.mult,CROW,el,b.plus)
-					if b.seen.size()>=3:
+					hit(e,b.weapon.damage*b.mult,CROW,el,b.plus)
+					if b.seen.size()>=b.weapon.pierce:
 						b.t=0
 						break
 				else:
-					b.group.append(e)
 					var count = b.group.count(e)
 					if count==3: ignite(e)
-					hit(e,12*b.mult,WOLF,-1 if count>1 and el==ICE else el,b.plus)
+					hit(e,b.weapon.damage*b.mult,WOLF,-1 if count>1 and el==ICE else el,b.plus)
 					# One shockwave on the third connected pellet, even across a pack.
 					if b.group.size()==3:
 						combo_hits[WOLF]+=1
-						fx("ring",e.p,HUES[2],0.18,86)
+						fx("ring",e.p,HUES[2],0.18,b.weapon.shock)
 						if b.mult>=1.0: impact_time=maxf(impact_time,0.024)
 						for nearby in enemies:
-							if e.p.distance_to(nearby.p)>=86: continue
+							if e.p.distance_to(nearby.p)>=b.weapon.shock: continue
 							if el==ICE: chill(nearby,1,WOLF)
 							if nearby!=e: damage(nearby,13*power*b.mult,false,WOLF)
 							if nearby.k!=BOSS and nearby.windup<=0 and nearby.charge<=0:
@@ -1161,8 +1186,8 @@ func step(dt):
 		fx("trail",hero,HUES[current()],0.16,12)
 		effects.back().mask=current()
 		effects.back().flip=aim.x<0
-		hero+=dash_dir*dt*930
-	else: hero+=walking.normalized()*dt*230
+		hero+=dash_dir*dt*hunter.dash_speed
+	else: hero+=walking.normalized()*dt*hunter.walk_speed
 	hero=bound(hero)
 	if dash<=0 and not dash_cast.is_empty():
 		pursuit_entry(dash_cast.mask,0.4 if dash_cast.plus else 0.5)

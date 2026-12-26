@@ -1,10 +1,25 @@
 # 月影猎手
 
-Godot 4.6.1 · Windows x64 · 0.10.0 试玩版
+Godot 4.6.1 · Windows x64 · 0.11.0 试玩版
 
 双击 [dist/MoonHunter.exe](dist/MoonHunter.exe) 即可离线游玩。游戏依赖 Windows 的中文字体显示中文。初次游玩可按两次 Enter 使用默认的「贴身碎冰」起手，或在选人页按 Tab 试试「隔空斩首」。
 
 ![标题画面](art/moon.png)
+
+### 0.11 · 武器锻造
+
+**开局首发先升级。** 第一幕结束，照常选牌或跳过，在整牌页顶部按 **← / →** 或点击选择形态。默认选左侧，按 Enter 迎战时锁定。第二幕末觉醒一张牌，第三幕末锻造开局后备。Tab 交换首发只改下一战的出招顺序。强化在本局持续，按 R 重试可重新选。
+
+| 面具 | 左侧形态 | 右侧形态 |
+| --- | --- | --- |
+| 霜鸦 | 霜羽，三箭扇射，多目标挂霜 | 穿云，高速重箭贯穿五敌 |
+| 赤狐 | 旋月，每刀环斩，可从背后碎冰 | 长锋，窄斩更远，第三刀环斩 |
+| 烬狼 | 燎原，七弹宽扇，震退范围扩大 | 贯火，三弹收束，远距离集中点燃 |
+| 鸣鹿 | 织电，连击五敌传递附魔 | 雷贯，穿三敌的直线雷束，可借柱转向 |
+
+**试两种站位。** 默认霜鸦和赤狐，先用霜羽给追兵挂霜，切赤狐聚怪再用旋月清背后。结算按 R，改选穿云和长锋，沿怪群侧面射直线，留出刀尖距离。留身的残影也会使用强化普攻。入场技保持各面具的固定形状。
+
+换面后短暂显示实际打出的牌、图标和效果，觉醒牌显示金色强化效果。左下角看当前武器，暂停和结算页可看两把武器的基础威力、当前攻击间隔和有效伤害。详见 [角色、武器和怪物的数值与构筑](数值与构筑.md)。
 
 ### 0.10 · 燃爆引信与选牌保底
 
@@ -20,7 +35,7 @@ Godot 4.6.1 · Windows x64 · 0.10.0 试玩版
 
 ### 0.8 · 讨伐册与好友同局
 
-把 [免安装试玩包](dist/MoonHunter-0.10.0-Win64.zip) 发给朋友。完整解压后运行 MoonHunter.exe，无需联网或安装 Godot。文件未签名，Windows 可能提示未知发布者。请只运行来自可信来源的副本。
+把 [免安装试玩包](dist/MoonHunter-0.11.0-Win64.zip) 发给朋友。完整解压后运行 MoonHunter.exe，无需联网或安装 Godot。文件未签名，Windows 可能提示未知发布者。请只运行来自可信来源的副本。
 
 **一起比一局**　普通狩猎结算按 C 复制同局码，朋友用同版本在标题按 J，粘贴后按两次 Enter。可试试 `EBT6-TD27-J`，从霜鸦、赤狐的「踏雪双斩」出发，终点是月下墓园。各自在本机挑战，起手、怪潮编排、每幕三个候选和预选首领相同。双方可自行改变起手、路线、牌序和终点。代码不含存档、个人信息或即时操作，不支持实时联机。逐灯试炼仍按日期出题。
 
@@ -156,13 +171,14 @@ Godot 4.6.1 · Windows x64 · 0.10.0 试玩版
 
 本机发布模板保存在 .build 目录，未纳入版本控制。在其他电脑导出时可安装匹配的官方模板，并清空 Windows Desktop 导出预设里的自定义发布模板路径。运行已打包的游戏无需安装 Godot。
 
-在工程目录下用 PowerShell 运行检查。完成导入后，运行 `./tests/verify.ps1` 隔离存档执行回归、1,000 组候选模拟与 72 局整局对照，结果见 `.build/draft.json` 和 `.build/balance-*.json`。数值表见 [balance.json](data/balance.json)。图形检查会短暂打开游戏窗口。发布说明源文件在根目录，运行 `./tests/release.ps1` 导出和核验，构建目录不入 Git。
+在工程目录下用 PowerShell 运行检查。完成导入后，运行 `./tests/verify.ps1` 隔离存档执行回归、1,000 组候选、1,000 组站位与 96 局整局对照，结果见 `.build/draft.json`、`.build/volley.json` 和 `.build/balance-*.json`。数值表见 [balance.json](data/balance.json) 和 [weapons.json](data/weapons.json)。图形检查会短暂打开游戏窗口。发布说明源文件在根目录，运行 `./tests/release.ps1` 导出和核验，构建目录不入 Git。
 
 ```powershell
 $godot = 'D:\godot\Godot_v4.6.1-stable_win64.exe\Godot_v4.6.1-stable_win64_console.exe'
 $env:APPDATA = Join-Path $PWD '.build\manual-tests'
 & $godot --headless --import
 & $godot --resolution 960x540 --audio-driver Dummy -s tests/embers.gd
+& $godot --resolution 960x540 --audio-driver Dummy -s tests/forge.gd
 & $godot --headless -s tests/aim.gd
 & $godot --headless -s tests/relay.gd
 & $godot --headless -s tests/animation.gd

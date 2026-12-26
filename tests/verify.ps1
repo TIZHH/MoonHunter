@@ -10,12 +10,13 @@ try {
     if ((& $Engine --version) -notmatch '^4\.6\.1\.') { throw 'Expected Godot 4.6.1' }
     $suites = 'aim','animation','boss_cards','cards','checkpoint','close','controls','feedback',
         'hammer','interrupt','ledger','movement','opening','paths','queen','relay','run',
-        'totals','trial','waves','draft','embers','trial_save','offer_pilot','balance-2','balance-3','balance-4'
+        'totals','trial','waves','draft','embers','forge','trial_save','offer_pilot','volley','balance-2','balance-3','balance-4','balance-2-focus'
     foreach ($suite in $suites) {
         $env:APPDATA = Join-Path $PWD $(if ($suite -eq 'trial_save') { '.build\trial-save-test' } else { '.build\verify' })
-        $name, $length = $suite.Split('-')
+        $name, $length, $branch = $suite.Split('-')
         $arguments = @('--headless','-s',"tests/$name.gd")
         if ($length) { $arguments += @('--',$length) }
+        if ($branch) { $arguments += $branch }
         $output = & $Engine @arguments 2>&1
         $output | Set-Content -LiteralPath ".build/verify-$suite.log"
         if ($LASTEXITCODE -ne 0 -or ($output -match 'SCRIPT ERROR|^ERROR:|^FAIL')) {
@@ -24,7 +25,7 @@ try {
         }
         Write-Output "PASS $suite"
     }
-    foreach ($length in 2,3,4) {
+    foreach ($length in '2','3','4','2-focus') {
         $runs = Get-Content -Raw ".build/balance-$length.json" | ConvertFrom-Json
         if ($runs.Count -ne 24) { throw 'Incomplete simulation' }
         $won = @($runs | Where-Object win).Count

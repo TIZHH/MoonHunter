@@ -136,6 +136,7 @@ static func summary(game):
 	var result={"day":game.trial_day,"seed":game.hunt_seed,"pool":game.pool_size,"lit":game.lit,"hp":game.hp,"win":game.win,
 		"route":game.hunt.route,"bonus":game.hunt.copy_id>=0,
 		"queen":game.queen,"weighted":game.weighted_draft,
+		"forms":game.forms.duplicate(),
 		"pair":game.pair.duplicate(),"cards":cards,"awake":game.deck.find(game.awake),
 		"time":roundi(game.survived*100),"kills":game.kills,"wave":game.wave}
 	if not game.trial_day:
@@ -159,6 +160,7 @@ static func valid_result(r):
 	for m in r.pair:
 		if not m is int or m<0 or m>=4: return false
 	if r.pair[0]==r.pair[1] or r.seed>4294967295: return false
+	if r.has("forms") and not preload("res://scripts/armory.gd").valid(r.forms,r.pair): return false
 	if r.has("opening") or r.has("variant"):
 		if not r.get("variant") is int or r.variant<0 or r.variant>(1 if pool==Book.LEGACY else 2): return false
 		if not r.get("opening") is Array or r.opening.size()!=2: return false

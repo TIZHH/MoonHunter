@@ -279,8 +279,14 @@ func activate(action,v=0,right=false):
 				collection.append(choices[v])
 				if right: deck=order_with_card(collection.size()-1)
 			mode="awaken" if wave==2 and awake<0 else "deck"
+			if forge_mask()>=0: forms[forge_mask()]=1
 			preview_slot=3
 			selected=-1
+		"forge":
+			if mode!="deck" or forge_mask()<0 or v not in [1,2]: return
+			forms[forge_mask()]=v
+			play_fx("ready")
+			save_boundary()
 		"preview_slot": preview_slot=v
 		"confirm_awake":
 			if mode=="awaken" and selected>=0 and selected<collection.size():
@@ -428,6 +434,7 @@ func _input(event):
 		"awaken":
 			if k==KEY_ENTER: activate("confirm_awake")
 		"deck":
+			if k in [KEY_LEFT,KEY_RIGHT]: activate("forge",1 if k==KEY_LEFT else 2)
 			if k==KEY_TAB: activate("reverse")
 			if k==KEY_G: activate("destination")
 			if k==KEY_F: activate("fork")
