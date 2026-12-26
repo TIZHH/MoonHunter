@@ -358,6 +358,8 @@ func draw_picker():
 		hint="留身后，朝怪群走出蓝圈或冲刺。两副面具从两端夹击，霜鸦先冰冻，赤狐再碎冰。"
 	if pair.size()==2 and starter().slice(1)==[THROW,FUSE]:
 		hint="先远投留下金环，再用引信锁住另一头的敌人。连线点火，引信爆炸时沿线炸回金环。"
+	if pair.size()==2 and starter().slice(1)==[PURSUIT,SILK]:
+		hint="逐影后冲刺留下青点，走远再用牵丝定第二点。横向移动围住敌人，下次换面收网。"
 	heading(title,hint)
 	button(Rect2(1080,31,167,46),"卡牌图鉴  C","library")
 	for i in 4:
@@ -446,6 +448,9 @@ func draw_library():
 		if i==THROW:
 			label(Book.link(i).hint,589,y+19,15,MINT)
 			label("接引信再沿线回爆",589,y+39,15,GOLD)
+		elif i==PURSUIT:
+			label(Book.link(i).hint,589,y+19,15,MINT)
+			label("冲刺接牵丝可结网",589,y+39,15,GOLD)
 		else: label(Book.link(i).hint,589,y+30,16,MINT)
 		label(UP[i],759,y+30,17,PALE)
 	draw_line(Vector2(737,188),Vector2(737,666),BLUE,2)
@@ -614,6 +619,8 @@ func draw_reward():
 		elif copies>1: mid("已达Ⅱ级   ·   可另排一格",x,321,15,GOLD)
 		elif c==THROW and FUSE in collection: mid("放在引信前   ·   连线点火，沿线回爆",x,321,16,GOLD,true)
 		elif c==FUSE and THROW in collection: mid("放在远投后   ·   连线点火，沿线回爆",x,321,16,GOLD,true)
+		elif c==SILK and PURSUIT in collection: mid("放在逐影后   ·   冲刺留点，围怪收网",x,321,16,GOLD,true)
+		elif c==PURSUIT and SILK in collection: mid("放在牵丝前   ·   冲刺留点，围怪收网",x,321,16,GOLD,true)
 		else: mid("下次换面   "+Book.link(c).hint,x,321,16,GOLD,true)
 		mid("按 "+str(i+1)+("  收入备用" if deck.size()==4 else "  装入")+"    /    "+hint,x,353,16,PALE)
 	draw_rect(Rect2(56,393,1168,205),Color("081023db"))
@@ -775,6 +782,8 @@ func draw_deck():
 		elif c==SHADE: mid("双向夹击    "+Book.technique(pair[0],c).name+" + "+Book.technique(pair[1],c).name+"    /    蓝圈决定起点，出圈位置决定方向",640,498,17,MINT)
 		elif c in [THROW,FUSE] and THROW in collection and FUSE in collection:
 			mid("远投 → 引信    /    先投出金环，下一次换面点燃沿线敌人，爆炸时炸回金环",640,498,17,GOLD)
+		elif c in [PURSUIT,SILK] and PURSUIT in collection and SILK in collection:
+			mid("逐影 → 牵丝    /    冲刺留青点，走远换面定粉点，再侧移围成三角",640,498,17,GOLD)
 	elif hunt.copy_id>=0 and not deck.has(hunt.copy_id):
 		var name_text=card_name(hunt.copy_id)
 		mid("四张出战时，把两张"+name_text+"放在 1、3 格，"+MASKS[pair[1]]+"每次登场都能打出。放在 2、4 格则交给"+MASKS[pair[0]]+"。",640,483,17,MINT)
@@ -1418,26 +1427,36 @@ func draw_movement_cards():
 			var tip=end-dir*i*9
 			for s in [-1,1]: draw_line(tip,tip-dir.rotated(s*0.74)*12,MINT,3)
 		if dash_plus: draw_arc(hero,31,0,TAU,24,MINT,2)
+	if thread_corner!=null:
+		var a=thread_corner
+		diamond(a,15,INK)
+		diamond(a,11,MINT)
+		diamond(a,6,INK)
+		if thread_anchor==null:
+			draw_dashed_line(a,hero,Color(MINT,0.65),2,9)
+			return
+		if absf((thread_anchor-a).cross(hero-a))>1:
+			draw_colored_polygon(PackedVector2Array([a,thread_anchor,hero]),Color(PIGMENT[SILK],0.16 if swap_cd<=0 else 0.085))
+		for endpoint in [thread_anchor,hero]:
+			draw_line(a,endpoint,Color(MINT,0.065),2*silk.width)
+			draw_dashed_line(a,endpoint,MINT,2,10)
 	if thread_anchor==null: return
 	var col=PIGMENT[SILK]
 	var p=thread_anchor
 	var ready=swap_cd<=0
 	if p.distance_squared_to(hero)>1.0:
-		draw_line(p,hero,Color(col,0.12 if ready else 0.055),2*THREAD_WIDTH)
+		draw_line(p,hero,Color(col,0.12 if ready else 0.055),2*silk.width)
 		draw_dashed_line(p,hero,Color(col,0.95 if ready else 0.53),2,9)
 		for i in 3:
 			diamond(p.lerp(hero,fposmod(elapsed*0.46+i/3.0,1.0)),4,col)
 		if thread_plus:
-			var center=p.lerp(hero,0.5)
+			var center=silk_center()
 			draw_arc(center,15,0,TAU,16,col,2)
 			diamond(center,6,WHITE)
 	diamond(p,13,INK)
 	diamond(p,10,col)
 	diamond(p,6,INK)
 	draw_arc(p,16+2*sin(elapsed*6),0,TAU,24,col,2)
-	if ready:
-		for e in enemies:
-			if e.hp>0 and on_thread(e): draw_arc(e.p,e.r+5,0,TAU,16,col,2)
 
 func draw_elite_field():
 	if not hunt.active(): return
@@ -1560,6 +1579,15 @@ func draw_fight():
 	# A lethal switch can freeze the frame before the next simulation cleanup.
 	for e in enemies:
 		if e.hp>0: draw_monster(e)
+	if thread_anchor!=null and (swap_cd<=0 or thread_corner!=null):
+		for e in enemies:
+			if e.hp<=0 or not on_thread(e): continue
+			var hue=PIGMENT[SILK]
+			draw_arc(e.p,e.r+6,0,TAU,24,Color(hue,0.75),2)
+			if thread_corner!=null:
+				var tip=e.p-Vector2(0,e.r+13)
+				diamond(tip,8,INK)
+				diamond(tip,5,hue)
 	for f in effects: draw_effect(f)
 	# Keep the player's volley beneath enemy warnings and incoming shots.
 	for b in shots:
@@ -1873,7 +1901,8 @@ func draw_hud(slam_left=0.0):
 		var targets=0
 		for foe in enemies:
 			if foe.hp>0 and on_thread(foe): targets+=1
-		label("沿线  %d 个目标"%targets,290,667,15,PIGMENT[SILK] if targets else PALE,true)
+		var area="网内" if thread_corner!=null else "沿线"
+		label(area+"  %d 个目标"%targets,290,667,15,PIGMENT[SILK] if targets else PALE,true)
 	var bait=live_decoy()
 	var shadow=pending_pincer()
 	if bait!=null:
@@ -1892,6 +1921,11 @@ func draw_hud(slam_left=0.0):
 				if target.hp>0 and on_wire(target,throw_site,victim.p): count+=1
 			hint="按住左键选敌    Q 点燃 %d 敌"%count
 		label(hint,975,668,16,GOLD,true)
+	elif thread_corner!=null:
+		var tip="走远，再按 Q 定粉点" if thread_anchor==null else ("按 Q 收网" if swap_cd<=0 else "横向走位，围住敌人")
+		label(tip,975,668,16,MINT,true)
+	elif dash_primed and collection[deck[slot]]==SILK:
+		label("先按空格冲刺，留下青点" if dash_cd<=0 else "等冲刺就绪，再留青点",975,668,16,MINT,true)
 	elif dash_primed:
 		var extra=" + "+post_hint if post_ready else (" · 起点与终点补招" if dash_plus else " · 终点补招")
 		label("逐影"+extra,975,668,15,MINT,true)

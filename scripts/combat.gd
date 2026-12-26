@@ -32,11 +32,12 @@ const BAIT = 6
 const FUSE = 7
 const PURSUIT = 8
 const SILK = 9
-const THREAD_WIDTH=26.0
+var silk=Book.links.net
 var dash_primed=false
 var dash_plus=false
 var dash_cast={}
 var thread_anchor=null
+var thread_corner=null
 var thread_owner=-1
 var thread_plus=false
 var pursuit_casts=0
@@ -241,6 +242,7 @@ func start_wave():
 	dash_plus=false
 	dash_cast={}
 	thread_anchor=null
+	thread_corner=null
 	thread_owner=-1
 	thread_plus=false
 	trial.reset(self)
@@ -416,6 +418,7 @@ func fuse_target():
 
 func link_info(first,second):
 	if first==THROW and second==FUSE: return Book.links.wire
+	if first==PURSUIT and second==SILK: return silk
 	return Book.link(first)
 
 func on_wire(e,start,finish):
@@ -685,6 +688,9 @@ func do_dash():
 	if post!=null: discharge_post(post,dash_dir)
 	if dash_primed:
 		dash_primed=false
+		if collection[deck[slot]]==SILK:
+			thread_corner=hero
+			fx("note",hero,MINT,0.75,0,Vector2.ZERO,0,0,"逐影留点")
 		dash_cast={"mask":current(),"plus":dash_plus}
 		if dash_plus: pursuit_entry(current(),0.4)
 	dash = hunter.dash_duration
@@ -701,32 +707,50 @@ func pursuit_entry(mask,mult):
 	play_fx("pursuit")
 	pursuit_casts+=1
 
+func touches_silk(e,a,b):
+	var foot=a if a.distance_squared_to(b)<0.001 else Geometry2D.get_closest_point_to_segment(e.p,a,b)
+	return e.p.distance_squared_to(foot)<=pow(silk.width+e.r,2)
+
 func on_thread(e):
 	if thread_anchor==null: return false
-	var closest=thread_anchor
-	if hero.distance_squared_to(thread_anchor)>0.001:
-		closest=Geometry2D.get_closest_point_to_segment(e.p,thread_anchor,hero)
-	return e.p.distance_squared_to(closest)<=pow(THREAD_WIDTH+e.r,2)
+	if touches_silk(e,thread_anchor,hero): return true
+	if thread_corner==null: return false
+	if touches_silk(e,thread_corner,hero) or touches_silk(e,thread_corner,thread_anchor): return true
+	# Strict half-planes exclude the extension of a collapsed, straight net.
+	var a=(thread_anchor-thread_corner).cross(e.p-thread_corner)
+	var b=(hero-thread_anchor).cross(e.p-thread_anchor)
+	var c=(thread_corner-hero).cross(e.p-hero)
+	return (a>0 and b>0 and c>0) or (a<0 and b<0 and c<0)
+
+func silk_center():
+	if thread_corner==null: return (thread_anchor+hero)*0.5
+	return (thread_corner+thread_anchor+hero)/3.0
 
 func reap_thread():
-	var middle=(thread_anchor+hero)*0.5
+	var middle=silk_center()
 	var hue=Book.COLORS[SILK]
 	var before=thread_hits
-	fx("sever",thread_anchor,hue,0.32,THREAD_WIDTH,hero)
+	fx("sever",thread_anchor,hue,0.32,silk.width,hero)
+	if thread_corner!=null:
+		fx("sever",thread_corner,MINT,0.32,silk.width,thread_anchor)
+		fx("sever",thread_corner,MINT,0.32,silk.width,hero)
+		fx("ring",middle,GOLD,0.27,72)
 	play_fx("silk")
 	for e in enemies:
 		if e.hp<=0 or not on_thread(e): continue
 		thread_hits+=1
 		burst(e.p,hue,4)
-		damage(e,34*power,true,thread_owner)
+		damage(e,silk.damage*power,true,thread_owner)
 		if thread_plus and e.k!=BOSS and not e.has("knot") and e.hp>0:
 			interrupt_attack(e,hue)
 			fx("bolt",e.p,hue,0.17,0,middle)
 			e.push=Vector2.ZERO
 			e.p=middle+(e.p-middle).limit_length(34)
 	if thread_hits>before:
-		fx("note",middle,hue,0.62,0,Vector2.ZERO,0,0,"牵丝 × %d"%(thread_hits-before))
+		var title="收网" if thread_corner!=null else "牵丝"
+		fx("note",middle,hue,0.62,0,Vector2.ZERO,0,0,title+" × %d"%(thread_hits-before))
 	thread_anchor=null
+	thread_corner=null
 
 func cooldown():
 	return cooldown_for(deck.size())
@@ -781,6 +805,8 @@ func apply_link(card,point,wired=false):
 	link_notice=CARDS[previous_card]+" → "+CARDS[card]+"    "+link_info(previous_card,card).hint
 	if previous_card==THROW and card==FUSE and not wired:
 		link_notice="远投 → 引信    无目标，仅身后补招"
+	if previous_card==PURSUIT and card==SILK:
+		link_notice="逐影 → 牵丝    侧移围怪，再换面收网" if thread_corner!=null else "未冲刺，保留直线牵丝与原地补招"
 	match kind:
 		"pull":
 			pull(site,site,effect.radius)

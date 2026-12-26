@@ -3,6 +3,7 @@
   "pull":   {"hint":"先把敌人拉到一处", "label":"聚怪", "radius":186},
   "rear":   {"hint":"身后也放一招", "label":"身后补招", "offset":124, "power":0.55},
   "wire":   {"hint":"连线点火，沿线回爆", "label":"连线回爆", "width":23, "radius":104, "damage":18},
+  "net":    {"hint":"冲刺后可围成三角", "label":"冲刺结网", "width":26, "damage":34},
   "shadow": {"hint":"在旧位置再放一招", "label":"原地补招", "power":0.65},
   "blast":  {"hint":"点燃后爆炸", "label":"燃爆", "radius":127, "delay":0.45, "damage":21},
   "freeze": {"hint":"先冻结一片敌人", "label":"先冻结", "radius":151}
