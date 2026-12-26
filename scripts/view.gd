@@ -1097,6 +1097,9 @@ func draw_monster(e):
 				mid("夺灯",point.x,point.y-44,17,RED,true)
 		sprite(moths[0 if e.ice>0 else int(elapsed*10)%2],p,3,tint)
 	else: sprite(mobs[e.k],p,size,tint,e.p.x>hero.x)
+	if e.get("standard",false):
+		draw_standard(p+Vector2(-14,-18),GOLD)
+		draw_arc(p,31,-PI/2,TAU*e.windup/banner.windup-PI/2,44,GOLD,3)
 	if e.has("slam") and e.pattern==0: draw_hammer(e,p)
 	if e.mark>0:
 		draw_arc(p,e.r+12,-PI/2,TAU*e.mark/fuse.duration-PI/2,32,GOLD,3)
@@ -1284,8 +1287,24 @@ func draw_effect(f):
 			draw_arc(p,f.r-3,f.a-f.arc/2,f.a+f.arc/2,40,c,6)
 			draw_arc(p,f.r,f.a-f.arc/2,f.a+f.arc/2,40,Color(WHITE,1-t),2)
 
+func draw_standard(p,col):
+	draw_line(p,p+Vector2(0,-40),INK,7)
+	draw_line(p,p+Vector2(0,-40),col,3)
+	diamond(p+Vector2(0,-40),5,col)
+	for i in 6:
+		var shift=roundf(2*sin(elapsed*9+i*0.8))
+		draw_rect(Rect2(p+Vector2(i*5,-33+shift),Vector2(5,18 if i<4 else 8)),col)
+		if i>=4: draw_rect(Rect2(p+Vector2(i*5,-21+shift),Vector2(5,6)),col)
+	diamond(p+Vector2(11,-24),5,INK)
+
 func draw_raid():
 	var progress=1.0-raid.time/TELEGRAPH
+	if raid.style==BANNER:
+		var flag=raid.entries[0][0]
+		var col=MINT if hero.distance_to(flag)<160 else GOLD
+		draw_circle(flag,160,Color(col,0.065))
+		preview_radius(flag,160,col)
+		draw_standard(flag+Vector2(-12,-25),col)
 	for mark in raid.entries:
 		var p=mark[0]
 		if hero.distance_to(p)<160:
@@ -1511,6 +1530,9 @@ func draw_fight():
 		protect=cast_point(FOX,THROW,cursor if manual else (near.p if near!=null else hero+aim*140))
 	for b in shots:
 		if b.mask<0:
+			if b.get("gold_tail",false):
+				draw_line(b.p,b.p-b.v*0.13,GOLD,6)
+				draw_line(b.p,b.p-b.v*0.1,WHITE,2)
 			var can_counter=current()==FOX and charged_post!=null and on_surge(charged_post.p,surge_end(charged_post.p,heading_dir),b.p)
 			if can_counter or (fox_ready and (in_technique(guard_move,protect,aim,b.p) or (dual_guard and in_technique(guard_move,hero,aim,b.p)) or (not aid.is_empty() and in_technique(guard_move,aid[0],aid[1],b.p)))):
 				draw_arc(b.p,14,0,TAU,12,INK,4)
@@ -1594,7 +1616,7 @@ func draw_warning(e):
 			var extent=194 if ring else (405 if e.k==BOSS else 620)
 			var start=e.p+dir*e.r
 			var end=e.p+dir*extent
-			if e.k==2: draw_line(start,end,Color(RED,0.10),SHOT_HIT_RADIUS*2)
+			if e.k==2 and not e.has("salvo"): draw_line(start,end,Color(RED,0.10),SHOT_HIT_RADIUS*2)
 			draw_dashed_line(start,end,Color(INK,0.9),5,9)
 			draw_dashed_line(start,end,Color(edge,1.0 if urgent else 0.85),2,9)
 			diamond(e.p+dir*(e.r+18),5,edge)
@@ -1754,7 +1776,8 @@ func draw_hud(slam_left=0.0):
 		label((AWAKE_BEATS[collection[id]] if id==awake else CARD_BEATS[collection[id]])+bonus,x,709,15,GOLD if prior>=0 else WHITE)
 	var ready=swap_cd<=BUFFER
 	var state="已预备" if queued_swap else ("就绪" if swap_cd<=0 else ("可预按" if ready else "%.1f"%swap_cd))
-	label("Q 换面   "+state,290,691,18,GOLD if queued_swap else (MINT if ready else PALE),true)
+	if free_swap: state="连换 ×2"
+	label("Q 换面   "+state,290,691,18,GOLD if queued_swap or free_swap else (MINT if ready else PALE),true)
 	if ready:
 		draw_rect(Rect2(432,651,221,64),GOLD if queued_swap else HUES[pair[1-hand]],false,2)
 	if thread_anchor!=null:
@@ -1784,6 +1807,13 @@ func draw_hud(slam_left=0.0):
 	elif queen and boss!=null and elapsed<2.4: mid("月下墓园    /    击破发光丝锚，或走青色缺口",640,111,18,WHITE,true)
 	elif hunt.victory_time>0: mid("精英已击败   ·   活到幕末复制"+CARDS[collection[hunt.source]],640,118,21,GOLD,true)
 	elif trial_day and trial.notice_time>0: mid(trial.notice,640,118,23,GOLD,true)
+	elif (not raid.is_empty() and raid.style==BANNER) or elapsed<banner_until:
+		var text=banner_notice
+		if not raid.is_empty() and raid.style==BANNER:
+			text=("留在圈内" if hero.distance_to(raid.entries[0][0])<160 else "进入金圈并停留")+"   %.1f 秒后夺旗    /    刷新换面"%raid.time
+		var y=593 if hero.y<160 else 103
+		draw_rect(Rect2(380,y-25,520,37),Color("080e20ef"))
+		mid(text,640,y,18,MINT if banner_won else GOLD,true)
 	elif announcement>0:
 		var id=deck[posmod(slot-1,deck.size())]
 		var card=collection[id]

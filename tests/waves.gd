@@ -73,12 +73,14 @@ func run():
 			check(not g.raid.is_empty() and g.enemies.is_empty(),"announce before spawn")
 			var marks=g.raid.entries
 			var gap=g.raid.opening
+			var capture=g.raid.style==g.BANNER
 			for m in marks:
 				check(g.FIELD.has_point(m[0]),"in bounds")
 				if gap!=Vector2.ZERO: check(m[0].distance_to(gap)>120,"formation gap")
 			g.hero=marks[0][0]
 			g.direct_wave(g.TELEGRAPH)
-			check(g.raid.is_empty() and not g.enemies.is_empty(),"single dispatch")
+			check(g.raid.is_empty() and g.enemies.is_empty()==capture,"dispatch or capture")
+			if capture: check(g.banner_won,"occupying the banner cancels the formation")
 			for e in g.enemies: check(e.p.distance_to(g.hero)>=160,"avoid player")
 	g.start_wave()
 	g.raid=g.plan_raid(3)

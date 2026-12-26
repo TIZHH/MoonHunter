@@ -18,6 +18,15 @@
     "unseen_weight": 3,
     "repeat_weight": 1
   },
+  "banner": {
+    "offset": 388,
+    "spacing": 128,
+    "leader_hp": 120,
+    "windup": 2.4,
+    "recover": 2.0,
+    "speed": 248,
+    "spread": 0.21
+  },
   "post_dash": {
     "trigger_radius": 38,
     "reach": 490,

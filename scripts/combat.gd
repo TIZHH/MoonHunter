@@ -64,7 +64,13 @@ const SWING_TIME = 0.16
 const BLADE_EDGE = 0.62
 const TELEGRAPH = 1.65
 const RAID_TIMES = [[10.0,21.0],[8.0,19.0],[7.0,18.0],[5.0,13.0,21.0]]
-const RAID_LABELS = ["兽群奔袭","两翼夹击","重甲推进","暗影合围","纵向夹击","铁壁分进"]
+const RAID_LABELS = ["兽群奔袭","两翼夹击","重甲推进","暗影合围","纵向夹击","铁壁分进","金旗齐射"]
+const BANNER=6
+var banner=Book.balance.banner
+var banner_won=false
+var free_swap=false
+var banner_notice=""
+var banner_until=0.0
 const MOB_LIMIT = 72
 var visual_rng=RandomNumberGenerator.new()
 var encounter_rng=RandomNumberGenerator.new()
@@ -219,6 +225,10 @@ func begin_hunt(repeat_seed=false):
 	start_wave()
 
 func start_wave():
+	banner_won=false
+	free_swap=false
+	banner_until=0.0
+	banner_notice=""
 	crossing_notice_at=0.0
 	previous_card=-1
 	link_notice=""
@@ -377,6 +387,8 @@ func interrupt_attack(e,color):
 	# Longer than the 0.26 s between wind pulses. Never shorten a spent attack's cooldown.
 	e.cd=maxf(e.cd,0.45)
 	if e.charge<=0 and e.windup<=0: return
+	if e.get("standard",false): break_banner(e)
+	e.erase("salvo")
 	if e.has("slam"): e.pattern=1
 	e.windup=0.0
 	e.charge=0.0
@@ -471,6 +483,7 @@ func damage(e,amount,direct=true,owner=-1):
 	e.hp -= amount
 	e.hurt = 0.075
 	if e.hp>0: return
+	if e.get("standard",false): break_banner(e)
 	if e.has("knot"):
 		loom.cut(self,e,owner)
 		return
@@ -754,6 +767,7 @@ func apply_link(card,point):
 
 func switch_mask():
 	if swap_cd>0: return
+	if banner_won: banner_until=0
 	queued_swap=false
 	dash_primed=false
 	if thread_anchor!=null: reap_thread()
@@ -764,7 +778,9 @@ func switch_mask():
 	var card = collection[id]
 	var plus = id==awake
 	slot = (slot+1)%deck.size()
-	swap_cd = cooldown()
+	swap_cd = 0.0 if free_swap else cooldown()
+	if free_swap and banner_until>elapsed: banner_notice="破旗停射    /    再按 Q 追击"
+	free_swap=false
 	swaps += 1
 	combo = 0
 	attack_cd = 0.1
@@ -892,6 +908,7 @@ func deflect(origin,mult,move=null,dir=Vector2.RIGHT,beam_end=null):
 			if not on_surge(origin,beam_end,b.p): continue
 		elif not in_technique(move,origin,dir,b.p): continue
 		shots.erase(b)
+		if b.get("gold_tail",false): reward_banner("弹反齐射")
 		count+=1
 		parries+=1
 		fx("ring",b.p,WHITE,0.16,23)
@@ -974,6 +991,7 @@ func ground_shot(p,post):
 		if closest==null or p.distance_squared_to(b.p)<p.distance_squared_to(closest.p): closest=b
 	if closest==null: return
 	shots.erase(closest)
+	if closest.get("gold_tail",false): reward_banner("雷柱截弹")
 	fx("ring",closest.p,MINT,0.18,26)
 	fx("note",closest.p+p.direction_to(post)*48,MINT,0.55,0,Vector2.ZERO,0,0,"截弹")
 	burst(closest.p,MINT,5)
@@ -1165,6 +1183,7 @@ func update_shots(dt):
 		b.t-=dt
 		if b.mask==-1:
 			if intercept_decoy(bait,old,b.p):
+				if b.get("gold_tail",false): reward_banner("假身夺弹")
 				b.t=0
 			elif b.p.distance_to(hero)<SHOT_HIT_RADIUS:
 				hurt("敌方弹幕",-b.v)
@@ -1211,11 +1230,50 @@ func update_shots(dt):
 		if b.t<=0 or not Rect2(-50,-50,1380,820).has_point(b.p):
 			shots.erase(b)
 
+func reward_banner(reason):
+	if banner_won: return
+	banner_won=true
+	free_swap=swap_cd<=0
+	swap_cd=0
+	banner_notice=reason+("    /    接下来可连按两次 Q" if free_swap else "    /    换面已就绪，按 Q 追击")
+	banner_until=elapsed+1.6
+	fx("ring",hero,GOLD,0.34,72)
+	play_fx("ready")
+
+func break_banner(captain):
+	# Drop every special order before resolving any later damage or interruption.
+	for ally in enemies:
+		if not ally.has("salvo"): continue
+		ally.erase("salvo")
+		ally.erase("standard")
+		ally.windup=0.0
+		ally.rays.clear()
+		ally.cd=banner.recover
+		ally.lured=false
+		fx("bolt",captain.p,MINT,0.26,1,ally.p)
+		fx("interrupt",ally.p,MINT,0.31)
+	reward_banner("破旗停射")
+
+func order_salvo(foe,leader,lock):
+	if leader:
+		foe.standard=true
+		foe.hp=banner.leader_hp
+		foe.maxhp=foe.hp
+	foe.salvo=true
+	var lure=live_decoy()
+	var target=lure.p if lure!=null else lock
+	foe.dir=foe.p.direction_to(target)
+	if foe.dir==Vector2.ZERO: foe.dir=Vector2.LEFT
+	foe.lured=lure!=null
+	foe.windup=banner.windup
+	for i in ([-1,0,1] if leader else [0]):
+		foe.rays.append(foe.dir.rotated(i*banner.spread)*banner.speed)
+
 func raid_order():
 	# Use distinct seed bits so inspecting the next encounter never advances either RNG.
 	match wave:
 		0: return [0,0]
-		1: return [1,4] if (hunt_seed & 256)==0 else [4,1]
+		1: return [BANNER,4] if (hunt_seed & 256)==0 else [1,BANNER]
 		2: return [2,5] if (hunt_seed & 512)==0 else [5,2]
 		3: return [1 if (hunt_seed & 1024)==0 else 4,2 if (hunt_seed & 2048)==0 else 5,3]
 	return []
@@ -1226,6 +1284,9 @@ func plan_raid(style):
 	var vertical=-1 if hero.y>CENTER.y else 1
 	var opening=Vector2.ZERO
 	match style:
+		BANNER:
+			var post=Vector2(hero.x+side*banner.offset,clampf(hero.y,FIELD.position.y+banner.spacing+28,FIELD.end.y-banner.spacing-28))
+			for i in [0,-1,1]: entries.append([post+Vector2(0,i*banner.spacing),2])
 		0:
 			# One tightly packed column, good for piercing arrows.
 			var line=clampf(hero.y,218,492)
@@ -1276,11 +1337,19 @@ func direct_wave(dt):
 		return
 	raid.time-=dt
 	if raid.time>0: return
+	if raid.style==BANNER and hero.distance_to(raid.entries[0][0])<160:
+		reward_banner("抢占金旗")
+		raid={}
+		return
 	for mark in raid.entries:
 		if enemies.size()>=MOB_LIMIT: break
 		# Cancel endangered spawn sites instead of silently moving them.
 		if hero.distance_to(mark[0])<160: continue
 		var foe=spawn(mark[1],mark[0])
+		if raid.style==BANNER:
+			order_salvo(foe,mark[0]==raid.entries[0][0],hero)
+			banner_notice="击杀、冻结或打断旗手    /    阻止齐射，刷新换面"
+			banner_until=elapsed+banner.windup
 		if foe.k==0: foe.speed*=1.34
 		if foe.k==1: foe.cd=0.65
 		if foe.k==3:
@@ -1401,7 +1470,14 @@ func update_enemy(e,dt,lure):
 			elif e.rays.is_empty():
 				e.charge=charge_length(e.p,e.dir)
 			else:
-				for ray in e.rays: projectile(e.p,ray)
+				if e.get("standard",false):
+					banner_notice="侧移躲开齐射    /    弹反、假身或雷柱拦下金尾弹可刷新换面"
+					banner_until=elapsed+1.5
+				for ray in e.rays:
+					projectile(e.p,ray)
+					if e.has("salvo"): shots.back().gold_tail=true
+				e.erase("salvo")
+				e.erase("standard")
 			e.pattern+=1
 			e.cd= (1.08 if boss_enraged else 1.6) if e.k==BOSS else 3.35
 			if e.k==BOSS and queen: e.cd=1.84 if boss_enraged else 2.52
