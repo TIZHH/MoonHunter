@@ -4,6 +4,7 @@ static var rules=JSON.parse_string(FileAccess.get_file_as_string("res://data/bel
 const BRIDGE=1
 const FORGE=2
 
+var forge=preload("res://scripts/bell_forge.gd").new()
 var id=0
 var rects:Array[Rect2]=[]
 var warning=false
@@ -16,6 +17,7 @@ var escaped=false
 var age=0.0
 
 func clear():
+	forge.clear()
 	id=0
 	rects.clear()
 	warning=false
@@ -45,6 +47,7 @@ func begin(g,which:int,target:Vector2):
 		if second>=0 and second<count: rects.append(_lane(g.FIELD,axis,second,count))
 	direction=Vector2.UP
 	if id==BRIDGE: direction=Vector2.RIGHT if target.x<=g.FIELD.get_center().x else Vector2.LEFT
+	if id==FORGE: forge.begin(g,target)
 	_read_positions(g)
 	g.play_fx("warning")
 
@@ -72,6 +75,10 @@ func _lane(field:Rect2,axis:int,index:int,count:int) -> Rect2:
 func _inside(g,p:Vector2):
 	if g.bound(p)!=p: return false
 	return rects.has(preview(g,id,p))
+
+func danger(g,p):
+	if not _inside(g,p): return false
+	return not forge.safe or preview(g,id,p)!=forge.lane
 
 func _read_positions(g):
 	# Only the original lure lane punishes the keeper. A second lane adds danger.
@@ -104,11 +111,14 @@ func _strike(g):
 	var color=g.HUES[g.CROW] if id==BRIDGE else g.FLAME
 	hint=rule.active
 	g.play_fx(rule.cue)
-	if not escaped:
+	# A closed lane protects its occupants, but standing there cannot also
+	# earn a positioning backlash. Returning fire replaces the old reward.
+	var returned=forge.active and forge.impact(g)
+	if danger(g,g.hero):
 		if g.dash<=0 and g.invul<=0:
 			g.hurt(rule.name,-direction)
 			if id==BRIDGE: g.hero=g.bound(g.hero+direction*rule.push)
-	elif resonant:
+	elif escaped and resonant and not returned:
 		var before=g.boss.hp
 		g.damage(g.boss,rules.backlash,false,owner)
 		g.boss.weak=maxf(g.boss.weak,rules.weak_seconds)
@@ -121,7 +131,7 @@ func _strike(g):
 	var affected=0
 	for e in g.enemies:
 		if e.hp<=0 or e.k>=g.BOSS or e.has("hare") or e.has("knot"): continue
-		if not _inside(g,e.p): continue
+		if not danger(g,e.p): continue
 		if id==BRIDGE:
 			if e.ice>0 or e.immune>0: continue
 			g.chill(e,int(rule.layers),owner)

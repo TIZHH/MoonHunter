@@ -51,6 +51,7 @@ var post_art=preload("res://scripts/outpost_art.gd").new()
 var route_art=preload("res://scripts/route_art.gd").new()
 var valve_art=preload("res://scripts/valve_art.gd").new()
 var kiln_art=preload("res://scripts/forge_shift_art.gd").new()
+var bell_forge_art=preload("res://scripts/bell_forge_art.gd").new()
 var thief_art=preload("res://scripts/thief_art.gd").new()
 var crab_art=preload("res://scripts/crab_art.gd").new()
 var resonance_art=preload("res://scripts/resonance_art.gd").new()
@@ -1201,6 +1202,7 @@ func draw_fight():
 	if bell_kind==CAVE: bell_echo.draw(self)
 	if valve.active: valve_art.floor_art(self)
 	if kiln.active: kiln_art.floor_art(self)
+	if bell_forge.active: bell_forge_art.floor_art(self)
 	if shaken>0 and shake_on: draw_set_transform(Vector2(3*sin(elapsed*187),3*cos(elapsed*129)))
 	if wire.phase!="idle": wire_art.ground(self)
 	if burrow.active: burrow_art.ground(self)
@@ -1214,8 +1216,11 @@ func draw_fight():
 	elif outpost.active: post_art.machine(self)
 	if preparing_lane():
 		var lane=bell_lanes.preview(self,next_bell(),boss.p)
-		draw_rect(lane,Color(MINT,0.08))
-		draw_rect(lane,Color(MINT,0.65),false,2)
+		if free_build.active and next_bell()==bell_lanes.FORGE:
+			bell_forge_art.preview(self,lane)
+		else:
+			draw_rect(lane,Color(MINT,0.08))
+			draw_rect(lane,Color(MINT,0.65),false,2)
 	for p in drops:
 		diamond(p,8,Color("1f7ebc66"))
 		diamond(p,4,Color("68e1ff"))
@@ -1365,6 +1370,7 @@ func draw_fight():
 	if thief.active: thief_art.overlay(self)
 	if valve.foe!=null: valve_art.overlay(self)
 	if kiln.active: kiln_art.overlay(self)
+	if bell_forge.active: bell_forge_art.overlay(self)
 	if traits.guard_time>0: pair_ui.fox_guard(self)
 	if queen and boss!=null: draw_web()
 	if mirror!=null: mirror_art.overlay(self)
@@ -1698,6 +1704,7 @@ func draw_hud(slam_left=0.0):
 		elif bell_kind==LANCE: lance_art.clock(self)
 		elif bell_kind==QUARRY: quarry_art.echo_clock(self)
 		elif bell_kind==SAIL: sail_art.echo_clock(self)
+		elif bell_forge.active: bell_forge_art.clock(self)
 		elif bell_kind:
 			var hue=bell_art.TINT[bell_kind]
 			mid(BELL_NAMES[bell_kind]+"回响",892,39,18,hue,true)
@@ -2143,6 +2150,12 @@ func draw_bell_hint():
 		msg=bell_post.hint
 		hue=RED if bell_post.phase=="hostile" else GOLD
 		if bell_post.phase=="open": msg+="    %.1f 秒    /    %s  %d%%"%[bell_post.left,post_shot.rules[current()].name,int(bell_post.progress*100)]
+	elif bell_forge.active:
+		msg=bell_forge.prompt(self)
+		hue=MINT if bell_forge.safe else GOLD
+		if bell_lanes.warning and bell_forge.safe and bell_lanes.danger(self,hero): hue=RED
+		draw_encounter_label_at(msg,hue,bell_forge_art.label_y(self))
+		return
 	elif bell_kind:
 		msg=bell_lanes.hint
 		hue=GOLD if bell_lanes.resonant else WHITE
@@ -2152,6 +2165,11 @@ func draw_bell_hint():
 		var aligned=lane==bell_lanes.preview(self,next_bell(),bait.p if bait!=null else hero)
 		msg="已对准守钟者，变橙后离开" if aligned else "走进青色区域，变橙后离开"
 		if bait!=null: msg="假身已对准守钟者，远离假身" if aligned else "钟声会锁定假身所在的区域"
+		if free_build.active and next_bell()==bell_lanes.FORGE:
+			hue=GOLD
+			msg="进金框引火，变橙后离开  ·  或左键关闸，青道按 E"
+			if aligned: msg="已对准守钟者，变橙后离开  ·  或左键关闸，青道按 E"
+			if bait!=null: msg="假身已对准守钟者，远离假身" if aligned else "炉火将锁定假身  ·  打铜闸后在青道按 E"
 		msg+="   %.1f 秒"%maxf(0,boss.cd)
 	draw_encounter_label(msg,hue)
 
@@ -2171,7 +2189,9 @@ func draw_grass_wire_hint():
 	draw_encounter_label(msg,hue)
 
 func draw_encounter_label(msg,hue,below=false):
-	var y=614 if below else (593 if hero.y<162 else 105)
+	draw_encounter_label_at(msg,hue,614 if below else (593 if hero.y<162 else 105))
+
+func draw_encounter_label_at(msg,hue,y):
 	var width=heavy.get_string_size(msg,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x+44
 	draw_rect(Rect2(640-width/2,y-25,width,37),Color("080e20ef"))
 	mid(msg,640,y,18,hue,true)

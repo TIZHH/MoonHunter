@@ -291,6 +291,7 @@ var bell_index=0
 var bell_kind=0
 var bell_windup=0.0
 var bell_lanes=preload("res://scripts/bell_lanes.gd").new()
+var bell_forge=bell_lanes.forge
 var bell_post=preload("res://scripts/bell_post.gd").new()
 const Loom=preload("res://scripts/loom.gd")
 var loom=Loom.new()
@@ -1761,6 +1762,7 @@ func cast_card():
 		fx("duet",hero,GOLD,0.62,old,Vector2.ZERO,current())
 		if old==CROW: entry(old,origin,dir,point,hare.config.entry_share,card,buff,plus)
 	if kiln.safe: kiln.relay(self)
+	if bell_forge.safe: bell_forge.relay(self)
 	if bamboo.active and card<0: BambooStrike.echo(self,point)
 	if instant: entry(current(),origin,dir,origin if card==THROW else point,0.7 if plus and card==THROW else 1.0,card,buff,plus,true)
 	if instant and current()==STAG and grass_wire.active:
@@ -2100,27 +2102,15 @@ func blade_arc(w,index):
 func bamboo_aim():
 	return BambooStrike.preview(self) if manual and bamboo.phase=="rustle" else 0
 
-# The crown above a gate forecasts manual weapon reach. Projectiles still
-# have to travel there and can be stopped by an enemy on the way.
-func kiln_contact(mask,p,dir,w,index):
-	if mask==FOX:
-		var arc=blade_arc(w,index)
-		for i in kiln.targets.size():
-			var point=kiln.targets[i]
-			if BambooStrike._blade(p,dir,w.reach,arc,point,kiln.radius): return i
-		return -1
-	if mask==STAG: return kiln.pick(p,p+dir*w.get("reach",ARC_REACH),w.get("width",0.0))
-	var half=int(w.count/2)
-	var best=-1
-	for i in range(-half,half+1):
-		var hit=kiln.pick(p,p+dir.rotated(i*w.spread)*w.reach,SHOT_RADIUS)
-		if hit>=0 and (best<0 or p.distance_squared_to(kiln.targets[hit])<p.distance_squared_to(kiln.targets[best])):
-			best=hit
-	return best
+func open_gate():
+	if kiln.active and not kiln.safe: return kiln
+	if bell_forge.active and not bell_forge.safe and bell_lanes.warning: return bell_forge
+	return null
 
 func kiln_aim():
-	if not manual or not kiln.active or kiln.safe: return -1
-	return kiln_contact(current(),hero,aim,next_weapon(),combo)
+	if not manual: return -1
+	var gate=open_gate()
+	return gate.contact(self,current(),hero,aim,next_weapon(),combo) if gate!=null else -1
 
 func briar_contact(mask,p,dir,w,index):
 	var reach=w.get("reach",ARC_REACH)
@@ -2144,12 +2134,14 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 	var w=weapon(mask) if profile==null else profile
 	var target = auto_target(p,mask) if not controlled and mult==1.0 else nearest(p)
 	if target==null and not controlled: return 0.05
-	if kiln.active and not kiln.safe and controlled and mult==1.0 and current()==mask and mask in [FOX,STAG]:
-		var gate=kiln_contact(mask,p,dir,w,index)
-		if gate>=0:
-			var point=kiln.targets[gate]
-			if kiln.hit(self,point,point,0,pair[1-hand]) and mask==STAG:
-				fx("bolt",p,HUES[STAG],0.19,1,point)
+	if controlled and mult==1.0 and current()==mask and mask in [FOX,STAG]:
+		var gate=open_gate()
+		if gate!=null:
+			var at=gate.contact(self,mask,p,dir,w,index)
+			if at>=0:
+				var point=gate.targets[at]
+				if gate.hit(self,point,point,0,pair[1-hand]) and mask==STAG:
+					fx("bolt",p,HUES[STAG],0.19,1,point)
 	if bamboo.phase=="rustle" and controlled and mult==1.0 and current()==mask and mask in [FOX,STAG]:
 		BambooStrike.melee(self,mask,p,dir,w,index)
 	if hunt.route==2 and controlled and mask in [FOX,STAG] and free_build.active and mult==1.0 and current()==mask and hunt.can_cut() and not hunt.briar.opened:
@@ -2248,8 +2240,9 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 		# The whole volley owns its shape and partner, even if Q is pressed in flight.
 		if free_build.active and mask in [CROW,WOLF] and current()==mask and mult==1.0:
 			if hunt.route==1: volley.ward_partner=pair[1-hand]
-			if controlled and kiln.active and not kiln.safe:
-				volley.forge_event=stage.hazard_index
+			var gate=open_gate() if controlled else null
+			if gate!=null:
+				volley.forge_event=gate.serial
 				volley.forge_partner=pair[1-hand]
 			if controlled and bamboo.phase=="rustle":
 				volley.bamboo_partner=pair[1-hand]
@@ -2491,8 +2484,10 @@ func update_shots(dt):
 					b.heated=true
 					fx("ring",contact,GOLD,0.16,16)
 			if glade.active and free_build.active and b.mult==1.0: grass.bolt(self,b.mask,old,b.p)
-			if kiln.active and not kiln.safe and b.volley.get("forge_event",-1)==stage.hazard_index:
-				kiln.hit(self,old,b.p,SHOT_RADIUS,b.volley.forge_partner)
+			if b.volley.has("forge_event"):
+				var gate=open_gate()
+				if gate!=null and gate.serial==b.volley.forge_event:
+					gate.hit(self,old,b.p,SHOT_RADIUS,b.volley.forge_partner)
 			if bamboo.phase=="rustle" and b.volley.get("grove",-1)==bamboo.index:
 				BambooStrike.projectile(self,b,old)
 			if ferry.active and b.volley.get("ferry_aim",false):
@@ -3180,6 +3175,12 @@ func step(dt):
 				var offset=diff.normalized()*(size-diff.length())*0.22
 				if e.k!=BOSS and e.windup<=0 and e.charge<=0 and e.get("crab_phase","chase")=="chase": e.p+=offset
 				if other.k!=BOSS and other.windup<=0 and other.charge<=0 and other.get("crab_phase","chase")=="chase": other.p-=offset
+	if bell_forge.active and (hp<=0 or boss==null or boss.hp<=0):
+		bell_lanes.clear()
+		bell_kind=0
+		if boss!=null:
+			boss.windup=0
+			boss.lured=false
 	if boss!=null and (hp<=0 or boss.hp<=0) and (bell_kind==QUARRY or bell_quarry.notice_left>0 or bell_quarry.flash>0 or bell_quarry.impact_left>0):
 		bell_quarry.clear()
 		if bell_kind==QUARRY:

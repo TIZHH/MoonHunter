@@ -1,0 +1,8 @@
+{
+  "name": "炉火回响",
+  "offset": 100,
+  "max_offset": 140,
+  "gap": 12,
+  "damage": 180,
+  "weak": 1.8
+}

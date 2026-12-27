@@ -139,6 +139,7 @@ func floor_art(g):
 	# Reuse the exact outlying road telegraphs, then mark the primary lane.
 	g.route_art.draw_lanes(g,lanes)
 	var strip=lanes.rects[0]
+	if g.bell_forge.safe and strip==g.bell_forge.lane: return
 	var clean=lanes.resonant and lanes.escaped
 	var color=g.MINT if clean else g.GOLD
 	var p=strip.get_center()

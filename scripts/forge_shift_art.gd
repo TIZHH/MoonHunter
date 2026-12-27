@@ -56,7 +56,7 @@ func _plate(state):
 	shutters[state]=ImageTexture.create_from_image(img)
 	return shutters[state]
 
-func _gate(g,p,state):
+func gate(g,p,state):
 	var at=p.round()
 	g.sprite(_plate(state),at,3,Color(1,1,1,0.69) if p.distance_to(g.hero)<42 else Color.WHITE)
 	if state=="hot": return
@@ -75,13 +75,13 @@ func _gate(g,p,state):
 	g.diamond(at+Vector2.DOWN*3,size,g.GOLD)
 	g.diamond(at+Vector2.DOWN*3,4,g.WHITE)
 
-func _target(g,k,p):
+func target(g,k,p,progress):
 	var r=k.radius
 	g.draw_circle(p,r,Color("1c172bdf"))
-	_gate(g,p,"open")
+	gate(g,p,"open")
 	g.draw_arc(p,r,0,TAU,40,g.INK,6)
 	g.draw_arc(p,r,0,TAU,40,g.GOLD,2)
-	var t=clampf(1.0-g.stage.progress,0,1)
+	var t=clampf(1.0-progress,0,1)
 	if t>0:
 		g.draw_arc(p,r+4,-PI/2,TAU*t-PI/2,40,g.WHITE if t>0.28 else g.RED,3)
 	for i in 4:
@@ -89,7 +89,7 @@ func _target(g,k,p):
 		g.diamond(at,6,g.INK)
 		g.diamond(at,4,g.GOLD)
 
-func _lane(g,r,cold):
+func lane(g,r,cold):
 	# Keep the actual lane edges and countdown from RouteArt intact.
 	var hue=g.MINT if cold else g.RED
 	g.draw_rect(r,Color("11666e73") if cold else Color("c91b3119"))
@@ -136,15 +136,15 @@ func floor_art(g):
 	var k=g.kiln
 	if not k.active: return
 	if k.safe:
-		_lane(g,k.lane,true)
-		_lane(g,k.hot,false)
+		lane(g,k.lane,true)
+		lane(g,k.hot,false)
 		if not k.relayed: _send(g,k)
-		_gate(g,k.lane.get_center(),"cold")
-		_gate(g,k.hot.get_center(),"hot")
+		gate(g,k.lane.get_center(),"cold")
+		gate(g,k.hot.get_center(),"hot")
 	elif g.stage.warning:
-		for p in k.targets: _target(g,k,p)
+		for p in k.targets: target(g,k,p,g.stage.progress)
 
-func _sight(g,k,p):
+func sight(g,k,p):
 	# This confirms the weapon's current aim, not a successful switch.
 	# Mint is reserved for the actual safe strip.
 	for i in 4:
@@ -157,12 +157,11 @@ func _sight(g,k,p):
 			g.draw_line(back,at,g.GOLD,5)
 		g.diamond(at,4,g.WHITE)
 
-func _relay_key(g,k):
-	var x=k.lane.get_center().x
-	var dir=signf(k.hot.get_center().x-x)
-	var side=1 if g.hero.y<k.lane.get_center().y else -1
+func badge_position(g,p):
+	var side=1 if g.hero.y<p.y else -1
 	for offset in [72,-72,152,-152]:
-		var at=Vector2(x,k.lane.get_center().y+side*offset).round()
+		var at=(p+Vector2.DOWN*side*offset).round()
+		if at.y<137 or at.y>582: continue
 		var badge=Rect2(at-Vector2(44,15),Vector2(88,30))
 		if badge.grow(35).has_point(g.hero): continue
 		if g.manual and badge.grow(15).has_point(g.cursor): continue
@@ -171,16 +170,22 @@ func _relay_key(g,k):
 			if e.hp>0 and badge.grow(e.r+12).has_point(e.p):
 				clear=false
 				break
-		if not clear: continue
-		g.draw_rect(badge,g.INK)
-		g.draw_rect(badge,g.MINT,false,2)
-		g.draw_rect(Rect2(at.x-38,at.y-10,20,21),g.MINT)
-		g.mid("E",at.x-28,at.y+6,16,g.INK,true)
-		g.mid(g.MASKS[k.partner],at.x+2,at.y+6,16,g.WHITE,true)
-		var tip=at+Vector2(30+dir*4,0)
-		for dy in [-1,1]:
-			g.draw_line(tip,tip+Vector2(-dir*8,dy*6),g.HUES[k.partner],3)
-		return
+		if clear: return at
+	return null
+
+func _relay_key(g,k):
+	var at=badge_position(g,k.lane.get_center())
+	if at==null: return
+	var dir=signf(k.hot.get_center().x-k.lane.get_center().x)
+	var badge=Rect2(at-Vector2(44,15),Vector2(88,30))
+	g.draw_rect(badge,g.INK)
+	g.draw_rect(badge,g.MINT,false,2)
+	g.draw_rect(Rect2(at.x-38,at.y-10,20,21),g.MINT)
+	g.mid("E",at.x-28,at.y+6,16,g.INK,true)
+	g.mid(g.MASKS[k.partner],at.x+2,at.y+6,16,g.WHITE,true)
+	var tip=at+Vector2(30+dir*4,0)
+	for dy in [-1,1]:
+		g.draw_line(tip,tip+Vector2(-dir*8,dy*6),g.HUES[k.partner],3)
 
 func overlay(g):
 	var k=g.kiln
@@ -188,5 +193,5 @@ func overlay(g):
 	if k.safe:
 		if k.can_relay(g) and g.card_cd<=0: _relay_key(g,k)
 	elif g.stage.warning and g.manual:
-		var target=g.kiln_aim()
-		if target>=0 and target<k.targets.size(): _sight(g,k,k.targets[target])
+		var index=g.kiln_aim()
+		if index>=0 and index<k.targets.size(): sight(g,k,k.targets[index])

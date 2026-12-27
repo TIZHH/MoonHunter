@@ -207,6 +207,7 @@ func floor_art(g):
 func draw_lanes(g,source):
 	for lane in source.rects:
 		if source==g.stage and g.stage.disconnected(g,lane): continue
+		if source==g.bell_lanes and g.bell_forge.safe and lane==g.bell_forge.lane: continue
 		_lane(g,lane,source)
 
 func _lane(g,r,source):

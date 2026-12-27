@@ -1,15 +1,9 @@
-extends RefCounted
+extends "res://scripts/forge_gate.gd"
 
 const BASIC_SHOT=["p","v","mask","t"]
-static var rules=JSON.parse_string(FileAccess.get_file_as_string("res://data/forge_shift.json"))
-var active=false
-var safe=false
-var lane=Rect2()
+var rules=gate_rules
 var hot=Rect2()
-var targets:Array[Vector2]=[]
-var radius:float=rules.radius
 var hint=""
-var partner=-1
 var relayed=false
 var hits=0
 var cleared=0
@@ -17,13 +11,9 @@ var _event=-1
 var _victims=[]
 
 func begin():
-	active=false
-	safe=false
-	lane=Rect2()
+	reset_gate()
 	hot=Rect2()
-	targets.clear()
 	hint=""
-	partner=-1
 	relayed=false
 	hits=0
 	cleared=0
@@ -63,22 +53,6 @@ func _current(g) -> bool:
 	# Buffered E can land just before the stage tick clears an expired lane.
 	var rule=g.stage.rules[g.stage.FORGE]
 	return g.elapsed<rule.hazards[_event].at+rule.warning+rule.duration
-
-func pick(a:Vector2,b:Vector2,pad:float=0.0) -> int:
-	if not active or safe: return -1
-	var reach=radius+maxf(pad,0.0)
-	var which=-1
-	var first=INF
-	for i in targets.size():
-		var at=0.0
-		if a.distance_squared_to(targets[i])>reach*reach:
-			if a==b: continue
-			at=Geometry2D.segment_intersects_circle(a,b,targets[i],reach)
-			if at<0: continue
-		if at<first:
-			first=at
-			which=i
-	return which
 
 func hit(g,a:Vector2,b:Vector2,pad:float,reserve:int) -> bool:
 	if not _current(g) or not g.stage.warning or reserve<0 or reserve>=rules.masks.size(): return false
