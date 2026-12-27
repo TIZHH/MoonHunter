@@ -3,7 +3,7 @@
   "opening_points": 3,
   "points_per_stage": 2,
   "rewards": [[9,21],[9,21],[14],[14],[]],
-  "roads": [["glade","ferry","forest","mill","bamboo"],["reed","cave","bridge","plain","sail","twin","honey"],["star","outpost","plain","priest","trapper","lance","cart"],["wire","forge","plain","pendulum","guard","quarry","lake"],["keeper","queen"]],
+  "roads": [["glade","ferry","forest","mill","bamboo"],["reed","cave","bridge","plain","sail","twin","honey"],["star","outpost","plain","priest","trapper","lance","cart","imprint"],["wire","forge","plain","pendulum","guard","quarry","lake"],["keeper","queen"]],
   "first_mains": [0,1],
   "first_links": [2,4],
   "stats": [

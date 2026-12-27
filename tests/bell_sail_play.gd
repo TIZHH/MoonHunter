@@ -17,7 +17,7 @@ func play():
 	check(g.sail_selected,"port")
 	key(KEY_ENTER)
 	finish_act()
-	for i in 2: previous_road()
+	for i in 3: previous_road()
 	key(KEY_ENTER)
 	finish_act()
 	key(KEY_ENTER)

@@ -30,7 +30,7 @@ func play():
 	back.keycode=KEY_G
 	back.shift_pressed=true
 	back.pressed=true
-	for i in 2: g._input(back)
+	for i in 3: g._input(back)
 	check(g.free_road_name()=="断锋隘","picker")
 	key(KEY_ENTER)
 	skip_to_camp()

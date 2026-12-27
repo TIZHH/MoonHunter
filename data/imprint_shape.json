@@ -1,0 +1,22 @@
+[
+  [
+    {"count":1,"width":23,"reach":680},
+    {"count":3,"width":18,"reach":680,"spread":0.23},
+    {"count":1,"width":32,"reach":900}
+  ],
+  [
+    {"degrees":180,"reach":155},
+    {"degrees":360,"reach":159},
+    {"degrees":50,"reach":225}
+  ],
+  [
+    {"count":3,"width":19,"reach":335,"spread":0.26},
+    {"count":7,"width":14,"reach":315,"spread":0.14},
+    {"count":1,"width":27,"reach":615}
+  ],
+  [
+    {"centers":[[0,0],[135,0],[270,0]],"radius":42},
+    {"centers":[[0,0],[135,0],[270,0],[225,110],[225,-110]],"radius":50},
+    {"count":1,"width":28,"reach":560}
+  ]
+]

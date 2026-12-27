@@ -126,6 +126,8 @@ const QUARRY=256
 var lance=preload("res://scripts/lance.gd").new()
 var lance_selected=false
 var cart=preload("res://scripts/fire_cart.gd").new()
+var imprint_selected=false
+var imprint=preload("res://scripts/imprint.gd").new()
 var cart_selected=false
 var star_selected=false
 var burrow_enabled=false
@@ -383,6 +385,7 @@ func begin_hunt(repeat_seed=false,first_ferry=true,first_glade=false):
 		quarry_selected=false
 		lance_selected=false
 		cart_selected=false
+		imprint_selected=false
 		star_selected=false
 		wire_selected=false
 		ferry_enabled=not trial_day and first_ferry
@@ -657,6 +660,7 @@ func start_wave():
 	quarry.begin(free_build.active and wave==3 and quarry_selected)
 	lance.begin(free_build.active and wave==2 and lance_selected)
 	cart.begin(free_build.active and wave==2 and cart_selected)
+	imprint.begin(free_build.active and wave==2 and imprint_selected and not trial_day)
 	wire.begin(road_id()==WIRE)
 	coil.begin(wire.active and coil_enabled)
 	stage.begin(self,road_id() if road_id() in [1,2] else 0)
@@ -1029,6 +1033,7 @@ func damage(e,amount,direct=true,owner=-1,origin=null):
 	if e.has("tide_archer"): sail.defeat(self,e)
 	if e.has("twin_scythe"): twin.defeat(self,e)
 	if e.has("beekeeper"): honey.defeat(self,e)
+	if e.has("scribe"): imprint.defeat(self,e)
 	# Break the tether before a frozen death can trigger an ice blast.
 	if e.has("puppeteer") or e.has("paper_guard"): puppet.defeat(self,e,owner)
 	if e.has("valve"): valve.defeat(self,e,owner)
@@ -1466,8 +1471,14 @@ func wind_on_star():
 func can_drag_burrow():
 	return burrow.active and burrow.star_first(self) and not burrow.aligned and wind_on_star() and hero.distance_to(burrow.p)<=WIND_REACH
 
-func wind_center(snap_to_star=true):
-	if snap_to_star and wind_on_star(): return star.p
+func wind_on_imprint():
+	if imprint.phase!="lock": return false
+	var s=imprint.shape
+	return hero.distance_to(s.origin)<=WIND_REACH and not s.contains(hero,PLAYER_RADIUS)
+
+func wind_center(snap_to_site=true):
+	if snap_to_site and wind_on_star(): return star.p
+	if snap_to_site and wind_on_imprint(): return imprint.shape.origin
 	return bound(hero+aim*86)
 
 func fire_wall(origin,dir,card):
@@ -1503,6 +1514,7 @@ func request_card():
 # A card only passes its effect to the next actual card. Replays call entry directly.
 func link_site(mask,card,point):
 	if card==WIND and wind_on_star(): return star.p
+	if card==WIND and wind_on_imprint(): return imprint.shape.origin
 	if card==THROW or mask==STAG: return point
 	return wind_center(false)
 
@@ -2062,6 +2074,11 @@ func forge_choices():
 func mastery_ready():
 	return masteries[current()]>0 and strikes[current()]>=int(MaskPass.rules.mastery_interval)-1
 
+func imprint_form(mask):
+	if growth.WIDE in growth.owned[mask]: return growth.WIDE
+	if growth.FOCUSED in growth.owned[mask]: return growth.FOCUSED
+	return -1
+
 func weapon(mask):
 	var base=Armory.profiles[mask][forms[mask]]
 	return growth.profile(self,mask,base) if free_build.active else base
@@ -2292,6 +2309,8 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 		fx("note",p,GOLD,0.82,0,Vector2.ZERO,0,0,w.title)
 		fx("ring",p,GOLD,0.22,54)
 		play_fx("split")
+	if imprint.phase=="record" and mult==1.0 and current()==mask:
+		imprint.record(self,mask,p,dir,imprint_form(mask),controlled)
 	if mult==1.0: play_fx(["arrow","slash","gun","zap"][mask])
 	return w.interval / (free_build.haste() if free_build.active else 1.0+wave*hunter.wave_haste)
 
@@ -2680,7 +2699,7 @@ func fixed_caster(e):
 	# Keep the pulled group on the announced knot through the incoming tide.
 	if reversal.active and e.get("towed_until",0.0)>elapsed and e.ice<=0: return true
 	if e.has("loom_spider"): return true
-	if e.has("beekeeper") or e.has("bamboo_foe") or e.has("kite") or e.has("twin_scythe") or e.has("quarry") or e.has("ice_beast"): return true
+	if e.has("scribe") or e.has("beekeeper") or e.has("bamboo_foe") or e.has("kite") or e.has("twin_scythe") or e.has("quarry") or e.has("ice_beast"): return true
 	if e.has("puppeteer") or e.has("paper_guard"): return true
 	if e.has("cart_escort") or e.has("fire_cart") or e.has("tide_archer") or e.has("wisp") or e.has("pendulum") or e.has("mirror_guard") or e.has("lancer"): return true
 	if e.has("panther"): return glade.anchored(e)
@@ -2724,6 +2743,9 @@ func direct_wave(dt):
 		if relic.active: relic.tick(self,dt)
 		star.tick(self,dt)
 		if burrow.active: burrow.tick(self,dt)
+		return
+	if imprint.active:
+		imprint.tick(self,dt)
 		return
 	if honey.active:
 		honey.tick(self,dt)
@@ -2802,7 +2824,7 @@ func spawn_pack():
 	next_spawn = elapsed + (2.7 if boss!=null else rate)
 	if enemies.size()>=MOB_LIMIT: return
 	var n = 2 + int(wave>=2) + int(elapsed>17)
-	if stage.id or reed.active or cave.active or sail.active or twin.active or honey.active or star.active or wire.active or cart.active or lance.active or guard.active or quarry.active or lake.active: n-=1
+	if stage.id or reed.active or cave.active or sail.active or twin.active or imprint.active or honey.active or star.active or wire.active or cart.active or lance.active or guard.active or quarry.active or lake.active: n-=1
 	if hunt.reserved>0:
 		var paid=mini(n,hunt.reserved)
 		hunt.reserved-=paid
@@ -2977,7 +2999,7 @@ func update_enemy(e,dt,lure):
 	if e.mark>0:
 		e.mark-=dt
 		if e.mark<=0: explode(e)
-	if e.has("beekeeper") or e.has("loom_spider") or e.has("puppeteer") or e.has("paper_guard"): return
+	if e.has("scribe") or e.has("beekeeper") or e.has("loom_spider") or e.has("puppeteer") or e.has("paper_guard"): return
 	if e.hp<=0 or e.has("bamboo_foe") or e.has("ice_beast") or e.has("quarry") or e.has("knot") or e.has("kite") or e.has("twin_scythe") or e.has("cart_escort") or e.has("fire_cart") or e.has("tide_archer") or e.has("pendulum") or e.has("mirror_guard") or e.has("lancer"): return
 	if e.has("lamplighter"):
 		ferry.enemy(self,e,dt)

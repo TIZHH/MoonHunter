@@ -340,6 +340,8 @@ func menu(g):
 			if link==g.ECHO: tip="W / S 换联动    落星后，在碎星上触发回响，聚拢并冻结附近敌人。"
 			elif link==g.FIRE: tip="W / S 换联动    落星后，按 E 走过碎星，召出环绕拦弹的火星。"
 			elif link==g.SHADE: tip="W / S 换联动    落星后，按 E 拉开距离，让夹击线穿星延长。"
+		if f.stage==2 and g.imprint_selected:
+			tip="照影台    按住左键瞄准照影师，变红后走出影子，让"+g.MASKS[g.pair[1-f.edit]]+"反击。"
 		if f.stage==2 and g.cart_selected:
 			tip="烽火驿    普攻命中三次、聚风或站进车前金框，夺车交给"+g.MASKS[g.pair[1-f.edit]]+"反冲。"
 		if f.stage==2 and g.lance_selected: tip="断锋隘    打齐三骑、冻结或聚风破阵。守钟者会召回铁骑。"

@@ -1,0 +1,15 @@
+{
+  "name": "照影师",
+  "source": "照影师 · 偷招",
+  "events": [2.0, 9.0, 19.5],
+  "distance": 270,
+  "fox_distance": 160,
+  "radius": 26,
+  "hp": 230,
+  "record": 1.6,
+  "lock": 1.1,
+  "flash": 0.45,
+  "notice": 1.2,
+  "damage": 55,
+  "limit": 6
+}
