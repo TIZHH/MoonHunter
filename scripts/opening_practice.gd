@@ -7,6 +7,8 @@ var guided=false
 var success=""
 var completed=[]
 var reactions=[]
+var partner_preview=[]
+var guard_demo=0
 var retry_hint=""
 var retry_until=0.0
 
@@ -15,9 +17,39 @@ func configure(game):
 	variants=game.variant_count()
 	guided=CROW in game.pair and FOX in game.pair
 
+func training_pair(game):
+	return partner_preview.duplicate() if not partner_preview.is_empty() else super.training_pair(game)
+
+func cycle_partner(direction):
+	var m=current()
+	var second=pair[1-hand]
+	second=posmod(second+direction,MASKS.size())
+	if second==m: second=posmod(second+direction,MASKS.size())
+	partner_preview=[m,second]
+	reversed=false
+	restart()
+
+# Bare practice needs four melee turns on a stationary target. Keep these
+# dummies within reach after a slash, without changing live-fire knockback.
+func update_enemy(e,dt,lure):
+	if deck.is_empty() and not live_fire: e.push=Vector2.ZERO
+	super.update_enemy(e,dt,lure)
+
+func direct_wave(dt):
+	super.direct_wave(dt)
+	if not deck.is_empty() or live_fire or FOX not in pair or STAG not in pair: return
+	# A harmless drill needs real incoming shots for the counter field.
+	if guard_demo<resonance_uses:
+		guard_demo=resonance_uses
+		for i in [-1,0,1]:
+			var from=hero+Vector2(-198 if hero.x>CENTER.x else 198,76*i)
+			projectile(from,from.direction_to(hero)*220)
+
 func equip(_game):
 	# begin_hunt already equipped the chosen starter. Never import the last run's gear.
 	success=""
+	guard_demo=0
+	guided=CROW in pair and FOX in pair
 	retry_until=0.0
 
 func elemental():
@@ -47,6 +79,9 @@ func handle(event):
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
+			KEY_UP,KEY_DOWN:
+				if deck.is_empty(): cycle_partner(1 if event.keycode==KEY_DOWN else -1)
+				return
 			KEY_ENTER,KEY_KP_ENTER:
 				select_opening()
 				return
@@ -117,13 +152,14 @@ func draw_training_header(toggle):
 	button(Rect2(1075,10,181,46),"取消   Esc","back")
 	var title=("★ " if variant_index in completed else "")+starter()[0]
 	var progress="本次完成 %d/%d"%[completed.size(),mini(variants,3)] if guided else "自由练习"
-	if deck.is_empty(): progress="基础技练习"
+	if deck.is_empty():
+		var assist=bond.rules.reserve[pair[1-hand]]
+		mid("无牌试招   /   ↑ ↓ 换搭档    Tab 换首发    ← → 换起手    "+toggle,532,26,17,GOLD,true)
+		mid(MASKS[current()]+" · "+traits.rules.primary[current()].name+"    +    "+MASKS[pair[1-hand]]+" · "+assist.name+"      /      "+bond.combo(self).name+"    "+bond.combo(self).tip,532,53,17,MINT,true)
+		return
 	if elemental(): progress="冰火顺序 %d/2"%reactions.size()
 	if relay_drill(): progress="接力练习"
 	mid(title+"    /    "+progress+"    /    ← → 换起手    Tab 换首发    "+toggle,532,26,17,GOLD,true)
-	if deck.is_empty():
-		mid("E  "+MASKS[current()]+" · "+Book.technique(current(),-1).name+"     /     ← → 可比较带牌后的招式",532,53,17,MINT,true)
-		return
 	var seq=PackedStringArray()
 	for i in 2:
 		var mask=current()
@@ -136,7 +172,11 @@ func draw_training_header(toggle):
 	if elapsed>25: mid("%d 秒后重置"%ceili(30-elapsed),93,93,15,GOLD,true)
 
 func coaching():
-	if deck.is_empty(): return ""
+	if deck.is_empty():
+		if waiting: return "按 E 试"+Book.technique(current(),-1).name+"    /    普攻命中四轮后，按方向 + 空格释放共鸣"
+		if bond.ready: return "按 D + 空格试「"+bond.combo(self).name+"」    /    "+bond.combo(self).tip
+		if resonance_uses>0: return "已触发共鸣 × %d    /    ↑ ↓ 换搭档比较    Tab 换首发    Enter 选用"%resonance_uses
+		return traits.rules.primary[current()].tip+"    /    后备"+bond.rules.reserve[pair[1-hand]].name+"    %d / %d"%[bond.count,int(bond.rules.interval)]
 	if relay_drill() and not live_fire:
 		if not success.is_empty(): return "接力已点火    /    鸣鹿的假身消失前也能传雷"
 		if swaps==0 and current()!=WOLF: return "按 Q 切烬狼，再按 E 铺火"

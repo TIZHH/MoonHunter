@@ -1,0 +1,37 @@
+{
+  "primary": [
+    {
+      "name": "满弦",
+      "tip": "移动蓄满，命中穿冻一列敌人",
+      "distance": 420,
+      "reach": 320,
+      "width": 18,
+      "limit": 3,
+      "layers": 3
+    },
+    {
+      "name": "护刃",
+      "tip": "用刀尖命中，短时挡一发敌弹",
+      "duration": 0.85,
+      "radius": 50,
+      "cooldown": 1.2
+    },
+    {
+      "name": "燎径",
+      "tip": "站稳开枪铺火路，再穿火射击",
+      "charge": 0.85,
+      "duration": 1.8,
+      "offset": 46,
+      "reach": 350,
+      "pulse": 0.12
+    },
+    {
+      "name": "引霆",
+      "tip": "连中三轮立雷柱，冲刺穿柱放电",
+      "rounds": 3,
+      "window": 1.1,
+      "duration": 3.5,
+      "post_limit": 3
+    }
+  ]
+}

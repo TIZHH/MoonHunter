@@ -81,6 +81,8 @@ func restart():
 	if reversed and forge_id<0: pair.reverse()
 	hunt_seed=731
 	begin_hunt(true)
+	# Isolate the card in catalog solo practice, including its bare comparison.
+	bond.enabled=not catalog
 	equip(game)
 	if game.mode in ["reward","deck"]:
 		starting_variant=game.starting_variant
@@ -294,7 +296,9 @@ func draw_hud(slam_left=0.0):
 		draw_rect(Rect2(430,610,420,32),Color("080e20ed"))
 		mid(stats,640,633,17,MINT,true)
 	if announcement<=0 and deck.is_empty():
-		mid("E  "+Book.action_name(current(),-1)+" · "+Book.techniques.base_tips[current()]+"     /     Q 切换面具",640,105,18,MINT,true)
+		var tip=coaching()
+		if tip.is_empty(): tip="E  "+Book.action_name(current(),-1)+" · "+Book.techniques.base_tips[current()]+"     /     Q 切换面具"
+		mid(tip,640,105,18,MINT,true)
 	elif announcement<=0:
 		var c=collection[deck[slot]]
 		var msg=("按 E   " if card_cd<=0 else "下一招   ")+CARDS[c]+" · "+card_tip(c)

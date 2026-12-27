@@ -6,6 +6,15 @@ const MASKS = ["霜鸦", "赤狐", "烬狼", "鸣鹿"]
 const Book=preload("res://scripts/card_book.gd")
 const Armory=preload("res://scripts/armory.gd")
 const MaskPass=preload("res://scripts/mask_pass.gd")
+const MaskTraits=preload("res://scripts/mask_traits.gd")
+const MaskBond=preload("res://scripts/mask_bond.gd")
+var traits=MaskTraits.new()
+var bond=MaskBond.new()
+var weapon_contact=null
+var blade_tip=null
+var hand_revision=0
+var resonant_start=null
+var resonance_uses=0
 const ElementTools=preload("res://scripts/element_tools.gd")
 var elements_tool=ElementTools.new()
 # Armed only during the weapon’s own sword or staff attack, never its borrowed follow-up.
@@ -275,6 +284,7 @@ func begin_hunt(repeat_seed=false):
 
 # Both masks draw from the same collection, but keep their own order and cursor.
 func exchange_decks():
+	hand_revision+=1
 	hand=1-hand
 	var saved=deck
 	deck=other_deck
@@ -303,6 +313,12 @@ func switch_mask():
 	play_fx("swap")
 
 func start_wave():
+	traits=MaskTraits.new()
+	bond=MaskBond.new()
+	resonant_start=null
+	resonance_uses=0
+	weapon_contact=null
+	blade_tip=null
 	elements_tool=ElementTools.new()
 	if hand: exchange_decks()
 	other_slot=0
@@ -733,6 +749,7 @@ func damage(e,amount,direct=true,owner=-1):
 
 func hit(e,base,mask,element=-1,plus=false):
 	if e.hp<=0: return
+	if weapon_swing and weapon_contact==null: weapon_contact=e
 	var trigger=borrowed.armed and borrowed.take(self,e)
 	if bonus_turn>=0: record_link(bonus_turn)
 	# Fire must see the frozen target before the fox blade breaks the ice.
@@ -936,9 +953,35 @@ func discharge_post(post,dir):
 			hit(next,surge.damage*surge.jump_share,STAG,element,buff_plus)
 			last=next
 
+# Only a real weapon round may advance the pair. Resolve after the attack so that
+# area hits, borrowed attacks and shatters cannot start another round.
+func weapon_landed(mask,victim,origin,dir,reach=0.0):
+	if not bond.enabled or victim==null or mask!=current(): return
+	traits.strike(self,mask,blade_tip if mask==FOX and blade_tip!=null else victim,origin,dir,reach)
+	var stored=bond.ready
+	if bond.strike(self,mask,victim,origin,dir) and not stored:
+		play_fx("ready")
+
+func finish_resonance(start,finish):
+	if start.is_equal_approx(finish): return
+	if not bond.dash(self,start,finish): return
+	resonance_uses+=1
+	var rule=bond.combo(self)
+	var kind=pair.min()*10+pair.max()
+	fx("resonance",start,HUES[pair.min()],0.56,kind,finish,start.direction_to(finish).angle(),TAU,rule.name)
+	# A charged dash carries the active enchantment and lights primed fuses
+	# on the actual sweep only. No new weapon hits, casts or borrow charges.
+	var element=buff if elapsed<buff_end else -1
+	for foe in enemies:
+		if foe.hp<=0 or not on_surge(start,finish,foe.p,foe.r): continue
+		if element==FIRE: ignite(foe,2 if buff_plus else 0,current())
+		elif element==ICE: chill(foe,1,current())
+		if foe.mark>0 and foe.stored>0: explode(foe)
+
 func do_dash():
 	if dash_cd>0: return
 	dash_dir=dash_heading()
+	resonant_start=hero if bond.enabled and bond.ready else null
 	var post=dash_post(dash_dir)
 	var z=live_decoy()
 	if z!=null: burst_decoy(z)
@@ -1391,6 +1434,7 @@ func slash(p,dir,r,arc,amount,element,plus,backhand=false):
 		var d = e.p.distance_to(p)
 		if d<r+e.r and (arc==TAU or d<24 or p.direction_to(e.p).dot(dir)>cos(arc/2)):
 			var edge=d>r*BLADE_EDGE
+			if weapon_swing and edge and e.hp>0 and blade_tip==null: blade_tip=e
 			if flashes<6 and e.hp>0:
 				fx("cut",p+(e.p-p).limit_length(r),GOLD if edge else WHITE,0.12,13 if edge else 8,Vector2.ZERO,(e.p-p).angle())
 				flashes+=1
@@ -1550,6 +1594,9 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 		slash(p,dir,w.reach,TAU if index%3==2 and not w.has("title") else w.arc,w.damage*mult,element,plus,index%3==1)
 		weapon_swing=false
 		borrowed.armed=false
+		weapon_landed(mask,weapon_contact,p,dir,w.reach)
+		weapon_contact=null
+		blade_tip=null
 	elif mask==STAG:
 		var from = p
 		if controlled:
@@ -1581,13 +1628,16 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 			weapon_swing=false
 			borrowed.armed=false
 			if feed!=null: relay_feedback(feed,from)
+			weapon_landed(mask,weapon_contact,p,dir)
+			weapon_contact=null
 		elif controlled and not w.has("title"): fx("bolt",p,HUES[3],0.13,1,p+dir*365)
 		else: return 0.06
 	else:
 		if mask==WOLF and not controlled and p.distance_to(target.p)>w.reach+target.r:
 			return 0.04
 		# Share only this volley's contacts and one opportunity to split.
-		var volley={"hits":[],"spent":false,"swap":swaps if mult==1.0 and current()==mask else -1}
+		var volley={"hits":[],"spent":false,"swap":swaps if mult==1.0 and current()==mask else -1,
+			"origin":p,"hand":hand_revision}
 		var half=int(w.count/2)
 		# When several arrows overlap at point-blank range, spend the central arrow first.
 		var lanes=range(-half,half+1)
@@ -1792,6 +1842,8 @@ func update_shots(dt):
 					chill(e,int(b.weapon.get("frost",1)))
 					hit(e,b.weapon.damage*b.mult,CROW,el,b.plus)
 					if b.mult==1.0: strike_fuse(e)
+					if group.size()==1 and b.mult==1.0 and b.volley.get("hand",-1)==hand_revision:
+						weapon_landed(b.mask,e,b.volley.origin,b.v.normalized())
 					if b.heated: split_volley(b,e)
 					if b.seen.size()>=b.weapon.pierce:
 						b.t=0
@@ -1801,6 +1853,8 @@ func update_shots(dt):
 					if count==3 or b.weapon.get("ignite",false): ignite(e)
 					hit(e,b.weapon.damage*b.mult,WOLF,-1 if count>1 and el==ICE else el,b.plus)
 					if count==1 and b.mult==1.0: strike_fuse(e)
+					if group.size()==1 and b.mult==1.0 and b.volley.get("hand",-1)==hand_revision:
+						weapon_landed(b.mask,e,b.volley.origin,b.v.normalized())
 					if b.heated: split_volley(b,e)
 					# One shockwave on the third connected pellet, even across a pack.
 					if group.size()==3:
@@ -2133,11 +2187,18 @@ func step(dt):
 		hero+=dash_dir*dt*hunter.dash_speed
 	else: hero+=walking.normalized()*dt*hunter.walk_speed
 	hero=bound(hero)
+	if dash<=0 and resonant_start!=null:
+		finish_resonance(resonant_start,hero)
+		resonant_start=null
 	if dash<=0 and not dash_cast.is_empty():
 		pursuit_entry(dash_cast.mask,Book.actions.double_power if dash_cast.plus else Book.actions.pursuit_power)
 		dash_cast={}
 	moving=hero.distance_squared_to(old_pos)>0.001
-	if moving: stride_distance+=hero.distance_to(old_pos)
+	var distance=hero.distance_to(old_pos)
+	if moving: stride_distance+=distance
+	if bond.enabled:
+		traits.tick(self,dt,distance)
+		bond.tick(self,dt)
 	if queued_card and card_cd<=0: cast_card()
 	if trial_day: trial.tick(self,dt)
 	if hunt.route: hunt.tick(self,dt)

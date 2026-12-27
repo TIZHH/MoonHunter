@@ -1,0 +1,18 @@
+{
+  "interval": 4,
+  "retarget": 220,
+  "reserve": [
+    {"name":"冰锁", "tip":"冻住命中目标，打断蓄力", "damage":5, "layers":3, "cue":"frost"},
+    {"name":"截弹", "tip":"斩击目标，截掉身边一颗敌弹", "damage":8, "radius":145, "limit":1, "cue":"slash"},
+    {"name":"引火", "tip":"点燃目标，遇冰引出飞焰", "damage":3, "cue":"ember"},
+    {"name":"跳电", "tip":"电击目标，再跳向附近一敌", "damage":6, "reach":190, "limit":2, "cue":"zap"}
+  ],
+  "combos": {
+    "01":{"name":"霜裂", "tip":"穿过敌群，沿途冻结再碎冰", "width":38, "layers":3, "damage":12, "shatter":15, "limit":6, "cue":"crack"},
+    "02":{"name":"冰火涡", "tip":"落点聚怪，冻结后点燃", "radius":145, "core":46, "layers":3, "damage":7, "limit":4, "cue":"weave"},
+    "03":{"name":"霜雷链", "tip":"落点冻住近敌，跳电传霜", "radius":235, "reach":195, "layers":3, "spread":2, "damage":15, "limit":4, "cue":"zap"},
+    "12":{"name":"炎刃斩", "tip":"向前扇斩点火，燃敌加伤", "radius":187, "degrees":135, "damage":16, "bonus":15, "limit":5, "cue":"slash"},
+    "13":{"name":"反雷阵", "tip":"落点拦弹截冲锋，落雷反击", "radius":108, "duration":1.15, "reach":490, "damage":23, "limit":3, "cue":"weave"},
+    "23":{"name":"焰电网", "tip":"两端点火，穿网敌人触电", "radius":60, "width":22, "duration":1.25, "damage":15, "limit":6, "cue":"zap"}
+  }
+}
