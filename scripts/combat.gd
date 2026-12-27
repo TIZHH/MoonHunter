@@ -76,6 +76,8 @@ var ferry=preload("res://scripts/ferry.gd").new()
 var ferry_enabled=false
 var shell_enabled=false
 const CAVE=8
+var brute_enabled=false
+var brute=preload("res://scripts/crystal_brute.gd").new()
 var cave_selected=false
 var cave=preload("res://scripts/echo_cave.gd").new()
 var bell_echo=preload("res://scripts/bell_echo.gd").new()
@@ -284,6 +286,7 @@ func begin_hunt(repeat_seed=false,first_ferry=true):
 		shell_enabled=not trial_day
 		thief_enabled=not trial_day
 		valve_enabled=not trial_day
+		brute_enabled=not trial_day
 		cave_selected=false
 		ferry_enabled=not trial_day and first_ferry
 	starting_pair=pair.duplicate()
@@ -496,6 +499,7 @@ func start_wave():
 	outpost.begin(road_id()==Outpost.FLAG)
 	thief.begin(thief_enabled and outpost.active and not trial_day and not hunt.route)
 	cave.begin(self,road_id()==CAVE)
+	brute.begin(cave.active and brute_enabled)
 	stage.begin(self,0 if outpost.active or cave.active else road_id())
 	valve.begin(valve_enabled and not trial_day and stage.id==2)
 	crab.begin(shell_enabled and not trial_day and stage.id==1)
@@ -630,6 +634,7 @@ func ignite(e,gen=0,owner=WOLF,react=true):
 	if react and fresh and e.ice>0: element_reaction(e,false,owner)
 
 func interrupt_attack(e,color):
+	if e.has("crystal") and brute.interrupt(self,e,color): return
 	if e.has("crab") and crab.interrupt(self,e,color): return
 	if e.has("breed") and foes.interrupt(self,e,color): return
 	if e.k>BOSS: hunt.disrupt()
@@ -802,9 +807,10 @@ func explode(e):
 			arm_fuse(survivor,owner,false)
 			fx("bolt",e.p,GOLD,0.24,0,survivor.p)
 
-func damage(e,amount,direct=true,owner=-1):
+func damage(e,amount,direct=true,owner=-1,origin=null):
 	if e.hp<=0 or amount<=0: return
 	if mirror!=null and e.k==BOSS: amount=mirror.absorb(amount)
+	if e.has("crystal"): amount=brute.intercept(self,e,amount,owner,origin)
 	if e.weak>0: amount*=1.25
 	if e.has("warded"): amount=hunt.intercept(self,e,amount)
 	# Credit the casting mask, even if it has left play. Do not count overkill.
@@ -814,6 +820,7 @@ func damage(e,amount,direct=true,owner=-1):
 	e.hp -= amount
 	e.hurt = 0.075
 	if e.hp>0: return
+	if e.has("crystal"): brute.defeat(self,e)
 	if e.has("chime"): cave.defeat(self,e)
 	if e.has("valve"): valve.defeat(self,e,owner)
 	if e.has("thief"): thief.defeat(self,e)
@@ -838,7 +845,7 @@ func damage(e,amount,direct=true,owner=-1):
 				fx("bolt",e.p,HUES[2],0.2,0,q.p)
 	if e.mark>0: explode(e)
 
-func hit(e,base,mask,element=-1,plus=false):
+func hit(e,base,mask,element=-1,plus=false,origin=null):
 	if e.hp<=0: return
 	if weapon_swing and weapon_contact==null: weapon_contact=e
 	var trigger=borrowed.armed and borrowed.take(self,e)
@@ -857,7 +864,7 @@ func hit(e,base,mask,element=-1,plus=false):
 			if other.p.distance_to(e.p)<reach:
 				damage(other,17*power,false,mask)
 	if element==ICE: chill(e,1,mask)
-	damage(e,base*power,true,mask)
+	damage(e,base*power,true,mask,origin)
 	if weapon_swing: strike_fuse(e)
 	if trigger:
 		var swing=weapon_swing
@@ -964,7 +971,7 @@ func return_fire(card,rounds):
 		if heated: ignite(e,0,current())
 		fx("bolt",previous_site,FLAME if heated else GOLD,0.24,1,e.p)
 		burst(e.p,color,4)
-		hit(e,rules.damage,current(),buff,buff_plus)
+		hit(e,rules.damage,current(),buff,buff_plus,previous_site)
 	return_targets.clear()
 	if hits>0:
 		record_link(previous_turn)
@@ -1029,7 +1036,7 @@ func discharge_post(post,dir):
 		if last==null or (e.p-p).dot(dir)>(last.p-p).dot(dir): last=e
 		if mask==CROW: chill(e,3,CROW)
 		elif mask==WOLF: ignite(e,0,WOLF)
-		hit(e,surge.damage,mask,element,buff_plus)
+		hit(e,surge.damage,mask,element,buff_plus,p)
 		burst(e.p,HUES[mask],4)
 	if last==null: return
 	impact_time=maxf(impact_time,0.04)
@@ -1041,7 +1048,7 @@ func discharge_post(post,dir):
 			struck.append(next)
 			combo_hits[STAG]+=1
 			fx("bolt",last.p,HUES[STAG],0.22,1,next.p)
-			hit(next,surge.damage*surge.jump_share,STAG,element,buff_plus)
+			hit(next,surge.damage*surge.jump_share,STAG,element,buff_plus,last.p)
 			last=next
 
 # Only a real weapon round may advance the pair. Resolve after the attack so that
@@ -1132,7 +1139,7 @@ func reap_thread():
 		thread_hits+=1
 		burst(e.p,hue,4)
 		damage(e,silk.damage*power*rank_scale(SILK),true,thread_owner)
-		if thread_plus and e.k!=BOSS and not e.has("knot") and not e.has("chime") and e.hp>0:
+		if thread_plus and e.k!=BOSS and not e.has("knot") and not e.has("chime") and not brute.anchored(e) and e.hp>0:
 			interrupt_attack(e,hue)
 			fx("bolt",e.p,hue,0.17,0,middle)
 			e.push=Vector2.ZERO
@@ -1209,7 +1216,7 @@ func record_link(turn):
 	if shown_link==turn: fresh_link=turn
 
 func recallable(e,landing):
-	return e.hp>0 and e.k<BOSS and not e.has("hare") and not e.has("chime") and not e.has("knot") and e.p.distance_to(landing)<=Book.links.recall.radius
+	return e.hp>0 and e.k<BOSS and not e.has("hare") and not e.has("chime") and not brute.anchored(e) and not e.has("knot") and e.p.distance_to(landing)<=Book.links.recall.radius
 
 func resolve_recall(z):
 	var rules=Book.links.recall
@@ -1370,7 +1377,7 @@ func cast_card():
 			if current()==STAG:
 				fx("bolt",hero,HUES[3],0.25,0,origin)
 				for e in enemies:
-					if Geometry2D.get_closest_point_to_segment(e.p,hero,origin).distance_to(e.p)<e.r+10: hit(e,15,STAG)
+					if Geometry2D.get_closest_point_to_segment(e.p,hero,origin).distance_to(e.p)<e.r+10: hit(e,15,STAG,-1,false,hero)
 			if plus: entry(current(),hero,dir,hero,0.7,card)
 		ECHO:
 			for t in ([0.5,1.0] if plus else [0.5]):
@@ -1449,7 +1456,7 @@ func pull(center,origin,radius=WIND_REACH):
 	for e in enemies:
 		if e.hp>0 and e.p.distance_to(origin)<radius:
 			affected=true
-			if e.k==BOSS or e.has("knot") or e.has("chime"): e.weak = 1.0
+			if e.k==BOSS or e.has("knot") or e.has("chime") or brute.anchored(e): e.weak = 1.0
 			else:
 				interrupt_attack(e,MINT)
 				fx("bolt",e.p,MINT,0.16,0,center)
@@ -1476,7 +1483,7 @@ func entry(mask,origin,dir,point,mult,card=WIND,element=-1,plus=false):
 			for e in enemies:
 				if e.hp>0 and in_technique(move,origin,dir,e.p):
 					chill(e,3)
-					hit(e,move.damage*mult,mask,element,plus)
+					hit(e,move.damage*mult,mask,element,plus,origin)
 		FOX:
 			deflect(origin,mult,move,dir)
 			slash(origin,dir,move.radius,TAU if wide else 2*move.half_angle,move.damage*mult,element,plus)
@@ -1538,11 +1545,11 @@ func slash(p,dir,r,arc,amount,element,plus,backhand=false):
 			if flashes<6 and e.hp>0:
 				fx("cut",p+(e.p-p).limit_length(r),GOLD if edge else WHITE,0.12,13 if edge else 8,Vector2.ZERO,(e.p-p).angle())
 				flashes+=1
-			hit(e,amount*(1.35 if edge else 1.0),FOX,element,plus)
+			hit(e,amount*(1.35 if edge else 1.0),FOX,element,plus,p)
 			if e.k!=BOSS and e.windup<=0 and e.charge<=0:
 				e.push=p.direction_to(e.p)*(31 if arc==TAU else 15)
 
-func staff_hit(e,amount,element,plus,feed):
+func staff_hit(e,amount,element,plus,feed,origin):
 	if feed!=null and feed.left>0 and e.hp>0 and not is_same(e,feed.source):
 		if feed.element==FIRE and e.burn<=0:
 			feed.left-=1
@@ -1550,7 +1557,7 @@ func staff_hit(e,amount,element,plus,feed):
 		elif feed.element==ICE and e.ice<=0 and e.immune<=0:
 			feed.left-=1
 			chill(e,relay.frost,STAG)
-	hit(e,amount,STAG,element,plus)
+	hit(e,amount,STAG,element,plus,origin)
 
 func chain(p,first,amount,count,element,plus,feed=null):
 	var used = []
@@ -1560,7 +1567,7 @@ func chain(p,first,amount,count,element,plus,feed=null):
 		if e==null: break
 		if i>0: combo_hits[STAG]+=1
 		fx("bolt",from,HUES[3],0.17,1,e.p)
-		staff_hit(e,amount,element,plus,feed)
+		staff_hit(e,amount,element,plus,feed,from)
 		used.append(e)
 		from = e.p
 		e = nearest(from,166,used)
@@ -1680,7 +1687,7 @@ func thunder_beam(origin,target,w,mult,element,plus,feed=null):
 	fx("beam",origin,HUES[STAG],0.19,w.width,path.end)
 	for e in path.hits:
 		burst(e.p,HUES[STAG],3)
-		staff_hit(e,w.damage*mult,element,plus,feed)
+		staff_hit(e,w.damage*mult,element,plus,feed,origin)
 
 func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 	var w=weapon(mask) if profile==null else profile
@@ -1722,7 +1729,7 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 					if victim==null: break
 					struck.append(victim)
 					fx("bolt",from,HUES[STAG],0.25,1,victim.p)
-					staff_hit(victim,w.damage*mult,element,plus,feed)
+					staff_hit(victim,w.damage*mult,element,plus,feed,from)
 			elif w.beam: thunder_beam(from,target,w,mult,element,plus,feed)
 			else: chain(from,target,w.damage*mult,int(w.count),element,plus,feed)
 			weapon_swing=false
@@ -1819,7 +1826,7 @@ func update_zones(dt):
 							if t==null: break
 							used.append(t)
 							fx("bolt",z.p,HUES[STAG],0.18,1,t.p)
-							hit(t,move.damage*z.mult,STAG,element,z.plus)
+							hit(t,move.damage*z.mult,STAG,element,z.plus,z.p)
 							t=nearest(z.p,move.radius,used)
 					else: chain(z.p,t,move.damage*z.mult,int(move.targets),element,z.plus)
 					z.cd=0.95
@@ -1833,7 +1840,7 @@ func update_zones(dt):
 						ignite(e)
 						if not e in z.seen:
 							z.seen.append(e)
-							hit(e,z.technique.damage*z.mult,WOLF,element,z.plus)
+							hit(e,z.technique.damage*z.mult,WOLF,element,z.plus,z.p)
 			"shade":
 				var t = nearest(z.p)
 				if t!=null:
@@ -1940,7 +1947,7 @@ func update_shots(dt):
 				if b.heated: ignite(e,0,b.mask)
 				if b.mask==CROW:
 					chill(e,int(b.weapon.get("frost",1)))
-					hit(e,b.weapon.damage*b.mult,CROW,el,b.plus)
+					hit(e,b.weapon.damage*b.mult,CROW,el,b.plus,b.volley.get("origin",old))
 					if b.mult==1.0: strike_fuse(e)
 					if group.size()==1 and b.mult==1.0 and b.volley.get("hand",-1)==hand_revision:
 						weapon_landed(b.mask,e,b.volley.origin,b.v.normalized())
@@ -1951,7 +1958,7 @@ func update_shots(dt):
 				else:
 					var count = group.count(e)
 					if count==3 or b.weapon.get("ignite",false): ignite(e)
-					hit(e,b.weapon.damage*b.mult,WOLF,-1 if count>1 and el==ICE else el,b.plus)
+					hit(e,b.weapon.damage*b.mult,WOLF,-1 if count>1 and el==ICE else el,b.plus,b.volley.get("origin",old))
 					if count==1 and b.mult==1.0: strike_fuse(e)
 					if group.size()==1 and b.mult==1.0 and b.volley.get("hand",-1)==hand_revision:
 						weapon_landed(b.mask,e,b.volley.origin,b.v.normalized())
@@ -2073,6 +2080,7 @@ func plan_raid(style):
 func direct_wave(dt):
 	if cave.active:
 		cave.tick(self,dt)
+		if brute.active: brute.tick(self,dt)
 		return
 	if outpost.active:
 		outpost.tick(self,dt)
@@ -2228,7 +2236,7 @@ func start_warning(e,dir,lured=false,lock_point=null):
 		for i in range(1,n): e.rays.append(e.dir.rotated(i*TAU/n)*155)
 
 func update_enemy(e,dt,lure):
-	if e.has("knot") or e.has("chime"): e.push=Vector2.ZERO
+	if e.has("knot") or e.has("chime") or brute.anchored(e): e.push=Vector2.ZERO
 	if e.push.length_squared()>0.1:
 		if e.windup<=0 and e.charge<=0:
 			var shift=e.push*minf(1,dt*24)
@@ -2271,6 +2279,9 @@ func update_enemy(e,dt,lure):
 		if e.has("thief"):
 			thief.snare(self,e)
 			return
+	if e.has("crystal"):
+		brute.enemy(self,e,dt,lure)
+		return
 	if e.get("bound_until",0)>elapsed or (e.ice>0 and e.k!=BOSS): return
 	if e.has("chime"):
 		cave.enemy(self,e,dt)
@@ -2373,6 +2384,7 @@ func step(dt):
 		effects.back().mask=current()
 		effects.back().flip=aim.x<0
 		hero+=dash_dir*dt*hunter.dash_speed
+		if brute.foe!=null: brute.dash(self,old_pos,bound(hero))
 	else: hero+=walking.normalized()*dt*hunter.walk_speed
 	hero=bound(hero)
 	if dash<=0 and resonant_start!=null:
@@ -2422,10 +2434,10 @@ func step(dt):
 		var e=enemies[i]
 		if e.hp<=0: continue
 		update_enemy(e,dt,lure)
-		if e.has("knot") or e.has("chime"): continue
+		if e.has("knot") or e.has("chime") or (e.has("crystal") and brute.phase!="chase"): continue
 		for j in i:
 			var other=enemies[j]
-			if other.has("knot") or other.has("chime"): continue
+			if other.has("knot") or other.has("chime") or (other.has("crystal") and brute.phase!="chase"): continue
 			var diff=e.p-other.p
 			var size=e.r+other.r
 			if diff.length_squared()<size*size:

@@ -25,6 +25,7 @@ func codes():
 	# through the 32 previous route settings without simulating any fights.
 	var result=g.Trial.summary(g)
 	result.erase("valve")
+	result.erase("brute")
 	for i in 48:
 		result.opening=Ledger.PAIRS[int((i%12)/2)].duplicate()
 		if i%2: result.opening.reverse()

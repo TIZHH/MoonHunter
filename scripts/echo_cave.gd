@@ -144,6 +144,10 @@ func _touches(start,point,reach):
 	return foot.distance_squared_to(point)<=reach*reach
 
 func _returning(g,start):
+	# The wave can still shatter armour after exhausting its damage budget.
+	var brute=g.brute
+	if brute.foe!=null and not brute.broken and _touches(start,brute.foe.p,radius+brute.foe.r):
+		brute.echo(g,brute.foe,owner)
 	# The bat has its own reserved impact. Piercing is indirect and bounded.
 	for e in g.enemies:
 		if seen.size()>=rules.pierce_limit: break

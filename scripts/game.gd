@@ -321,6 +321,7 @@ func activate(action,v=0,right=false):
 					thief_enabled=invite.get("thief",true)
 					valve_enabled=invite.get("valve",true)
 					cave_selected=invite.get("cave",false)
+					brute_enabled=invite.get("brute",true)
 					ferry_enabled=pending_ferry
 					weighted_draft=invite.get("weighted",true)
 					pool_size=CARDS.size()

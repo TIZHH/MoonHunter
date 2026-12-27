@@ -9,6 +9,7 @@ var bell_art=preload("res://scripts/bell_art.gd").new()
 var ferry_art=preload("res://scripts/ferry_art.gd").new()
 var mirror_art=null
 var cave_parry_ready=false
+var brute_art=preload("res://scripts/brute_art.gd").new()
 var cave_art=preload("res://scripts/cave_art.gd").new()
 const BELL_NAMES={8:"石窟",1:"涌潮",4:"月弩",2:"炉火"}
 var post_art=preload("res://scripts/outpost_art.gd").new()
@@ -268,11 +269,11 @@ func draw_code():
 	else:
 		var p=info.pair
 		mid(MASKS[p[0]]+" → "+MASKS[p[1]]+"    /    "+("无牌开局" if info.variant==Book.BARE else BUILDS[p.min()*10+p.max()][info.variant][0])+"    /    "+("织夜女王" if info.queen else "守钟者"),640,381,23,GOLD,true)
-	if info.is_empty(): mid("石窟码 12 位，旧版 9～11 位仍可使用。起手、分路、候选牌和首领会一同带入。",640,451,18,PALE)
+	if info.is_empty(): mid("新码 12 位，旧版 9～12 位仍可使用。起手、分路、候选牌和首领会一同带入。",640,451,18,PALE)
 	else:
 		var first="芦灯渡" if info.ferry else WAVE_NAMES[0]
 		var second=stage.title_for(1) if info.roads&1 else WAVE_NAMES[1]
-		if info.cave: second="回声石窟"
+		if info.cave: second="回声石窟·晶甲" if info.brute else "回声石窟"
 		if info.roads&1 and info.shell: second+="·冰蟹"
 		var fourth=stage.title_for(2) if info.roads&2 else WAVE_NAMES[3]
 		if info.roads&2 and info.valve: fourth+="·断火"
@@ -763,6 +764,7 @@ func draw_reward():
 		var hint="出战 "+str(active_count)+"    备用 "+str(copies-active_count) if copies else "尚未拥有"
 		if copies==1: mid("升至Ⅱ级   ·   " + Book.rank_tip(c),x,321,16,GOLD,true)
 		elif copies>1: mid("已达Ⅱ级   ·   可另排一格",x,321,15,GOLD)
+		elif brute_enabled and road_id()==CAVE and c==SHADE: mid("石窟   ·   留身夹击晶甲兽的背面",x,321,16,GOLD,true)
 		elif road_id()==CAVE and c==BAIT: mid("石窟   ·   留假身引导声波撞柱",x,321,16,GOLD,true)
 		elif valve_enabled and road_id()==2 and c in [FUSE,ICE]:
 			mid("工坊   ·   "+("标记连炉芯兽即断火" if c==FUSE else "冻结连炉芯兽可断火群冻"),x,321,16,GOLD,true)
@@ -1054,6 +1056,7 @@ func draw_outcome():
 	elif cave.active:
 		label("回声石窟   ·   "+road_tip(CAVE),55,56,17,MINT,true)
 		if paused: label("石柱可穿过   /   赤狐可弹反声波，蝉蜕可诱导锁定",55,84,16,GOLD,true)
+		if paused and brute.active: label("晶甲兽  ·  打青色背弧、迎面冲刺穿身或引回声碎甲",55,112,16,MINT,true)
 	elif outpost.active:
 		label("弩台   %d / %d      本人或假身进圈 %.2f 秒"%[outpost.captured,outpost.rules.sites.size(),outpost.rules.capture],55,56,17,GOLD,true)
 		if paused:
@@ -1099,6 +1102,7 @@ func draw_stats(paused):
 		advice["冰蟹冲撞"]="退潮后离开红线。冻结和聚风都能打断冲撞。"
 		advice["冰蟹追击"]="趁它冲过头时反击，或在涨潮前主动碎壳。"
 	if cave.active: advice[cave.rules.source]=road_tip(CAVE)
+	if brute.active: advice[brute.rules.source]="等它锁定方向，侧移躲开再打背部，或迎面冲刺穿过它。"
 	if not bell_roads.is_empty():
 		advice["石窟回响"]="横移离开红线，或进柱后青圈反击。"
 		advice["月弩齐射"]="进入金圈可夺弩，红线出现后横移躲开。"
@@ -1371,7 +1375,8 @@ func draw_monster(e):
 	if e.has("knot"):
 		draw_knot(e)
 		return
-	if e.has("chime"): cave_art.monster(self,e,p,tint)
+	if e.has("crystal"): brute_art.monster(self,e,p,tint)
+	elif e.has("chime"): cave_art.monster(self,e,p,tint)
 	elif e.has("valve"): valve_art.monster(self,e,p,tint)
 	elif e.has("thief"): thief_art.monster(self,e,p,tint)
 	elif e.has("crab"): crab_art.monster(self,e,p,tint)
@@ -2025,6 +2030,7 @@ func draw_fight():
 			draw_arc(enemy.p,enemy.r+6,0,TAU,22,HUES[STAG],2)
 			if route[0]!=hero: draw_dashed_line(route[0],enemy.p,HUES[STAG],2,5)
 	card_art.draw(self)
+	if brute.foe!=null: brute_art.overlay(self)
 	if cave.active: cave_art.overlay(self)
 	if thief.active: thief_art.overlay(self)
 	if valve.foe!=null: valve_art.overlay(self)
@@ -2441,7 +2447,7 @@ func draw_hud(slam_left=0.0):
 		mid("−1    "+last_hit,x+88,99,17,WHITE,true)
 	if ferry.active and not ferry.hint.is_empty() and announcement<=0:
 		ferry_art.hud(self)
-	elif cave.active and not cave.hint.is_empty():
+	elif cave.active and (not cave.hint.is_empty() or not brute.hint.is_empty()):
 		draw_cave_hint()
 	elif bell_kind or preparing_lane():
 		draw_bell_hint()
@@ -2529,12 +2535,24 @@ func preparing_lane():
 func draw_cave_hint():
 	var y=593 if hero.y<162 else 105
 	var msg=cave.hint
+	var response=cave.phase in ["return","stun"]
+	if brute.phase=="stun":
+		msg=brute.hint
+		response=true
+	elif brute.phase=="guard" and cave.phase=="track":
+		if not cave.lured and not cave.aligned: msg="往青圈移动 · 引回声碎甲"
+		elif cave.aligned: msg="已对准石柱 · 回声可碎甲"
+	elif brute.phase=="guard" and cave.phase=="return":
+		msg="回声穿敌 · 击碎晶甲"
+	elif brute.phase in ["lock","rush"] or msg.is_empty():
+		msg=brute.hint
+		response=false
 	if cave_parry_ready: msg="赤狐   ·   现在按 E 弹回声波"
 	elif cave.aligned and cave.phase in ["lock","fly"] and (hero-cave.end).dot(cave.dir)<=cave.width:
 		msg="柱前仍有危险 · 离开红线"
 	var width=heavy.get_string_size(msg,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x+44
 	draw_rect(Rect2(640-width/2,y-25,width,37),Color("080e20ef"))
-	mid(msg,640,y,18,MINT if cave.phase in ["return","stun"] else GOLD,true)
+	mid(msg,640,y,18,MINT if response else GOLD,true)
 
 func draw_bell_hint():
 	var msg=""

@@ -159,6 +159,7 @@ func run():
 	daily.shell=false
 	daily.thief=false
 	daily.valve=false
+	daily.brute=false
 	check(g.Checkpoint.restore(g,daily),"daily camp")
 	g.activate("fork")
 	g.activate("choose_copy",3)

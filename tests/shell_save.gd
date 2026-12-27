@@ -24,6 +24,7 @@ func codes():
 	var report=g.Trial.summary(g)
 	report.erase("thief")
 	report.erase("valve")
+	report.erase("brute")
 	var seen={}
 	for pair in Ledger.PAIRS:
 		for reverse in 2:

@@ -23,6 +23,7 @@ func key(code):
 
 func codes():
 	var r=g.Trial.summary(g)
+	r.erase("brute")
 	r.cave=true
 	for i in 48:
 		r.opening=Ledger.PAIRS[int((i%12)/2)].duplicate()
@@ -47,7 +48,7 @@ func codes():
 				check(Ledger.decode(raw.left(size)).is_empty(),"truncated "+code)
 	# Matching check digits cannot make a reserved group, bridge conflict,
 	# unsupported encounter or padded pre-cave group legal.
-	for code in ["J222-245A-SY9P","J222-245A-RZ9H","J222-245A-RYAF","J222-245A-NY9K"]:
+	for code in ["J222-245A-YY9D","J222-245A-RZ9H","J222-245A-RYAF","J222-245A-NY9K"]:
 		check(Ledger.decode(code).is_empty(),"reserved "+code)
 	check(Ledger.decode("J222-245A-RY9F").is_empty(),"bad check digit")
 

@@ -27,6 +27,7 @@ func codes():
 	var report=g.Trial.summary(g)
 	report.erase("thief")
 	report.erase("valve")
+	report.erase("brute")
 	report.erase("shell") # Exercise historic 9/10-character ferry codes.
 	report.seed=4294967295
 	report.queen=true

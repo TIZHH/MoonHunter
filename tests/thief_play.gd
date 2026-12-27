@@ -32,6 +32,7 @@ func run():
 	g.variant_index=1
 	g.begin_hunt()
 	g.hunt_seed=1110
+	g.brute_enabled=false
 	g.valve_enabled=false # Reproduce the v0.42 release code.
 	check(g.Ledger.encode(g.Trial.summary(g))=="J222-6CV4-8ZD" and g.next_card()==g.THROW,"published throw starter")
 	var t=g.thief
