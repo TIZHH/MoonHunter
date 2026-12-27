@@ -330,6 +330,10 @@ func menu(g):
 			tip="烽火驿    普攻命中三次、聚风或站进车前金框，夺车交给"+g.MASKS[g.pair[1-f.edit]]+"反冲。"
 		if f.stage==2 and g.lance_selected: tip="断锋隘    打齐三骑、冻结或聚风破阵。守钟者会召回铁骑。"
 		if f.stage==3: tip="解锁进化    F 切换聚风或远投形态，蝉蜕与引信自动觉醒。"
+		if f.stage==3 and g.lake_selected:
+			tip="薄冰湖    引敌上冰，走出裂圈，按住左键瞄准破冰兽，提前碎冰。"
+			if g.pair[f.edit]==g.CROW: tip="薄冰湖    冻住破冰兽拖延塌陷并聚怪，出圈后按住左键射它碎冰。"
+			elif g.pair[f.edit]==g.WOLF: tip="薄冰湖    走出裂圈，用 E 铺火墙碰冰，提前融裂冰面。"
 		if f.stage==3 and g.quarry_selected:
 			tip="碎月矿场    红道锁定后侧移。巨石挡弹，冻结推石巨像可让石头滚回去。"
 			if f.mains[f.edit]==g.WIND: tip="碎月矿场    侧移避开红道，靠近石头按 E 聚风，反推巨石碾敌。"

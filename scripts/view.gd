@@ -37,6 +37,7 @@ var wolf_art=preload("res://scripts/wolf_link_art.gd").new()
 var fox_art=preload("res://scripts/fox_link_art.gd").new()
 var crow_art=preload("res://scripts/crow_link_art.gd").new()
 var guard_art=preload("res://scripts/mirror_guard_art.gd").new()
+var lake_art=preload("res://scripts/thin_ice_art.gd").new()
 var quarry_art=preload("res://scripts/quarry_art.gd").new()
 var pendulum_art=preload("res://scripts/pendulum_art.gd").new()
 var lance_art=preload("res://scripts/lance_art.gd").new()
@@ -283,6 +284,7 @@ func wave_name():
 	if wave==0 and glade_selected and not trial_day: return "萤火林"
 	if wave==0 and mill_selected and not trial_day: return "风车岭"
 	if wave==0 and ferry_enabled and not trial_day: return "芦灯渡"
+	if wave==3 and lake_selected: return "薄冰湖"
 	if wave==3 and quarry_selected: return "碎月矿场"
 	if wave==3 and guard_selected: return "藏锋庭"
 	if wave==3 and pendulum_selected: return "悬灯长廊"
@@ -590,6 +592,7 @@ func draw_monster(e):
 		return
 	if e.has("crystal"): brute_art.monster(self,e,p,tint)
 	elif e.has("burrow"): burrow_art.monster(self,e,p,tint)
+	elif e.has("ice_beast"): lake_art.enemy(self,e,p,tint)
 	elif e.has("quarry"): quarry_art.enemy(self,e,p,tint)
 	elif e.has("mirror_guard"): guard_art.enemy(self,e,p,tint)
 	elif e.has("pendulum"): pendulum_art.enemy(self,e,p,tint)
@@ -1208,6 +1211,7 @@ func draw_fight():
 	elif mill.active: mill_art.floor_art(self)
 	elif not bell_roads.is_empty(): bell_art.floor_art(self)
 	elif outpost.active: post_art.floor_art(self)
+	elif lake.active: lake_art.floor_art(self)
 	elif quarry.active: quarry_art.floor_art(self)
 	elif guard.active: guard_art.floor_art(self)
 	elif pendulum.active: pendulum_art.floor_art(self)
@@ -1277,6 +1281,7 @@ func draw_fight():
 	if glint.active: glint_art.fire_guide(self,route[1])
 	if not raid.is_empty(): draw_raid()
 	if bell_kind==SAIL or bell_sail.flash>0: sail_art.echo_draw(self)
+	if lake.active: lake_art.draw(self)
 	if quarry.active: quarry_art.draw(self)
 	if bell_kind==QUARRY or bell_quarry.flash>0 or bell_quarry.impact_left>0: quarry_art.echo_draw(self)
 	if guard.active: guard_art.draw(self)
@@ -1362,6 +1367,7 @@ func draw_fight():
 	card_art.draw(self)
 	if brute.foe!=null: brute_art.overlay(self)
 	if burrow.active: burrow_art.overlay(self)
+	if lake.active: lake_art.overlay(self)
 	if quarry.active: quarry_art.overlay(self)
 	if bell_kind==QUARRY or bell_quarry.flash>0: quarry_art.echo_overlay(self)
 	if pendulum.active: pendulum_art.draw(self)
@@ -1827,6 +1833,7 @@ func draw_hud(slam_left=0.0):
 		ferry_art.hud(self)
 	elif lamp.active and not spark_warning.is_empty():
 		draw_encounter_label(spark_warning,GOLD)
+	elif lake.active and (lake.phase!="idle" or lake.index==0): lake_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif quarry.active and (quarry.phase!="idle" or quarry.index==0 or quarry.notice_left>0):
 		quarry_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif guard.active and (guard.phase!="idle" or guard.notice_left>0 or guard.index==0): guard_art.hud(self)

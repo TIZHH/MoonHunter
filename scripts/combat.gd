@@ -112,6 +112,9 @@ var pendulum=preload("res://scripts/pendulum.gd").new()
 var pendulum_selected=false
 var guard=preload("res://scripts/mirror_guard.gd").new()
 var guard_selected=false
+var lake=preload("res://scripts/thin_ice.gd").new()
+var lake_selected=false
+var lake_swing=false
 var quarry=preload("res://scripts/quarry.gd").new()
 var quarry_selected=false
 const LANCE=64
@@ -367,6 +370,7 @@ func begin_hunt(repeat_seed=false,first_ferry=true,first_glade=false):
 		reed_selected=false
 		pendulum_selected=false
 		guard_selected=false
+		lake_selected=false
 		quarry_selected=false
 		lance_selected=false
 		cart_selected=false
@@ -636,6 +640,7 @@ func start_wave():
 	relic.begin(star.active and free_build.active and wave==2)
 	pendulum.begin(free_build.active and wave==3 and pendulum_selected)
 	guard.begin(free_build.active and wave==3 and guard_selected)
+	lake.begin(free_build.active and wave==3 and lake_selected and not trial_day)
 	quarry.begin(free_build.active and wave==3 and quarry_selected)
 	lance.begin(free_build.active and wave==2 and lance_selected)
 	cart.begin(free_build.active and wave==2 and cart_selected)
@@ -812,6 +817,7 @@ func chill(e,layers,owner=CROW,react=true):
 		if owner==CROW: combo_hits[CROW]+=1
 		e.frost = 0
 		e.ice = 1.5
+		if e.has("ice_beast"): lake.freeze(self,e,owner)
 		if e.has("quarry"): quarry.freeze(self,e,owner)
 		if e.has("puppeteer"): puppet.freeze(self,e,owner)
 		if e.has("lancer"): lance.break_rank(self,"冻结",owner)
@@ -998,6 +1004,7 @@ func damage(e,amount,direct=true,owner=-1,origin=null):
 	if e.has("wisp"): wisp.defeat(self,e,owner)
 	if e.has("pendulum"): pendulum.defeat(self,e)
 	if e.has("mirror_guard"): guard.defeat(self,e)
+	if e.has("ice_beast"): lake.defeat(self,e,owner)
 	if e.has("quarry"): quarry.defeat(self,e)
 	if e.has("lancer"): lance.break_rank(self,"击杀",owner)
 	if e.has("fire_cart"): cart.defeat(self,e,owner)
@@ -1036,6 +1043,8 @@ func damage(e,amount,direct=true,owner=-1,origin=null):
 func hit(e,base,mask,element=-1,plus=false,origin=null,weapon_shot=false):
 	if e.hp<=0: return
 	# E and echoes share hit(), but only weapon contacts count for interception.
+	if e.has("ice_beast") and weapon_swing and lake_swing:
+		lake.contact(self,e,mask)
 	if e.has("loom_spider") and weapon_swing:
 		spiders.contact(self,e,mask,spiders.swing)
 	if e.has("fire_cart") and (weapon_swing or weapon_shot):
@@ -1816,6 +1825,9 @@ func entry(mask,origin,dir,point,mult,card=WIND,element=-1,plus=false,cast_by_pl
 				z = zone("wall",wall[0],6.0)
 				z.axis = wall[1]
 				# A passive fire road shares this hitbox but must leave a dash possible.
+				if cast_by_player and lake.active:
+					z.mask=mask
+					z.lake_wall=true
 				if cast_by_player and ferry.active and free_build.active: z.lamp_wall=true
 				fx("fireline",z.p-z.axis,HUES[WOLF],0.31,20,z.p+z.axis)
 			else:
@@ -2078,6 +2090,7 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 		build_swing(mask,mult,p,dir,w)
 		if w.get("parry",false): deflect(p,1.0,{"radius":w.reach},dir)
 		borrowed.armed=mult==1.0 and current()==mask
+		lake_swing=controlled and lake.active
 		weapon_swing=borrowed.armed
 		var arc=blade_arc(w,index)
 		if weapon_swing and controlled and reversal.valid():
@@ -2085,6 +2098,7 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 		if weapon_swing and glade.active and free_build.active:
 			grass.slash(self,p,dir,w.reach,arc,pair[1-hand])
 		slash(p,dir,w.reach,arc,w.damage*mult,element,plus,index%3==1,paired and not returning)
+		lake_swing=false
 		weapon_swing=false
 		borrowed.armed=false
 		weapon_landed(mask,weapon_contact,p,dir,w.reach)
@@ -2109,6 +2123,7 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 		if target!=null and from.distance_to(target.p)<w.get("reach",ARC_REACH):
 			build_swing(mask,mult,from,dir,w)
 			borrowed.armed=mult==1.0 and current()==mask
+			lake_swing=controlled and lake.active
 			weapon_swing=borrowed.armed
 			var feed=null
 			if from!=p:
@@ -2130,6 +2145,7 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 					staff_hit(victim,w.damage*mult,element,plus,feed,from)
 			elif w.beam: thunder_beam(from,target,w,mult,element,plus,feed)
 			else: chain(from,target,w.damage*mult,int(w.count),element,plus,feed)
+			lake_swing=false
 			weapon_swing=false
 			borrowed.armed=false
 			if feed!=null: relay_feedback(feed,from)
@@ -2154,7 +2170,7 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 		# Share only this volley's contacts and one opportunity to split.
 		var volley={"hits":[],"spent":false,"swap":swaps if mult==1.0 and current()==mask else -1,
 			"origin":p,"hand":hand_revision}
-		if reversal.active and controlled and mult==1.0 and current()==mask: volley.aimed=true
+		if (reversal.active or lake.active) and controlled and mult==1.0 and current()==mask: volley.aimed=true
 		# The whole volley owns its shape and partner, even if Q is pressed in flight.
 		if free_build.active and mask in [CROW,WOLF] and current()==mask and mult==1.0:
 			# Only deliberate shots can turn a lamp. Keep the partner and
@@ -2404,6 +2420,7 @@ func update_shots(dt):
 				b.seen.append(e)
 				borrowed.armed=group.is_empty() and b.mask==current() and b.volley.get("swap",-1)==swaps
 				group.append(e)
+				if e.has("ice_beast") and b.volley.get("aimed",false): lake.contact(self,e,b.mask)
 				if e.has("loom_spider") and b.mult==1.0: spiders.contact(self,e,b.mask,b.volley)
 				var el = b.element
 				if b.heated: ignite(e,0,b.mask)
@@ -2556,7 +2573,7 @@ func fixed_caster(e):
 	# Keep the pulled group on the announced knot through the incoming tide.
 	if reversal.active and e.get("towed_until",0.0)>elapsed and e.ice<=0: return true
 	if e.has("loom_spider"): return true
-	if e.has("kite") or e.has("twin_scythe") or e.has("quarry"): return true
+	if e.has("kite") or e.has("twin_scythe") or e.has("quarry") or e.has("ice_beast"): return true
 	if e.has("puppeteer") or e.has("paper_guard"): return true
 	if e.has("cart_escort") or e.has("fire_cart") or e.has("tide_archer") or e.has("wisp") or e.has("pendulum") or e.has("mirror_guard") or e.has("lancer"): return true
 	if e.has("panther"): return glade.anchored(e)
@@ -2575,6 +2592,9 @@ func direct_wave(dt):
 		return
 	if lance.active and not lance.echo:
 		lance.tick(self,dt)
+		return
+	if lake.active:
+		lake.tick(self,dt)
 		return
 	if quarry.active:
 		quarry.tick(self,dt)
@@ -2669,7 +2689,7 @@ func spawn_pack():
 	next_spawn = elapsed + (2.7 if boss!=null else rate)
 	if enemies.size()>=MOB_LIMIT: return
 	var n = 2 + int(wave>=2) + int(elapsed>17)
-	if stage.id or reed.active or cave.active or sail.active or twin.active or star.active or wire.active or cart.active or lance.active or guard.active or quarry.active: n-=1
+	if stage.id or reed.active or cave.active or sail.active or twin.active or star.active or wire.active or cart.active or lance.active or guard.active or quarry.active or lake.active: n-=1
 	if outpost.active: n-=int(outpost.rules.fewer_reinforcements)
 	if boss!=null: n=2
 	if reed.active:
@@ -2840,7 +2860,7 @@ func update_enemy(e,dt,lure):
 		e.mark-=dt
 		if e.mark<=0: explode(e)
 	if e.has("loom_spider") or e.has("puppeteer") or e.has("paper_guard"): return
-	if e.hp<=0 or e.has("quarry") or e.has("knot") or e.has("kite") or e.has("twin_scythe") or e.has("cart_escort") or e.has("fire_cart") or e.has("tide_archer") or e.has("pendulum") or e.has("mirror_guard") or e.has("lancer"): return
+	if e.hp<=0 or e.has("ice_beast") or e.has("quarry") or e.has("knot") or e.has("kite") or e.has("twin_scythe") or e.has("cart_escort") or e.has("fire_cart") or e.has("tide_archer") or e.has("pendulum") or e.has("mirror_guard") or e.has("lancer"): return
 	if e.has("lamplighter"):
 		ferry.enemy(self,e,dt)
 		return
