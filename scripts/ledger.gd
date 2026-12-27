@@ -6,6 +6,7 @@ const LETTERS="23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
 const EXTENDED=48
 const SHELL=1
 const THIEF=2
+const VALVE=4
 var records={}
 var elite=[]
 var duo=[]
@@ -71,6 +72,7 @@ static func encode(r):
 	var encounters=0
 	if r.get("shell",false): encounters|=SHELL
 	if r.get("thief",false): encounters|=THIEF
+	if r.get("valve",false): encounters|=VALVE
 	var prefix_build=(EXTENDED | (build&15)) if encounters else build
 	var value=(int(r.get("weighted",false))<<39)|(r.seed<<7)|(prefix_build<<1)|int(r.get("queen",false))
 	var raw=""
@@ -84,8 +86,8 @@ static func encode(r):
 	if r.get("bells",false): flags|=8
 	if r.get("ferry",false): flags|=16
 	if encounters:
-		# Each group of three encodes all 48 ordered starts. Preserve v0.41's
-		# shell-only digits 0..2, then thief-only 3..5 and both 6..8.
+		# Each group of three encodes all 48 ordered starts. Digits 0..8
+		# keep v0.41/42 encounters, 9..20 add the workshop valve.
 		var high=(encounters-1)*3+(build>>4)
 		check=((check*3+high)*3+flags)%32
 		return prefix+LETTERS[high]+LETTERS[flags]+LETTERS[check]
@@ -114,7 +116,7 @@ static func decode(text):
 	if extended:
 		var high=LETTERS.find(raw[8])
 		flags=LETTERS.find(raw[9])
-		if high<0 or high>8 or flags<0: return {}
+		if high<0 or high>20 or flags<0: return {}
 		encounters=1+int(high/3)
 		build=((high%3)<<4)|(build&15)
 		check=((check*3+high)*3+flags)%32
@@ -128,5 +130,5 @@ static func decode(text):
 	var p=PAIRS[int(order/2)].duplicate()
 	if order%2: p.reverse()
 	return {"roads":flags&7,"bells":bool(flags&8),"ferry":bool(flags&16),"weighted":bool(value>>39),
-		"shell":bool(encounters&SHELL),"thief":bool(encounters&THIEF),
+		"shell":bool(encounters&SHELL),"thief":bool(encounters&THIEF),"valve":bool(encounters&VALVE),
 		"seed":(value>>7)&0xffffffff,"pair":p,"variant":Book.BARE if build>=36 else build%3,"queen":bool(value&1)}

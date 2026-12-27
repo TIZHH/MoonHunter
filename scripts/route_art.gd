@@ -199,7 +199,9 @@ func floor_art(g):
 	draw_lanes(g,g.stage)
 
 func draw_lanes(g,source):
-	for lane in source.rects: _lane(g,lane,source)
+	for lane in source.rects:
+		if source==g.stage and g.stage.disconnected(g,lane): continue
+		_lane(g,lane,source)
 
 func _lane(g,r,source):
 	var water=source.id==1

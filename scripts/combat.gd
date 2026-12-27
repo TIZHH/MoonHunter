@@ -75,6 +75,8 @@ var hare=MoonHare.new()
 var ferry=preload("res://scripts/ferry.gd").new()
 var ferry_enabled=false
 var shell_enabled=false
+var valve_enabled=false
+var valve=preload("res://scripts/forge_valve.gd").new()
 var thief_enabled=false
 var thief=preload("res://scripts/bolt_thief.gd").new()
 var crab=preload("res://scripts/ice_crab.gd").new()
@@ -277,6 +279,7 @@ func begin_hunt(repeat_seed=false,first_ferry=true):
 		bell_enabled=not trial_day
 		shell_enabled=not trial_day
 		thief_enabled=not trial_day
+		valve_enabled=not trial_day
 		ferry_enabled=not trial_day and first_ferry
 	starting_pair=pair.duplicate()
 	starting_variant=variant_index
@@ -485,6 +488,7 @@ func start_wave():
 	outpost.begin(road_id()==Outpost.FLAG)
 	thief.begin(thief_enabled and outpost.active and not trial_day and not hunt.route)
 	stage.begin(self,0 if outpost.active else road_id())
+	valve.begin(valve_enabled and not trial_day and stage.id==2)
 	crab.begin(shell_enabled and not trial_day and stage.id==1)
 	play_fx("ready")
 
@@ -643,6 +647,7 @@ func chill(e,layers,owner=CROW,react=true):
 		e.immune = 2.1
 		interrupt_attack(e,HUES[CROW])
 		burst(e.p,HUES[0],4)
+		if e.has("valve") and valve.freeze(self,e,owner): return
 		if react and e.burn>0: element_reaction(e,true,owner)
 
 func fuse_target():
@@ -669,10 +674,13 @@ func light_wire(victim):
 	# Save the actual landing point, even if a later throw moves the next preview.
 	victim.wire=throw_site
 	victim.wire_turn=previous_turn
+	ignite_wire(victim.p,victim.fuse_owner)
+
+func ignite_wire(end,owner):
 	for target in enemies:
-		if target.hp>0 and on_wire(target,throw_site,victim.p):
-			ignite(target,0,victim.fuse_owner)
-	fx("bolt",throw_site,GOLD,0.24,1,victim.p)
+		if target.hp>0 and on_wire(target,throw_site,end):
+			ignite(target,0,owner)
+	fx("bolt",throw_site,GOLD,0.24,1,end)
 	play_fx("ember")
 
 func backblast(start,finish,owner):
@@ -692,9 +700,10 @@ func backblast(start,finish,owner):
 	return hits
 
 func arm_fuse(victim,owner,plus):
+	if victim.has("valve") and valve.fuse(self,victim,owner): return true
 	# A second copy can catch a transferred fuse before its timer ends.
 	if victim.mark>0: explode(victim)
-	if victim.hp<=0: return
+	if victim.hp<=0: return false
 	if owner==WOLF:
 		victim.fuse_start=hero
 	victim.fuse_hits=0
@@ -703,6 +712,7 @@ func arm_fuse(victim,owner,plus):
 	victim.stored=0.0
 	victim.mark_plus=plus
 	victim.fuse_owner=owner
+	return false
 
 # A volley counts once per marked target. Fields and borrowed attacks only add damage.
 func strike_fuse(e):
@@ -795,6 +805,7 @@ func damage(e,amount,direct=true,owner=-1):
 	e.hp -= amount
 	e.hurt = 0.075
 	if e.hp>0: return
+	if e.has("valve"): valve.defeat(self,e,owner)
 	if e.has("thief"): thief.defeat(self,e)
 	if e.has("hare"): hare.catch_hare(self)
 	if e.get("standard",false): break_banner(e)
@@ -1380,10 +1391,14 @@ func cast_card():
 			var victim=fuse_target()
 			if victim!=null:
 				destination=victim.p
-				arm_fuse(victim,current(),plus)
-				if previous_card==THROW and victim.mark>0:
-					light_wire(victim)
+				var cut=arm_fuse(victim,current(),plus)
+				if previous_card==THROW and (cut or victim.mark>0):
 					wired=true
+					if cut:
+						# No surviving mark will call explode, so complete the wire now.
+						ignite_wire(destination,current())
+						if backblast(destination,throw_site,current())>0: record_link(previous_turn)
+					else: light_wire(victim)
 			else: fx("note",hero,Book.COLORS[FUSE],0.65,0,Vector2.ZERO,0,0,"没有标记目标")
 	if has_card and Book.actions.duration[card]>0:
 		fx("card_art",destination if card==BAIT else hero,Book.COLORS[card],Book.actions.duration[card],card,destination,dir.angle(),TAU,str(current()))
@@ -2237,6 +2252,9 @@ func update_enemy(e,dt,lure):
 			thief.snare(self,e)
 			return
 	if e.get("bound_until",0)>elapsed or (e.ice>0 and e.k!=BOSS): return
+	if e.has("valve"):
+		valve.enemy(self,e,dt)
+		return
 	if e.has("thief"):
 		thief.enemy(self,e,dt)
 		return

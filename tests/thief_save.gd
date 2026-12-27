@@ -24,6 +24,7 @@ func codes():
 	# Exercise each ordered starter with all four combinations, cycling
 	# through the 32 previous route settings without simulating any fights.
 	var result=g.Trial.summary(g)
+	result.erase("valve")
 	for i in 48:
 		result.opening=Ledger.PAIRS[int((i%12)/2)].duplicate()
 		if i%2: result.opening.reverse()
@@ -43,7 +44,7 @@ func codes():
 			if flags:
 				check(raw.length()==11 and Ledger.decode(raw.left(9)).is_empty() and Ledger.decode(raw.left(10)).is_empty(),"no truncated prefix "+code)
 			else: check(raw.length()==(9 if i%32==0 else 10),"legacy format "+code)
-	check(Ledger.decode("J222-2452-BZ8").is_empty(),"reserved format")
+	check(Ledger.decode("J222-2452-PZC").is_empty(),"reserved format")
 	check(Ledger.decode("J222-2452-8ZD").is_empty(),"changed encounter digit")
 
 func replay(code,shell,thief):

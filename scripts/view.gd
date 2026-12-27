@@ -11,6 +11,7 @@ var mirror_art=null
 const BELL_NAMES={1:"涌潮",4:"月弩",2:"炉火"}
 var post_art=preload("res://scripts/outpost_art.gd").new()
 var route_art=preload("res://scripts/route_art.gd").new()
+var valve_art=preload("res://scripts/valve_art.gd").new()
 var thief_art=preload("res://scripts/thief_art.gd").new()
 var crab_art=preload("res://scripts/crab_art.gd").new()
 var resonance_art=preload("res://scripts/resonance_art.gd").new()
@@ -271,6 +272,7 @@ func draw_code():
 		var second=stage.title_for(1) if info.roads&1 else WAVE_NAMES[1]
 		if info.roads&1 and info.shell: second+="·冰蟹"
 		var fourth=stage.title_for(2) if info.roads&2 else WAVE_NAMES[3]
+		if info.roads&2 and info.valve: fourth+="·断火"
 		var third=outpost.rules.name if info.roads&Outpost.FLAG else WAVE_NAMES[2]
 		if info.roads&Outpost.FLAG and info.thief: third+="·弩贼"
 		var last="钟声回响" if info.bells and info.roads and not info.queen else "整牌按 G 改道"
@@ -666,6 +668,7 @@ func focused_choice():
 func road_tip(id):
 	if id==Outpost.FLAG and thief_enabled and not hunt.route: return "进金圈夺弩，碰到或击倒盗弩贼追回第二箭"
 	if id==Outpost.FLAG: return "人或假身进金圈夺弩，离开红线躲盾冲"
+	if id==2 and valve_enabled: return "横移躲火，击倒或冻住连炉芯兽可关掉一道炉排"
 	if id==1 and shell_enabled: return "上下换道或进青框避潮，赤狐、烬狼能碎壳"
 	if id==1: return "上下换道躲钩避扑，把怪留在潮水里冻住"
 	return "避开亮起的炉排，绕过鼓风匠扇面，抢杀蓄爆的炉芯兽炸敌"
@@ -755,6 +758,8 @@ func draw_reward():
 		var hint="出战 "+str(active_count)+"    备用 "+str(copies-active_count) if copies else "尚未拥有"
 		if copies==1: mid("升至Ⅱ级   ·   " + Book.rank_tip(c),x,321,16,GOLD,true)
 		elif copies>1: mid("已达Ⅱ级   ·   可另排一格",x,321,15,GOLD)
+		elif valve_enabled and road_id()==2 and c in [FUSE,ICE]:
+			mid("工坊   ·   "+("标记连炉芯兽即断火" if c==FUSE else "冻结连炉芯兽可断火群冻"),x,321,16,GOLD,true)
 		elif thief_enabled and road_id()==Outpost.FLAG and c in [THROW,SILK,ECHO]:
 			var tip={THROW:"远投落点截获盗弩贼",SILK:"拉线封路，绊住弩贼夺箭",ECHO:"追击时施放，夺回后补射两箭"}
 			mid("哨关   ·   "+tip[c],x,321,16,GOLD,true)
@@ -1046,6 +1051,7 @@ func draw_outcome():
 		for i in 2:
 			var rule=foes.rules[breeds[i]]
 			label(rule.name+"  ·  "+rule.tip,55,58+i*28,16,MINT if stage.id==1 else GOLD,true)
+		if valve.active: label("连炉芯兽  ·  喷火前击倒、冻结或挂引信，青框内本轮不喷火",55,114,15,MINT,true)
 		if crab.active: label("冰壳寄居蟹  ·  借壳避潮，退潮后侧移躲冲撞",55,114,15,GOLD,true)
 	if not paused and not prior_result.is_empty():
 		button(Rect2(991,37,227,51),"伤害统计  V" if comparing else "两局对比  V","compare")
@@ -1087,6 +1093,7 @@ func draw_stats(paused):
 	elif stage.id:
 		for rule in foes.rules.values(): advice[rule.name]=rule.tip
 		advice[stage.rules[stage.id].source]=road_tip(stage.id)
+		if valve.active: advice["炉芯供火"]="预热时击倒、冻结或用引信断火，来不及就先离开爆圈。"
 	var note="守钟者已倒下，黎明穿过了夜林。" if win else "最后一击 · "+last_hit+"     "+advice.get(last_hit,"")
 	if queen and wave==4:
 		if win: note="织夜女王已倒下，墓园重见月光。    击破丝锚 %d 枚"%loom.broken
@@ -1348,7 +1355,8 @@ func draw_monster(e):
 	if e.has("knot"):
 		draw_knot(e)
 		return
-	if e.has("thief"): thief_art.monster(self,e,p,tint)
+	if e.has("valve"): valve_art.monster(self,e,p,tint)
+	elif e.has("thief"): thief_art.monster(self,e,p,tint)
 	elif e.has("crab"): crab_art.monster(self,e,p,tint)
 	elif e.has("lamplighter"): ferry_art.monster(self,e,p,tint)
 	elif e.get("breed","")=="warden": post_art.monster(self,e)
@@ -1908,6 +1916,7 @@ func draw_fight():
 	elif not bell_roads.is_empty(): bell_art.floor_art(self)
 	elif outpost.active: post_art.floor_art(self)
 	elif stage.id: route_art.floor_art(self)
+	if valve.active: valve_art.floor_art(self)
 	if shaken>0 and shake_on: draw_set_transform(Vector2(3*sin(elapsed*187),3*cos(elapsed*129)))
 	if crab.shelled: crab_art.shelter(self)
 	if bell_post.active: post_art.machine(self,bell_post)
@@ -1998,6 +2007,7 @@ func draw_fight():
 			if route[0]!=hero: draw_dashed_line(route[0],enemy.p,HUES[STAG],2,5)
 	card_art.draw(self)
 	if thief.active: thief_art.overlay(self)
+	if valve.foe!=null: valve_art.overlay(self)
 	if traits.guard_time>0: pair_ui.fox_guard(self)
 	if queen and boss!=null: draw_web()
 	if mirror!=null: mirror_art.overlay(self)
@@ -2071,7 +2081,7 @@ func draw_fight():
 	if mode=="fight": draw_hud(guard.windup if guard!=null and in_slam(guard.slam) else 0.0)
 
 func draw_warning(e):
-	if e.has("lamplighter"): return
+	if e.has("lamplighter") or e.has("valve"): return
 	if e.k==BOSS and bell_kind:
 		bell_art.warning(self)
 		return
@@ -2268,6 +2278,7 @@ func draw_hud(slam_left=0.0):
 	else: label("击杀  "+str(kills),970,41,19,WHITE,true)
 	if ferry.active and ferry.phase!="idle": ferry_art.clock(self)
 	if thief.active and raid.is_empty() and slam_left<=0: thief_art.clock(self)
+	if valve.foe!=null: valve_art.clock(self,raid.is_empty() and slam_left<=0)
 	if crab.shelled:
 		var safe=crab.protects(hero)
 		var seconds=stage.rules[stage.id].warning if stage.warning else stage.rules[stage.id].duration
@@ -2410,6 +2421,9 @@ func draw_hud(slam_left=0.0):
 	elif stage.id and (stage.hint!="" or elapsed<2.75):
 		var msg=stage.hint if stage.hint!="" else road_tip(stage.id)
 		var color=MINT if stage.id==1 else GOLD
+		if valve.active and not valve.hint.is_empty():
+			msg=valve.hint
+			color=MINT if valve.safe else GOLD
 		if crab.active and not crab.hint.is_empty():
 			msg=crab.hint
 			if not crab.shelled:

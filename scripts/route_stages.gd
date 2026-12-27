@@ -79,16 +79,23 @@ func _warn(g,event):
 	else:
 		for index in event.lanes: rects.append(lanes[int(index)])
 	if g.crab.active: g.crab.warn(g)
+	if g.valve.active: g.valve.warn(g)
 	g.play_fx("warning")
 
-func _inside(p):
+# Keep the announced rectangles intact, but suppress fire and ignition
+# on exactly the same strip the renderer marks as disconnected.
+func disconnected(g,r):
+	return g.valve.safe and r==g.valve.lane
+
+func _inside(g,p):
 	# The player can stand exactly on the bottom or right arena boundary.
 	for r in rects:
+		if disconnected(g,r): continue
 		if p.x>=r.position.x and p.x<=r.end.x and p.y>=r.position.y and p.y<=r.end.y: return true
 	return false
 
 func _apply(g,rule,dt):
-	if _inside(g.hero) and g.dash<=0 and not (g.crab.active and g.crab.protects(g.hero)):
+	if _inside(g,g.hero) and g.dash<=0 and not (g.crab.active and g.crab.protects(g.hero)):
 		if not struck and g.invul<=0:
 			struck=true
 			g.hurt(rule.source,-direction)
@@ -98,7 +105,7 @@ func _apply(g,rule,dt):
 		# Ice lasts longer than a surge. A creature cannot consume two slots.
 		if frozen>=rule.freeze_limit: return
 		for e in g.enemies:
-			if e.hp<=0 or e.ice>0 or e.immune>0 or not _inside(e.p): continue
+			if e.hp<=0 or e.ice>0 or e.immune>0 or not _inside(g,e.p): continue
 			g.chill(e,int(rule.freeze_layers),g.current())
 			if e.ice<=0: continue
 			e.push=direction*rule.foe_push
@@ -109,7 +116,7 @@ func _apply(g,rule,dt):
 	# Leave existing fire ownership intact. New burns belong to the mask
 	# that lured the enemy into the grate, including ordinary ice reactions.
 	for e in g.enemies:
-		if e.hp<=0 or e.burn>0 or not _inside(e.p): continue
+		if e.hp<=0 or e.burn>0 or not _inside(g,e.p): continue
 		g.ignite(e,0,g.current())
 		g.burst(e.p,g.FLAME,5)
 		ignited+=1
@@ -118,8 +125,12 @@ func _apply(g,rule,dt):
 func tick(g,dt):
 	if id==0: return
 	var rule=rules[id]
-	while group_index<rule.groups.size() and g.elapsed>=rule.groups[group_index].at:
-		_group(g,rule,rule.groups[group_index])
+	while group_index<rule.groups.size():
+		var group=rule.groups[group_index]
+		# Let the opening gust pass before the first valve lights.
+		var at=group.get("valve_at",group.at) if g.valve.active else group.at
+		if g.elapsed<at: break
+		_group(g,rule,group)
 		group_index+=1
 	while hazard_index<rule.hazards.size():
 		var event=rule.hazards[hazard_index]
@@ -127,6 +138,7 @@ func tick(g,dt):
 		if age<0: return
 		if age>=rule.warning+rule.duration:
 			if g.crab.active: g.crab.finish(g)
+			if g.valve.active: g.valve.finish(g)
 			_clear_hazard()
 			hazard_index+=1
 			continue
@@ -135,6 +147,7 @@ func tick(g,dt):
 			progress=age/rule.warning
 			return
 		if warning:
+			if g.valve.active: g.valve.ignite(g)
 			warning=false
 			hint=rule.active_hint
 			g.play_fx(rule.cue)

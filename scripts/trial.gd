@@ -150,6 +150,7 @@ static func summary(game):
 		result.ferry=game.ferry_enabled
 		result.shell=game.shell_enabled
 		result.thief=game.thief_enabled
+		result.valve=game.valve_enabled
 		result.opening=game.starting_pair.duplicate()
 		result.variant=game.starting_variant
 	return result
@@ -159,7 +160,7 @@ static func valid_result(r):
 	if not r.win is bool or not r.cards is Array or not r.pair is Array: return false
 	if not r.get("queen",false) is bool: return false
 	if not r.get("bells",false) is bool: return false
-	for field in ["ferry","shell","thief"]:
+	for field in ["ferry","shell","thief","valve"]:
 		var enabled=r.get(field,false)
 		if not enabled is bool or (r.day!=0 and enabled): return false
 	if not r.get("roads",0) is int or r.get("roads",0)<0 or r.get("roads",0)>7: return false

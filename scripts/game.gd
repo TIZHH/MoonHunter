@@ -319,6 +319,7 @@ func activate(action,v=0,right=false):
 					bell_enabled=invite.get("bells",true)
 					shell_enabled=invite.get("shell",true)
 					thief_enabled=invite.get("thief",true)
+					valve_enabled=invite.get("valve",true)
 					ferry_enabled=pending_ferry
 					weighted_draft=invite.get("weighted",true)
 					pool_size=CARDS.size()

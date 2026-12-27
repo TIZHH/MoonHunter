@@ -1,0 +1,11 @@
+{
+  "events": [true,false,false,true,false,false],
+  "hp": 72,
+  "offset": 106,
+  "inset": 24,
+  "radius": 102,
+  "damage": 38,
+  "limit": 5,
+  "layers": 3,
+  "source": "炉芯供火"
+}
