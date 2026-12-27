@@ -3,7 +3,8 @@ extends RefCounted
 const INK={
 	"#":"06091b","d":"1d1b3a","p":"393168","v":"6350a4","i":"9690e8",
 	"b":"3e6294","c":"5cb9c8","w":"fff5cc","y":"ffb444","r":"ff5562",
-	"h":"12415b","s":"167574","l":"40cb9e","g":"c1f98c"
+	"h":"12415b","s":"167574","l":"40cb9e","g":"c1f98c",
+	"a":"3678c7","f":"71d6ff","k":"e5feff","o":"fc813a"
 }
 const CAT=[
 	"..............i.....i...",
@@ -25,12 +26,26 @@ const GRASS=[
 	"c..lllcslllc..g","hl.slclllcss.ls",".lslslslsslsls.",
 	".hslsssslssslh.","..hsshssshssh..","....hhsshhh...."
 ]
+const ICE=Color("71d6ff")
+const SHARDS=[
+	"......k......",".....kfa.....","..k..kfak..k.",
+	"..kf.kfak.kf.","k.kfakfakaf..","kf.kaffkafa.k",
+	".kfakafkaa.kf",".afakakfakfa.","..aakfffafa..",
+	"...baafaab...","....bbbbb...."
+]
+const PAW=[
+	"...#..#....","..#y##y#...","..#w##w###.",
+	"##yy##yy#y#","#w##oo###w#","#y#oyyo###.",
+	".#oywwyo#..",".#ywwwwy#..",".#yy##yy#..","..##..##..."
+]
 var stamps={}
 var grove
 
 func _tex(id):
 	if stamps.has(id): return stamps[id]
 	var rows=CAT if id=="cat" else GRASS
+	if id=="ice": rows=SHARDS
+	if id=="paw": rows=PAW
 	var img=Image.create(rows[0].length(),rows.size(),false,Image.FORMAT_RGBA8)
 	for y in rows.size():
 		for x in rows[y].length():
@@ -96,22 +111,66 @@ func _glow(g,p,color,scale):
 	g.draw_circle(p,4*scale,Color(color,0.19))
 	g.draw_rect(Rect2(p.round()-Vector2.ONE*scale,Vector2.ONE*scale*2),color)
 
+func _frost(g,p,i,r):
+	var left=g.grass.frost[i]
+	var f=g.glade
+	g.draw_circle(p,r,Color(ICE,0.13))
+	g.draw_arc(p,r,0,TAU,56,g.INK,6)
+	g.draw_arc(p,r,0,TAU,56,ICE,3)
+	# After commitment the panther stops at the same edge even if the
+	# grass thaws. Never shrink this outline to visualize time remaining.
+	var locked=f.phase in ["lock","rush"] and f.patch_index==i
+	if not locked and left>0:
+		var fraction=clampf(left/g.grass.rules.frost_duration,0,1)
+		g.draw_arc(p,r-5,-PI/2,TAU*fraction-PI/2,48,Color("e5feff"),2)
+	for j in 6:
+		var d=Vector2.from_angle((j+0.5)*TAU/6)
+		var point=(p+d*r).round()
+		g.diamond(point,6,g.INK)
+		g.diamond(point,4,g.WHITE)
+		if r>f.rules.radius:
+			g.sprite(_tex("ice"),p+d*(r-19),2,Color.WHITE,j%2==1)
+		if g.subtle: continue
+		var u=fposmod(g.elapsed*0.64+j*0.37,1.0)
+		var mote=p+d*(r-12-8*u)+Vector2.UP*(12*u)
+		g.diamond(mote,3,Color(ICE,sin(u*PI)))
+
+func _prime(g,p,r):
+	# Only mark the normal grass hitbox. The wider frost rim intercepts
+	# pounces, not arrows. These four corners are separate from the E guide.
+	var mask=g.current()
+	if mask==g.FOX: mask=g.pair[1-g.hand]
+	var hue=ICE if mask==g.CROW else g.GOLD
+	var offset=roundi(r*0.79)
+	for x in [-1,1]:
+		for y in [-1,1]:
+			var corner=p+Vector2(x,y)*offset
+			for k in [7,3]:
+				var col=g.INK if k==7 else hue
+				g.draw_line(corner,corner-Vector2(x*11,0),col,k)
+				g.draw_line(corner,corner-Vector2(0,y*11),col,k)
+
 func _patch(g,p,i):
 	var f=g.glade
-	var r=f.rules.radius
-	var burning=g.grass_fire[i]>0
-	var hue=g.GOLD if burning else g.MINT
+	var base_radius=f.rules.radius
+	var r=f.patch_radius(g,i)
+	var burning=g.grass.left[i]>0
+	var frozen=g.grass.frost[i]>0 or r>base_radius
+	var hue=g.GOLD if burning else (ICE if frozen else g.MINT)
 	var active=f.aligned and f.patch_index==i and f.phase in ["flank","track","lock","rush"]
 	var time=0 if g.subtle else g.elapsed
-	g.draw_circle(p,r+10,Color(hue,0.06))
-	g.draw_circle(p,r,Color("562433" if burning else "0d4142"))
-	g.draw_arc(p,r,0,TAU,40,g.INK,6)
-	g.draw_arc(p,r,0,TAU,40,hue,3 if active else 2)
+	g.draw_circle(p,base_radius+10,Color(hue,0.06))
+	g.draw_circle(p,base_radius,Color("562433" if burning else ("17395c" if frozen else "0d4142")))
+	if frozen: _frost(g,p,i,r)
+	if burning or not frozen:
+		g.draw_arc(p,base_radius,0,TAU,40,g.INK,6)
+		g.draw_arc(p,base_radius,0,TAU,40,hue,3 if active else 2)
+	var leaves="lit" if burning else ("ice" if frozen else "grass")
 	for j in 6:
 		var a=TAU*j/6
 		var at=p+Vector2(cos(a)*24,sin(a)*22)
-		g.sprite(_tex("lit" if burning else "grass"),at,2,Color.WHITE,j%2==0)
-	g.sprite(_tex("lit" if burning else "grass"),p+Vector2.DOWN*7,3)
+		g.sprite(_tex("ice" if frozen and j%2==1 else leaves),at,2,Color.WHITE,j%2==0)
+	g.sprite(_tex(leaves),p+Vector2.DOWN*7,3)
 	for j in 7:
 		var t=fposmod(time*(0.88 if burning else 0.32)+j*0.37,1.0)
 		var at=p+Vector2((j-3)*9+3*sin(t*TAU),12-49*t+6*sin(j*3))
@@ -120,7 +179,8 @@ func _patch(g,p,i):
 			var height=roundi(14+7*sin(j*4+time*13))
 			g.draw_rect(Rect2(base.x-4,base.y-height,8,height),g.FLAME)
 			g.draw_rect(Rect2(base.x-2,base.y-height-5,4,height+3),g.GOLD)
-		_glow(g,at,hue,2)
+		if not g.subtle: _glow(g,at,hue,2)
+	if g.manual and g.grass.can_prime(g,i): _prime(g,p,base_radius)
 	if active:
 		for j in 4:
 			var d=Vector2.from_angle(PI*j/2)
@@ -177,15 +237,19 @@ func monster(g,e,p,tint):
 		if layer<0:
 			g.sprite(_tex("cat"),body,3,tint,side<0)
 	if f.phase=="stun":
+		if f.frozen_trip:
+			for side_sign in [-1,1]:
+				var paw=body+Vector2(side_sign*18,15)
+				g.sprite(_tex("ice"),paw,2,Color.WHITE,side_sign<0)
 		for j in 3:
 			var a=TAU*j/3+time*5
 			var star=p+Vector2(23*cos(a),-42+5*sin(a))
 			g.diamond(star,6,g.INK)
-			g.diamond(star,4,g.MINT)
+			g.diamond(star,4,ICE if f.frozen_trip else g.MINT)
 			g.diamond(star,2,g.WHITE)
 
 func _guide(g,f):
-	if f.guide_index<0 or f.aligned or f.lured: return
+	if f.guide_index<0 or f.aligned or f.lured or f.fire_target>=0: return
 	var q=f.guide
 	var dist=g.hero.distance_to(q)
 	if dist<=30: return
@@ -198,9 +262,30 @@ func _guide(g,f):
 		g.draw_rect(Rect2(sole-Vector2(3,7),Vector2(6,8)),g.MINT)
 		g.draw_rect(Rect2(sole-Vector2(2,-3),Vector2(4,4)),g.MINT)
 	var mark=f.patches[f.guide_index]
-	if mark.distance_to(q)>70:
+	var radius=f.patch_radius(g,f.guide_index)
+	if mark.distance_to(q)>radius+26:
 		var toward=mark.direction_to(q)
-		g.draw_dashed_line(mark+toward*(f.rules.radius+5),q-toward*18,Color(g.MINT,0.55),2,7)
+		g.draw_dashed_line(mark+toward*(radius+5),q-toward*18,Color(g.MINT,0.55),2,7)
+
+func _lure(g,f):
+	# The paw marks the committed lure, while the lane can stop earlier
+	# against a different ice patch. Never draw a second attack path.
+	var patch=f.patches[f.fire_target]
+	var pin=patch+Vector2.UP*38
+	if pin.distance_to(g.hero)<43: pin=patch+Vector2.DOWN*38
+	if pin.distance_to(g.hero)>28:
+		g.draw_circle(pin,17,g.INK)
+		g.draw_arc(pin,16,0,TAU,18,g.GOLD,2)
+		g.sprite(_tex("paw"),pin,2)
+	if f.phase not in ["flank","track"]: return
+	for side in [-1,1]:
+		var u=0.5 if g.subtle else fposmod(g.elapsed*1.6,1.0)
+		var tip=patch+Vector2(side*(67-15*u),0)
+		if tip.distance_to(g.hero)<36: continue
+		for dy in [-1,1]:
+			var wing=tip+Vector2(side*9,dy*9)
+			g.draw_line(tip,wing,g.INK,7)
+			g.draw_line(tip,wing,g.GOLD,4)
 
 func _claws(g,p,col):
 	if p.distance_to(g.hero)<32: return
@@ -241,7 +326,14 @@ func _lane(g,f):
 				g.draw_line(tip,tip-dir.rotated(side*0.62)*12,col,3)
 	if f.aligned and f.patch_index>=0:
 		var grass=f.patches[f.patch_index]
-		var color=g.GOLD if g.grass_fire[f.patch_index]>0 else g.MINT
+		var icy=f.patch_radius(g,f.patch_index)>f.rules.radius
+		var color=g.GOLD if g.grass.left[f.patch_index]>0 else (ICE if icy else g.MINT)
+		if icy:
+			var normal=grass.direction_to(b)
+			var foot=grass+normal*f.patch_radius(g,f.patch_index)
+			if foot.distance_to(g.hero)>27:
+				g.draw_arc(grass,f.rules.frost_radius,normal.angle()-0.24,normal.angle()+0.24,10,g.WHITE,4)
+				g.sprite(_tex("ice"),foot,2)
 		_claws(g,b,col)
 		if grass.distance_to(g.hero)>30:
 			g.diamond(grass,13,g.INK)
@@ -252,6 +344,7 @@ func _lane(g,f):
 func overlay(g):
 	var f=g.glade
 	if f.foe==null: return
+	if f.fire_target>=0: _lure(g,f)
 	match f.phase:
 		"flank":
 			if f.origin.distance_to(f.p)>49: _claws(g,f.origin,g.GOLD)

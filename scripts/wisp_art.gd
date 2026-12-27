@@ -131,6 +131,8 @@ func hud(g):
 		var wind=g.next_card()==g.WIND and g.card_cd<=0
 		if pulling: hint+=" · 现在按 E 拉回草圈"
 		elif wind: hint+=" · 靠近按 E 追回" if w.carrying else " · 等起飞再按 E 聚风"
+		elif g.grass.frost[w.patch_index]>0:
+			hint+=" · 击落引爆冰火草" if g.grass_fire[w.patch_index]>0 else " · 击落触发冰草群冻"
 		elif g.grass_fire[w.patch_index]>0: hint+=" · 击落引爆火草"
 		else: hint+=" · 击落触发"+g.MASKS[g.current()]+"反击"
 		hint+=("    %.1f 秒后逃脱" if w.carrying else "    %.1f 秒后起飞")%(ceilf(maxf(0,w.left)*10)/10)

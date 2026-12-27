@@ -56,10 +56,12 @@ func _spawn(g):
 	# Both patches remain available for the next pounce. Prefer a lit patch,
 	# with the right-hand one winning a tie without consuming a random draw.
 	patch_index=0
+	var best=-1
 	for i in g.glade.patches.size():
-		if g.grass.left[i]>0:
+		var priority=2*int(g.grass.left[i]>0)+int(g.grass.frost[i]>0)
+		if priority>best:
 			patch_index=i
-			break
+			best=priority
 	home=g.glade.patches[patch_index]
 	p=home
 	var exit_point=rules.exits[patch_index]
@@ -122,7 +124,7 @@ func defeat(g,e,mask):
 	g.impact_time=maxf(g.impact_time,0.04)
 	pending_shot=true
 	_fire(g)
-	if g.grass.left[patch_index]>0: g.grass.trigger(g,e,patch_index)
+	g.grass.trigger(g,e,patch_index)
 
 func _escape(g):
 	# Expiry gives no kill, loot, mark explosion or fire consumption.

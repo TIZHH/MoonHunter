@@ -1661,8 +1661,13 @@ func draw_hud(slam_left=0.0):
 	elif glade.active and not glade.hint.is_empty():
 		var message=glade.hint
 		var color=MINT if glade.aligned or glade.phase=="stun" else GOLD
-		if glade.aligned and glade.phase in ["track","lock"] and grass_fire[glade.patch_index]>0:
-			message="萤草已点燃 · 等影豹撞草引爆"
+		if glade.aligned and glade.phase in ["track","lock"]:
+			var i=glade.patch_index
+			var ice=glade.frozen_trip if glade.phase=="lock" else grass.frost[i]>0
+			if grass_fire[i]>0 and ice: message="冰火萤草 · 撞草群冻后爆燃"
+			elif grass_fire[i]>0:
+				message="火草诱扑 · 等红线锁定再离开" if glade.fire_target==i and glade.phase=="track" else "影豹将撞火草 · 等待爆燃"
+			elif ice: message="冰草拦截 · 影豹撞草会群冻"
 		if glade.phase in ["track","lock","rush"]:
 			var foot=Geometry2D.get_closest_point_to_segment(hero,glade.p,glade.end) if glade.p!=glade.end else glade.p
 			if foot.distance_to(hero)<=glade.width and not glade.hit:
@@ -1674,7 +1679,20 @@ func draw_hud(slam_left=0.0):
 					color=RED
 		draw_encounter_label(message,color)
 	elif glade.active and elapsed<2.6:
-		draw_encounter_label("让影豹扑进萤草 · 火墙能点燃草丛" if WOLF in pair else "让萤草挡在你和影豹之间",MINT)
+		var tip="让萤草挡在你和影豹之间"
+		if current()==CROW: tip="冰箭射过萤草或按 E 冻草 · 扩大拦截范围"
+		elif current()==WOLF: tip="左键瞄准萤草点火 · 留在附近诱导影豹"
+		elif current()==FOX:
+			if CROW in pair: tip="冰刀扫过萤草 · 扩大拦截范围"
+			elif WOLF in pair: tip="火刀扫过萤草 · 留在附近诱导影豹"
+		if CROW in pair and WOLF in pair:
+			for i in glade.patches.size():
+				if grass.frost[i]>0 and grass_fire[i]>0:
+					tip="冰火萤草已就绪 · 留在附近等影豹"
+					break
+				if grass.frost[i]>0: tip="用烬狼射击冰草 · 撞草时群冻再爆燃"
+				elif grass_fire[i]>0: tip="用霜鸦射击火草 · 撞草时群冻再爆燃"
+		draw_encounter_label(tip,MINT)
 	elif lamp.active and lamp.phase=="rest" and lamp.stopped:
 		draw_encounter_label(lamp.hint,MINT)
 	elif lamp.active and not lamp.hint.is_empty() and lamp.phase in ["approach","guard","aim","stun"]:

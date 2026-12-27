@@ -1665,6 +1665,7 @@ func entry(mask,origin,dir,point,mult,card=WIND,element=-1,plus=false):
 	if ranked(card): mult*=Book.techniques.duplicate_multiplier
 	match mask:
 		CROW:
+			if glade.active and free_build.active and wide: grass.ring(self,origin,move.radius)
 			if burrow.phase=="lock" and in_technique(move,origin,dir,burrow.p): burrow.seal(self)
 			if wide: fx("frost_ring",origin,HUES[0],0.32,move.radius)
 			else:
@@ -1900,7 +1901,10 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 		if w.get("parry",false): deflect(p,1.0,{"radius":w.reach},dir)
 		borrowed.armed=mult==1.0 and current()==mask
 		weapon_swing=borrowed.armed
-		slash(p,dir,w.reach,TAU if index%3==2 and not w.has("title") else w.arc,w.damage*mult,element,plus,index%3==1)
+		var arc=TAU if index%3==2 and not w.has("title") else w.arc
+		if weapon_swing and glade.active and free_build.active:
+			grass.slash(self,p,dir,w.reach,arc,pair[1-hand])
+		slash(p,dir,w.reach,arc,w.damage*mult,element,plus,index%3==1)
 		weapon_swing=false
 		borrowed.armed=false
 		weapon_landed(mask,weapon_contact,p,dir,w.reach)
@@ -2146,6 +2150,7 @@ func update_shots(dt):
 				if contact!=null:
 					b.heated=true
 					fx("ring",contact,GOLD,0.16,16)
+			if glade.active and free_build.active and b.mult==1.0: grass.bolt(self,b.mask,old,b.p)
 			var group=b.volley.hits
 			for e in enemies:
 				if e.hp<=0 or e.p.distance_to(b.p)>e.r+7 or e in b.seen: continue

@@ -15,6 +15,8 @@ var target=Vector2.ZERO
 var guide=Vector2.ZERO
 var guide_index=-1
 var patch_index=-1
+var fire_target=-1
+var frozen_trip=false
 var aligned=false
 var lured=false
 var width=0.0
@@ -58,6 +60,8 @@ func _clear():
 	foe=null
 	patch_index=-1
 	guide_index=-1
+	fire_target=-1
+	frozen_trip=false
 	lured=false
 	aligned=false
 	hit=false
@@ -105,7 +109,24 @@ func absorb(e,amount) -> float:
 func defeat(_g,e):
 	if is_same(e,foe) and e.hp<=0: _clear()
 
-func _guide(g,reach):
+func patch_radius(g,i) -> float:
+	if i==patch_index and (phase=="lock" or phase=="rush"):
+		return rules.frost_radius if frozen_trip else rules.radius
+	return rules.frost_radius if g.grass.frost[i]>0 else rules.radius
+
+func _fire_lure(g) -> int:
+	if not g.free_build.active: return -1
+	var best=INF
+	var choice=-1
+	for i in patches.size():
+		if g.grass.left[i]<=0: continue
+		var dist=g.hero.distance_squared_to(patches[i])
+		if dist>rules.fire_reach*rules.fire_reach or dist>=best: continue
+		best=dist
+		choice=i
+	return choice
+
+func _guide(g):
 	guide_index=-1
 	if aligned or lured: return
 	# The nearest direction inside a patch's interception cone is often only
@@ -113,7 +134,9 @@ func _guide(g,reach):
 	var remaining=left+(rules.track if phase=="flank" else 0.0)
 	var best=pow(remaining*g.hunter.walk_speed*g.free_build.speed(),2)
 	for i in patches.size():
+		var reach=patch_radius(g,i)+foe.r
 		var offset=patches[i]-origin
+		if offset.is_zero_approx(): continue
 		var axis=offset.normalized()
 		var limit=asin(clampf((reach-rules.guide_margin)/offset.length(),0,1))
 		var ray=axis.rotated(clampf(axis.angle_to(g.hero-origin),-limit,limit))
@@ -126,10 +149,13 @@ func _guide(g,reach):
 			guide_index=i
 
 func _aim(g):
+	if phase!="flank" and phase!="track": return
 	var bait=g.live_decoy()
 	lured=bait!=null
 	foe.lured=lured
+	fire_target=-1 if lured else _fire_lure(g)
 	target=bait.p if lured else g.hero
+	if fire_target>=0: target=patches[fire_target]
 	owner=bait.get("mask",g.current()) if lured else g.current()
 	dir=origin.direction_to(target)
 	if dir==Vector2.ZERO: dir=origin.direction_to(g.CENTER)
@@ -140,11 +166,17 @@ func _aim(g):
 		if absf(dir[axis])<0.00001: continue
 		var edge=g.FIELD.end[axis] if dir[axis]>0 else g.FIELD.position[axis]
 		reach=minf(reach,(edge-origin[axis])/dir[axis])
-	var touch=rules.radius+foe.r
 	patch_index=-1
 	# Stop at the first near edge of a circle, even if the ray meets both.
 	for i in patches.size():
+		var touch=patch_radius(g,i)+foe.r
 		var offset=patches[i]-origin
+		# Frost may grow around the launch point after the flank began.
+		# A ray starting inside the patch is intercepted at distance zero.
+		if offset.length_squared()<=touch*touch:
+			reach=0.0
+			patch_index=i
+			break
 		var along=offset.dot(dir)
 		var across=absf(offset.cross(dir))
 		if along<=0 or across>touch: continue
@@ -154,8 +186,10 @@ func _aim(g):
 			patch_index=i
 	end=g.bound(origin+dir*reach)
 	aligned=patch_index>=0
-	_guide(g,touch)
+	_guide(g)
 	if lured: hint="假身已引它扑向萤草" if aligned else "假身诱扑 · 离开爪痕"
+	elif fire_target>=0: hint="火草诱扑 · 等红线锁定再离开"
+	elif aligned and g.grass.frost[patch_index]>0: hint="冰草能截住影豹 · 等红线锁定"
 	elif aligned: hint="对准萤草了 · 等红线锁定"
 	elif guide_index<0: hint="留意影豹 · 等红线锁定后侧移"
 	elif phase=="flank": hint="影豹绕侧 · 走向青色脚印"
@@ -164,6 +198,8 @@ func _aim(g):
 func _rest(message):
 	lured=false
 	foe.lured=false
+	fire_target=-1
+	frozen_trip=false
 	aligned=false
 	patch_index=-1
 	_enter("rest",rules.rest,message)
@@ -179,20 +215,26 @@ func _trip(g):
 	# Commit first and retain local references across both death callbacks.
 	var e=foe
 	var patch=patch_index
+	var icy=frozen_trip
 	traps+=1
+	fire_target=-1
 	lured=false
 	e.lured=false
 	e.push=Vector2.ZERO
 	_enter("stun",rules.stun,"萤草绊倒影豹 · 趁易伤追击")
-	g.fx("pulse",patches[patch],g.MINT,0.3,rules.radius)
-	if g.grass_fire[patch]<=0:
+	g.fx("pulse",patches[patch],g.MINT,0.3,rules.frost_radius if icy else rules.radius)
+	if not icy and g.grass.left[patch]<=0:
 		g.fx("note",p+Vector2.UP*32,g.GOLD,0.68,0,Vector2.ZERO,0,0,"失足显形")
 	g.burst(p,g.MINT,10)
 	g.play_fx("crack")
 	g.impact_time=maxf(g.impact_time,0.05)
 	g.damage(e,rules.trip_damage,false,owner)
 	if e.hp>0: e.weak=maxf(e.weak,rules.stun)
+	# A lethal base hit calls defeat() and clears the panther synchronously.
+	# The grass still needs the locked element to resolve its splash.
+	frozen_trip=icy
 	g.trip_glade(e,patch)
+	if foe==null: frozen_trip=false
 
 func _rush(g):
 	var old=p
@@ -240,6 +282,7 @@ func tick(g,dt):
 		"track":
 			_aim(g)
 			if left<=0.000001:
+				frozen_trip=aligned and g.grass.frost[patch_index]>0
 				_enter("lock",rules.lock,"影豹将撞草 · 避开红线" if aligned else "扑击锁定 · 侧移避开")
 				g.fx("ring",origin,g.GOLD,0.21,34)
 				g.play_fx("raise")
@@ -252,6 +295,7 @@ func tick(g,dt):
 			if left<=0.000001:
 				aligned=false
 				patch_index=-1
+				frozen_trip=false
 				_enter("chase",0.0,"")
 
 func enemy(g,e,_dt) -> bool:

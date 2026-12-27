@@ -4,6 +4,9 @@ static var rules=JSON.parse_string(FileAccess.get_file_as_string("res://data/gra
 # Fixed slots for the two light patches. A continuous fire cannot relight
 # the same patch after a pounce until the source has left it.
 var left=[0.0,0.0]
+var frost=[0.0,0.0]
+var rest=[0.0,0.0]
+var blooms=0
 var owners=[-1,-1]
 var touching=[false,false]
 var blasts=0
@@ -11,6 +14,9 @@ var hits=0
 
 func clear():
 	left.fill(0.0)
+	frost.fill(0.0)
+	rest.fill(0.0)
+	blooms=0
 	owners.fill(-1)
 	touching.fill(false)
 	blasts=0
@@ -32,17 +38,83 @@ func _source(g,point):
 			return trail.fire_owner
 	return -1
 
+# Test the original plant, not the extended rim of the frozen trap.
+func _cross(g,i,a,b):
+	var p=g.glade.patches[i]
+	var foot=a if a==b else Geometry2D.get_closest_point_to_segment(p,a,b)
+	return p.distance_squared_to(foot)<=g.glade.rules.radius**2
+
+func _arc(g,i,p,dir,reach,arc):
+	var delta=g.glade.patches[i]-p
+	var angle=clampf(dir.angle_to(delta),-arc*0.5,arc*0.5)
+	var ray=dir.rotated(angle)
+	return _cross(g,i,p,p+ray*reach)
+
+func can_prime(g,i):
+	if rest[i]>0: return false
+	var mask=g.current()
+	var w=g.next_weapon()
+	if mask==g.FOX:
+		var sub=g.pair[1-g.hand]
+		return sub in [g.CROW,g.WOLF] and _arc(g,i,g.hero,g.aim,w.reach,TAU if g.combo%3==2 else w.arc)
+	if mask not in [g.CROW,g.WOLF]: return false
+	var half=int(w.count/2)
+	for lane in range(-half,half+1):
+		if _cross(g,i,g.hero,g.hero+g.aim.rotated(lane*w.spread)*w.reach): return true
+	return false
+
+func _charge(g,i,mask):
+	if rest[i]>0: return
+	var cold=mask==g.CROW
+	var times=frost if cold else left
+	var fresh=times[i]<=0
+	times[i]=rules.frost_duration if cold else rules.duration
+	if not cold: owners[i]=mask
+	if not fresh: return
+	var p=g.glade.patches[i]
+	var both=left[i]>0 and frost[i]>0
+	var hue=g.HUES[g.CROW] if cold else g.FLAME
+	var label="冰火萤草" if both else ("冰草 · 扩大拦截" if cold else "火草 · 近身诱扑")
+	g.fx("ring",p,hue,0.25,g.glade.rules.radius)
+	var at=p+Vector2.UP*50
+	if both:
+		# Refresh the existing caption instead of printing two names on the same grass.
+		for fx in g.effects:
+			if fx.k=="note" and fx.p==at and fx.text in ["冰草 · 扩大拦截","火草 · 近身诱扑"]:
+				fx.text=label
+				fx.t=fx.life
+				fx.c=g.WHITE
+				g.play_fx("split")
+				return
+	g.fx("note",at,g.WHITE if both else hue,0.74,0,Vector2.ZERO,0,0,label)
+	g.play_fx("frost" if cold else "ember")
+
+func bolt(g,mask,a,b):
+	if mask not in [g.CROW,g.WOLF]: return
+	for i in g.glade.patches.size():
+		if _cross(g,i,a,b): _charge(g,i,mask)
+
+func slash(g,p,dir,reach,arc,sub):
+	if sub not in [g.CROW,g.WOLF]: return
+	for i in g.glade.patches.size():
+		if _arc(g,i,p,dir,reach,arc): _charge(g,i,sub)
+
+func ring(g,origin,radius):
+	for i in g.glade.patches.size():
+		if g.glade.patches[i].distance_to(origin)<=radius+g.glade.rules.radius: _charge(g,i,g.CROW)
+
 func tick(g,dt):
 	for i in g.glade.patches.size():
-		left[i]=maxf(0,left[i]-dt)
+		rest[i]=maxf(0.0,rest[i]-dt)
+		var committed=g.glade.phase in ["lock","rush"] and i==g.glade.patch_index
+		if not committed:
+			left[i]=maxf(0,left[i]-dt)
+			frost[i]=maxf(0,frost[i]-dt)
 		var p=g.glade.patches[i]
 		var source=_source(g,p)
-		if source>=0 and not touching[i] and left[i]<=0:
-			left[i]=rules.duration
+		if source>=0 and not touching[i] and left[i]<=0 and rest[i]<=0:
+			_charge(g,i,g.WOLF)
 			owners[i]=source
-			g.fx("ring",p,g.FLAME,0.25,g.glade.rules.radius)
-			g.fx("note",p+Vector2.UP*48,g.GOLD,0.72,0,Vector2.ZERO,0,0,"萤草引燃")
-			g.play_fx("ember")
 		touching[i]=source>=0
 
 func _scorch(g,e,owner):
@@ -50,7 +122,31 @@ func _scorch(g,e,owner):
 	g.damage(e,rules.damage,false,owner)
 	if e.hp>0: g.ignite(e,0,owner,false)
 
+func _freeze(g,source,i):
+	frost[i]=0.0
+	blooms+=1
+	var p=g.glade.patches[i]
+	var count=0
+	if source.hp>0:
+		g.chill(source,int(rules.frost_layers),g.CROW,false)
+		count+=1
+	for e in g.enemies:
+		if count>=rules.frost_limit: break
+		if is_same(source,e) or e.hp<=0 or e.k>=g.BOSS or e.has("hare"): continue
+		if e.p.distance_squared_to(p)>(rules.frost_radius+e.r)**2: continue
+		g.chill(e,int(rules.frost_layers),g.CROW,false)
+		count+=1
+	g.fx("frost_ring",p,g.HUES[g.CROW],0.32,rules.frost_radius)
+	g.fx("note",p+Vector2.UP*60,g.HUES[g.CROW],0.82,0,Vector2.ZERO,0,0,"冰火齐发" if left[i]>0 else "冰草群冻")
+	g.play_fx("frost")
+
 func trigger(g,source,index):
+	# A red telegraph has committed to its interception radius. A later
+	# ice arrow prepares the next trap instead of changing this strike.
+	var cold=frost[index]>0 and (not source.has("panther") or g.glade.frozen_trip)
+	if not cold and left[index]<=0: return
+	rest[index]=rules.after_trip
+	if cold: _freeze(g,source,index)
 	if left[index]<=0: return
 	left[index]=0.0
 	var owner=owners[index]

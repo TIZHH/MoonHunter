@@ -1,6 +1,8 @@
 {
   "patches": [[800, 265], [480, 443]],
   "radius": 44,
+  "frost_radius": 86,
+  "fire_reach": 230,
   "events": [[4.0, 1], [21.6, -1]],
   "hp": 150,
   "panther_radius": 21,
