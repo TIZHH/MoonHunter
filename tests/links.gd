@@ -32,7 +32,7 @@ func run():
 		g.pair=[g.FOX,g.CROW]
 		g.begin_hunt()
 		g.enemies.clear()
-		var second=g.ECHO if first==g.SHADE else g.SHADE
+		var second=g.ECHO if first==g.SHADE or g.Book.links.by_card[first] in ["pull","freeze"] else g.SHADE
 		g.collection=[first,second]
 		g.hero=Vector2(180,340)
 		g.manual=true

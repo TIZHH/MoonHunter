@@ -138,18 +138,18 @@ func draw_training_header(toggle):
 func coaching():
 	if deck.is_empty(): return ""
 	if relay_drill() and not live_fire:
-		if not success.is_empty(): return "接力已点火    /    按住左键瞄准雷柱，侧移观察连线颜色"
+		if not success.is_empty(): return "接力已点火    /    鸣鹿的假身消失前也能传雷"
 		if swaps==0 and current()!=WOLF: return "按 Q 切烬狼，再按 E 铺火"
-		if swaps==0: return "站在原地，松开左键，按 E 让烬狼横铺火墙"
-		if current()==WOLF: return "按 Q 切鸣鹿，再按 E 放柱，接力线穿过火墙会变橙色"
-		return "按住左键瞄准雷柱，移动让接力线穿过火墙    /    R 重试"
+		if swaps==0: return "松开左键，E 回响会铺两次火径"
+		if current()==WOLF: return "Q 切鸣鹿，E 放蝉蜕，让假身接力穿火"
+		return "等 E 就绪放蝉蜕，瞄准绿色假身，让接力线穿火    /    R 重试"
 	if elemental():
 		if not success.is_empty():
 			return "冰火两招都已掌握    /    Enter 带回选人页" if reactions.size()==2 else "按 Tab 交换首发，试试另一种冰火顺序"
 		if live_fire: return ""
 		if pair[0]==CROW:
-			return "按 E 冻住右侧木桩，烬狼残影会补枪点火" if swaps==0 else "用留身让烬狼补枪    /    R 重试"
-		if swaps==0: return "按 E 让烬狼铺火径，先点燃右侧木桩"
+			return "按 E 留身冻住近敌，烬狼残影会补枪点火" if swaps==0 else "用留身让烬狼补枪    /    R 重试"
+		if swaps==0: return "按 E 挂引信，烬狼第一枪会铺下火线"
 		return "按 Q 切霜鸦，再按 E 冻住着火的木桩" if current()==WOLF else "按 E 冻住着火的木桩"
 	if not guided: return ""
 	if not success.is_empty(): return "← → 试另一套    /    Enter 带回选人页    /    R 再练一次"

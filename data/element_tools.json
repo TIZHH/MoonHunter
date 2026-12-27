@@ -1,0 +1,18 @@
+{
+  "duration": 3.0,
+  "fire": {
+    "capacity": 32,
+    "spacing": 18,
+    "radius": 14,
+    "lifetime": 1.15,
+    "pulse": 0.1,
+    "plus_generations": 2
+  },
+  "ice": {
+    "count": 3,
+    "radius": 62,
+    "speed": 3.5,
+    "freeze_reach": 560,
+    "layers": 3
+  }
+}

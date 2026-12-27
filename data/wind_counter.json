@@ -1,0 +1,10 @@
+{
+  "limit": 3,
+  "target_reach": 480,
+  "damage": 14,
+  "frost": 1,
+  "jump_reach": 180,
+  "jump_damage": 7,
+  "labels": ["叠霜", "碎冰", "点火", "跳雷"],
+  "practice": {"offsets": [[-135,-115],[70,-165],[137,114]], "speed": 105, "lead": 0.32}
+}

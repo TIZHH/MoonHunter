@@ -74,7 +74,9 @@ func run():
 	check(g.lit==1,"no instant capture on cooldown")
 	g.card_cd=0
 	key(KEY_E)
-	check(g.lit==2 and g.combo_hits[g.FOX]>0,"freeze before fox entry")
+	check(g.lit==2 and g.enemies[0].ice>0,"light freezes before the next strike")
+	g.attack(g.FOX,g.hero,Vector2.RIGHT,0,1.0,-1,false,false)
+	check(g.combo_hits[g.FOX]>0,"fox shatters after utility cast")
 	g.finish_wave()
 	var offers=g.choices.duplicate()
 	state=g.Checkpoint.snapshot(g)

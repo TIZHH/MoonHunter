@@ -47,6 +47,9 @@ func run():
 			g.projectile(far.p,Vector2.LEFT)
 			if mask==g.FOX: await snap("aim"+str(card))
 			g.cast_card()
+			check(g.buff==card and g.dealt[mask]==0 and g.zones.is_empty() and g.shots.size()==2,"imbue without entry")
+			# Compare the two technique shapes without relying on enchantment casts.
+			g.entry(mask,g.hero,g.aim,g.cursor,1,card,card)
 			g.update_zones(0.01)
 			g.tick_effects(0.055)
 			if mask==g.CROW or mask==g.FOX:

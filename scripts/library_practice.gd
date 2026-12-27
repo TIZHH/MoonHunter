@@ -4,6 +4,13 @@ var cards=[]
 
 func configure(_game):
 	live_fire=BAIT in cards
+	library_volley=not live_fire and (WIND in cards or ICE in cards)
+
+func coaching():
+	if library_volley and link_results[turn]==UNPLAYED and not live_fire:
+		var hint=volley_hint()
+		if not hint.is_empty(): return hint
+	return super.coaching()
 
 func training_pair(game):
 	return game.pair.duplicate() if game.pair.size()==2 else [CROW,FOX]

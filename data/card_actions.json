@@ -1,0 +1,11 @@
+{
+  "name": ["卷弹反击","投掷面具","定时重放","召唤搭档","踏火留痕","冰晶护体","脱壳诱敌","埋设炸药","蓄势待冲","布线绊敌"],
+  "duration": [0.68,0.38,0.50,0.65,0,0,0.55,0.38,0.48,0.50],
+  "sound": ["weave","pursuit","bell","swap","ember","frost","crack","click","ready","silk"],
+  "fuse_hits": 3,
+  "ranked_fuse_hits": 2,
+  "wick_time": 5.5,
+  "snare": 0.8,
+  "pursuit_power": 1.0,
+  "double_power": 0.7
+}

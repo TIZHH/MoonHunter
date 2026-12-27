@@ -20,6 +20,10 @@ func setup_pair(card,mask,strong=false):
 	g.attack_cd=90
 	return g.spawn(g.BOSS,g.hero+Vector2(175,0))
 
+func strike():
+	g.attack(g.current(),g.hero,Vector2.RIGHT,0,1.0,g.buff,g.buff_plus,false)
+	for i in 36: g.update_shots(1.0/60)
+
 func run():
 	g=load("res://main.tscn").instantiate()
 	root.add_child(g)
@@ -51,21 +55,31 @@ func run():
 	check(g.zones[0].mask==g.FOX and g.zones[0].follow,"departing mask")
 	e=setup_pair(g.FIRE,g.CROW,true)
 	g.cast_card()
+	check(e.hp==e.maxhp and e.burn==0 and g.buff==g.FIRE,"fire waits for weapon")
+	strike()
 	check(e.burn>0 and e.gen==2,"fire propagation")
 	e=setup_pair(g.ICE,g.FOX,true)
 	e.p=g.hero+Vector2(87,0)
 	g.cast_card()
-	check(e.frost==1,"ice on entry")
+	check(e.hp==e.maxhp and e.frost==0 and g.buff==g.ICE,"ice waits for weapon")
+	strike()
+	check(e.frost==1,"ice on slash")
 	e=setup_pair(g.BAIT,g.WOLF,true)
 	g.cast_card()
 	check(g.zones[0].k=="bait" and g.delayed.size()==1,"delayed bait")
 	e=setup_pair(g.FUSE,g.CROW)
+	g.collection[1]=g.WIND # Base fuse, no duplicate discount.
 	g.cast_card()
-	check(e.mark>0 and e.stored>0,"fuse entry")
+	check(e.mark>0 and e.stored==0 and e.hp==e.maxhp,"fuse arms without a hit")
 	var before=e.hp
-	var stored=e.stored
-	g.explode(e)
-	check(is_equal_approx(before-e.hp,stored*0.30) and e.mark==0,"fuse damage")
+	g.borrowed.left=0 # Measure only the three arrows and their detonation.
+	var count=int(g.Book.actions.fuse_hits)
+	for i in range(1,count):
+		strike()
+		check(e.fuse_hits==i and e.mark>0 and e.stored>0,"arrow charges fuse")
+	var arrow=e.stored/(count-1)
+	strike()
+	check(is_equal_approx(before-e.hp,count*arrow*(1+g.fuse.damage_share)) and e.mark==0,"last arrow detonates stored damage")
 	g.collection=[0,1,2]
 	g.deck=[0,1,2]
 	g.slot=0

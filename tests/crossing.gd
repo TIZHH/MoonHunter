@@ -82,7 +82,7 @@ func run():
 	var p=g.practice
 	p.set_process(false)
 	p.manual=true
-	p.cursor=p.hero+Vector2(420,0)
+	p.cursor=p.hero+Vector2(155,12) # Mark a dummy within shotgun range.
 	p.switch_mask()
 	p.cast_card()
 	for i in 220: p.step(1.0/60)

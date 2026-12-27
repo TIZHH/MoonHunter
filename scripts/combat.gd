@@ -6,6 +6,11 @@ const MASKS = ["霜鸦", "赤狐", "烬狼", "鸣鹿"]
 const Book=preload("res://scripts/card_book.gd")
 const Armory=preload("res://scripts/armory.gd")
 const MaskPass=preload("res://scripts/mask_pass.gd")
+const ElementTools=preload("res://scripts/element_tools.gd")
+var elements_tool=ElementTools.new()
+# Armed only during the weapon’s own sword or staff attack, never its borrowed follow-up.
+var weapon_swing=false
+var wind_counter=preload("res://scripts/wind_counter.gd").new()
 var borrowed=MaskPass.new()
 var other_borrowed=MaskPass.new()
 var other_deck=[1,0]
@@ -298,6 +303,7 @@ func switch_mask():
 	play_fx("swap")
 
 func start_wave():
+	elements_tool=ElementTools.new()
 	if hand: exchange_decks()
 	other_slot=0
 	other_borrowed=MaskPass.new()
@@ -606,10 +612,34 @@ func arm_fuse(victim,owner,plus):
 	# A second copy can catch a transferred fuse before its timer ends.
 	if victim.mark>0: explode(victim)
 	if victim.hp<=0: return
+	if owner==WOLF:
+		victim.fuse_start=hero
+	victim.fuse_hits=0
+	victim.fuse_limit=int(Book.actions.ranked_fuse_hits if ranked(FUSE) else Book.actions.fuse_hits)
 	victim.mark=fuse.duration
 	victim.stored=0.0
 	victim.mark_plus=plus
 	victim.fuse_owner=owner
+
+# A volley counts once per marked target. Fields and borrowed attacks only add damage.
+func strike_fuse(e):
+	if e.mark<=0 or e.hp<=0: return
+	e.fuse_hits=e.get("fuse_hits",0)+1
+	if e.fuse_hits==1 and e.fuse_owner==WOLF:
+		# The first weapon strike lights the wick. Its ground fire carries shots, never charges itself.
+		var line=e.p-e.fuse_start
+		if line.length_squared()>1:
+			var z=zone("wall",e.fuse_start+line*0.5,Book.actions.wick_time)
+			z.axis=line*0.5
+			z.technique=Book.technique(WOLF,FUSE)
+			z.mult=0.0
+			fx("fireline",e.fuse_start,HUES[WOLF],0.31,20,e.p)
+	if e.fuse_hits>=e.get("fuse_limit",Book.actions.fuse_hits):
+		fx("note",e.p,Book.COLORS[FUSE],0.55,0,Vector2.ZERO,0,0,"提前引爆")
+		explode(e)
+	else:
+		burst(e.p,Book.COLORS[FUSE],4)
+		play_fx("pluck")
 
 func ember_targets(center):
 	var targets=[]
@@ -645,6 +675,7 @@ func scatter_embers(center,amount,owner):
 func explode(e):
 	var landing=e.get("wire")
 	var wire_turn=e.get("wire_turn",-1)
+	e.erase("fuse_start")
 	e.erase("wire_turn")
 	e.erase("wire")
 	var amount = e.stored*fuse.damage_share
@@ -719,7 +750,12 @@ func hit(e,base,mask,element=-1,plus=false):
 				damage(other,17*power,false,mask)
 	if element==ICE: chill(e,1,mask)
 	damage(e,base*power,true,mask)
-	if trigger: borrowed.resolve(self,e)
+	if weapon_swing: strike_fuse(e)
+	if trigger:
+		var swing=weapon_swing
+		weapon_swing=false
+		borrowed.resolve(self,e)
+		weapon_swing=swing
 
 func auto_target(p,mask):
 	var t=nearest(p)
@@ -756,7 +792,7 @@ func burst_decoy(z):
 	if is_same(z,reserve_bait): reserve_bait=null
 	zones.erase(z)
 	var reach=decoy_range(z)
-	var amount=(decoy.damage+z.caught*decoy.damage_per_shot)*power
+	var amount=(decoy.damage+z.caught*decoy.damage_per_shot)*power*rank_scale(BAIT)
 	var count=0
 	for e in enemies:
 		if e.hp<=0 or z.p.distance_to(e.p)>reach+e.r: continue
@@ -913,7 +949,7 @@ func do_dash():
 			thread_corner=hero
 			fx("note",hero,MINT,0.75,0,Vector2.ZERO,0,0,"逐影留点")
 		dash_cast={"mask":current(),"plus":dash_plus}
-		if dash_plus: pursuit_entry(current(),0.4)
+		if dash_plus: pursuit_entry(current(),Book.actions.double_power)
 	dash = hunter.dash_duration
 	dash_cd = hunter.dash_cooldown
 	invul = maxf(invul,hunter.dash_invulnerability)
@@ -961,7 +997,7 @@ func reap_thread():
 		if e.hp<=0 or not on_thread(e): continue
 		thread_hits+=1
 		burst(e.p,hue,4)
-		damage(e,silk.damage*power,true,thread_owner)
+		damage(e,silk.damage*power*rank_scale(SILK),true,thread_owner)
 		if thread_plus and e.k!=BOSS and not e.has("knot") and e.hp>0:
 			interrupt_attack(e,hue)
 			fx("bolt",e.p,hue,0.17,0,middle)
@@ -993,6 +1029,18 @@ func fire_wall(origin,dir,card):
 	var axis=(dir if Book.style(card)=="贯" else dir.orthogonal())*move.half_length
 	var center=origin if card==THROW else origin+dir*move.offset
 	return [center.clamp(FIELD.position+axis.abs(),FIELD.end-axis.abs()),axis]
+
+func card_tip(card):
+	if card==FUSE and ranked(card): return "首枪铺火线，两轮普攻引爆" if current()==WOLF else "普攻 2 次早爆，或等 3 秒"
+	if card==FUSE and current()==WOLF: return "首枪铺火线，三轮普攻引爆"
+	if card==SHADE and current()==CROW: return "冻住近敌，走出蓝圈和搭档夹击"
+	if card==FIRE and current() in [FOX,STAG]: return "走出火路烫怪，普攻点燃敌人"
+	if card==BAIT and current()==STAG: return "远置假身吸弹，雷杖可借它接力"
+	if card==BAIT and current()==WOLF: return "假身吸弹，冲刺炸或等它化墙"
+	return Book.TIPS[card]
+
+func rank_scale(card):
+	return Book.techniques.duplicate_multiplier if ranked(card) else 1.0
 
 func ranked(card):
 	return collection.count(card)>=2
@@ -1148,7 +1196,7 @@ func cast_card():
 	combo = 0
 	attack_cd = 0.1
 	attacking=0.0
-	last_card=Book.technique(current(),card).name
+	last_card=Book.action_name(current(),card)
 	if has_card: last_card+=" · "+CARDS[card]+("Ⅱ" if ranked(card) else "")+(" ✦" if plus else "")
 	if duet: last_card=Book.technique(old,card).name+" + "+last_card
 	announcement = 1.05
@@ -1156,11 +1204,14 @@ func cast_card():
 	var point = cast_point(current(),card,mark)
 	buff = card if card in [FIRE,ICE] else -1
 	buff_plus = plus
-	buff_end = elapsed + 3.0
+	buff_end = elapsed + ElementTools.rules.duration*rank_scale(card)
 	var origin = hero
 	var dir = aim
 	var wired=false
+	var destination=hero
 	match card:
+		FIRE,ICE:
+			elements_tool.cast(self,card,plus)
 		PURSUIT:
 			dash_primed=true
 			dash_plus=plus
@@ -1170,10 +1221,14 @@ func cast_card():
 			thread_plus=plus
 		WIND:
 			var center = wind_center()
+			destination=center
 			pull(center,hero)
+			# Only the real card can return bullets. Pull pulses and repeat casts cannot.
+			wind_counter.resolve(self)
 			if plus: zone("wind",center,1.5)
 		THROW:
 			origin = point
+			destination=point
 			throw_site=origin
 			if current()==STAG:
 				fx("bolt",hero,HUES[3],0.25,0,origin)
@@ -1192,22 +1247,33 @@ func cast_card():
 			z.follow = plus
 			z.facing = dir
 			z.attack_at = -1.0
+			if current()==CROW and target!=null and hero.distance_to(target.p)<=Book.technique(CROW,SHADE).radius:
+				fx("bolt",hero,HUES[CROW],0.24,0,target.p)
+				chill(target,3,CROW)
 		BAIT:
-			var bait=zone("bait",hero,decoy.lifetime)
+			destination=point if current()==STAG else hero
+			var bait=zone("bait",destination,decoy.lifetime)
 			reserve_bait=bait
 			bait.caught=0
 			bait.mask=current()
+			bait.axis=dir
+			bait.plus=plus
 			# The awakened aftercast and next-card shadow outlive early detonation.
 			if plus: delayed.append([elapsed+decoy.lifetime,current(),hero,dir,point,card])
 		FUSE:
 			var victim=fuse_target()
 			if victim!=null:
+				destination=victim.p
 				arm_fuse(victim,current(),plus)
 				if previous_card==THROW and victim.mark>0:
 					light_wire(victim)
 					wired=true
-	fx("ring",hero,HUES[current()],0.25,65)
-	if current()==FOX:
+			else: fx("note",hero,Book.COLORS[FUSE],0.65,0,Vector2.ZERO,0,0,"没有标记目标")
+	if has_card and Book.actions.duration[card]>0:
+		fx("card_art",destination if card==BAIT else hero,Book.COLORS[card],Book.actions.duration[card],card,destination,dir.angle(),TAU,str(current()))
+	if not has_card: fx("ring",hero,HUES[current()],0.25,65)
+	var instant=Book.instant(card) or duet
+	if instant and current()==FOX:
 		swing_dir=dir
 		attacking=SWING_TIME
 	if trial_day: trial.on_card(self)
@@ -1221,18 +1287,19 @@ func cast_card():
 		hare.until=0
 		fx("duet",hero,GOLD,0.62,old,Vector2.ZERO,current())
 		if old==CROW: entry(old,origin,dir,point,hare.config.entry_share,card,buff,plus)
-	entry(current(),origin,dir,origin if card==THROW else point,0.7 if plus and card==THROW else 1.0,card,buff,plus)
+	if instant: entry(current(),origin,dir,origin if card==THROW else point,0.7 if plus and card==THROW else 1.0,card,buff,plus)
 	if duet and old!=CROW: entry(old,origin,dir,point,hare.config.entry_share,card,buff,plus)
 	# Reaping a thread can defeat the hare before this cast starts its cooldown.
 	if not duet and hare.charges>0: card_cd=0
 	if has_card:
 		previous_card=card
 		previous_turn=turn
-		previous_site=hero
-	shaken = 0.11
-	impact_time = maxf(impact_time,0.045)
-	play_fx("swap")
-	play_fx(["frost","slash","gun","zap"][current()])
+		previous_site=destination if card==BAIT else hero
+	if instant:
+		shaken = 0.11
+		impact_time = maxf(impact_time,0.045)
+		play_fx(["frost","slash","gun","zap"][current()])
+	play_fx(Book.actions.sound[card] if has_card else "swap")
 
 func pull(center,origin,radius=WIND_REACH):
 	var affected=false
@@ -1355,11 +1422,14 @@ func chain(p,first,amount,count,element,plus,feed=null):
 		e = nearest(from,166,used)
 		amount *= 0.81
 
+func is_relay(z):
+	return z.k=="post" or (z.k=="bait" and z.mask==STAG)
+
 func manual_arc(p,dir,reach=ARC_REACH):
 	var post=null
 	var best=50.0
 	for z in zones:
-		if z.k!="post": continue
+		if not is_relay(z): continue
 		var d=z.p.distance_to(cursor)
 		if d<best and nearest(z.p,reach)!=null:
 			best=d
@@ -1380,7 +1450,7 @@ func manual_arc(p,dir,reach=ARC_REACH):
 func auto_relay(p,target):
 	var source=p
 	for z in zones:
-		if z.k=="post" and z.p.distance_squared_to(target.p)<source.distance_squared_to(target.p):
+		if is_relay(z) and z.p.distance_squared_to(target.p)<source.distance_squared_to(target.p):
 			source=z.p
 	return source
 
@@ -1476,7 +1546,9 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 		if not controlled and p.distance_to(target.p)>w.reach-2+target.r: return 0.04
 		if w.get("parry",false): deflect(p,1.0,{"radius":w.reach},dir)
 		borrowed.armed=mult==1.0 and current()==mask
+		weapon_swing=borrowed.armed
 		slash(p,dir,w.reach,TAU if index%3==2 and not w.has("title") else w.arc,w.damage*mult,element,plus,index%3==1)
+		weapon_swing=false
 		borrowed.armed=false
 	elif mask==STAG:
 		var from = p
@@ -1488,6 +1560,7 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 			from=auto_relay(p,target)
 		if target!=null and from.distance_to(target.p)<w.get("reach",ARC_REACH):
 			borrowed.armed=mult==1.0 and current()==mask
+			weapon_swing=borrowed.armed
 			var feed=null
 			if from!=p:
 				fx("bolt",p,HUES[STAG],0.17,1,from)
@@ -1505,6 +1578,7 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 					staff_hit(victim,w.damage*mult,element,plus,feed)
 			elif w.beam: thunder_beam(from,target,w,mult,element,plus,feed)
 			else: chain(from,target,w.damage*mult,int(w.count),element,plus,feed)
+			weapon_swing=false
 			borrowed.armed=false
 			if feed!=null: relay_feedback(feed,from)
 		elif controlled and not w.has("title"): fx("bolt",p,HUES[3],0.13,1,p+dir*365)
@@ -1558,6 +1632,9 @@ func update_zones(dt):
 	for z in zones.duplicate():
 		z.t-=dt
 		if z.t<=0:
+			# A wolf husk left intact burns down into a wall. Awakened bait already has its aftercast.
+			if z.k=="bait" and z.mask==WOLF and not z.plus:
+				entry(WOLF,z.p,z.axis,z.p,0.0,BAIT)
 			zones.erase(z)
 			continue
 		z.cd-=dt
@@ -1638,8 +1715,8 @@ func projectile(p,v):
 
 # Shared by actual projectile travel and the aiming guide. Parallel fire lanes count.
 func fire_crossing(start,finish):
-	var first=null
-	var best=INF
+	var first=elements_tool.fire_crossing(start,finish)
+	var best=INF if first==null else start.distance_squared_to(first)
 	for z in zones:
 		if z.k!="wall" or z.t<=0: continue
 		var a=z.p-z.axis
@@ -1696,7 +1773,7 @@ func update_shots(dt):
 				hurt("敌方弹幕",-b.v)
 				b.t=0
 		else:
-			if not b.heated and not zones.is_empty():
+			if not b.heated and (not zones.is_empty() or elements_tool.trail_count>0):
 				var contact=fire_crossing(old,b.p)
 				if contact!=null:
 					b.heated=true
@@ -1714,6 +1791,7 @@ func update_shots(dt):
 				if b.mask==CROW:
 					chill(e,int(b.weapon.get("frost",1)))
 					hit(e,b.weapon.damage*b.mult,CROW,el,b.plus)
+					if b.mult==1.0: strike_fuse(e)
 					if b.heated: split_volley(b,e)
 					if b.seen.size()>=b.weapon.pierce:
 						b.t=0
@@ -1722,6 +1800,7 @@ func update_shots(dt):
 					var count = group.count(e)
 					if count==3 or b.weapon.get("ignite",false): ignite(e)
 					hit(e,b.weapon.damage*b.mult,WOLF,-1 if count>1 and el==ICE else el,b.plus)
+					if count==1 and b.mult==1.0: strike_fuse(e)
 					if b.heated: split_volley(b,e)
 					# One shockwave on the third connected pellet, even across a pack.
 					if group.size()==3:
@@ -1964,7 +2043,12 @@ func update_enemy(e,dt,lure):
 	var d = target-e.p
 	var dir = d.normalized()
 	var dist = d.length()
-	if e.ice>0 and e.k!=BOSS: return
+	if e.k<BOSS and thread_anchor!=null and thread_anchor.distance_squared_to(hero)>silk.width*silk.width and e.get("thread_id",-1)!=swaps and on_thread(e):
+		e.thread_id=swaps
+		e.bound_until=elapsed+Book.actions.snare
+		interrupt_attack(e,Book.COLORS[SILK])
+		fx("note",e.p,Book.COLORS[SILK],0.46,0,Vector2.ZERO,0,0,"绊住")
+	if e.get("bound_until",0)>elapsed or (e.ice>0 and e.k!=BOSS): return
 	var speed = e.speed*(0.72 if e.frost>0 else 1.0)
 	e.cd-=dt
 	var was_charging=e.charge>0
@@ -2050,7 +2134,7 @@ func step(dt):
 	else: hero+=walking.normalized()*dt*hunter.walk_speed
 	hero=bound(hero)
 	if dash<=0 and not dash_cast.is_empty():
-		pursuit_entry(dash_cast.mask,0.4 if dash_cast.plus else 0.5)
+		pursuit_entry(dash_cast.mask,Book.actions.double_power if dash_cast.plus else Book.actions.pursuit_power)
 		dash_cast={}
 	moving=hero.distance_squared_to(old_pos)>0.001
 	if moving: stride_distance+=hero.distance_to(old_pos)
@@ -2072,6 +2156,7 @@ func step(dt):
 			attacking=SWING_TIME
 			swing_dir=aim
 	update_zones(dt)
+	elements_tool.tick(self,dt)
 	update_shots(dt)
 	if boss!=null and not boss_enraged and boss.hp<boss.maxhp*0.5:
 		boss_enraged=true

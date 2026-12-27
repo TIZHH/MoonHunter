@@ -41,13 +41,22 @@ func run():
 					g.THROW: check(e.hp<e.maxhp,"remote entry hits")
 					g.ECHO: check(g.delayed.size()==(2 if plus else 1),"echo count")
 					g.SHADE: check(g.zones[0].mask==(m+1)%4 and g.zones[0].follow==plus,"shade")
-					g.FIRE: check(e.burn>0,"entry ignites")
-					g.ICE:
+					g.FIRE,g.ICE:
+						check(g.buff==c and e.hp==e.maxhp and e.burn==0 and e.frost==0 and e.ice<=0,"weapon armed without damage")
+						g.borrowed.left=0 # Isolate the weapon element from borrowed shatter.
+						if c==g.ICE and plus and m==g.CROW: g.chill(e,2)
+						g.attack(m,g.hero,Vector2.RIGHT,0,1.0,g.buff,g.buff_plus,false)
+						for i in 30: g.update_shots(1.0/60)
+						if c==g.FIRE:
+							check(e.burn>0,"weapon ignites")
+							continue
 						if plus and m==g.CROW:
-							check(e.immune>0 and e.ice<=0 and is_equal_approx(e.maxhp-e.hp,43*g.power),"awakened crow freezes and shatters")
-						else: check(e.frost>0 or e.ice>0,"entry chills")
+							check(e.immune>0 and e.ice<=0 and is_equal_approx(e.maxhp-e.hp,(g.weapon(m).damage+17)*g.power),"awakened crow freezes and shatters")
+						else: check(e.frost>0 or e.ice>0,"weapon chills")
 					g.BAIT: check(g.zones[0].k=="bait" and g.delayed.size()==int(plus),"decoy and aftercast")
 					g.FUSE:
+						check(e.mark>0 and e.stored==0 and e.hp==e.maxhp,"fuse starts empty")
+						g.damage(e,20)
 						var hp=e.hp
 						var direct=e.stored
 						g.damage(e,10,false)

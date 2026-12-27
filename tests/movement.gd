@@ -53,7 +53,7 @@ func run():
 			check(not g.dash_primed and g.dash_cast.is_empty() and g.pursuit_casts==1+int(plus),"end cast")
 			check(g.swaps==1 and g.slot==1,"no extra card")
 			if mask==g.STAG or mask==g.WOLF:
-				check(g.zones.size()==2+int(plus),"persistent objects count")
+				check(g.zones.size()==1+int(plus),"persistent objects count")
 				if mask==g.STAG: check(g.zones.back().p==g.hero,"dash pillar at end")
 			else: check(e.hp<e.maxhp,"direct entry lands")
 			g.dash_cd=0
@@ -78,7 +78,7 @@ func run():
 			g.switch_mask()
 			g.cast_card()
 			check(g.thread_hits==2 and g.thread_anchor==g.hero and g.thread_owner==g.current(),"reap then re-anchor")
-			check(g.dealt[mask]==68 and boss.p==boss_start,"owner and immovable boss")
+			check(is_equal_approx(g.dealt[mask],68*g.Book.techniques.duplicate_multiplier) and boss.p==boss_start,"owner and immovable boss")
 			check(inside.windup==0 if plus else inside.windup>0,"awakened interrupt")
 			if plus: check(inside.p.distance_to((first+g.hero)/2)<=34.01,"midpoint")
 			g.start_wave()

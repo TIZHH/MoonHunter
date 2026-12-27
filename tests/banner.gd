@@ -68,6 +68,7 @@ func run():
 	for i in 67: g.update_shots(1.0/60)
 	await snap("incoming")
 	g.switch_mask()
+	g.collection[g.deck[g.slot]]=g.WIND
 	g.cast_card()
 	check(g.banner_won and g.parries>0 and g.card_cd==0,"counter resets E")
 	await snap("refund")

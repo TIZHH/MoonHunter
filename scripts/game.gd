@@ -162,6 +162,8 @@ func edit_card(id,right):
 		selected=-1
 
 func activate(action,v=0,right=false):
+	var solo_catalog=mode=="library" and action=="demo" and library_first>=0
+	if solo_catalog: action="practice"
 	if mode=="library" and action in ["sample","demo"] and practice==null:
 		if action=="sample" and library_first in [-1,v]:
 			library_first=-1 if library_first==v else v
@@ -181,8 +183,12 @@ func activate(action,v=0,right=false):
 	if action=="practice" and practice==null:
 		if mode=="pick" and pair.size()==2:
 			practice=preload("res://scripts/opening_practice.gd").new()
-		elif mode=="reward" or (mode=="deck" and forge_mask()>=0):
+		elif solo_catalog or mode=="reward" or (mode=="deck" and forge_mask()>=0):
 			practice=preload("res://scripts/practice.gd").new()
+			if solo_catalog:
+				practice.catalog=true
+				practice.choice=library_first
+				library_first=-1
 		else: return
 		add_child(practice)
 		return

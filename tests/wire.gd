@@ -70,7 +70,7 @@ func run():
 	g.awake=1
 	g.cast_card()
 	var next=g.spawn(3,g.hero+Vector2.RIGHT*260)
-	check(near.has("wire") and near.stored>0,"auto lock")
+	check(near.has("wire") and near.mark>0 and near.stored==0,"auto lock")
 	near.mark=0.01
 	g.update_enemy(near,0.02,null)
 	check(not near.has("wire") and next.mark>0 and not next.has("wire"),"timeout and no transfer of wire")

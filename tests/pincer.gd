@@ -80,7 +80,7 @@ func run():
 	for i in 10: g.step(1.0/60)
 	var walls=g.zones.filter(func(z): return z.k=="wall")
 	var posts=g.zones.filter(func(z): return z.k=="post")
-	check(not shadow.armed and walls.size()==1 and posts.size()==2,"dash adds fire path and relay")
+	check(not shadow.armed and walls.size()==1 and posts.size()==1,"dash adds fire path and relay")
 	check(posts.back().p==shadow.anchor and posts.back().charged,"post at other end")
 	check(walls[0].axis.x>0 and walls[0].mult==g.shade_rules.pincer_share,"wall direction and power")
 	await snap("relay")
