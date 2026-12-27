@@ -7,6 +7,8 @@ const COURT = preload("res://art/cemetery.png")
 var card_art=preload("res://scripts/card_art.gd").new()
 var bell_art=preload("res://scripts/bell_art.gd").new()
 var ferry_art=preload("res://scripts/ferry_art.gd").new()
+var lamp_art=preload("res://scripts/lamp_art.gd").new()
+var spark_warning=""
 var mirror_art=null
 var cave_parry_ready=false
 var brute_art=preload("res://scripts/brute_art.gd").new()
@@ -267,17 +269,18 @@ func draw_code():
 	var bad=code_text=="?" or (code_text.length()>=Ledger.MAX_LENGTH and info.is_empty())
 	var slots=Ledger.MAX_LENGTH if info.is_empty() else code_text.length()
 	for i in slots:
-		var x=640-33*(slots-1)-18+66*i+18*mini(2,int(i/4))
-		box(Rect2(x-29,250,58,68),Color("162444"),RED if bad else (GOLD if i==code_text.length() else BLUE))
+		var x=roundi(640-30.5*(slots-1)-14+61*i+14*mini(2,int(i/4)))
+		box(Rect2(x-26,250,52,68),Color("162444"),RED if bad else (GOLD if i==code_text.length() else BLUE))
 		if i<code_text.length(): mid(code_text[i],x,296,31,WHITE,true)
 	if info.is_empty():
 		mid("同局码有误，请重新输入" if bad else "直接键入，横线可省略。退格删除，Del 清空。",640,381,21,RED if bad else WHITE,true)
 	else:
 		var p=info.pair
 		mid(MASKS[p[0]]+" → "+MASKS[p[1]]+"    /    "+("无牌开局" if info.variant==Book.BARE else BUILDS[p.min()*10+p.max()][info.variant][0])+"    /    "+("织夜女王" if info.queen else "守钟者"),640,381,23,GOLD,true)
-	if info.is_empty(): mid("新码 13 位，旧版 9～12 位仍可使用。起手、分路、候选牌和首领会一同带入。",640,451,18,PALE)
+	if info.is_empty(): mid("新码 14 位，旧版 9～13 位仍可使用。起手、分路、候选牌和首领会一同带入。",640,451,18,PALE)
 	else:
 		var first="芦灯渡" if info.ferry else WAVE_NAMES[0]
+		if info.ferry and info.lamp: first+="·吞灯蛾"
 		var second=stage.title_for(1) if info.roads&1 else WAVE_NAMES[1]
 		if info.cave: second="回声石窟·晶甲" if info.brute else "回声石窟"
 		if info.roads&1 and info.shell: second+="·冰蟹"
@@ -1080,6 +1083,7 @@ func draw_outcome():
 	if paused and ferry.active:
 		label("芦灯渡   ·   夺灯 %d 次"%ferry.captures,55,55,18,GOLD,true)
 		label("锁定时冲刺撞灯改向，飞行时迎灯夺取",55,84,16,MINT,true)
+		if lamp.active: label("第三灯跟青色脚印引灯破蛾甲，锁定后离开灯路。",55,112,16,GOLD,true)
 	elif paused and not bell_roads.is_empty():
 		label("钟声   "+bell_order(),55,53,17,GOLD,true)
 		var hint="人或假身占金圈，夺弩反击" if (bell_kind if bell_kind else next_bell())==Outpost.FLAG else "钟响前与首领同道，锁定后离开"
@@ -1141,6 +1145,7 @@ func draw_stats(paused):
 	for id in deck: names.append(card_name(id))
 	mid("无牌 · 基础技" if names.is_empty() else "    →    ".join(names),640,389,22,GOLD)
 	var advice={"敌方弹幕":"迎着弹幕冲刺，利用短暂无敌穿过它。","冲锋":"看到红线后，向侧面移动或冲刺。","触碰敌人":"试着留住技能，等包围圈缩小时再反击。","重甲落锤":"离开橙红圆圈，或用聚风、冻结打断举锤。"}
+	if lamp.active: advice[lamp.rules.source]="把第三灯引向吞灯蛾，或从亮弹中央的空隙穿过。"
 	if ferry.active: advice[ferry.rules.source]="灯路变红时侧移，或朝灯冲刺，撞回怪群。"
 	if crab.active:
 		advice["冰蟹冲撞"]="退潮后离开红线。冻结和聚风都能打断冲撞。"
@@ -1434,6 +1439,7 @@ func draw_monster(e):
 	elif e.has("valve"): valve_art.monster(self,e,p,tint)
 	elif e.has("thief"): thief_art.monster(self,e,p,tint)
 	elif e.has("crab"): crab_art.monster(self,e,p,tint)
+	elif e.has("lamp_moth"): lamp_art.monster(self,e,p,tint)
 	elif e.has("lamplighter"): ferry_art.monster(self,e,p,tint)
 	elif e.get("breed","")=="warden": post_art.monster(self,e)
 	elif e.has("breed"): route_art.monster(self,e)
@@ -2101,6 +2107,7 @@ func draw_fight():
 	if queen and boss!=null: draw_web()
 	if mirror!=null: mirror_art.overlay(self)
 	if ferry.active: ferry_art.overlay(self)
+	if lamp.foe!=null: lamp_art.overlay(self)
 	var guard=null
 	for e in enemies:
 		if e.hp>0 and e.has("crab") and e.crab_phase!="chase": crab_art.warning(self,e)
@@ -2120,6 +2127,7 @@ func draw_fight():
 		var near=auto_target(hero,current())
 		protect=cast_point(FOX,THROW,cursor if manual else (near.p if near!=null else hero+aim*140))
 	coil_warning=""
+	spark_warning=""
 	cave_parry_ready=false
 	if cave.phase=="fly" and fox_ready:
 		cave_parry_ready=slash_ready and in_technique(guard_move,protect,aim,cave.p)
@@ -2140,6 +2148,12 @@ func draw_fight():
 			if can_counter or parry:
 				draw_arc(b.p,14,0,TAU,12,INK,4)
 				draw_arc(b.p,14,0,TAU,12,GOLD,2)
+			if b.has("lamp_spark"):
+				lamp_art.spark(self,b)
+				if next_card()==WIND and card_cd<=0 and b in wind_counter.preview(self):
+					spark_warning="按 E 聚风卷回亮弹"
+				elif parry and spark_warning.is_empty(): spark_warning="按 E 弹反亮弹"
+				continue
 			if b.has("heavy_coil"):
 				coil_art.shot(self,b)
 				if next_card()==WIND and card_cd<=0 and b in wind_counter.preview(self):
@@ -2527,8 +2541,14 @@ func draw_hud(slam_left=0.0):
 		var x=1065 if hero.x<275 and hero.y<166 else 38
 		box(Rect2(x,74,177,37),PANEL,RED)
 		mid("−1    "+last_hit,x+88,99,17,WHITE,true)
-	if ferry.active and not ferry.hint.is_empty() and announcement<=0:
+	if lamp.active and lamp.phase=="rest" and lamp.stopped:
+		draw_encounter_label(lamp.hint,MINT)
+	elif lamp.active and not lamp.hint.is_empty() and lamp.phase in ["approach","guard","aim","stun"]:
+		draw_encounter_label(lamp.hint,MINT if lamp.aligned or lamp.broken else (RED if lamp.phase=="aim" else GOLD))
+	elif ferry.active and not ferry.hint.is_empty() and announcement<=0:
 		ferry_art.hud(self)
+	elif lamp.active and not spark_warning.is_empty():
+		draw_encounter_label(spark_warning,GOLD)
 	elif coil.active and not coil_warning.is_empty():
 		draw_encounter_label(coil_warning,GOLD)
 	elif coil.active and coil.phase in ["friendly","aim","rest"] and not coil.hint.is_empty():

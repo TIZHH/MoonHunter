@@ -162,6 +162,7 @@ func run():
 	daily.brute=false
 	daily.burrow=false
 	daily.coil=false
+	daily.lamp=false
 	check(g.Checkpoint.restore(g,daily),"daily camp")
 	g.activate("fork")
 	g.activate("choose_copy",3)

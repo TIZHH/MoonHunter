@@ -87,6 +87,7 @@ func _spawn(g,which):
 	g.fx("ember",site,g.GOLD,0.2,0,p)
 	g.fx("ring",p,g.GOLD,0.26,width)
 	g.play_fx("warning")
+	if g.lamp.active: g.lamp.spawn(g)
 
 func enemy(_g,e,_dt):
 	# Status effects and displacement are handled by combat before this call.
@@ -104,6 +105,8 @@ func _aim(g):
 	var bait=g.live_decoy()
 	lured=bait!=null
 	target=bait.p if lured else g.hero
+	if pulled and not lured and index==g.lamp.rules.index and g.lamp.anchored(g.lamp.foe):
+		target=g.lamp.point
 	if not target.is_equal_approx(p): dir=p.direction_to(target)
 	_endpoint(g)
 	var card=g.next_card() if g.card_cd<=0 else -1
@@ -229,5 +232,6 @@ func _sweep(g,old):
 		seen.append(e)
 		g.fx("cut",e.p,color,0.18,19,Vector2.ZERO,dir.angle())
 		g.burst(e.p,color,5)
-		g.damage(e,rules.damage,false,owner)
+		if not e.has("lamp_moth") or not g.lamp.shatter(g,e,owner):
+			g.damage(e,rules.damage,false,owner)
 		if seen.size()>=rules.limit: return
