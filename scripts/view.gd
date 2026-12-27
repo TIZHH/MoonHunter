@@ -50,7 +50,8 @@ var pendulum_art=preload("res://scripts/pendulum_art.gd").new()
 var lance_art=preload("res://scripts/lance_art.gd").new()
 var cart_art=preload("res://scripts/fire_cart_art.gd").new()
 var wire_art=preload("res://scripts/wire_art.gd").new()
-const BELL_NAMES={512:"照影",256:"矿场",128:"潮帆",64:"铁骑",32:"电索",16:"落星",8:"石窟",1:"涌潮",4:"月弩",2:"炉火"}
+var bell_well_art=preload("res://scripts/bell_well_art.gd").new()
+const BELL_NAMES={1024:"引星",512:"照影",256:"矿场",128:"潮帆",64:"铁骑",32:"电索",16:"落星",8:"石窟",1:"涌潮",4:"月弩",2:"炉火"}
 var post_art=preload("res://scripts/outpost_art.gd").new()
 var tow_art=preload("res://scripts/tide_tow_art.gd").new()
 var route_art=preload("res://scripts/route_art.gd").new()
@@ -1275,6 +1276,9 @@ func draw_fight():
 		if route[0]!=hero: draw_relay(route[0])
 	if glint.active: glint_art.fire_guide(self,route[1])
 	if not raid.is_empty(): draw_raid()
+	if bell_kind==WELL:
+		bell_well_art.draw(self)
+		return_stars.draw(self)
 	if bell_kind==SAIL or bell_sail.flash>0: sail_art.echo_draw(self)
 	if well.active:
 		well_art.draw(self)
@@ -1371,6 +1375,9 @@ func draw_fight():
 	if brute.foe!=null: brute_art.overlay(self)
 	if burrow.active: burrow_art.overlay(self)
 	if hunt.route==1 and hunt.active(): ward_art.overlay(self)
+	if bell_kind==WELL:
+		bell_well_art.overlay(self)
+	if return_stars.flash>0: return_stars.overlay(self)
 	if well.active:
 		well_art.overlay(self)
 		sling.overlay(self)
@@ -1740,7 +1747,7 @@ func draw_hud(slam_left=0.0):
 		elif bell_forge.active: bell_forge_art.clock(self)
 		elif bell_kind:
 			# The shared imprint HUD owns both the form clock and its warning.
-			if bell_kind!=IMPRINT:
+			if bell_kind not in [IMPRINT,WELL]:
 				var hue=bell_art.TINT[bell_kind]
 				mid(BELL_NAMES[bell_kind]+"回响",892,39,18,hue,true)
 				draw_rect(Rect2(844,48,94*boss.windup/bell_windup,3),hue)
@@ -1865,6 +1872,7 @@ func draw_hud(slam_left=0.0):
 	elif quarry.active and (quarry.phase!="idle" or quarry.index==0 or quarry.notice_left>0):
 		quarry_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif guard.active and (guard.phase!="idle" or guard.notice_left>0 or guard.index==0): guard_art.hud(self)
+	elif bell_kind==WELL or (bell_kind==0 and bell_well.notice_left>0): bell_well_art.hud(self)
 	elif bell_kind==IMPRINT or (bell_kind==0 and imprint.echo and imprint.notice_left>0):
 		imprint_art.hud(self,bell_kind==IMPRINT or (boss.cd>0 and next_card()!=BAIT))
 	elif bell_kind==QUARRY or (bell_kind==0 and bell_quarry.notice_left>0): quarry_art.echo_hud(self)

@@ -235,7 +235,7 @@ func activate(action,v=0,_right=false):
 	match action:
 		"quit": get_tree().quit()
 		"title":
-			if imprint.echo: reset_bells()
+			if imprint.echo or bell_kind==WELL: reset_bells()
 			if well.active:
 				sling.clear()
 				well.begin(false)

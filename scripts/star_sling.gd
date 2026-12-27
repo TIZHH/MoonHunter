@@ -35,37 +35,36 @@ func clear():
 func remaining(f):
 	return int(f.rules.capacity)-(sent if wave_index==f.index else 0)
 
-func _ray(f,start,end,width):
-	var q=Geometry2D.get_closest_point_to_segment(f.p,start,end)
-	return q.distance_to(f.p)<=f.rules.core+width
+func crosses(center,radius,start,end,width):
+	var q=Geometry2D.get_closest_point_to_segment(center,start,end)
+	return q.distance_to(center)<=radius+width
 
-func _aim(g,mask,p,dir,w,index):
-	var f=g.well
+func aim_at(g,center,radius,mask,p,dir,w,index):
 	var reach=w.get("reach",g.ARC_REACH)
 	if mask==g.FOX:
-		var delta=f.p-p
-		if delta.length()>reach+f.rules.core: return false
+		var delta=center-p
+		if delta.length()>reach+radius: return false
 		var half=g.blade_arc(w,index)*0.5
 		var angle=clampf(dir.angle_to(delta),-half,half)
-		return _ray(f,p,p+dir.rotated(angle)*reach,0)
-	if mask==g.STAG: return _ray(f,p,p+dir*reach,0)
+		return crosses(center,radius,p,p+dir.rotated(angle)*reach,0)
+	if mask==g.STAG: return crosses(center,radius,p,p+dir*reach,0)
 	var lanes=int(w.count/2)
 	for i in range(-lanes,lanes+1):
-		if _ray(f,p,p+dir.rotated(i*w.spread)*reach,g.SHOT_RADIUS): return true
+		if crosses(center,radius,p,p+dir.rotated(i*w.spread)*reach,g.SHOT_RADIUS): return true
 	return false
 
 func preview(g):
 	var f=g.well
 	if not g.manual or f.phase!="open" or f.members.is_empty() or remaining(f)<=0: return false
-	return _aim(g,g.current(),g.hero,g.aim,g.next_weapon(),g.combo)
+	return aim_at(g,f.p,f.rules.core,g.current(),g.hero,g.aim,g.next_weapon(),g.combo)
 
 func melee(g,mask,p,dir,w,index):
-	if not _aim(g,mask,p,dir,w,index): return
+	if not aim_at(g,g.well.p,g.well.rules.core,mask,p,dir,w,index): return
 	if _launch(g,mask,false,0) and mask==g.STAG:
 		g.fx("bolt",p,g.HUES[mask],0.18,1,g.well.p)
 
 func projectile(g,b,old):
-	if not _ray(g.well,old,b.p,g.SHOT_RADIUS): return
+	if not crosses(g.well.p,g.well.rules.core,old,b.p,g.SHOT_RADIUS): return
 	# A volley spends its opportunity once, including all pellets and pierces.
 	b.volley.erase("well_index")
 	_launch(g,b.mask,false,0)

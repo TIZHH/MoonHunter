@@ -130,6 +130,9 @@ const LANCE=64
 const SAIL=128
 const QUARRY=256
 const IMPRINT=512
+const WELL=1024
+var bell_well=preload("res://scripts/bell_well.gd").new()
+var return_stars=preload("res://scripts/return_stars.gd").new()
 var lance=preload("res://scripts/lance.gd").new()
 var lance_selected=false
 var cart=preload("res://scripts/fire_cart.gd").new()
@@ -496,12 +499,15 @@ func bell_itinerary():
 			if flag==Outpost.FLAG and free_build.active and imprint_selected: result.append(IMPRINT)
 			elif flag==Outpost.FLAG and lance_selected: result.append(LANCE)
 			elif flag==Outpost.FLAG and star_selected: result.append(STAR)
+			elif flag==2 and free_build.active and well_selected: result.append(WELL)
 			elif flag==2 and free_build.active and quarry_selected: result.append(QUARRY)
 			elif flag==2 and wire_selected: result.append(WIRE)
 			elif road_flags & flag: result.append(flag)
 	return result
 
 func reset_bells():
+	bell_well.clear(self)
+	return_stars.clear()
 	if imprint.echo: imprint.begin(false)
 	bell_sail.clear()
 	bell_quarry.clear()
@@ -1706,6 +1712,9 @@ func cast_card():
 	var destination=hero
 	# Cast onto a live rope or cut a fresh knot, never both with one E.
 	if tow.active: tow_assist.cast(self,card,point)
+	if bell_kind==WELL:
+		if bell_well.phase=="rain" and card==WIND: bell_well.gather(self)
+		elif bell_well.phase=="open": return_stars.cast(self)
 	if reversal.valid():
 		if card==WIND: reversal.cut(self,hero,hero,WIND_REACH,current(),"聚风")
 		elif card==THROW: reversal.cut(self,point,point,0,current(),"远投")
@@ -2192,6 +2201,7 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 	if target==null and not controlled: return 0.05
 	if controlled and mult==1.0 and current()==mask and mask in [FOX,STAG]:
 		if well.phase=="open": sling.melee(self,mask,p,dir,w,index)
+		if bell_well.phase=="open": return_stars.melee(self,mask,p,dir,w,index)
 		var gate=open_gate()
 		if gate!=null:
 			var at=gate.contact(self,mask,p,dir,w,index)
@@ -2306,6 +2316,9 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 				volley.forge_event=gate.serial
 				volley.forge_partner=pair[1-hand]
 			if controlled and well.phase in ["pull","open"]: volley.well_index=well.index
+			if controlled and bell_well.phase in ["rain","open"]:
+				volley.echo_well=bell_well.index
+				volley.echo_form=imprint_form(mask)
 			if controlled and honey.active and honey.marked():
 				volley.pollen=honey_sting.launch(self)
 				volley.bee_partner=pair[1-hand]
@@ -2534,6 +2547,8 @@ func update_shots(dt):
 				b.t=0
 			elif b.has("heavy_coil"):
 				coil_round.travel(self,b,old)
+			elif bell_kind==WELL and bell_well.block(self,b,old):
+				b.t=0
 			elif bell_kind==QUARRY and bell_quarry.block(self,b,old):
 				b.t=0
 			elif quarry.active and quarry.block(self,b,old):
@@ -2545,6 +2560,7 @@ func update_shots(dt):
 			elif b.p.distance_to(hero)<SHOT_HIT_RADIUS:
 				var source="月弩齐射" if b.get("outpost_arrow",false) else "敌方弹幕"
 				if b.has("kite"): source=mill.rules.source
+				if b.has("well_event"): source="守钟者 · 飞星"
 				hurt(lamp.rules.source if b.has("lamp_spark") else source,-b.v)
 				b.t=0
 		else:
@@ -2554,6 +2570,8 @@ func update_shots(dt):
 					b.heated=true
 					fx("ring",contact,GOLD,0.16,16)
 			if glade.active and free_build.active and b.mult==1.0: grass.bolt(self,b.mask,old,b.p)
+			if bell_well.phase=="open" and b.volley.get("echo_well",-1)==bell_well.index:
+				return_stars.projectile(self,b,old)
 			if well.phase=="open" and b.volley.get("well_index",-1)==well.index:
 				sling.projectile(self,b,old)
 			if b.volley.has("forge_event"):
@@ -2746,6 +2764,8 @@ func fixed_caster(e):
 	return e.has("reed_archer") or e.has("chime") or e.has("oracle") or e.has("wirer") or (e.has("coil") and coil.anchored(e)) or (e.has("lamp_moth") and lamp.anchored(e))
 
 func direct_wave(dt):
+	if return_stars.flash>0: return_stars.flash=maxf(0.0,return_stars.flash-dt)
+	if bell_kind!=WELL and bell_well.notice_left>0: bell_well.fade(dt)
 	# Keep the ordinary raid clock running between puppet formations.
 	if puppet.active: puppet.tick(self,dt)
 	if bell_kind!=SAIL and (bell_sail.notice_left>0 or bell_sail.flash>0): bell_sail.fade(dt)
@@ -2926,7 +2946,10 @@ func strike_ground(point):
 func start_bell(e,target):
 	bell_kind=next_bell()
 	bell_index+=1
-	if bell_kind==IMPRINT:
+	if bell_kind==WELL:
+		return_stars.clear()
+		bell_windup=bell_well.begin(self,target)
+	elif bell_kind==IMPRINT:
 		bell_windup=imprint.begin_bell(self)
 	elif bell_kind==QUARRY:
 		bell_windup=bell_quarry.begin(self,target)
@@ -2958,7 +2981,11 @@ func tick_bell(e,dt):
 	# branch when a bell has an empty ray list, including on early capture.
 	var done=false
 	var resolved=false
-	if bell_kind==IMPRINT:
+	if bell_kind==WELL:
+		return_stars.tick(self,dt)
+		done=bell_well.tick(self,dt)
+		resolved=done
+	elif bell_kind==IMPRINT:
 		imprint.tick(self,dt)
 		done=imprint.phase=="idle"
 		resolved=done or imprint.phase=="flash"
@@ -3280,6 +3307,13 @@ func step(dt):
 				var offset=diff.normalized()*(size-diff.length())*0.22
 				if e.k!=BOSS and e.windup<=0 and e.charge<=0 and e.get("crab_phase","chase")=="chase": e.p+=offset
 				if other.k!=BOSS and other.windup<=0 and other.charge<=0 and other.get("crab_phase","chase")=="chase": other.p-=offset
+	if bell_kind==WELL and (hp<=0 or boss==null or boss.hp<=0):
+		bell_well.clear(self)
+		return_stars.clear()
+		bell_kind=0
+		if boss!=null:
+			boss.windup=0.0
+			boss.lured=false
 	if imprint.echo and (hp<=0 or boss==null or boss.hp<=0):
 		imprint.begin(false)
 		if bell_kind==IMPRINT:

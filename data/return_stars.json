@@ -1,0 +1,15 @@
+{
+  "single": 106,
+  "wide": 88,
+  "focused": 133,
+  "salvo": 73,
+  "pierce": 2,
+  "pierce_damage": 46,
+  "width": 13,
+  "flight": 0.34,
+  "stagger": 0.075,
+  "curve": 69,
+  "break_count": 3,
+  "weak": 2.1,
+  "notice": 0.86
+}

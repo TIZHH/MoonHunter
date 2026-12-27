@@ -1,0 +1,19 @@
+{
+  "name": "引星回响",
+  "source": "守钟者 · 引星井",
+  "track": 1.2,
+  "lock": 0.9,
+  "rain": 2.05,
+  "open": 2.5,
+  "core": 76,
+  "radius": 80,
+  "capacity": 5,
+  "speed": 225,
+  "offsets": [-134, -46, 0, 46, 134],
+  "min_range": 190,
+  "max_range": 345,
+  "focus_distance": 240,
+  "reach": 225,
+  "gather": 212,
+  "notice": 1.1
+}
