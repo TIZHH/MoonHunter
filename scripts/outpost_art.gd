@@ -42,6 +42,8 @@ const ART={
 }
 var stamps={}
 var ground
+var watch_side=1
+var rack_side=1
 
 func _stamp(key):
 	if not stamps.has(key):
@@ -179,9 +181,75 @@ func _salvo(g,o):
 		g.draw_dashed_line(start,end,hot,2,9)
 		_chevron(g,start.lerp(end,t),d,13,hot,4)
 
+func _occupied(g,p,span):
+	if absf(p.x-g.hero.x)<span and absf(p.y-g.hero.y)<44: return true
+	for z in g.zones:
+		if z.k=="shade" and z.t>0 and absf(p.x-z.p.x)<span and absf(p.y-z.p.y)<42: return true
+	return false
+
+func _watch(g,o):
+	# A small lookout fixed to the parapet, distinct from the full-sized
+	# attacking shade at its cast position. Change sides only if obscured.
+	var at=o.p+Vector2(watch_side*59,-5)
+	var opposite=o.p+Vector2(-watch_side*59,-5)
+	if _occupied(g,at,43) and not _occupied(g,opposite,43):
+		watch_side=-watch_side
+		at=opposite
+	var hue=g.HUES[o.sentry]
+	g.draw_circle(at+Vector2.DOWN*11,19,g.INK)
+	g.draw_arc(at+Vector2.DOWN*11,16,0,TAU,8,hue,3)
+	var flutter=0 if g.subtle else roundf(sin(g.elapsed*9)*2)
+	var pole=at+Vector2(watch_side*14,0)
+	g.draw_rect(Rect2(pole.x-2,pole.y-30,4,43),g.INK)
+	g.draw_rect(Rect2(pole.x-1,pole.y-30,2,43),g.GOLD)
+	for i in 5:
+		g.draw_rect(Rect2(pole.x+watch_side*(i*3+2)-2,pole.y-27+roundf(flutter*i/4),4,11-i),hue)
+	g.diamond(pole+Vector2.UP*30,4,g.WHITE)
+	g.sprite(g.players[o.sentry],at,2,Color("e8faff"),watch_side>0)
+	# A gold-edged guard clasp remains visible even after the thief's notice.
+	var clasp=at+Vector2(0,16)
+	g.diamond(clasp,10,g.INK)
+	g.diamond(clasp,8,hue)
+	g.diamond(clasp,5,g.INK)
+	var blocked=g.thief.guarded and o.phase=="held" and o.captured==1
+	g.diamond(clasp,3,g.MINT if blocked else g.WHITE)
+	if blocked and g.thief.notice_left>0:
+		g.sprite(_stamp("shield"),clasp,2)
+
+func _rack(g,o,ammo):
+	# The shot order is frozen at the tower. Never derive it from the current
+	# hand: charging the tower, changing masks and firing may all be separate.
+	var center=o.p+Vector2(0,rack_side*58)
+	var opposite=o.p+Vector2(0,-rack_side*58)
+	if _occupied(g,center,67) and not _occupied(g,opposite,67):
+		rack_side=-rack_side
+		center=opposite
+	var width=ammo*20+6
+	g.draw_rect(Rect2(center.x-width*0.5,center.y-13,width,26),g.INK)
+	for i in ammo:
+		var id=o.shooter(i+1)
+		if id<0: continue
+		var ready=i==o.fired
+		var at=center+Vector2((i-(ammo-1)*0.5)*20,0)
+		# A late station cannot change an arrow that has already left the bow.
+		if i<o.fired:
+			g.diamond(at,5,g.BLUE)
+			g.diamond(at,3,g.INK)
+			continue
+		var col=g.HUES[id]
+		if ready:
+			g.draw_rect(Rect2(at.x-10,at.y-13,20,26),g.GOLD,false,2)
+		g.draw_texture_rect_region(g.players[id],Rect2(at-Vector2(8,9),Vector2(16,10)),
+			Rect2(0,0,16,10))
+		var tip=at+Vector2(6,6)
+		g.draw_line(at+Vector2(-6,6),tip,col,3)
+		_chevron(g,tip,Vector2.RIGHT,6,col,3)
+
 func machine(g,machine_state=null):
 	var o=g.outpost if machine_state==null else machine_state
 	if not o.active or o.phase=="idle": return
+	# The Keeper's echo has no companion slots.
+	var staffed=machine_state==null and o.sentry>=0 and o.phase in ["open","held"]
 	var color=g.GOLD
 	var radius=o.radius
 	if o.phase=="open":
@@ -199,15 +267,25 @@ func machine(g,machine_state=null):
 	elif o.phase=="held":
 		color=g.HUES[o.owner]
 		var ammo=int(o.rules.shots)
-		for i in ammo:
-			var at=o.p+Vector2(14*(i-(ammo-1)*0.5),48)
-			g.diamond(at,7,g.INK)
-			g.diamond(at,5,color if i<ammo-o.fired else g.BLUE)
+		if staffed:
+			color=g.HUES[o.shooter(clampi(o.fired,1,ammo))]
+		else:
+			if machine_state==null and g.free_build.active and g.SHADE in g.free_build.links and o.fired<ammo:
+				for i in 12:
+					var a=i*PI/6
+					g.draw_arc(o.p,radius,a+0.06,a+0.45,6,Color(g.GOLD,0.82),3)
+			for i in ammo:
+				var at=o.p+Vector2(14*(i-(ammo-1)*0.5),48)
+				g.diamond(at,7,g.INK)
+				g.diamond(at,5,color if i<ammo-o.fired else g.BLUE)
 	elif o.phase=="hostile":
 		color=g.RED
 		_salvo(g,o)
 		g.draw_arc(o.p,50,-PI/2,-PI/2+o.left/o.warning*TAU,40,g.RED,4)
 	_bow(g,o.p,o.aim,color)
+	if staffed:
+		_watch(g,o)
+		_rack(g,o,int(o.rules.shots))
 
 func monster(g,e):
 	var stunned=e.breath>0 and e.ice<=0

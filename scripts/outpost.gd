@@ -12,6 +12,8 @@ var dirs:Array[Vector2]=[]
 var progress=0.0
 var left=0.0
 var owner=-1
+var sentry=-1
+var sentry_lead=-1
 var index=0
 var captured=0
 var fired=0
@@ -27,6 +29,8 @@ func begin(enabled):
 func _clear():
 	phase="idle"
 	owner=-1
+	sentry=-1
+	sentry_lead=-1
 	occupied=false
 	progress=0.0
 	left=0.0
@@ -35,6 +39,28 @@ func _clear():
 	p=Vector2.ZERO
 	aim=Vector2.RIGHT
 	dirs.clear()
+
+func station(g,anchor:Vector2,mask:int) -> bool:
+	if not active or not g.free_build.active or g.wave!=2: return false
+	if phase not in ["open","held"] or sentry>=0 or mask!=g.pair[1-g.hand]: return false
+	if fired>=rules.shots or anchor.distance_squared_to(p)>radius*radius: return false
+	# Remember the pair at the cast, independently of the helper's lifetime.
+	sentry=mask
+	sentry_lead=g.current()
+	occupied=true
+	if phase=="held": g.thief.preview(g,self)
+	g.fx("ring",p,g.HUES[sentry],0.27,radius)
+	g.fx("note",p+Vector2.DOWN*48,g.HUES[sentry],0.68,0,Vector2.ZERO,0,0,g.MASKS[sentry]+"驻弩")
+	g.play_fx("ready")
+	return true
+
+# One-based shot numbers. When the hunter switched after capture the shade
+# can be the original claimant, so the casting mask takes the even shots.
+func shooter(number:int) -> int:
+	if number<1 or number>rules.shots: return -1
+	var lead=owner if owner>=0 else sentry_lead
+	if sentry<0 or number%2==1: return lead
+	return sentry_lead if sentry==lead else sentry
 
 func _open(g,site):
 	index+=1
@@ -58,7 +84,7 @@ func _open(g,site):
 
 func _capture(g):
 	captured+=1
-	owner=g.current()
+	owner=sentry_lead if sentry>=0 else g.current()
 	phase="held"
 	left=rules.support
 	progress=1.0
@@ -94,15 +120,15 @@ func tick(g,dt):
 	left=maxf(0,left-dt)
 	if phase=="open":
 		var bait=g.live_decoy()
-		occupied=p.distance_to(g.hero)<=radius or (bait!=null and p.distance_to(bait.p)<=radius)
-		# Standing and leaving a decoy can share the work, never double the rate.
+		occupied=sentry>=0 or p.distance_to(g.hero)<=radius or (bait!=null and p.distance_to(bait.p)<=radius)
+		# The hunter, decoy and sentry all contribute to the same single clock.
 		if occupied: progress+=dt/rules.capture
 		if progress>=1.0-0.00001: _capture(g)
 		elif left<=0: _lock(g,bait)
 	if phase=="held":
 		if fired<rules.shots and g.elapsed+0.00001>=next_shot:
 			if fired!=1 or not g.thief.steal(g,self):
-				aim=g.post_shot.fire(g,p,owner)
+				aim=g.post_shot.fire(g,p,shooter(fired+1))
 			fired+=1
 			next_shot+=rules.interval
 		if left<=0: _clear()

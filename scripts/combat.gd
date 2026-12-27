@@ -2159,6 +2159,8 @@ func bound(p):
 func pincer(z):
 	# Keep the original pair and starting point even after a free cast or awakened follow.
 	z.armed=false
+	# Capture the escape lane before either finisher can kill the thief.
+	if thief.foe!=null: thief.pincer(self,z.anchor,hero)
 	var dir=z.anchor.direction_to(hero)
 	var middle=(hero+z.anchor)*0.5
 	# Resolve frost before the blade so either order can shatter the same group.

@@ -153,6 +153,7 @@ func _shade(g,mask,dir):
 	helper.follow=stage>=4
 	helper.facing=dir
 	helper.attack_at=-1.0
+	if g.outpost.active: g.outpost.station(g,helper.anchor,helper.mask)
 
 func blade_ready(g) -> bool:
 	return active and stage>=3 and mains[g.hand]==g.THROW and returns[g.hand]

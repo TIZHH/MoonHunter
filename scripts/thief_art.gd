@@ -91,7 +91,7 @@ func _route(g,a,b,preview):
 		g.sprite(_stamp(2),b,3)
 
 func _preview(g,t):
-	return not t.attempted and g.outpost.phase=="held" and g.outpost.fired==1 and not t.hint.is_empty() and t.start!=t.end
+	return not t.attempted and not t.guarded and g.outpost.sentry<0 and g.outpost.phase=="held" and g.outpost.fired==1 and not t.hint.is_empty() and t.start!=t.end
 
 func _throw(g,t):
 	var p=t.throw_point(g)
@@ -130,6 +130,39 @@ func _tripwire(g,t):
 	g.diamond(crossing,9,g.PIGMENT[g.SILK])
 	g.diamond(crossing,5,g.WHITE)
 
+func _pincer(g,t):
+	if not g.free_build.active or g.wave!=2: return false
+	var z=g.pending_pincer()
+	if z==null or z.anchor.distance_to(g.hero)<4: return false
+	# Preview the same ray as the existing leave-the-circle guide. The
+	# interception is resolved using the thief's remaining route, not its body.
+	var d=z.anchor.direction_to(g.hero)
+	var end=z.anchor+d*g.shade_rules.radius
+	if not end.is_equal_approx(g.bound(end)): return false
+	var hit=t.crossing(z.anchor,end)
+	if hit==null: return false
+	# Keep the projected cut visible even when the hero covers the crossing.
+	var reach=z.anchor.distance_to(g.hero)+24
+	if reach<g.shade_rules.radius-8:
+		var start=z.anchor+d*reach
+		g.draw_line(start,end,g.INK,6)
+		g.draw_line(start,end,g.MINT,3)
+	var near=hit.distance_to(g.hero)<33 or hit.distance_to(t.foe.p)<33 or hit.distance_to(z.anchor)<27
+	if not near:
+		g.diamond(hit,12,g.INK)
+		g.diamond(hit,9,g.MINT)
+		g.diamond(hit,5,g.INK)
+		g.diamond(hit,3,g.WHITE)
+	# Bracket the exit instead of covering a hunter already on the gold line.
+	var flank=d.orthogonal()
+	for side in [-1,1]:
+		var tip=end+flank*(side*14)
+		if tip.distance_to(g.hero)<25 or tip.distance_to(t.foe.p)<25: continue
+		var tail=tip-d*9+flank*(side*7)
+		g.draw_line(tip,tail,g.INK,6)
+		g.draw_line(tip,tail,g.MINT,3)
+	return true
+
 func overlay(g):
 	var t=g.thief
 	if not t.active: return
@@ -144,6 +177,7 @@ func overlay(g):
 	_route(g,p,t.end,false)
 	_tripwire(g,t)
 	var ready=g.next_card()==g.THROW and g.card_cd<=0 and _throw(g,t)
+	if _pincer(g,t): ready=true
 	var color=g.MINT if ready else (g.RED if t.left<1 else g.GOLD)
 	for i in 4:
 		var a=PI/2*i
@@ -158,6 +192,9 @@ func clock(g):
 		if _preview(g,t):
 			g.mid("即将盗箭",899,26,17,g.GOLD,true)
 			g.mid("守住金线",899,50,16,g.PALE)
+		elif t.guarded and t.notice_left>0:
+			g.mid("驻弩挡贼",899,26,17,g.MINT,true)
+			g.mid("保住第二箭",899,50,16,g.WHITE,true)
 		return
 	var remaining=t.time_to_escape()
 	var color=g.RED if remaining<=1 else (g.MINT if t.echo else g.GOLD)

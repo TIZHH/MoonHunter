@@ -3,6 +3,7 @@ extends RefCounted
 static var rules=JSON.parse_string(FileAccess.get_file_as_string("res://data/bolt_thief.json"))
 var active=false
 var attempted=false
+var guarded=false
 var recovered=false
 var escaped=false
 var echo=false
@@ -26,6 +27,7 @@ var previous_hero=Vector2.ZERO
 func begin(enabled:bool):
 	active=enabled
 	attempted=false
+	guarded=false
 	recovered=false
 	escaped=false
 	echo=false
@@ -54,11 +56,34 @@ func _plan(g,post):
 	var gate=g.FIELD.grow(-rules.gate_inset)
 	end=Vector2(gate.end.x if right else gate.position.x,start.y)
 
+func preview(g,post):
+	if not active or attempted: return
+	if post.phase!="held" or post.captured!=1 or post.fired!=1:
+		hint=""
+	elif post.sentry>=0:
+		# A late assignment can replace an already visible escape route.
+		start=Vector2.ZERO
+		end=Vector2.ZERO
+		hint="留身看守 · 第二箭不会被盗"
+	else:
+		_plan(g,post)
+		hint="弩贼盯上第二箭 · 抢先堵住退路"
+
 func steal(g,post) -> bool:
 	if not active or attempted or post.phase!="held" or post.fired!=1: return false
 	if post.owner<0 or post.captured!=1: return false
 	attempted=true
 	hint=""
+	if post.sentry>=0:
+		# Spend the sole attempt without spawning, refunding or repeating.
+		# Returning false keeps the normal second shot in the post's queue.
+		guarded=true
+		notice_left=rules.notice_time
+		hint="留身挡贼 · 第二箭照常发射"
+		g.fx("ring",post.p,g.MINT,0.29,post.radius)
+		g.burst(post.p,g.GOLD,8)
+		g.play_fx("parry")
+		return false
 	if g.enemies.size()>=g.MOB_LIMIT or g.elapsed>=rules.latest_catch: return false
 	_plan(g,post)
 	# The extra spawn must not change the ordinary encounter sequence.
@@ -105,11 +130,29 @@ func cast(g,card,point):
 func snare(g,e):
 	if is_same(foe,e) and foe!=null: _recover(g,"牵丝截获")
 
+func crossing(a:Vector2,b:Vector2):
+	if not active or foe==null or foe.hp<=0 or a==b or foe.p==end: return null
+	var route=end-foe.p
+	# The rounded contact radius must not resurrect a stretch already run.
+	if maxf((a-foe.p).dot(route),(b-foe.p).dot(route))<0: return null
+	var pair=Geometry2D.get_closest_points_between_segments(foe.p,end,a,b)
+	if pair[0].distance_squared_to(pair[1])>catch_radius*catch_radius: return null
+	return pair[0]
+
+func pincer(g,a:Vector2,b:Vector2) -> bool:
+	if not g.free_build.active or g.wave!=2: return false
+	var point=crossing(a,b)
+	if point==null: return false
+	g.fx("cut",point,g.MINT,0.24,26,Vector2.ZERO,(b-a).angle())
+	if point!=foe.p: g.fx("bolt",foe.p,g.MINT,0.21,1,point)
+	_recover(g,"夹击截路",point)
+	return true
+
 func defeat(g,e):
 	if is_same(foe,e) and foe!=null and e.hp<=0: _recover(g,"击倒弩贼")
 
-func _recover(g,reason):
-	var pos=foe.p
+func _recover(g,reason,via=null):
+	var pos=foe.p if via==null else via
 	# Body blocks and card catches remove the thief without a second damage
 	# callback. A genuine weapon kill continues through normal reward handling.
 	if foe.hp>0: foe.hp=0
@@ -144,11 +187,7 @@ func _touches(point,a,b):
 func tick(g,dt):
 	if not active: return
 	if not attempted:
-		var post=g.outpost
-		if post.phase=="held" and post.captured==1 and post.fired==1:
-			_plan(g,post)
-			hint="弩贼盯上第二箭 · 抢先堵住退路"
-		else: hint=""
+		preview(g,g.outpost)
 		return
 	# Drain outside damage/shot callbacks. The outpost's normal fired count and
 	# its reusable targeting buffer are independent from these recovered bolts.

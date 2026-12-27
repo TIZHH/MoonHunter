@@ -304,6 +304,15 @@ func menu(g):
 		if f.stage==1 and g.twin_selected: tip="双镰庭    先走出红圈，再回到中心。击倒任一镰傀能解除合击。"
 		if f.stage==1 and g.sail_selected: tip="潮帆港    红带锁定后进青道避开三连射，按 E 撑帆反击。终幕留下潮帆回响。"
 		if f.stage==2: tip="解锁联动    W / S 选择，按 E 随主招或基础技一起释放。"
+		if f.stage==2 and g.road_id()==g.Outpost.FLAG:
+			var link=f.links[f.edit]
+			var partner=g.pair[1-f.edit]
+			if link==g.SHADE:
+				tip="金圈内按 E 让"+g.MASKS[partner]+"驻弩，替你占领，第 2、4 箭射出"+g.post_shot.rules[partner].name+"。"
+			elif link==g.ECHO:
+				tip="贼现身后按 E 回响，夺回后连射两箭。按 W 改配留身可提前守弩。"
+			else:
+				tip="踩金圈夺弩，撞贼追回第二箭。按 S 改配留身可让搭档驻弩。"
 		if f.stage==2 and g.star_selected:
 			var link=f.links[f.edit]
 			if link==g.ECHO: tip="W / S 换联动    落星后，在碎星上触发回响，聚拢并冻结附近敌人。"

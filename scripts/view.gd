@@ -1221,6 +1221,11 @@ func draw_fight():
 	if wire.phase!="idle": wire_art.ground(self)
 	if burrow.active: burrow_art.ground(self)
 	if crab.shelled: crab_art.shelter(self)
+	# The wolf's persistent walls belong below the tower, its crew and ammo.
+	var raised_post=outpost.active and outpost.phase!="idle"
+	if raised_post:
+		for z in zones:
+			if z.k=="wall": draw_area(z)
 	if bell_post.active: post_art.machine(self,bell_post)
 	elif outpost.active: post_art.machine(self)
 	if preparing_lane():
@@ -1231,7 +1236,8 @@ func draw_fight():
 		diamond(p,8,Color("1f7ebc66"))
 		diamond(p,4,Color("68e1ff"))
 	draw_hare_route()
-	for z in zones: draw_area(z)
+	for z in zones:
+		if not raised_post or z.k!="wall": draw_area(z)
 	elements_tool.draw(self)
 	if free_build.active:
 		partner_attack.draw(self)
@@ -2161,26 +2167,54 @@ func draw_encounter_label(msg,hue,below=false):
 	mid(msg,640,y,18,hue,true)
 
 func draw_outpost_hint():
-	var hue=GOLD
-	var msg=""
-	match outpost.phase:
-		"open":
-			var tip="占领中  %d%%"%int(outpost.progress*100) if outpost.occupied else "本人或假身进金圈"
-			var shot=post_shot.rules[current()]
-			msg="%s   ·   %s %s   /   %.1f 秒"%[tip,shot.name,shot.tip,outpost.left]
-		"held":
-			hue=HUES[outpost.owner]
-			msg="援射   "+post_shot.rules[outpost.owner].name+"   ·   "+post_shot.rules[outpost.owner].tip
-		"hostile":
-			hue=RED
-			msg="敌弩锁定    /    侧移躲开红线或弹反"
+	var o=outpost
+	var ready=free_build.active and free_build.links[hand]==SHADE and card_cd<=0
+	var close=hero.distance_to(o.p)<=o.radius
+	if o.phase=="hostile":
+		draw_encounter_label("敌弩锁定    /    侧移躲开红线或弹反",RED)
+		return
 	if thief.active and not thief.hint.is_empty():
-		msg=thief.hint
-		hue=MINT if thief.recovered or thief.echo else GOLD
-	var y=594 if hero.y<164 else 105
-	var width=heavy.get_string_size(msg,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x+44
-	draw_rect(Rect2(640-width/2,y-25,width,37),Color("080e20ef"))
-	mid(msg,640,y,18,hue,true)
+		var tip=thief.hint
+		if o.sentry>=0 and (not thief.attempted or thief.guarded):
+			var m=o.shooter(2)
+			var shot=post_shot.rules[m]
+			var status="守住第二箭" if thief.guarded else "第二箭已设防"
+			draw_encounter_label("%s · %s%s · %s"%[status,MASKS[m],shot.name,shot.tip],MINT)
+			return
+		if not thief.attempted and ready:
+			tip=("按 E 留身守住第二箭" if close else "赶回弩台按 E 留身守箭")+"   ·   %.1f 秒"%maxf(0,o.next_shot-elapsed)
+		elif thief.foe!=null:
+			if pending_pincer()!=null:
+				tip="横穿金线跑出留身圈 · 夹击截断退路"
+			elif ready:
+				tip="在贼前方按 E · 让留身夹击横穿金线"
+		draw_encounter_label(tip,MINT if thief.recovered or thief.echo or thief.guarded else GOLD)
+		return
+	if o.phase=="open":
+		var percent=int(o.progress*100)
+		var left="   /   %.1f 秒"%o.left
+		if o.sentry>=0:
+			var tip="可以离圈迎敌" if close else "离圈仍在占领"
+			draw_encounter_label("%s驻弩 %d%% · %s"%[MASKS[o.sentry],percent,tip]+left,MINT)
+		elif ready:
+			var action="按 E" if close else "进金圈按 E"
+			draw_encounter_label(action+"留身 · "+MASKS[pair[1-hand]]+"代占弩台并轮射"+left,MINT if close else GOLD)
+		else:
+			var tip="占领中  %d%%"%percent if o.occupied else "本人或假身进金圈"
+			var shot=post_shot.rules[current()]
+			draw_encounter_label("%s   ·   %s %s"%[tip,shot.name,shot.tip]+left,GOLD)
+	elif o.phase=="held":
+		if o.sentry>=0:
+			var index=mini(o.fired+1,int(o.rules.shots))
+			var m=o.shooter(index)
+			var action="下一箭" if o.fired<o.rules.shots else "末箭"
+			var shot=post_shot.rules[m]
+			draw_encounter_label("双面轮射  ·  %s %s%s  ·  %s"%[action,MASKS[m],shot.name,shot.tip],HUES[m])
+		elif ready and close and o.fired<o.rules.shots:
+			draw_encounter_label("按 E 留身 · 双面具轮射剩余弩箭",MINT)
+		else:
+			var shot=post_shot.rules[o.owner]
+			draw_encounter_label("援射   "+shot.name+"   ·   "+shot.tip,HUES[o.owner])
 
 func _draw():
 	buttons.clear()
