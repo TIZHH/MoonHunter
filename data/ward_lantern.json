@@ -1,0 +1,19 @@
+{
+  "relight_delay": 5.0,
+  "relight_limit": 2,
+  "escort_distance": 100,
+  "escort_offset": 42,
+  "safe_spawn": 160,
+  "duration": 4.5,
+  "radius": 65,
+  "orbit": 52,
+  "speed": 3.2,
+  "notice": 1.05,
+  "limit": 6,
+  "masks": [
+    {"tip":"冰灯穿敌叠两霜","damage":34,"priest":62,"width":21,"layers":2,"cue":"frost"},
+    {"tip":"宽刃横斩碎冰","damage":44,"priest":76,"width":38,"shatter":26,"cue":"slash"},
+    {"tip":"沿途点燃","damage":33,"priest":64,"width":24,"cue":"ember"},
+    {"tip":"从祭司跳电一次","damage":36,"priest":68,"width":22,"jump":160,"jump_damage":26,"cue":"zap"}
+  ]
+}

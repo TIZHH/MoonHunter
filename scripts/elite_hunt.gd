@@ -21,6 +21,10 @@ var silence=0.0
 var snare=0.0
 var ends=[]
 var reserved=0
+var lantern=preload("res://scripts/ward_lantern.gd").new()
+var swing={}
+var relights=0
+var last_ward=0.0
 var briar=preload("res://scripts/briar.gd").new()
 var victory_time=0.0
 
@@ -42,7 +46,11 @@ static func valid(s):
 
 func reset(g):
 	foe=null
-	links.clear()
+	unlink()
+	lantern.reset()
+	swing.clear()
+	relights=0
+	last_ward=0.0
 	ward=0.0
 	silence=0.0
 	snare=0.0
@@ -57,11 +65,23 @@ func reset(g):
 	var state=g.encounter_rng.state
 	foe=g.spawn(PRIEST if route==1 else TRAPPER,origin)
 	foe.cd=1.6
-	for dy in [-76,0,76]:
-		g.spawn(0,origin+Vector2(-97*side,dy))
+	if route==1 and g.free_build.active:
+		# The pair facing the hunter lines up for a piercing attack. The
+		# third guard sits on a side lane for fans and chain lightning.
+		var axis=origin.direction_to(g.hero)
+		var unit=lantern.rules.escort_offset
+		var first=origin+axis*lantern.rules.escort_distance
+		for at in [first,first+axis*unit*2,first+axis*unit+axis.orthogonal()*side*unit*2]:
+			var guard=g.spawn(0,g.bound(at))
+			guard.warded=true
+			links.append(guard)
+	else:
+		for dy in [-76,0,76]:
+			g.spawn(0,origin+Vector2(-97*side,dy))
 	g.encounter_rng.state=state
 	if route==1:
 		ward=SHIELD
+		lantern.new_ward()
 		link(g)
 
 func active():
@@ -93,14 +113,49 @@ func intercept(g,e,amount):
 		g.play_fx("crack")
 	return amount-blocked
 
+func relight(g) -> bool:
+	if not g.free_build.active or route!=1 or not active() or ward>0 or silence>0 or lantern.count>0: return false
+	var r=lantern.rules
+	if relights>=r.relight_limit or g.elapsed<last_ward+r.relight_delay: return false
+	var available=0
+	for e in g.enemies:
+		if e.k<g.BOSS and e.hp>0 and e.p.distance_to(foe.p)<=WARD_RADIUS: available+=1
+		if available>=2: break
+	if available<2:
+		var away=g.hero.direction_to(foe.p)
+		var rear=foe.p+away*r.escort_distance
+		var sites=[]
+		for side in [-1,1]:
+			var at=g.bound(rear+away.orthogonal()*side*r.escort_offset)
+			if at.distance_to(g.hero)<r.safe_spawn or at.distance_to(foe.p)<foe.r: continue
+			if not sites.is_empty() and at.distance_to(sites[0])<r.escort_offset: continue
+			sites.append(at)
+			if sites.size()+available>=2: break
+		# Never summon a single stranded escort or replace a full pack.
+		if sites.size()+available<2 or g.enemies.size()+sites.size()>g.MOB_LIMIT: return false
+		for at in sites:
+			g.spawn(0,at)
+			reserved+=1
+			g.fx("ring",at,GOLD,0.24,26)
+	relights+=1
+	last_ward=g.elapsed
+	ward=SHIELD
+	lantern.new_ward()
+	link(g)
+	g.fx("note",foe.p+Vector2.UP*38,GOLD,0.72,0,Vector2.ZERO,0,0,"金灯重燃")
+	g.play_fx("raise")
+	return true
+
 func disrupt():
 	unlink()
+	lantern.new_ward()
 	briar.reset()
 	snare=0.0
 	silence=2.6
 
 func defeat(g):
 	disrupt()
+	lantern.clear_lights()
 	victory_time=1.8
 	if g.hp>0 and g.hp<8:
 		g.hp+=1
@@ -171,6 +226,7 @@ func tick(g,dt):
 	if not active(): return
 	silence-=dt
 	if route==1:
+		lantern.tick(g,dt)
 		link(g)
 	elif snare>0:
 		briar.tick(g,dt)

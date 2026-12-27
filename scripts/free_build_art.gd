@@ -321,6 +321,8 @@ func menu(g):
 				tip="贼现身后按 E 回响，夺回后连射两箭。按 W 改配留身可提前守弩。"
 			else:
 				tip="踩金圈夺弩，撞贼追回第二箭。按 S 改配留身可让搭档驻弩。"
+		if f.stage==2 and g.hunt.route==1:
+			tip="提灯祭司    同轮普攻打中两名金线护卫。夺灯挡弹，或按 E 让"+g.MASKS[g.pair[1-f.edit]]+"反击。"
 		if f.stage==2 and g.hunt.route==2:
 			tip="缚地猎手    按住左键瞄准荆棘开路，把追兵引进青色缺口。"
 			if g.WOLF in g.pair: tip="缚地猎手    带烬狼手瞄击中荆棘或用火墙触藤，整排烧成友方火路。"

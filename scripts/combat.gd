@@ -1043,6 +1043,8 @@ func damage(e,amount,direct=true,owner=-1,origin=null):
 func hit(e,base,mask,element=-1,plus=false,origin=null,weapon_shot=false):
 	if e.hp<=0: return
 	# E and echoes share hit(), but only weapon contacts count for interception.
+	if weapon_swing and e.has("warded") and hunt.route==1:
+		hunt.lantern.contact(self,e,mask,pair[1-hand],hunt.swing)
 	if e.has("ice_beast") and weapon_swing and lake_swing:
 		lake.contact(self,e,mask)
 	if e.has("loom_spider") and weapon_swing:
@@ -1639,6 +1641,9 @@ func cast_card():
 	if duet: last_card=Book.technique(old,card).name+" + "+last_card
 	announcement = 1.05
 	var point=aimed_point(card,target)
+	# Capture the aim before a returning lantern can kill the selected foe.
+	# Resolve it before a gust moves enemies off the previewed lines.
+	if hunt.route==1 and hunt.lantern.count>0: hunt.lantern.cast(self)
 	buff = card if card in [FIRE,ICE] else -1
 	buff_plus = plus
 	buff_end = elapsed + ElementTools.rules.duration*rank_scale(card)
@@ -2042,6 +2047,7 @@ func weapon(mask):
 
 func build_swing(mask,mult,origin,dir,w):
 	if not free_build.active or mult!=1.0 or mask!=current(): return
+	if hunt.route==1: hunt.swing.clear()
 	if spiders.active: spiders.swing.clear()
 	partner_attack.swing(self,mask,pair[1-hand],origin,dir,w)
 	growth.swing(self,mask,origin,dir,w)
@@ -2199,6 +2205,7 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 		if (reversal.active or lake.active) and controlled and mult==1.0 and current()==mask: volley.aimed=true
 		# The whole volley owns its shape and partner, even if Q is pressed in flight.
 		if free_build.active and mask in [CROW,WOLF] and current()==mask and mult==1.0:
+			if hunt.route==1: volley.ward_partner=pair[1-hand]
 			# Only deliberate shots can turn a lamp. Keep the partner and
 			# wolf upgrade from the shot, even if the player swaps mid-flight.
 			if controlled and hunt.route==2: volley.briar_partner=pair[1-hand]
@@ -2412,6 +2419,8 @@ func update_shots(dt):
 			if intercept_decoy(bait,old,b.p):
 				if b.get("gold_tail",false): reward_banner("假身夺弹")
 				b.t=0
+			elif hunt.route==1 and hunt.lantern.count>0 and hunt.lantern.block(self,b,old,b.p):
+				b.t=0
 			elif b.has("heavy_coil"):
 				coil_round.travel(self,b,old)
 			elif bell_kind==QUARRY and bell_quarry.block(self,b,old):
@@ -2450,6 +2459,8 @@ func update_shots(dt):
 				b.seen.append(e)
 				borrowed.armed=group.is_empty() and b.mask==current() and b.volley.get("swap",-1)==swaps
 				group.append(e)
+				if e.has("warded") and b.volley.has("ward_partner"):
+					hunt.lantern.contact(self,e,b.mask,b.volley.ward_partner,b.volley)
 				if e.has("ice_beast") and b.volley.get("aimed",false): lake.contact(self,e,b.mask)
 				if e.has("loom_spider") and b.mult==1.0: spiders.contact(self,e,b.mask,b.volley)
 				var el = b.element
@@ -2720,7 +2731,7 @@ func spawn_pack():
 	if enemies.size()>=MOB_LIMIT: return
 	var n = 2 + int(wave>=2) + int(elapsed>17)
 	if stage.id or reed.active or cave.active or sail.active or twin.active or star.active or wire.active or cart.active or lance.active or guard.active or quarry.active or lake.active: n-=1
-	if hunt.route==2 and hunt.reserved>0:
+	if hunt.reserved>0:
 		var paid=mini(n,hunt.reserved)
 		hunt.reserved-=paid
 		n-=paid
@@ -2859,6 +2870,7 @@ func start_warning(e,dir,lured=false,lock_point=null):
 			if lead!=Vector2.ZERO: e.dir=lead
 		for i in range(-count,count+1): e.rays.append(e.dir.rotated(i*0.36)*310)
 	elif e.k==Hunt.PRIEST:
+		hunt.relight(self)
 		for i in range(-2,3): e.rays.append(e.dir.rotated(i*0.21)*213)
 	elif e.k==2:
 		e.rays.append(e.dir*205)

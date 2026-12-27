@@ -37,6 +37,7 @@ var wolf_art=preload("res://scripts/wolf_link_art.gd").new()
 var fox_art=preload("res://scripts/fox_link_art.gd").new()
 var crow_art=preload("res://scripts/crow_link_art.gd").new()
 var guard_art=preload("res://scripts/mirror_guard_art.gd").new()
+var ward_art=preload("res://scripts/ward_lantern_art.gd").new()
 var briar_art=preload("res://scripts/briar_art.gd").new()
 var lake_art=preload("res://scripts/thin_ice_art.gd").new()
 var quarry_art=preload("res://scripts/quarry_art.gd").new()
@@ -1097,15 +1098,7 @@ func draw_movement_cards():
 
 func draw_elite_field():
 	if not hunt.active(): return
-	if hunt.route==1:
-		var p=hunt.foe.p
-		for ally in hunt.links:
-			if ally.hp<=0 or p.distance_to(ally.p)>Hunt.WARD_RADIUS: continue
-			draw_line(p,ally.p,INK,5)
-			draw_line(p,ally.p,Color(Hunt.GOLD,0.84),2)
-			diamond(p.lerp(ally.p,fposmod(elapsed,1.0)),5,Hunt.GOLD)
-			draw_arc(ally.p,ally.r+7,0,TAU,12,Color(Hunt.GOLD,0.9),2)
-			diamond(ally.p-Vector2(0,ally.r+7),4,Hunt.GOLD)
+	if hunt.route==1: ward_art.draw(self)
 	elif hunt.snare>0: draw_thorns(true)
 
 func draw_thorns(live):
@@ -1341,6 +1334,7 @@ func draw_fight():
 	card_art.draw(self)
 	if brute.foe!=null: brute_art.overlay(self)
 	if burrow.active: burrow_art.overlay(self)
+	if hunt.route==1 and hunt.active(): ward_art.overlay(self)
 	if lake.active: lake_art.overlay(self)
 	if quarry.active: quarry_art.overlay(self)
 	if bell_kind==QUARRY or bell_quarry.flash>0: quarry_art.echo_overlay(self)
@@ -1712,6 +1706,8 @@ func draw_hud(slam_left=0.0):
 		var foe=hunt.foe
 		var state="金盾 %d"%ceili(hunt.ward) if hunt.ward>0 else "盾已破"
 		if hunt.silence>0 and hunt.ward>0: state="断线 %.1f 秒"%hunt.silence
+		if hunt.route==1 and hunt.lantern.count>0:
+			state="持灯 %d · %.1f 秒"%[hunt.lantern.count,hunt.lantern.left]
 		if hunt.route==2:
 			state="追猎中"
 			if foe.windup>0: state="封路 %.1f 秒"%foe.windup
@@ -1865,6 +1861,8 @@ func draw_hud(slam_left=0.0):
 		mid(msg,640,y,18,color,true)
 	elif stage_notice>0 and mirror==null: mid("逆织   ·   下一轮改变收网顺序" if queen else "钟声再起   ·   守钟者狂暴",640,118,22,RED,true)
 	elif queen and boss!=null and elapsed<2.4: mid("月下墓园    /    击破发光丝锚，或走青色缺口",640,111,18,WHITE,true)
+	elif hunt.route==1 and hunt.active() and (hunt.ward>0 or hunt.lantern.count>0 or hunt.lantern.notice_left>0):
+		ward_art.hud(self)
 	elif hunt.route==2 and hunt.active(): briar_art.hud(self)
 	elif hunt.victory_time>0: mid("精英已击败   ·   坚持到幕末",640,118,21,GOLD,true)
 	elif trial_day and trial.notice_time>0: mid(trial.notice,640,118,23,GOLD,true)
@@ -1912,8 +1910,6 @@ func draw_hud(slam_left=0.0):
 		var y=598 if hero.y<164 else 103
 		draw_rect(Rect2(373,y-26,534,38),Color("080e20e6"))
 		mid("站上金线，攻击或冻结月兔    /    双面齐发 × %d"%int(hare.config.charges),640,y,17,GOLD,true)
-	elif hunt.route==1 and hunt.active() and elapsed<2.6:
-		mid("金线分担伤害   /   冻结祭司或用聚风断线",640,118,18,GOLD,true)
 	elif trial_day and elapsed<3:
 		var tip="靠近金灯，累计停留 0.8 秒或施法点亮" if wave==0 else "抢在窃灯蛾之前点灯，或用假身引开它"
 		mid("每次施法消耗一盏灯，雷击守钟者" if boss else tip,640,118,19,GOLD,true)
