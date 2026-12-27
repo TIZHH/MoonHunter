@@ -130,15 +130,29 @@ func _read_line(g):
 		return
 	var lamp=ferry.p
 	var foot=lamp if lamp==ferry.end else Geometry2D.get_closest_point_to_segment(point,lamp,ferry.end)
-	var width=foe.r+ferry.radius
+	var width=foe.r+(ferry.burn_radius(foot) if ferry.branded else ferry.radius)
 	aligned=ferry.seen.size()<ferry.rules.limit and foot.distance_squared_to(point)<=width*width
+	if ferry.branded:
+		# The wick has taken control. Walking can no longer steer this light.
+		guide=g.hero
+		hint="火灯已对准吞灯蛾 · 等待破甲" if aligned else "火灯已改向 · 留意亮弹缺口"
+		return
+	if ferry.wall_preview(g)!=null:
+		guide=g.hero
+		hint="退到墙后 · 漂灯撞墙会转向吞灯蛾"
+		return
 	var toward=point-lamp
 	var distance=toward.length()
 	guide=point
 	if distance>rules.guide_min:
 		var axis=toward/distance
 		guide=lamp+axis*clampf((g.hero-lamp).dot(axis),rules.guide_min,distance)
-	if ferry.phase=="track":
+	if ferry.can_brand(g):
+		hint="按住左键射灯芯 · 点灯自动瞄准吞灯蛾"
+		if ferry.phase=="track":
+			if not ferry.lured and not aligned: hint+="，也可走向脚印"
+		else: hint+="，或侧移避灯"
+	elif ferry.phase=="track":
 		if ferry.lured: hint="假身引灯 · 已对准蛾" if aligned else "假身引灯 · 灯路偏离吞灯蛾"
 		elif ferry.pulled and aligned: hint="聚风已对准蛾 · 离开灯路"
 		elif aligned: hint="灯路已对准蛾 · 变红后侧移"

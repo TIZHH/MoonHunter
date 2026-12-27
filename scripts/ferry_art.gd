@@ -4,7 +4,7 @@ extends RefCounted
 const PALETTE={
 	"#":"090e23", "b":"1d2949", "v":"493265", "p":"a278b1", "r":"db3850",
 	"h":"912e48", "d":"593347", "o":"ae6936", "y":"ffc659", "w":"fff5c9",
-	"c":"63efe3", "s":"4984ac", "t":"1c726d"
+	"c":"63efe3", "s":"4984ac", "t":"1c726d", "f":"ff7733", "i":"defff4"
 }
 const ART={
 	"keeper":[
@@ -19,6 +19,14 @@ const ART={
 		".....y.....","....y.y....","..#######..",".#oyyyyyo#.",
 		".#hrrrrrh#.","#hrroyorrh#","#rrowwworr#","#rrowwworr#","#hrroworrh#",
 		".#hrrorrh#.",".#oyyyyyo#.","..#######..","....ryr....","....r.r...."
+	],
+	"brand":[
+		"........f......",".......ff......","......fyf..f...",
+		"...f.ffyyfff...","...fyfywyyf....","...fyywwwyf....",
+		"..##yooyoooy#..",".#c#########c#.","#ci#ffywyff#ic#",
+		".#c#fywwwyf#c#.","..#oywwwwwyo#..","..#ofywwwyfo#..",
+		".#c#ffywyff#c#.","#ci#oyyyyyo#ic#",".#c#########c#.",
+		"..##cccyccc##..","......cyc......",".......i......."
 	],
 	"lotus":[
 		"....p....",".p.pwp.p.","..pwwwp..","ppwwywwpp",".ppwywpp.",
@@ -153,30 +161,117 @@ func _arrow(g,p,d,color):
 	for side in [-1,1]:
 		g.draw_line(p,p-d.rotated(side*0.68)*12,color,4)
 
-func _path(g,f,ink):
+func _wick(g,f):
+	# Show where a manually aimed pellet could touch the wick. Do not turn
+	# the hostile lane green until a real projectile actually hits.
+	var r=f.rules.brand.radius
+	var lined=false
+	if g.manual:
+		var w=g.next_weapon()
+		var half=floori(w.count*0.5)
+		for j in range(-half,half+1):
+			var axis=g.aim.rotated(j*w.spread)
+			var reach=clampf((f.p-g.hero).dot(axis),0,w.reach)
+			var point=g.hero+axis*reach
+			if point.distance_squared_to(f.p)>r*r: continue
+			lined=true
+			if reach>72:
+				g.draw_dashed_line(g.hero+axis*30,point-axis*34,Color(g.WHITE,0.82),2,6)
+			break
+	var hue=g.WHITE if lined else g.GOLD
+	for i in 4:
+		var d=Vector2.from_angle(i*PI/2+PI/4)
+		var point=f.p+d*r
+		for signum in [-1,1]:
+			var tip=point+d.rotated(signum*0.62)*10
+			g.draw_line(point,tip,g.INK,6)
+			g.draw_line(point,tip,hue,3)
+	g.diamond(f.p,7,g.INK)
+	g.diamond(f.p,5,hue)
+	g.diamond(f.p,2,g.FLAME)
+
+func _fire_path(g,f):
+	var length=f.p.distance_to(f.end)
+	if length<1: return
+	var n=f.dir.orthogonal()
+	var wide=f.brand_form==g.growth.WIDE
+	var pierce=f.brand_form==g.growth.FOCUSED
+	# Sample the moving front's actual radius. In the spread form, the
+	# fan levels off at a fixed width instead of widening to the screen edge.
+	var steps=ceili(length/32.0) if wide else 1
+	for side in [-1,1]:
+		var rim=PackedVector2Array()
+		for j in range(steps+1):
+			var at=f.p.lerp(f.end,float(j)/steps)
+			rim.append(at+n*side*f.burn_radius(at))
+		g.draw_polyline(rim,Color(g.INK,0.7),5)
+		g.draw_polyline(rim,Color(g.MINT,0.8),2)
+	var flow=0.5 if g.subtle else fposmod(g.elapsed*1.8,1)
+	var total=ceili(length/138)
+	if length>50:
+		var start=f.p+f.dir*28
+		g.draw_dashed_line(start,f.end,Color(g.GOLD,0.78),3,10)
+		for j in total:
+			var at=start.lerp(f.end,(j+0.23+flow*0.53)/total)
+			if at.distance_to(g.hero)<26: continue
+			_arrow(g,at,f.dir,g.MINT)
+			if pierce: _arrow(g,at-f.dir*14,f.dir,g.GOLD)
+			if wide and f.burn_radius(at)>40:
+				for side in [-1,1]:
+					var wing=at+n*side*f.burn_radius(at)*0.66
+					if wing.distance_to(g.hero)>27: _arrow(g,wing,f.dir,g.GOLD)
+
+func _fire_lamp(g,f):
+	_fire_path(g,f)
+	var r=f.burn_radius(f.p)
+	var n=f.dir.orthogonal()
+	var moving=f.phase=="fly"
+	if moving:
+		var reach=minf(58,f.brand_start.distance_to(f.p))
+		var count=4 if g.subtle else 8
+		for i in range(-count,count+1,2):
+			var at=f.p+n*r*i/count
+			var flicker=0.68 if g.subtle else 0.7+0.24*sin(g.elapsed*29+i*43)
+			var tail=at-f.dir*reach*flicker
+			if reach>2:
+				g.draw_line(tail,at,Color(g.FLAME,0.67),6)
+				g.draw_line(tail.lerp(at,0.54),at,g.GOLD,3)
+			g.diamond(at,5,g.WHITE)
+		g.draw_line(f.p-n*r,f.p+n*r,g.GOLD,3)
+		for side in [-1,1]:
+			var edge=f.p+n*r*side
+			g.diamond(edge,8,g.INK)
+			g.diamond(edge,6,g.MINT)
+	else:
+		g.draw_arc(f.p,34,0,TAU,32,g.INK,6)
+		g.draw_arc(f.p,34,-PI/2,-PI/2+TAU*(1-clampf(f.progress,0,1)),32,g.MINT,4)
+	if not g.subtle: g.draw_circle(f.p,30+3*sin(g.elapsed*14),Color(g.FLAME,0.15))
+	g.sprite(_stamp("brand"),f.p,3)
+
+func _path(g,f,ink,finish):
 	var tracking=f.phase=="track"
 	var flying=f.phase=="fly"
-	var length=f.p.distance_to(f.end)
+	var length=f.p.distance_to(finish)
 	if length<1: return
 	var normal=f.dir.orthogonal()
 	var start=f.p+f.dir*minf(25,length)
 	if not f.friendly and not f.hit_player:
-		g.draw_line(f.p,f.end,Color(g.RED,0.06 if tracking else 0.16),f.width*2)
+		g.draw_line(f.p,finish,Color(g.RED,0.06 if tracking else 0.16),f.width*2)
 		for side in [-1,1]:
 			var a=f.p+normal*f.width*side
-			var b=f.end+normal*f.width*side
+			var b=finish+normal*f.width*side
 			if tracking:
 				g.draw_dashed_line(a,b,Color(ink,0.6),2,8)
 			else:
 				g.draw_line(a,b,g.INK,4)
 				g.draw_line(a,b,Color(ink,0.85),2)
-	g.draw_dashed_line(start,f.end,Color(ink,0.8),2,10)
+	if length>25: g.draw_dashed_line(start,finish,Color(ink,0.8),2,10)
 	var count=ceili(length/156.0)
 	var flow=0.0 if g.subtle else fposmod(g.elapsed*1.8,1)
 	if length>60:
 		for i in count:
 			var t=(i+0.35+flow*0.55)/count
-			_arrow(g,start.lerp(f.end,t),f.dir,ink)
+			_arrow(g,start.lerp(finish,t),f.dir,ink)
 	if tracking:
 		for i in 4:
 			var a=i*PI/2
@@ -197,11 +292,21 @@ func _path(g,f,ink):
 func overlay(g):
 	var f=g.ferry
 	if f.phase=="idle": return
+	if f.branded:
+		_fire_lamp(g,f)
+		return
 	var moving=f.phase=="fly"
 	var ink=g.GOLD if f.phase=="track" else g.RED
 	if f.friendly: ink=g.MINT
 	elif f.hit_player: ink=g.PALE
-	_path(g,f,ink)
+	var at=f.wall_preview(g)
+	_path(g,f,ink,f.end if at==null else at)
+	if at!=null:
+		g.diamond(at,17,g.INK)
+		g.diamond(at,14,g.MINT)
+		g.diamond(at,10,g.INK)
+		var toward=at.direction_to(g.lamp.point) if g.lamp.anchored(g.lamp.foe) else -f.dir
+		_arrow(g,at+toward*6,toward,g.GOLD)
 	var glow=0 if g.subtle else sin(g.elapsed*10)*3
 	g.draw_circle(f.p,f.radius+18+glow,Color(ink,0.13))
 	g.draw_circle(f.p,f.radius+5,Color(g.INK,0.78))
@@ -220,9 +325,15 @@ func overlay(g):
 		g.draw_arc(f.p,f.width,0,TAU,32,g.INK,6)
 		g.draw_arc(f.p,f.width,-PI/2,-PI/2+TAU*(1-clampf(f.progress,0,1)),32,ink,4)
 		g.diamond(f.p+Vector2.UP*f.width,4,g.WHITE)
+		if f.can_brand(g): _wick(g,f)
 
 func clock(g):
 	var f=g.ferry
+	if f.branded:
+		var shape="火扇" if f.brand_form==g.growth.WIDE else ("贯火" if f.brand_form==g.growth.FOCUSED else "点燃")
+		g.mid("烬狼火灯",888,26,17,g.MINT,true)
+		g.mid(shape+" · %d 敌"%f.seen.size() if f.phase=="fly" else shape+" %.1f 秒"%(ceilf(f.left*10)/10),888,49,16,g.GOLD,true)
+		return
 	var tag="假身引灯" if f.lured else ("聚风移灯" if f.pulled else "漂灯追踪")
 	var color=g.GOLD
 	if f.friendly:
@@ -241,10 +352,17 @@ func hud(g):
 	var f=g.ferry
 	if f.hint.is_empty(): return
 	var color=g.MINT if f.friendly else (g.GOLD if f.phase=="track" else Color("ff8c78"))
-	if f.hit_player: color=g.PALE
+	if f.hit_player and not f.branded: color=g.PALE
 	var msg=f.hint
+	if f.wall_preview(g)!=null:
+		msg="火墙能拦灯 · 退到墙后等反击"
+	elif f.can_brand(g):
+		msg="按住左键射灯芯 · 借烬狼点灯反击"
+		if f.phase=="lock": msg="按住左键射灯芯，或冲刺撞灯改向"
+	elif f.phase=="fly" and not f.friendly and not f.hit_player and g.free_build.active and g.WOLF in g.pair:
+		msg="冲刺穿灯夺取，或用火墙拦截点灯"
 	if f.phase=="lock": msg+="    %.1f 秒"%(ceilf(f.left*10)/10)
 	var w=g.heavy.get_string_size(msg,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x+42
-	var y=595 if g.hero.y<165 else 105
+	var y=595 if g.hero.y<165 or (f.p.y<158 and g.hero.y<540) else 105
 	g.draw_rect(Rect2(640-w/2,y-25,w,37),Color("080e20ef"))
 	g.mid(msg,640,y,18,color,true)

@@ -281,8 +281,12 @@ func _choice(g,last):
 	if mask==g.FOX and id in [g.growth.WIDE,g.growth.FOCUSED]:
 		text+="    ·    留印后走位，下一刀收回刀印"
 	if mask==g.WOLF:
-		if id==g.growth.WIDE: text+="    ·    贴近敌人，让多弹命中同一目标"
-		if id==g.growth.FOCUSED: text+="    ·    瞄准纵列，从第三敌向第一敌回燃"
+		if g.ferry.active:
+			if id==g.growth.WIDE: text+="    ·    近身集火，点灯后扇形扫敌"
+			if id==g.growth.FOCUSED: text+="    ·    纵列回燃，点灯后沿直线重击"
+		else:
+			if id==g.growth.WIDE: text+="    ·    贴近敌人，让多弹命中同一目标"
+			if id==g.growth.FOCUSED: text+="    ·    瞄准纵列，从第三敌向第一敌回燃"
 	if mask==g.STAG:
 		if g.grass_wire.active:
 			if id==g.growth.WIDE: text+="    ·    萤草雷网可向两侧跳雷"

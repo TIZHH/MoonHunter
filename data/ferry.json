@@ -11,5 +11,12 @@
   "speed": 640,
   "damage": 34,
   "limit": 8,
+  "brand": {
+    "radius": 26,
+    "spread": 0.24,
+    "cap": 100,
+    "focused_damage": 68,
+    "weak": 0.85
+  },
   "source": "芦灯渡 · 漂灯"
 }

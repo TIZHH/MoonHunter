@@ -275,6 +275,11 @@ func menu(g):
 			var sub=g.pair[1-f.edit]
 			var tip="踏进亮圈让"+g.MASKS[sub]+g.mill.rules.masks[sub].tip+"。风到对岸后，在暗圈按 E 再吹一次。"
 			g.label(tip,56,616,19,g.GOLD,true)
+		elif g.ferry_enabled and g.WOLF in g.pair:
+			var tip="按住左键射灯芯，漂灯会反击掌灯人。灯飞起来后，用 E 火墙拦截。"
+			if g.pair[f.edit]==g.CROW: tip="按住左键用冰箭射灯芯，后备烬狼会点灯反击。也可换烬狼用 E 火墙拦灯。"
+			elif g.pair[f.edit]!=g.WOLF: tip="Q 换烬狼，按住左键射灯芯反击。也可以等灯飞过来，用 E 火墙拦截。"
+			g.label(tip,56,616,19,g.GOLD,true)
 		elif g.glade_selected and g.STAG in g.pair:
 			var tip="按住左键瞄准萤草借雷，或用 E 把雷柱放在草上，架网截住影豹。"
 			if g.pair[f.edit]==g.FOX: tip="赤狐普攻扫过萤草，后备鸣鹿就能架网拦住影豹。"

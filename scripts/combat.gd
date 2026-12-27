@@ -1688,7 +1688,7 @@ func cast_card():
 		hare.until=0
 		fx("duet",hero,GOLD,0.62,old,Vector2.ZERO,current())
 		if old==CROW: entry(old,origin,dir,point,hare.config.entry_share,card,buff,plus)
-	if instant: entry(current(),origin,dir,origin if card==THROW else point,0.7 if plus and card==THROW else 1.0,card,buff,plus)
+	if instant: entry(current(),origin,dir,origin if card==THROW else point,0.7 if plus and card==THROW else 1.0,card,buff,plus,true)
 	if instant and current()==STAG and grass_wire.active:
 		var patch=grass_conduit(point)
 		if patch>=0: grass_wire.charge(self,patch)
@@ -1737,7 +1737,7 @@ func zone(kind,p,time):
 	zones.append(z)
 	return z
 
-func entry(mask,origin,dir,point,mult,card=WIND,element=-1,plus=false):
+func entry(mask,origin,dir,point,mult,card=WIND,element=-1,plus=false,cast_by_player=false):
 	var move=Book.technique(mask,card)
 	var wide=Book.style(card)=="环"
 	if ranked(card): mult*=Book.techniques.duplicate_multiplier
@@ -1763,6 +1763,8 @@ func entry(mask,origin,dir,point,mult,card=WIND,element=-1,plus=false):
 				var wall=fire_wall(origin,dir,card)
 				z = zone("wall",wall[0],6.0)
 				z.axis = wall[1]
+				# A passive fire road shares this hitbox but must leave a dash possible.
+				if cast_by_player and ferry.active and free_build.active: z.lamp_wall=true
 				fx("fireline",z.p-z.axis,HUES[WOLF],0.31,20,z.p+z.axis)
 			else:
 				var posts = zones.filter(func(a): return a.k=="post")
@@ -2090,6 +2092,11 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 		if reversal.active and controlled and mult==1.0 and current()==mask: volley.aimed=true
 		# The whole volley owns its shape and partner, even if Q is pressed in flight.
 		if free_build.active and mask in [CROW,WOLF] and current()==mask and mult==1.0:
+			# Only deliberate shots can turn a lamp. Keep the partner and
+			# wolf upgrade from the shot, even if the player swaps mid-flight.
+			if controlled and ferry.active and WOLF in pair:
+				volley.ferry_aim=true
+				volley.wolf_form=wolf_links.form_for(self)
 			var links=crow_links if mask==CROW else wolf_links
 			var form=links.form_for(self)
 			if form>=0:
@@ -2227,11 +2234,12 @@ func projectile(p,v):
 	shots.append({"mask":-1,"p":p,"v":v,"t":6.0})
 
 # Shared by actual projectile travel and the aiming guide. Parallel fire lanes count.
-func fire_crossing(start,finish,include_trail=true):
+func fire_crossing(start,finish,include_trail=true,lamp_only=false):
 	var first=elements_tool.fire_crossing(start,finish) if include_trail else null
 	var best=INF if first==null else start.distance_squared_to(first)
 	for z in zones:
 		if z.k!="wall" or z.t<=0: continue
+		if lamp_only and not z.get("lamp_wall",false): continue
 		var a=z.p-z.axis
 		var b=z.p+z.axis
 		if Geometry2D.get_closest_point_to_segment(start,a,b).distance_to(start)<=crossing.wall_half_width:
@@ -2306,6 +2314,8 @@ func update_shots(dt):
 					b.heated=true
 					fx("ring",contact,GOLD,0.16,16)
 			if glade.active and free_build.active and b.mult==1.0: grass.bolt(self,b.mask,old,b.p)
+			if ferry.active and b.volley.get("ferry_aim",false):
+				ferry.brand(self,old,b.p,b.volley)
 			if reversal.valid() and b.volley.get("aimed",false):
 				reversal.cut(self,old,b.p,0,b.mask,"冰箭" if b.mask==CROW else "火铳")
 			var group=b.volley.hits
