@@ -10,6 +10,7 @@ var ferry_art=preload("res://scripts/ferry_art.gd").new()
 var wisp_art=preload("res://scripts/wisp_art.gd").new()
 var glade_art=preload("res://scripts/glade_art.gd").new()
 var spider_art=preload("res://scripts/loom_spiders_art.gd").new()
+var resin_art=preload("res://scripts/resin_slope_art.gd").new()
 var mist_art=preload("res://scripts/mist_grove_art.gd").new()
 var maw_art=preload("res://scripts/moon_maw_art.gd").new()
 var drum_art=preload("res://scripts/drum_art.gd").new()
@@ -305,6 +306,7 @@ func wave_name():
 	if wave==2 and imprint_selected: return "照影台"
 	if wave==2 and cart_selected: return "烽火驿"
 	if wave==0 and glade_selected and not trial_day: return "萤火林"
+	if wave==0 and resin_selected and not trial_day: return "松脂坡"
 	if wave==0 and mist_selected and not trial_day: return "雾菇林"
 	if wave==0 and drum_selected and not trial_day: return "战鼓岭"
 	if wave==0 and bamboo_selected and not trial_day: return "听风竹林"
@@ -1216,6 +1218,7 @@ func draw_fight():
 		if wisp.active: wisp_art.ground(self)
 	elif ferry.active: ferry_art.floor_art(self)
 	elif mill.active: mill_art.floor_art(self)
+	elif resin.active: resin_art.floor_art(self)
 	elif mist.active: mist_art.floor_art(self)
 	elif drum.active: drum_art.floor_art(self)
 	elif bamboo.active: bamboo_art.floor_art(self)
@@ -1335,6 +1338,7 @@ func draw_fight():
 	if spiders.active and spiders.phase!="idle": spider_art.draw(self)
 	if mill.active: mill_art.draw(self)
 	if tow.active: tow_art.draw(self)
+	if resin.active: resin_art.world(self)
 	if mist.active: mist_art.world(self)
 	if drum.active: drum_art.draw(self)
 	if bamboo.active: bamboo_art.draw(self)
@@ -1451,6 +1455,7 @@ func draw_fight():
 	if spiders.active and spiders.phase!="idle": spider_art.overlay(self)
 	if mill.active: mill_art.overlay(self)
 	if tow.active: tow_art.overlay(self)
+	if resin.active: resin_art.overlay(self)
 	if mist.active: mist_art.overlay(self)
 	if drum.active: drum_art.overlay(self)
 	if bamboo.active: bamboo_art.overlay(self)
@@ -1876,6 +1881,8 @@ func draw_hud(slam_left=0.0):
 	if show_wisp: wisp_art.hud(self)
 	elif spiders.active and spider_art.visible(self): spider_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif mill.active: mill_art.hud(self,raid.is_empty() and slam_left<=0)
+	elif resin.active and (resin.phase!="idle" or resin.index==0 or sap.notice_left>0):
+		resin_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif mist.active and (mist.phase!="idle" or mist.index==0 or bloom.notice_left>0):
 		mist_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif drum.active and (drum.phase!="idle" or drum.index==0 or drum.notice_left>0):

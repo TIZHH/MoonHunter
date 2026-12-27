@@ -94,6 +94,9 @@ var bamboo=preload("res://scripts/bamboo.gd").new()
 const BambooStrike=preload("res://scripts/bamboo_strike.gd")
 var bamboo_selected=false
 var drum_selected=false
+var resin_selected=false
+var resin=preload("res://scripts/resin_slope.gd").new()
+var sap=preload("res://scripts/resin_path.gd").new()
 var mist_selected=false
 var mist=preload("res://scripts/mist_grove.gd").new()
 var bloom=preload("res://scripts/spore_bloom.gd").new()
@@ -436,6 +439,7 @@ func begin_hunt(repeat_seed=false,first_ferry=true,first_glade=false):
 		mill_selected=false
 		bamboo_selected=false
 		drum_selected=false
+		resin_selected=false
 		mist_selected=false
 		glade_selected=not trial_day and not first_ferry and first_glade
 	starting_pair=pair.duplicate()
@@ -617,6 +621,8 @@ func start_wave():
 	mill.begin(free_build.active and mill_selected and not trial_day and wave==0)
 	bamboo.begin(free_build.active and bamboo_selected and not trial_day and wave==0)
 	drum.begin(free_build.active and drum_selected and not trial_day and wave==0)
+	resin.begin(free_build.active and resin_selected and not trial_day and wave==0)
+	sap.clear()
 	mist.begin(free_build.active and mist_selected and not trial_day and wave==0)
 	bloom.clear()
 	lamp.begin(ferry.active and lamp_enabled)
@@ -1898,6 +1904,7 @@ func cast_card():
 		if old==CROW: entry(old,origin,dir,point,hare.config.entry_share,card,buff,plus)
 	if kiln.safe: kiln.relay(self)
 	if bell_forge.safe: bell_forge.relay(self)
+	if resin.active and card<0: sap.cast(self)
 	if mist.active and card<0: bloom.cast(self)
 	if bamboo.active and card<0: BambooStrike.echo(self,point)
 	if instant: entry(current(),origin,dir,origin if card==THROW else point,0.7 if plus and card==THROW else 1.0,card,buff,plus,true)
@@ -1993,6 +2000,10 @@ func entry(mask,origin,dir,point,mult,card=WIND,element=-1,plus=false,cast_by_pl
 				z = zone("post",bound(point),8)
 				z.charged=true
 				fx("bolt",z.p-Vector2(0,200),HUES[3],0.28,0,z.p)
+			if resin.active and cast_by_player and card<0 and resin.phase in ["warn","pour","settle"]:
+				z.sap_event=resin.index
+				z.mask=mask
+				z.sap_partner=pair[1-hand]
 			if mist.active and cast_by_player and card<0:
 				z.mask=mask
 				z.mist_partner=pair[1-hand]
@@ -2284,6 +2295,7 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 	if target==null and not controlled: return 0.05
 	if roller.phase=="stun" and controlled and mult==1.0 and mask==current(): bank.launch(self,false)
 	if controlled and mult==1.0 and current()==mask and mask in [FOX,STAG]:
+		if resin.active: sap.melee(self,mask,p,dir,w,index)
 		if mist.active: bloom.melee(self,mask,p,dir,w,index)
 		if river.active or bell_kind==RIVER: lantern.melee(self,mask,p,dir,w,index)
 		if shoal.active: ripple.melee(self,mask,p,dir,w,index)
@@ -2405,6 +2417,9 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 			if controlled and alley.active and alley.phase=="stun":
 				volley.breach=alley.index
 				volley.breach_partner=pair[1-hand]
+			if controlled and resin.active and resin.phase in ["warn","pour","settle"]:
+				volley.resin_event=resin.index
+				volley.resin_partner=pair[1-hand]
 			if controlled and mist.phase in ["grow","lock"]:
 				volley.mist_event=mist.index
 				volley.mist_partner=pair[1-hand]
@@ -2503,6 +2518,7 @@ func update_zones(dt):
 			continue
 		z.cd-=dt
 		if z.follow: z.p=hero-Vector2(32,20)
+		if resin.active and z.get("sap_event",-1)==resin.index: sap.field(self,z)
 		if mist.active and z.has("mist_partner"): bloom.field(self,z)
 		if z.k=="shade" and z.armed and z.anchor.distance_to(hero)>=shade_rules.radius:
 			pincer(z)
@@ -2581,6 +2597,9 @@ func projectile(p,v):
 # Shared by actual projectile travel and the aiming guide. Parallel fire lanes count.
 func fire_crossing(start,finish,include_trail=true,lamp_only=false):
 	var first=elements_tool.fire_crossing(start,finish) if include_trail else null
+	if resin.active and not lamp_only and sap.partner==WOLF:
+		var point=sap.flame(self,start,finish)
+		if point!=null and (first==null or start.distance_squared_to(point)<start.distance_squared_to(first)): first=point
 	var best=INF if first==null else start.distance_squared_to(first)
 	for z in zones:
 		if z.k!="wall" or z.t<=0: continue
@@ -2640,7 +2659,9 @@ func update_shots(dt):
 		b.p+=b.v*minf(b.t,dt)
 		b.t-=dt
 		if b.mask==-1:
-			if alley.active and rubble.block(self,old,b):
+			if resin.active and sap.parry(self,old,b.p):
+				b.t=0
+			elif alley.active and rubble.block(self,old,b):
 				if bell_kind==ALLEY: wall_echo.catch_shot(self,b)
 				b.t=0
 			elif intercept_decoy(bait,old,b.p):
@@ -2673,7 +2694,9 @@ func update_shots(dt):
 				hurt(lamp.rules.source if b.has("lamp_spark") else source,-b.v)
 				b.t=0
 		else:
-			if not b.heated and (not zones.is_empty() or elements_tool.trail_count>0):
+			if resin.active and b.volley.get("resin_event",-1)==resin.index:
+				sap.projectile(self,b,old)
+			if not b.heated and (not zones.is_empty() or elements_tool.trail_count>0 or (resin.active and sap.partner==WOLF)):
 				var contact=fire_crossing(old,b.p)
 				if contact!=null:
 					b.heated=true
@@ -2989,6 +3012,10 @@ func direct_wave(dt):
 	if wave==0 and not trial_day and not free_build.active: hare.tick(self)
 	if spiders.active:
 		spiders.tick(self,dt)
+		return
+	if resin.active:
+		resin.tick(self,dt)
+		sap.tick(self,dt)
 		return
 	if mist.active:
 		bloom.fade(dt)
@@ -3428,7 +3455,9 @@ func step(dt):
 		if reversal.valid(): reversal.cut(self,old_pos,bound(hero),PLAYER_RADIUS,dash_owner,"冲刺")
 		if wire.phase=="live": wire.dash(self,old_pos,bound(hero))
 		if reed.active: reed.dash(self,old_pos,bound(hero))
-	else: hero+=walking.normalized()*dt*hunter.walk_speed*free_build.speed()
+	else:
+		var pace=resin.slow(self) if resin.active else 1.0
+		hero+=walking.normalized()*dt*hunter.walk_speed*free_build.speed()*pace
 	hero=bound(hero)
 	if alley.active: hero=rubble.move_hunter(self,old_pos,hero)
 	if dash<=0 and resonant_start!=null:

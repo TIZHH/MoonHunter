@@ -10,8 +10,8 @@ func wait_phase(state):
 func natural():
 	g.new_hunt()
 	g.hunt_seed=9607
-	for i in 2: previous_road()
-	check(g.drum_selected and g.free_road_name()=="战鼓岭" and g.free_build.roads[0]==5,"last route")
+	for i in 3: previous_road()
+	check(g.drum_selected and g.free_road_name()=="战鼓岭" and g.free_build.roads[0]==5,"drum route")
 	await snap("dr_menu")
 	key(KEY_ENTER)
 	check(f.active and not g.glade.active and g.deck.is_empty() and g.other_deck.is_empty(),"bare ridge")

@@ -1,0 +1,11 @@
+{
+  "verbs": ["铺冰滑退追兵", "刀风斩敌挡弹", "铺火灼烧追兵", "沿路引雷串敌"],
+  "width": 36,
+  "wide": 72,
+  "extension": 215,
+  "ice": {"damage": 14, "slide": 145},
+  "blade": {"damage": 38, "parries": 5},
+  "fire": {"damage": 12, "interval": 0.45, "ticks": 4},
+  "storm": {"damage": 24, "arc_damage": 20, "reach": 175, "limit": 4},
+  "notice": 1.05
+}

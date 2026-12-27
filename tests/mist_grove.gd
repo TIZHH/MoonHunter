@@ -3,8 +3,8 @@ extends "res://tests/ferry_play.gd"
 func setup():
 	g.new_hunt()
 	g.pair=[g.CROW,g.FOX]
-	g.camp_action("free_road",-1)
-	check(g.free_build.roads[0]==6 and g.mist_selected,"one reverse step from glade reaches the grove")
+	for i in 2: g.camp_action("free_road",-1)
+	check(g.free_build.roads[0]==6 and g.mist_selected,"two reverse steps from glade reaches the grove")
 	g.launch_wave()
 	g.enemies.clear()
 	g.attack_cd=INF

@@ -289,6 +289,10 @@ func menu(g):
 		if g.forest_route():
 			var sub=g.pair[1-f.edit]
 			g.label("牵网蛛    普攻打中两只蛛，让"+g.MASKS[sub]+"接管蛛网扫敌。来不及时上下躲。",56,616,19,g.GOLD,true)
+		elif g.resin_selected:
+			var sub=g.pair[1-f.edit]
+			var tip="松脂坡    左键瞄准甲虫或松脂，后备"+g.MASKS[sub]+g.sap.rules.verbs[sub]+"。铺得越长，反击越远。"
+			g.label(tip,56,616,19,g.GOLD,true)
 		elif g.mist_selected:
 			var sub=g.pair[1-f.edit]
 			var tip="雾菇林    按住左键瞄准一株，连爆整串。E "+g.Book.technique(g.pair[f.edit],-1).name+"也能引爆。"+g.MASKS[sub]+g.bloom.rules.verbs[sub]+"。"

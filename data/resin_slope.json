@@ -1,0 +1,22 @@
+{
+  "name": "松脂甲虫",
+  "source": "松脂甲虫 · 冲撞",
+  "events": [2, 10, 17, 24],
+  "camp": 30,
+  "warn": 1.0,
+  "pour": 2.4,
+  "settle": 2.0,
+  "turned": 3.0,
+  "min_life": 1.0,
+  "min_length": 110,
+  "radius": 28,
+  "width": 28,
+  "slow": 0.62,
+  "inset": 32,
+  "run": 390,
+  "rise": 156,
+  "escorts": [
+    {"kind": 2, "along": -138, "across": -14, "delay": 1.5},
+    {"kind": 0, "along": 58, "across": 16}
+  ]
+}
