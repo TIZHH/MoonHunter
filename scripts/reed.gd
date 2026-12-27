@@ -27,6 +27,23 @@ var owner=-1
 var index=0
 var captures=0
 var counters=0
+var escorted=false
+var routed=false
+var via=Vector2.ZERO
+var passed=false
+var route_hits=0
+var shattered=0
+var route_card=-1
+var _seen=[]
+
+func _reset_route():
+	routed=false
+	via=Vector2.ZERO
+	passed=false
+	route_hits=0
+	shattered=0
+	route_card=-1
+	_seen.clear()
 
 func begin(enabled:bool):
 	_retire()
@@ -51,8 +68,10 @@ func _enter(state,seconds,message):
 	hint=message
 
 func _retire():
+	escorted=false
 	if foe!=null: foe.hp=0
 	foe=null
+	_reset_route()
 	claimed=false
 	reflected=false
 	lured=false
@@ -94,6 +113,7 @@ func defeat(g,e):
 func _interrupt(g) -> bool:
 	if phase!="track" and phase!="lock": return false
 	if foe.ice<=0 and foe.get("bound_until",0)<=g.elapsed: return false
+	_reset_route()
 	claimed=false
 	owner=-1
 	_enter("rest",rules.rest,"弓弦已断 · 趁机追击")
@@ -168,6 +188,25 @@ func claim_blade(g,mask,contact) -> bool:
 	if not claimable(): return false
 	return _claim(g,mask,contact,contact,"回刃夺镜")
 
+func can_route(g,card,point:Vector2) -> bool:
+	if not g.free_build.active or not claimable() or phase=="track": return false
+	if phase=="lock" and (foe==null or foe.hp<=0 or foe.ice>0 or foe.get("bound_until",0)>g.elapsed): return false
+	if card==g.WIND: return g.hero.distance_to(pivot)<=g.WIND_REACH+0.0001
+	if card!=g.THROW: return false
+	var foot=Geometry2D.get_closest_point_to_segment(point,a,b)
+	return foot.distance_to(point)<=rules.route.reach+0.0001 or _crosses(g.hero,point)
+
+func route(g,card,point:Vector2,mask:int) -> bool:
+	if not can_route(g,card,point): return false
+	routed=true
+	via=point
+	route_card=card
+	var label="聚风引镜" if card==g.WIND else "远投引镜"
+	_claim(g,mask,pivot,via,label)
+	hint=label+" · 穿阵后折回弓手"
+	g.fx("ring",via,g.HUES[owner],0.32,rules.route.width)
+	return true
+
 func _claim(g,mask,contact,note_at,label) -> bool:
 	claimed=true
 	captures+=1
@@ -193,8 +232,14 @@ func _return(g,message):
 	counters+=1
 	end=source
 	dir=p.direction_to(source)
+	var seconds=maxf(0.00001,p.distance_to(end)/rules.return_speed)
+	if routed:
+		seconds=rules.route.duration
+		passed=pivot.is_equal_approx(via)
+		if not passed: dir=pivot.direction_to(via)
+		message="引镜穿阵"
 	var follow_up="镜影显形" if g.glint.active else g.MASKS[owner]+"「"+g.post_shot.rules[owner].name+"」"
-	_enter("return",maxf(0.00001,p.distance_to(end)/rules.return_speed),message+" · "+follow_up)
+	_enter("return",seconds,message+" · "+follow_up)
 	g.fx("ring",p,g.MINT,0.23,38)
 	g.fx("note",p,g.GOLD,0.7,0,Vector2.ZERO,0,0,message)
 	g.burst(p,g.MINT,6)
@@ -205,14 +250,93 @@ func _return(g,message):
 	if g.glint.active: g.glint.arm(g)
 	else: g.post_shot.fire(g,p,owner,foe)
 
+# Draw an escort from the normal reinforcement budget. Both spawn points
+# are checked before committing the pair, including the one nearer the hero.
+func reinforce(g) -> int:
+	if not g.free_build.active or escorted or phase!="fly" or reflected or foe==null or foe.hp<=0: return 0
+	var config=rules.escort
+	var count=config.offsets.size()
+	if g.enemies.size()+count>g.MOB_LIMIT: return 0
+	var axis=source.direction_to(g.hero)
+	if source.distance_to(g.hero)<config.offsets.back()+config.safe_distance: return 0
+	for offset in config.offsets:
+		var at=source+axis*offset
+		var pawn=g.spawn(0,at)
+		pawn.reed_escort=true
+		g.fx("ring",at,g.GOLD,0.24,pawn.r+8)
+	escorted=true
+	return count
+
+func _seen_before(e) -> bool:
+	for prior in _seen:
+		if is_same(e,prior): return true
+	return false
+
+func _sweep(g,start:Vector2,finish:Vector2):
+	var r=rules.route
+	var before=route_hits
+	# Both legs share one budget. Resolve contacts in travel order, even
+	# when a single frame straddles the bend or a target spans both legs.
+	while route_hits<r.limit:
+		var first=INF
+		var victim=null
+		for e in g.enemies:
+			if e.hp<=0 or e.k>=g.BOSS or e.has("reed_archer") or e.has("hare") or e.has("knot"): continue
+			if g.fixed_caster(e) or _seen_before(e): continue
+			var reach=r.width+e.r
+			var at=0.0
+			if start.distance_squared_to(e.p)>reach*reach:
+				if start==finish: continue
+				at=Geometry2D.segment_intersects_circle(start,finish,e.p,reach)
+				if at<0: continue
+			if at<first:
+				first=at
+				victim=e
+		if victim==null: break
+		_seen.append(victim)
+		route_hits+=1
+		var amount=r.damage
+		if victim.ice>0:
+			victim.ice=0
+			shattered+=1
+			amount+=r.shatter
+			g.fx("frost_ring",victim.p,g.HUES[g.CROW],0.23,38)
+			g.burst(victim.p,g.WHITE,6)
+		g.fx("cut",victim.p,g.HUES[owner],0.18,22,Vector2.ZERO,dir.angle())
+		g.damage(victim,amount,false,owner)
+	if route_hits>before:
+		g.impact_time=maxf(g.impact_time,0.024)
+		g.play_fx("crack")
+
+func _travel_route(g):
+	var first=pivot.distance_to(via)
+	var distance=(first+via.distance_to(source))*progress
+	var finish=left<=0.000001
+	if not passed:
+		var next=via if finish else pivot.move_toward(via,distance)
+		_sweep(g,p,next)
+		p=next
+		if distance<first and not finish: return
+		passed=true
+		if via!=source: dir=via.direction_to(source)
+		g.fx("ring",via,g.MINT,0.21,rules.route.width+10)
+		g.play_fx("pluck")
+	var dest=source if finish else via.move_toward(source,maxf(0.0,distance-first))
+	_sweep(g,p,dest)
+	p=dest
+
 func _move_arrow(g,dt):
 	var old=p
 	var goal=pivot if phase=="fly" and not reflected else end
 	var speed=rules.return_speed if phase=="return" else rules.speed
-	p=goal if left<=0.000001 else p.move_toward(goal,speed*dt)
+	if routed and phase=="return":
+		_travel_route(g)
+	else:
+		p=goal if left<=0.000001 else p.move_toward(goal,speed*dt)
 	if phase=="return":
 		if left>0.000001: return
-		_enter("rest",rules.rest,"")
+		_seen.clear()
+		_enter("rest",rules.rest,"引镜穿阵 · 命中 %d 敌"%route_hits if routed else "")
 		g.fx("pulse",p,g.MINT,0.24,44)
 		if foe!=null and foe.hp>0:
 			g.play_fx("crack")

@@ -302,6 +302,11 @@ func menu(g):
 	else:
 		var tip="解锁主招    A / D 选择，也能保留基础技。"
 		if f.stage==1 and g.road_id()==g.stage.BRIDGE: tip="雾潮栈桥    按住左键打金结或冲刺穿结，把潮钩手反拉入水。"
+		if f.stage==1 and g.reed_selected:
+			match f.mains[f.edit]:
+				g.WIND: tip="镜苇滩    红线锁定后，靠近水镜折点按 E 聚风，让返箭穿过怪群。"
+				g.THROW: tip="镜苇滩    红线锁定后，按住左键瞄准镜对岸，按 E 引箭穿过落点。"
+				_: tip="镜苇滩    空格冲刺穿过水镜夺箭，镜影显形后普攻触发夹击。"
 		if f.stage==1 and g.cave_selected: tip="引声撞柱储存回声    ·    Q 选择搭档，靠近亮柱按 E 一起出招。"
 		if f.stage==1 and g.puppet_selected: tip="暗影突袭    金线保住纸兵，先断线再清兵。留意金旗和侧翼突袭。"
 		if f.stage==1 and g.twin_selected: tip="双镰庭    先走出红圈，再回到中心。击倒任一镰傀能解除合击。"

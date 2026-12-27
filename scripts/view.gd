@@ -599,6 +599,7 @@ func draw_monster(e):
 	elif e.has("coil"): coil_art.monster(self,e,p,tint)
 	elif e.has("wirer"): wire_art.monster(self,e,p,tint)
 	elif e.has("oracle"): star_art.monster(self,e,p,tint)
+	elif e.has("reed_escort"): reed_art.escort(self,e,p,tint)
 	elif e.has("reed_archer"): reed_art.monster(self,e,p,tint)
 	elif e.has("chime"): cave_art.monster(self,e,p,tint)
 	elif e.has("tide_archer"): sail_art.monster(self,e,p,tint)
@@ -1404,12 +1405,14 @@ func draw_fight():
 	var dual_guard=fox_ready and next_card()==THROW and deck[slot]==awake
 	if fox_ready and next_card()==THROW:
 		var near=auto_target(hero,current())
-		protect=cast_point(FOX,THROW,cursor if manual else (near.p if near!=null else hero+aim*140))
+		protect=aimed_point(THROW,near)
 	coil_warning=""
 	spark_warning=""
 	cave_parry_ready=false
 	reed_parry_ready=false
 	var mirror_arrow=reed.phase=="fly" and not reed.claimed
+	if mirror_arrow and fox_ready and reed.can_route(self,next_card(),reed_cast_point()):
+		mirror_arrow=false
 	if fox_ready and (cave.phase=="fly" or mirror_arrow):
 		var site=reed.p if mirror_arrow else cave.p
 		var ready_here=slash_ready and in_technique(guard_move,protect,aim,site)
@@ -1576,9 +1579,7 @@ func draw_fuse_lock(victim):
 			draw_polyline(bracket,col,3)
 
 func blade_destination():
-	var target=auto_target(hero,current())
-	var mark=cursor if manual else (target.p if target!=null else hero+aim*140)
-	return cast_point(current(),THROW,mark)
+	return aimed_point(THROW,auto_target(hero,current()))
 
 func draw_blade_aim():
 	var mark=blade_destination()

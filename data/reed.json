@@ -15,6 +15,18 @@
   "radius": 10,
   "speed": 400,
   "return_speed": 680,
+  "route": {
+    "reach": 40,
+    "duration": 0.62,
+    "width": 24,
+    "limit": 6,
+    "damage": 38,
+    "shatter": 24
+  },
+  "escort": {
+    "offsets": [56, 114],
+    "safe_distance": 175
+  },
   "backlash": 104,
   "bait_bonus": 1.2,
   "rest": 0.75,

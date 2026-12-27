@@ -1423,6 +1423,14 @@ func cast_point(mask,card,mark):
 	var reach=495 if mask==STAG and card==THROW else 300
 	return bound(hero+(mark-hero).limit_length(reach))
 
+func aimed_point(card,near):
+	var mark=cursor if manual else (near.p if near!=null else hero+aim*140)
+	return cast_point(current(),card,mark)
+
+func reed_cast_point():
+	if next_card()==WIND: return wind_center()
+	return aimed_point(next_card(),auto_target(hero,current()) if not manual else null)
+
 func wind_on_star():
 	return star.active and star.phase=="lock" and hero.distance_to(star.p)<=WIND_REACH
 
@@ -1621,8 +1629,7 @@ func cast_card():
 	if has_card: last_card+=" · "+CARDS[card]+("Ⅱ" if ranked(card) else "")+(" ✦" if plus else "")
 	if duet: last_card=Book.technique(old,card).name+" + "+last_card
 	announcement = 1.05
-	var mark = cursor if manual else (target.p if target!=null else hero+aim*140)
-	var point = cast_point(current(),card,mark)
+	var point=aimed_point(card,target)
 	buff = card if card in [FIRE,ICE] else -1
 	buff_plus = plus
 	buff_end = elapsed + ElementTools.rules.duration*rank_scale(card)
@@ -1633,6 +1640,10 @@ func cast_card():
 	if reversal.valid():
 		if card==WIND: reversal.cut(self,hero,hero,WIND_REACH,current(),"聚风")
 		elif card==THROW: reversal.cut(self,point,point,0,current(),"远投")
+	# Commit before the mask technique can parry the same flying arrow.
+	# Use the resolved point, not the cursor beyond maximum throw range.
+	if reed.active and card in [WIND,THROW]:
+		reed.route(self,card,wind_center() if card==WIND else point,current())
 	if crab.active: crab.cast(self,current(),card)
 	if card==THROW and thief.foe!=null: thief.cast(self,card,point)
 	# Echoes and wind pulses must not launch the stone a second time.
@@ -2661,6 +2672,12 @@ func spawn_pack():
 	if stage.id or reed.active or cave.active or sail.active or twin.active or star.active or wire.active or cart.active or lance.active or guard.active or quarry.active: n-=1
 	if outpost.active: n-=int(outpost.rules.fewer_reinforcements)
 	if boss!=null: n=2
+	if reed.active:
+		var count=reed.reinforce(self)
+		if count>0:
+			# Early packs contain a single mob. Spend the following slot as well.
+			next_spawn=elapsed+rate*count/float(n)
+			return
 	for i in mini(n,MOB_LIMIT-enemies.size()):
 		var origin = CENTER+Vector2(605,290)*Vector2.from_angle(encounter_rng.randf()*TAU)
 		if origin.distance_to(hero)<245: origin = CENTER*2-origin

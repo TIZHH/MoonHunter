@@ -123,6 +123,101 @@ func ground(g):
 			var w=roundf(t*13)
 			g.draw_rect(Rect2(x-w,y,2*w+1,2),Color(WATER,0.19*sin(t*PI)))
 	_mirror(g,g.reed)
+	# Draw the optional route below actors and the actual red warning. A
+	# preview is never allowed to recolor the hostile arrow itself.
+	var m=g.reed
+	if m.routed and m.phase in ["lock","fly","return"]:
+		_route(g,m,m.via,false)
+	else:
+		var point=_offer(g,m)
+		if point!=null: _route(g,m,point,true)
+
+func _offer(g,m):
+	if g.card_cd>0 or m.phase not in ["lock","fly"] or not m.claimable(): return null
+	var card=g.next_card()
+	if card not in [g.WIND,g.THROW]: return null
+	var point=g.reed_cast_point()
+	return point if m.can_route(g,card,point) else null
+
+func _leg(g,m,a,b,preview):
+	var distance=a.distance_to(b)
+	if distance<2: return
+	var d=a.direction_to(b)
+	var hue=WATER if preview else g.MINT
+	if preview:
+		g.draw_dashed_line(a,b,Color(g.INK,0.82),5,7)
+		g.draw_dashed_line(a,b,Color(hue,0.94),2,7)
+	else:
+		g.draw_line(a,b,Color(hue,0.10),2*m.rules.route.width)
+		g.draw_line(a,b,Color(g.INK,0.87),6)
+		g.draw_line(a,b,hue,3)
+	if distance<54: return
+	var count=ceili(distance/158)
+	var t=0.5 if g.subtle else fposmod(g.elapsed*1.8,1)
+	for i in count:
+		var tip=a.lerp(b,(i+0.24+t*0.56)/count)
+		if tip.distance_to(g.hero)<31 or tip.distance_to(m.source)<41: continue
+		for side in [-1,1]:
+			var tail=tip-d.rotated(side*0.62)*12
+			g.draw_line(tip,tail,g.INK,6)
+			g.draw_line(tip,tail,hue,3)
+
+func _route(g,m,via,preview):
+	var returning=m.phase=="return"
+	var done=returning and m.passed
+	if not done:
+		_leg(g,m,m.p if returning else m.pivot,via,preview)
+	_leg(g,m,m.p if done else via,m.source,preview)
+	if done: return
+	# Distinct wind curls and thrown-mask brackets identify which point
+	# the player can still move before committing the redirect.
+	var wind=g.next_card()==g.WIND if preview else m.route_card==g.WIND
+	var hue=WATER if preview else g.MINT
+	var turn=0 if g.subtle else g.elapsed*3.0
+	if wind:
+		for i in 3:
+			var a=turn+i*TAU/3
+			g.draw_arc(via,20,a,a+1.45,10,g.INK,6)
+			g.draw_arc(via,20,a,a+1.45,10,hue,3)
+			g.diamond(via+Vector2.from_angle(a)*20,4,g.WHITE)
+	else:
+		for i in 4:
+			var d=Vector2.from_angle(i*PI/2)
+			var tip=via+d*21
+			for side in [-1,1]:
+				var tail=tip-d.rotated(side*PI/4)*10
+				g.draw_line(tip,tail,g.INK,6)
+				g.draw_line(tip,tail,hue,3)
+	g.diamond(via,10,g.INK)
+	g.diamond(via,7,hue)
+	g.diamond(via,4,g.WHITE)
+
+func _route_key(g,m,point):
+	# Keep the original red trajectory legible, particularly on throws
+	# that land directly on the mirror.
+	for offset in [Vector2.UP,Vector2.DOWN,Vector2.LEFT,Vector2.RIGHT]:
+		var at=point+offset*42
+		if not g.FIELD.grow(-17).has_point(at) or at.distance_to(g.hero)<45: continue
+		if at.distance_to(m.source)<56 or at.distance_to(m.pivot)<36: continue
+		var incoming=Geometry2D.get_closest_point_to_segment(at,m.source,m.pivot)
+		var outgoing=Geometry2D.get_closest_point_to_segment(at,m.pivot,m.end)
+		if minf(at.distance_to(incoming),at.distance_to(outgoing))<m.width+17: continue
+		g.diamond(at,18,g.INK)
+		g.diamond(at,16,WATER)
+		g.diamond(at,13,g.INK)
+		g.mid("E",at.x,at.y+6,17,g.WHITE,true)
+		break
+
+func escort(g,e,p,tint):
+	g.sprite(g.mobs[0],p,3,tint,e.p.x>g.hero.x)
+	# Match the archer's stepped reed hat but keep the chaser's eyes visible.
+	var at=p.round()+Vector2.UP*9
+	for i in 4:
+		var size=Vector2(40-8*i,4)
+		var left=at-Vector2(size.x/2,4*i)
+		g.draw_rect(Rect2(left-Vector2(2,2),size+Vector2(4,4)),g.INK)
+		g.draw_rect(Rect2(left,size),Color(["efb44a","206887","289699","78dacf"][i])*tint)
+	g.diamond(at+Vector2(-7,-6),4,g.WHITE)
 
 func monster(g,e,p,tint):
 	var m=g.reed
@@ -220,7 +315,7 @@ func overlay(g):
 	var flying=m.phase=="fly"
 	var ink=g.MINT if m.claimed else (g.GOLD if track else g.RED)
 	if m.phase=="return":
-		_path(g,m,m.p,m.end,g.MINT,false,false)
+		if not m.routed: _path(g,m,m.p,m.end,g.MINT,false,false)
 		_arrow(g,m,g.MINT)
 		return
 	if m.reflected:
@@ -234,7 +329,9 @@ func overlay(g):
 			g.diamond(m.pivot,12,g.INK)
 			g.diamond(m.pivot,9,g.MINT if m.claimed else ink)
 			g.diamond(m.pivot,5,g.WHITE)
-	_dash(g,m)
+	var point=_offer(g,m)
+	if point!=null: _route_key(g,m,point)
+	if point==null or m.can_cross(g): _dash(g,m)
 	if flying: _arrow(g,m,ink)
 
 func hud(g,show_clock=true):
@@ -276,9 +373,29 @@ func hud(g,show_clock=true):
 		elif m.phase=="track" and g.free_build.blade_ready(g) and g.card_cd<=0:
 			message="左键瞄准水镜另一侧 · 按 E 投出回刃"
 			color=g.GOLD
-	if show_clock and m.phase!="rest":
+	var point=_offer(g,m)
+	if point!=null:
+		message="E 聚风 · 镜箭先穿风眼再回射" if g.next_card()==g.WIND else "E 远投 · 镜箭先穿落点再回射"
+		if m.can_cross(g): message+=" / 空格夺镜"
+		color=WATER
+	elif m.claimable() and g.free_build.active and g.card_cd<=0 and not m.lured and not g.reed_parry_ready:
+		if m.phase=="track" and g.next_card() in [g.WIND,g.THROW]:
+			message="等红线锁定再按 E 引镜 · 也可冲刺穿镜"
+		elif m.phase=="lock" and g.next_card()==g.THROW:
+			message="瞄准镜对岸 · 看到蓝色虚线再按 E，或侧移避箭"
+	elif m.routed and m.claimed:
+		if m.phase in ["lock","fly"]:
+			message="箭抵镜后穿过"+("风眼" if m.route_card==g.WIND else "远投落点")+" · 沿途碎冰"
+			tag="已引镜"
+		else:
+			tag="穿阵 %d 敌"%m.route_hits
+			color=g.MINT
+	if show_clock and (m.phase!="rest" or (m.routed and m.claimed)):
 		g.mid(tag,896,25,17,color,true)
-		g.mid("%.1f 秒"%(ceilf(maxf(m.left,0)*10)/10),896,48,16,g.WHITE,true)
+		if m.phase=="rest":
+			var result="碎冰 %d 敌"%m.shattered if m.shattered else "镜箭回击"
+			g.mid(result,896,48,16,g.HUES[g.CROW] if m.shattered else g.PALE,true)
+		else: g.mid("%.1f 秒"%(ceilf(maxf(m.left,0)*10)/10),896,48,16,g.WHITE,true)
 	if (m.claimed or m.phase=="return") and not g.reed_parry_ready and g.glint.active and not g.glint.hint.is_empty():
 		g.glint_art.hud(g)
 		return
