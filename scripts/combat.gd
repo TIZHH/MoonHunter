@@ -90,6 +90,9 @@ var glade_selected=false
 var spiders=preload("res://scripts/loom_spiders.gd").new()
 var mill=preload("res://scripts/windmill.gd").new()
 var mill_selected=false
+var bamboo=preload("res://scripts/bamboo.gd").new()
+const BambooStrike=preload("res://scripts/bamboo_strike.gd")
+var bamboo_selected=false
 var glade=preload("res://scripts/glade.gd").new()
 var grass=preload("res://scripts/grass_fire.gd").new()
 var grass_wire=preload("res://scripts/grass_wire.gd").new()
@@ -378,6 +381,7 @@ func begin_hunt(repeat_seed=false,first_ferry=true,first_glade=false):
 		wire_selected=false
 		ferry_enabled=not trial_day and first_ferry
 		mill_selected=false
+		bamboo_selected=false
 		glade_selected=not trial_day and not first_ferry and first_glade
 	starting_pair=pair.duplicate()
 	starting_variant=variant_index
@@ -528,6 +532,7 @@ func start_wave():
 	ferry.begin(ferry_enabled and not trial_day and wave==0)
 	spiders.begin(forest_route())
 	mill.begin(free_build.active and mill_selected and not trial_day and wave==0)
+	bamboo.begin(free_build.active and bamboo_selected and not trial_day and wave==0)
 	lamp.begin(ferry.active and lamp_enabled)
 	glade.begin(glade_selected and not ferry.active and not trial_day and wave==0)
 	grass.clear()
@@ -1001,6 +1006,7 @@ func damage(e,amount,direct=true,owner=-1,origin=null):
 	if e.has("panther"): glade.defeat(self,e)
 	if e.has("loom_spider"): spiders.defeat(self,e)
 	if e.has("kite"): mill.defeat(self,e)
+	if e.has("bamboo_foe"): bamboo.defeat(self,e)
 	if e.has("wisp"): wisp.defeat(self,e,owner)
 	if e.has("pendulum"): pendulum.defeat(self,e)
 	if e.has("mirror_guard"): guard.defeat(self,e)
@@ -1753,6 +1759,7 @@ func cast_card():
 		hare.until=0
 		fx("duet",hero,GOLD,0.62,old,Vector2.ZERO,current())
 		if old==CROW: entry(old,origin,dir,point,hare.config.entry_share,card,buff,plus)
+	if bamboo.active and card<0: BambooStrike.echo(self,point)
 	if instant: entry(current(),origin,dir,origin if card==THROW else point,0.7 if plus and card==THROW else 1.0,card,buff,plus,true)
 	if instant and current()==STAG and grass_wire.active:
 		var patch=grass_conduit(point)
@@ -2088,6 +2095,9 @@ func blade_arc(w,index):
 	if index%3==2 and not w.has("title") and not w.get("focused",false): return TAU
 	return w.arc
 
+func bamboo_aim():
+	return BambooStrike.preview(self) if manual and bamboo.phase=="rustle" else 0
+
 func briar_contact(mask,p,dir,w,index):
 	var reach=w.get("reach",ARC_REACH)
 	if mask==FOX:
@@ -2110,6 +2120,8 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 	var w=weapon(mask) if profile==null else profile
 	var target = auto_target(p,mask) if not controlled and mult==1.0 else nearest(p)
 	if target==null and not controlled: return 0.05
+	if bamboo.phase=="rustle" and controlled and mult==1.0 and current()==mask and mask in [FOX,STAG]:
+		BambooStrike.melee(self,mask,p,dir,w,index)
 	if hunt.route==2 and controlled and mask in [FOX,STAG] and free_build.active and mult==1.0 and current()==mask and hunt.can_cut() and not hunt.briar.opened:
 		var at=briar_contact(mask,p,dir,w,index)
 		if at!=null and hunt.briar.open(self,at,mask,pair[1-hand]) and mask==STAG:
@@ -2206,6 +2218,9 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 		# The whole volley owns its shape and partner, even if Q is pressed in flight.
 		if free_build.active and mask in [CROW,WOLF] and current()==mask and mult==1.0:
 			if hunt.route==1: volley.ward_partner=pair[1-hand]
+			if controlled and bamboo.phase=="rustle":
+				volley.bamboo_partner=pair[1-hand]
+				volley.grove=bamboo.index
 			# Only deliberate shots can turn a lamp. Keep the partner and
 			# wolf upgrade from the shot, even if the player swaps mid-flight.
 			if controlled and hunt.route==2: volley.briar_partner=pair[1-hand]
@@ -2443,6 +2458,8 @@ func update_shots(dt):
 					b.heated=true
 					fx("ring",contact,GOLD,0.16,16)
 			if glade.active and free_build.active and b.mult==1.0: grass.bolt(self,b.mask,old,b.p)
+			if bamboo.phase=="rustle" and b.volley.get("grove",-1)==bamboo.index:
+				BambooStrike.projectile(self,b,old)
 			if ferry.active and b.volley.get("ferry_aim",false):
 				ferry.brand(self,old,b.p,b.volley)
 			if b.volley.has("briar_partner") and hunt.can_cut() and not hunt.briar.opened:
@@ -2614,7 +2631,7 @@ func fixed_caster(e):
 	# Keep the pulled group on the announced knot through the incoming tide.
 	if reversal.active and e.get("towed_until",0.0)>elapsed and e.ice<=0: return true
 	if e.has("loom_spider"): return true
-	if e.has("kite") or e.has("twin_scythe") or e.has("quarry") or e.has("ice_beast"): return true
+	if e.has("bamboo_foe") or e.has("kite") or e.has("twin_scythe") or e.has("quarry") or e.has("ice_beast"): return true
 	if e.has("puppeteer") or e.has("paper_guard"): return true
 	if e.has("cart_escort") or e.has("fire_cart") or e.has("tide_archer") or e.has("wisp") or e.has("pendulum") or e.has("mirror_guard") or e.has("lancer"): return true
 	if e.has("panther"): return glade.anchored(e)
@@ -2680,6 +2697,9 @@ func direct_wave(dt):
 	if wave==0 and not trial_day and not free_build.active: hare.tick(self)
 	if spiders.active:
 		spiders.tick(self,dt)
+		return
+	if bamboo.active:
+		bamboo.tick(self,dt)
 		return
 	if mill.active:
 		mill.tick(self,dt)
@@ -2906,7 +2926,7 @@ func update_enemy(e,dt,lure):
 		e.mark-=dt
 		if e.mark<=0: explode(e)
 	if e.has("loom_spider") or e.has("puppeteer") or e.has("paper_guard"): return
-	if e.hp<=0 or e.has("ice_beast") or e.has("quarry") or e.has("knot") or e.has("kite") or e.has("twin_scythe") or e.has("cart_escort") or e.has("fire_cart") or e.has("tide_archer") or e.has("pendulum") or e.has("mirror_guard") or e.has("lancer"): return
+	if e.hp<=0 or e.has("bamboo_foe") or e.has("ice_beast") or e.has("quarry") or e.has("knot") or e.has("kite") or e.has("twin_scythe") or e.has("cart_escort") or e.has("fire_cart") or e.has("tide_archer") or e.has("pendulum") or e.has("mirror_guard") or e.has("lancer"): return
 	if e.has("lamplighter"):
 		ferry.enemy(self,e,dt)
 		return

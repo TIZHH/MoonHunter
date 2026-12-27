@@ -1,0 +1,24 @@
+{
+  "name": "竹哨狸",
+  "source": "竹哨音波",
+  "events": [2, 11.5, 22],
+  "bush": [965, 354],
+  "shelter": [748, 268],
+  "mirror_x": 640,
+  "radius": 40,
+  "rustle": 2.6,
+  "speed": 460,
+  "width": 10,
+  "exposed": 1.7,
+  "foe_radius": 21,
+  "hp": 200,
+  "limit": 5,
+  "boost": 1.5,
+  "notice": 1.2,
+  "masks": [
+    {"tip":"沿途冻结","damage":34,"foe":64,"layers":3,"width":24,"cue":"frost"},
+    {"tip":"宽斩碎冰","damage":46,"foe":82,"shatter":24,"width":44,"cue":"slash"},
+    {"tip":"沿途点燃","damage":34,"foe":64,"width":24,"cue":"ember"},
+    {"tip":"从狸身跳雷","damage":38,"foe":70,"jump":164,"jump_damage":26,"width":24,"cue":"zap"}
+  ]
+}

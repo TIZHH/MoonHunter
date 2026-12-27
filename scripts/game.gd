@@ -162,6 +162,7 @@ func update_roads():
 		selected_roads.append(f.rules.roads[i][f.roads[i]])
 	glade_selected=selected_roads[0]=="glade"
 	mill_selected=selected_roads[0]=="mill"
+	bamboo_selected=selected_roads[0]=="bamboo"
 	ferry_enabled=selected_roads[0]=="ferry"
 	reed_selected=selected_roads[1]=="reed"
 	cave_selected=selected_roads[1]=="cave"

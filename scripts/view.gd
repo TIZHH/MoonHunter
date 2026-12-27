@@ -10,6 +10,7 @@ var ferry_art=preload("res://scripts/ferry_art.gd").new()
 var wisp_art=preload("res://scripts/wisp_art.gd").new()
 var glade_art=preload("res://scripts/glade_art.gd").new()
 var spider_art=preload("res://scripts/loom_spiders_art.gd").new()
+var bamboo_art=preload("res://scripts/bamboo_art.gd").new()
 var mill_art=preload("res://scripts/windmill_art.gd").new()
 var lamp_art=preload("res://scripts/lamp_art.gd").new()
 var spark_warning=""
@@ -284,6 +285,7 @@ func wave_name():
 	if wave==2 and lance_selected: return "断锋隘"
 	if wave==2 and cart_selected: return "烽火驿"
 	if wave==0 and glade_selected and not trial_day: return "萤火林"
+	if wave==0 and bamboo_selected and not trial_day: return "听风竹林"
 	if wave==0 and mill_selected and not trial_day: return "风车岭"
 	if wave==0 and ferry_enabled and not trial_day: return "芦灯渡"
 	if wave==3 and lake_selected: return "薄冰湖"
@@ -616,6 +618,7 @@ func draw_monster(e):
 	elif e.has("panther"): glade_art.monster(self,e,p,tint)
 	elif e.has("loom_spider"): spider_art.monster(self,e,p,tint)
 	elif e.has("kite"): mill_art.enemy(self,e,p,tint)
+	elif e.has("bamboo_foe"): bamboo_art.enemy(self,e,p,tint)
 	elif e.has("wisp"): wisp_art.monster(self,e)
 	elif e.has("lamp_moth"): lamp_art.monster(self,e,p,tint)
 	elif e.has("lamplighter"): ferry_art.monster(self,e,p,tint)
@@ -1176,6 +1179,7 @@ func draw_fight():
 		if wisp.active: wisp_art.ground(self)
 	elif ferry.active: ferry_art.floor_art(self)
 	elif mill.active: mill_art.floor_art(self)
+	elif bamboo.active: bamboo_art.floor_art(self)
 	elif not bell_roads.is_empty(): bell_art.floor_art(self)
 	elif outpost.active: post_art.floor_art(self)
 	elif lake.active: lake_art.floor_art(self)
@@ -1260,6 +1264,7 @@ func draw_fight():
 	if cart.active: cart_art.draw(self)
 	if spiders.active and spiders.phase!="idle": spider_art.draw(self)
 	if mill.active: mill_art.draw(self)
+	if bamboo.active: bamboo_art.draw(self)
 	# A lethal switch can freeze the frame before the next simulation cleanup.
 	for e in enemies:
 		if e.hp>0: draw_monster(e)
@@ -1354,6 +1359,7 @@ func draw_fight():
 	if cart.active: cart_art.overlay(self)
 	if spiders.active and spiders.phase!="idle": spider_art.overlay(self)
 	if mill.active: mill_art.overlay(self)
+	if bamboo.active: bamboo_art.overlay(self)
 	if thief.active: thief_art.overlay(self)
 	if valve.foe!=null: valve_art.overlay(self)
 	if traits.guard_time>0: pair_ui.fox_guard(self)
@@ -1753,6 +1759,8 @@ func draw_hud(slam_left=0.0):
 	if show_wisp: wisp_art.hud(self)
 	elif spiders.active and spider_art.visible(self): spider_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif mill.active: mill_art.hud(self,raid.is_empty() and slam_left<=0)
+	elif bamboo.active and (bamboo.phase!="idle" or bamboo.index==0 or bamboo.notice_left>0):
+		bamboo_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif glade.active and not glade.hint.is_empty():
 		var message=glade.hint
 		var color=MINT if glade.aligned or glade.phase=="stun" else GOLD
