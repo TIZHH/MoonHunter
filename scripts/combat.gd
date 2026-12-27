@@ -169,6 +169,9 @@ var cave_selected=false
 var puppet_selected=false
 var puppet=preload("res://scripts/puppeteer.gd").new()
 var honey_selected=false
+var river_selected=false
+var river=preload("res://scripts/lantern_river.gd").new()
+var lantern=preload("res://scripts/lantern_return.gd").new()
 var shoal_selected=false
 var shoal=preload("res://scripts/moon_shoal.gd").new()
 var ripple=preload("res://scripts/ripple.gd").new()
@@ -404,6 +407,7 @@ func begin_hunt(repeat_seed=false,first_ferry=true,first_glade=false):
 		twin_selected=false
 		honey_selected=false
 		shoal_selected=false
+		river_selected=false
 		puppet_selected=false
 		reed_selected=false
 		pendulum_selected=false
@@ -696,6 +700,8 @@ func start_wave():
 	sail.begin(free_build.active and wave==1 and sail_selected)
 	twin.begin(free_build.active and wave==1 and twin_selected)
 	honey.begin(free_build.active and wave==1 and honey_selected and not trial_day)
+	river.begin(free_build.active and wave==1 and river_selected and not trial_day)
+	lantern.clear()
 	shoal.begin(free_build.active and wave==1 and shoal_selected and not trial_day)
 	ripple.clear()
 	honey_sting.clear()
@@ -892,6 +898,7 @@ func chill(e,layers,owner=CROW,react=true):
 		if owner==CROW: combo_hits[CROW]+=1
 		e.frost = 0
 		e.ice = 1.5
+		if e.has("river_archer"): river.seal(self)
 		if e.has("ice_beast"): lake.freeze(self,e,owner)
 		if e.has("quarry"): quarry.freeze(self,e,owner)
 		if e.has("puppeteer"): puppet.freeze(self,e,owner)
@@ -1082,6 +1089,7 @@ func damage(e,amount,direct=true,owner=-1,origin=null):
 	if e.has("pendulum"): pendulum.defeat(self,e)
 	if e.has("mirror_guard"): guard.defeat(self,e)
 	if e.has("ice_beast"): lake.defeat(self,e,owner)
+	if e.has("river_archer"): river.defeat(self,e)
 	if e.has("maw_beast") or e.has("maw_food"): maw.defeat(self,e)
 	if e.has("astrologer") or e.has("orbiting"): well.defeat(self,e)
 	if e.has("quarry"): quarry.defeat(self,e)
@@ -1758,6 +1766,7 @@ func cast_card():
 	# Use the resolved point, not the cursor beyond maximum throw range.
 	if reed.active and card in [WIND,THROW]:
 		reed.route(self,card,wind_center() if card==WIND else point,current())
+	if river.active: lantern.cast(self)
 	if shoal.active and card in [WIND,THROW]: ripple.cast(self,card,point)
 	if crab.active: crab.cast(self,current(),card)
 	if card==THROW and thief.foe!=null: thief.cast(self,card,point)
@@ -2244,6 +2253,7 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 	if roller.phase=="stun" and controlled and mult==1.0 and mask==current(): bank.launch(self,false)
 	if controlled and mult==1.0 and current()==mask and mask in [FOX,STAG]:
 		if mist.active: bloom.melee(self,mask,p,dir,w,index)
+		if river.active: lantern.melee(self,mask,p,dir,w,index)
 		if shoal.active: ripple.melee(self,mask,p,dir,w,index)
 		if well.phase=="open": sling.melee(self,mask,p,dir,w,index)
 		if bell_well.phase=="open": return_stars.melee(self,mask,p,dir,w,index)
@@ -2363,6 +2373,9 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 			if controlled and mist.phase in ["grow","lock"]:
 				volley.mist_event=mist.index
 				volley.mist_partner=pair[1-hand]
+			if controlled and river.active and lantern.stock>0:
+				volley.river_index=river.index
+				volley.river_batch=lantern.releases
 			if controlled and shoal.phase in ["stalk","lock"]:
 				volley.shoal_index=shoal.index
 				volley.fish_partner=pair[1-hand]
@@ -2627,6 +2640,8 @@ func update_shots(dt):
 			var lifted=null
 			if mist.active and b.volley.get("mist_event",-1)==mist.index:
 				bloom.projectile(self,b,old)
+			if river.active and b.volley.get("river_index",-1)==river.index:
+				lantern.projectile(self,b,old)
 			if shoal.active and b.volley.get("shoal_index",-1)==shoal.index:
 				lifted=ripple.projectile(self,b,old)
 			if bell_well.phase=="open" and b.volley.get("echo_well",-1)==bell_well.index:
@@ -2811,6 +2826,7 @@ func trip_glade(e,patch_index):
 	grass.trigger(self,e,patch_index)
 
 func fixed_caster(e):
+	if river.active and e.has("river_archer"): return true
 	if maw.active and (e.has("maw_beast") or e.has("maw_food")): return true
 	if well.active and (e.has("astrologer") or e.has("orbiting") or e.has("well_fired")): return true
 	# Keep the pulled group on the announced knot through the incoming tide.
@@ -2882,6 +2898,10 @@ func direct_wave(dt):
 		var entering=roller.phase=="charge"
 		roller.tick(self,dt)
 		if entering and roller.phase=="stun": bank.reinforce(self)
+		return
+	if river.active:
+		lantern.tick(dt)
+		river.tick(self,dt)
 		return
 	if shoal.active:
 		ripple.tick(dt)
@@ -2974,7 +2994,7 @@ func spawn_pack():
 	next_spawn = elapsed + (2.7 if boss!=null else rate)
 	if enemies.size()>=MOB_LIMIT: return
 	var n = 2 + int(wave>=2) + int(elapsed>17)
-	if stage.id or reed.active or cave.active or sail.active or twin.active or imprint.active or (roller.active and bell_kind!=ROLLER) or honey.active or shoal.active or star.active or wire.active or cart.active or lance.active or guard.active or quarry.active or lake.active or well.active or maw.active: n-=1
+	if stage.id or reed.active or cave.active or sail.active or twin.active or imprint.active or (roller.active and bell_kind!=ROLLER) or honey.active or shoal.active or river.active or star.active or wire.active or cart.active or lance.active or guard.active or quarry.active or lake.active or well.active or maw.active: n-=1
 	if hunt.reserved>0:
 		var paid=mini(n,hunt.reserved)
 		hunt.reserved-=paid
@@ -3180,6 +3200,7 @@ func update_enemy(e,dt,lure):
 	if e.mark>0:
 		e.mark-=dt
 		if e.mark<=0: explode(e)
+	if river.active and e.has("river_archer"): return
 	if maw.active and (e.has("maw_beast") or e.has("maw_food")): return
 	if well.active and (e.has("astrologer") or e.has("orbiting") or e.has("well_fired")): return
 	if e.has("drummer") or e.has("drum_runner"): return

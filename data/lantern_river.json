@@ -1,0 +1,18 @@
+{
+  "name": "放灯弓手",
+  "source": "放灯弓手 · 箭雨",
+  "events": [2, 10, 18, 24.7],
+  "shots": [1.55, 2.55, 3.55],
+  "drift": 3.55,
+  "open": 1.65,
+  "flash": 0.15,
+  "notice": 1.0,
+  "hp": 540,
+  "radius": 24,
+  "inset": 64,
+  "offset": 135,
+  "lead": 105,
+  "trail": 125,
+  "cover": 58,
+  "margin": 3
+}

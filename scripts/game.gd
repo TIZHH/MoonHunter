@@ -172,6 +172,7 @@ func update_roads():
 	twin_selected=selected_roads[1]=="twin"
 	honey_selected=selected_roads[1]=="honey"
 	shoal_selected=selected_roads[1]=="shoal"
+	river_selected=selected_roads[1]=="river"
 	puppet_selected=selected_roads[1]=="plain"
 	star_selected=selected_roads[2]=="star"
 	lance_selected=selected_roads[2]=="lance"
@@ -246,6 +247,9 @@ func activate(action,v=0,_right=false):
 			if roller.active:
 				roller.begin(false)
 				bank.clear()
+			if river.active:
+				river.begin(false)
+				lantern.clear()
 			if shoal.active:
 				shoal.begin(false)
 				ripple.clear()

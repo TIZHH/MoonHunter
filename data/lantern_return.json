@@ -1,0 +1,17 @@
+{
+  "radius": 45,
+  "capacity": 3,
+  "width": 38,
+  "per_arrow": 98,
+  "full_bonus": 66,
+  "sweep": 32,
+  "notice": 0.78,
+  "freeze": 3,
+  "parry": 1.0,
+  "fire_life": 2.8,
+  "fire_share": 0.55,
+  "arc_range": 245,
+  "arc_damage": 36,
+  "tips": ["冻住沿途敌人，封住下一轮箭雨", "沿箭道弹反敌弹", "留火道，箭弹穿火分裂", "每支箭额外跳电一次"],
+  "names": ["冰封", "弹反", "火道", "跳电"]
+}

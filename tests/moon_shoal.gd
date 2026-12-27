@@ -4,8 +4,8 @@ func setup():
 	g.new_hunt()
 	g.free_build.advance()
 	g.wave=1
-	g.camp_action("free_road",-1)
-	check(g.free_build.roads[1]==7 and g.shoal_selected,"one reverse step from reed reaches the shoal")
+	g.camp_action("free_road",-2)
+	check(g.free_build.roads[1]==7 and g.shoal_selected,"two reverse steps from reed reaches the shoal")
 	g.launch_wave()
 	g.free_build.picks=g.free_build.rules.rewards[1].size()
 	g.enemies.clear()
