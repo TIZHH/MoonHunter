@@ -5,6 +5,7 @@ const MOON = preload("res://art/moon.png")
 const FOREST = preload("res://art/forest.png")
 const COURT = preload("res://art/cemetery.png")
 var card_art=preload("res://scripts/card_art.gd").new()
+var route_art=preload("res://scripts/route_art.gd").new()
 var resonance_art=preload("res://scripts/resonance_art.gd").new()
 var pair_ui=preload("res://scripts/pair_ui.gd").new()
 var queens=[]
@@ -237,12 +238,13 @@ func copy_caption(code):
 	return ("已复制   " if Time.get_ticks_msec()<copied_until else "同局码  C   ")+code
 
 func draw_code():
-	heading("好 友 同 局","输入朋友在普通狩猎结算页分享的 9 位同局码。只需相同版本，各自离线游玩。")
+	heading("好 友 同 局","输入朋友在普通狩猎结算页分享的同局码。只需相同版本，各自离线游玩。")
 	box(Rect2(205,201,870,313),PANEL,GOLD)
 	var info=Ledger.decode(code_text)
-	var bad=code_text=="?" or (code_text.length()==9 and info.is_empty())
-	for i in 9:
-		var x=337+71*i+19*int(i/4)
+	var bad=code_text=="?" or (code_text.length()==10 and info.is_empty())
+	var slots=9 if not info.is_empty() and code_text.length()==9 else 10
+	for i in slots:
+		var x=(337 if slots==9 else 301)+71*i+19*int(i/4)
 		box(Rect2(x-29,250,58,68),Color("162444"),RED if bad else (GOLD if i==code_text.length() else BLUE))
 		if i<code_text.length(): mid(code_text[i],x,296,31,WHITE,true)
 	if info.is_empty():
@@ -250,7 +252,11 @@ func draw_code():
 	else:
 		var p=info.pair
 		mid(MASKS[p[0]]+" → "+MASKS[p[1]]+"    /    "+("无牌开局" if info.variant==Book.BARE else BUILDS[p.min()*10+p.max()][info.variant][0])+"    /    "+("织夜女王" if info.queen else "守钟者"),640,381,23,GOLD,true)
-	mid("同一起手、怪潮编排、候选牌和预选首领。走位、选牌和精英岔路由你决定。",640,451,18,PALE)
+	if info.is_empty(): mid("旧版 9 位码仍可使用。起手、分路、候选牌和首领会一同带入。",640,451,18,PALE)
+	else:
+		var second=stage.title_for(1) if info.roads&1 else WAVE_NAMES[1]
+		var fourth=stage.title_for(2) if info.roads&2 else WAVE_NAMES[3]
+		mid("第二幕   "+second+"      /      第四幕   "+fourth+"      /      整牌时按 G 可改道",640,451,18,PALE)
 	button(Rect2(256,560,332,58),"粘贴同局码   Ctrl + V","paste")
 	if not info.is_empty(): button(Rect2(692,560,332,58),"选择面具   Enter","replay",0,true)
 	else: button(Rect2(692,560,332,58),"讨伐册   Esc","ledger")
@@ -522,6 +528,7 @@ func wave_info():
 	return "第 "+str(wave+1)+" 幕   /   "+wave_name()
 
 func wave_name():
+	if road_id(): return stage.title_for(road_id())
 	return "织夜女王" if queen and wave==4 else WAVE_NAMES[wave]
 
 func card_name(id):
@@ -634,7 +641,12 @@ func focused_choice():
 		if choice_rect(i).has_point(hover): return i
 	return -1
 
+func road_tip(id):
+	if id==1: return "上下换道躲钩避扑，把怪留在潮水里冻住"
+	return "避开亮起的炉排，绕过鼓风匠扇面，抢杀蓄爆的炉芯兽炸敌"
+
 func scout_report():
+	if road_id(): return road_tip(road_id())+"    /    整牌按 G 换路"
 	if wave==4 and not trial_day: return "稍后整牌时按 G 可切换首领"
 	if wave==4: return "少量随从，首领半血后弹幕加密"
 	var names=PackedStringArray()
@@ -847,7 +859,7 @@ func draw_forge(m):
 			if turn[0]==m and Book.techniques.styles[turn[1]]==style: times+=1
 		label(style+"式首击 · "+Armory.openers[m][style].title,x+19,98,17,GOLD,true)
 		label("出%d张触发%d次"%[turns.size(),times] if times else "暂未匹配",x+270,98,16,MINT if times else PALE)
-	mid("← → 选择路线    /    E 编辑另一副面具    /    同一张牌可同时装两边    /    Enter 同时锁定两边",640,139,16,PALE)
+	mid("← → 选择强化    /    E 编辑另一副面具    /    同一张牌可同时装两边    /    Enter 同时锁定两边",640,139,16,PALE)
 
 func draw_deck():
 	var waking=mode=="awaken"
@@ -919,6 +931,11 @@ func draw_deck():
 		if wave==2 and hp>=2 and not collection.is_empty():
 			button(Rect2(158,617,264,52),"精英岔路   F","fork")
 			mid("押 1 格生命，击杀回血，过幕复制牌",290,695,15,GOLD)
+		if road_option():
+			var alt=WAVE_NAMES[wave] if road_id() else stage.title_for(road_option())
+			button(Rect2(158,617,264,52),"改走"+alt+"   G","destination")
+			var guide_text=road_tip(road_id()) if road_id() else scout_report()
+			mid(wave_name()+"    /    "+guide_text,640,699,17,GOLD)
 		if wave==4 and not trial_day:
 			button(Rect2(158,617,264,52),"换首领   G","destination")
 			sprite(queens[0] if queen else keepers[0],Vector2(197,643),1.5)
@@ -963,6 +980,11 @@ func draw_outcome():
 		if hunt.copy_id>=0: line="复制 "+CARDS[collection[hunt.copy_id]]
 		elif wave==2 and hunt.foe!=null and hunt.foe.hp<=0 and paused: line="存活至幕末领奖"
 		label(Hunt.NAMES[hunt.route]+"   /   "+line,55,125,16,MINT)
+	if paused and stage.id:
+		var breeds=["hook","frog"] if stage.id==1 else ["smith","core"]
+		for i in 2:
+			var rule=foes.rules[breeds[i]]
+			label(rule.name+"  ·  "+rule.tip,55,58+i*28,16,MINT if stage.id==1 else GOLD,true)
 	if not paused and not prior_result.is_empty():
 		button(Rect2(991,37,227,51),"伤害统计  V" if comparing else "两局对比  V","compare")
 	if comparing and not paused: draw_compare()
@@ -989,6 +1011,9 @@ func draw_stats(paused):
 	for id in deck: names.append(card_name(id))
 	mid("无牌 · 基础技" if names.is_empty() else "    →    ".join(names),640,389,22,GOLD)
 	var advice={"敌方弹幕":"迎着弹幕冲刺，利用短暂无敌穿过它。","冲锋":"看到红线后，向侧面移动或冲刺。","触碰敌人":"试着留住技能，等包围圈缩小时再反击。","重甲落锤":"离开橙红圆圈，或用聚风、冻结打断举锤。"}
+	if stage.id:
+		for rule in foes.rules.values(): advice[rule.name]=rule.tip
+		advice[stage.rules[stage.id].source]=road_tip(stage.id)
 	var note="守钟者已倒下，黎明穿过了夜林。" if win else "最后一击 · "+last_hit+"     "+advice.get(last_hit,"")
 	if queen and wave==4:
 		if win: note="织夜女王已倒下，墓园重见月光。    击破丝锚 %d 枚"%loom.broken
@@ -1250,7 +1275,8 @@ func draw_monster(e):
 	if e.has("knot"):
 		draw_knot(e)
 		return
-	if e.has("hare"):
+	if e.has("breed"): route_art.monster(self,e)
+	elif e.has("hare"):
 		var phase=0.0 if e.ice>0 else absf(sin(elapsed*12))
 		var face_left=hare.start.x>hare.exit_point.x
 		var at=p-Vector2(0,phase*9)
@@ -1799,6 +1825,7 @@ func draw_fire_guide():
 
 func draw_fight():
 	draw_texture_rect(COURT if queen and boss!=null else FOREST,SCREEN,false)
+	if stage.id: route_art.floor_art(self)
 	if shaken>0 and shake_on: draw_set_transform(Vector2(3*sin(elapsed*187),3*cos(elapsed*129)))
 	for p in drops:
 		diamond(p,8,Color("1f7ebc66"))
@@ -1951,6 +1978,9 @@ func draw_fight():
 	if mode=="fight": draw_hud(guard.windup if guard!=null and in_slam(guard.slam) else 0.0)
 
 func draw_warning(e):
+	if e.has("breed"):
+		route_art.warning(self,e)
+		return
 	if e.k==Hunt.TRAPPER:
 		draw_thorns(false)
 		return
@@ -2255,7 +2285,13 @@ func draw_hud(slam_left=0.0):
 		var x=1065 if hero.x<275 and hero.y<166 else 38
 		box(Rect2(x,74,177,37),PANEL,RED)
 		mid("−1    "+last_hit,x+88,99,17,WHITE,true)
-	if stage_notice>0: mid("逆织   ·   下一轮改变收网顺序" if queen else "钟声再起   ·   守钟者狂暴",640,118,22,RED,true)
+	if stage.id and (stage.hint!="" or elapsed<2.75):
+		var msg=stage.hint if stage.hint!="" else road_tip(stage.id)
+		var y=593 if hero.y<162 else 105
+		var width=heavy.get_string_size(msg,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x+44
+		draw_rect(Rect2(640-width/2,y-25,width,37),Color("080e20ef"))
+		mid(msg,640,y,18,MINT if stage.id==1 else GOLD,true)
+	elif stage_notice>0: mid("逆织   ·   下一轮改变收网顺序" if queen else "钟声再起   ·   守钟者狂暴",640,118,22,RED,true)
 	elif queen and boss!=null and elapsed<2.4: mid("月下墓园    /    击破发光丝锚，或走青色缺口",640,111,18,WHITE,true)
 	elif hunt.victory_time>0: mid("精英已击败   ·   活到幕末复制"+CARDS[collection[hunt.source]],640,118,21,GOLD,true)
 	elif trial_day and trial.notice_time>0: mid(trial.notice,640,118,23,GOLD,true)

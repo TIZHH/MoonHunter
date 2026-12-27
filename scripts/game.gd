@@ -300,6 +300,7 @@ func activate(action,v=0,right=false):
 				if not invite.is_empty():
 					hunt_seed=invite.get("seed",randi())
 					queen=invite.queen
+					road_flags=invite.get("roads",3)
 					weighted_draft=invite.get("weighted",true)
 					pool_size=CARDS.size()
 					begin_hunt(true)
@@ -348,7 +349,11 @@ func activate(action,v=0,right=false):
 				play_fx("ready")
 		"card": edit_card(v,right)
 		"destination":
-			if mode=="deck" and wave==4 and trial_day==0:
+			if mode=="deck" and road_option():
+				road_flags ^= road_option()
+				play_fx("ready")
+				save_boundary()
+			elif mode=="deck" and wave==4 and trial_day==0:
 				queen=not queen
 				save_boundary()
 		"fork":
@@ -412,7 +417,7 @@ func _input(event):
 		elif k==KEY_BACKSPACE and not code_text.is_empty(): code_text=code_text.left(-1)
 		elif k==KEY_DELETE: code_text=""
 		elif k>=KEY_0 and k<=KEY_Z and Ledger.LETTERS.contains(String.chr(k)):
-			if code_text=="?" or code_text.length()==9: code_text=""
+			if code_text=="?" or code_text.length()==10 or not Ledger.decode(code_text).is_empty(): code_text=""
 			code_text+=String.chr(k)
 		return
 	if mode in ["deck","awaken","reward"] and k==KEY_E:

@@ -1,0 +1,26 @@
+{
+  "hook": {
+    "name":"潮钩手", "tip":"侧移躲钩，假身可截钩存弹",
+    "base":2, "body":16, "hp":69, "speed":79,
+    "delay":0.55, "windup":0.81, "cooldown":2.85, "recover":1.1,
+    "reach":448, "hold":255, "radius":21, "drag":100
+  },
+  "frog": {
+    "name":"跃潮蛙", "tip":"落点锁住后走出圆圈",
+    "base":1, "body":15, "hp":61, "speed":94,
+    "delay":0.55, "windup":0.71, "cooldown":2.35, "recover":1.2,
+    "reach":362, "hold":125, "radius":77, "duration":0.32
+  },
+  "smith": {
+    "name":"鼓风匠", "tip":"绕到背后，扇风也能吹走敌人",
+    "base":2, "body":19, "hp":108, "speed":73,
+    "delay":0.55, "windup":0.95, "cooldown":3.1, "recover":1.25,
+    "reach":310, "hold":168, "half_angle":0.51, "push":90
+  },
+  "core": {
+    "name":"炉芯兽", "tip":"引入敌群，蓄爆时击杀只炸敌",
+    "base":0, "body":21, "hp":98, "speed":132,
+    "delay":0.55, "windup":1.06, "recover":1.05,
+    "reach":110, "hold":45, "radius":138, "damage":60, "limit":6
+  }
+}

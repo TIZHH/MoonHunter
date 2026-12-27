@@ -145,6 +145,7 @@ static func summary(game):
 		"pair":game.pair.duplicate(),"cards":cards,"awake":first.find(game.awake),
 		"time":roundi(game.survived*100),"kills":game.kills,"wave":game.wave}
 	if not game.trial_day:
+		result.roads=game.road_flags
 		result.opening=game.starting_pair.duplicate()
 		result.variant=game.starting_variant
 	return result
@@ -153,6 +154,7 @@ static func valid_result(r):
 	if not r is Dictionary or not r.has_all(["day","seed","lit","hp","win","pair","cards","awake","time","kills","wave"]): return false
 	if not r.win is bool or not r.cards is Array or not r.pair is Array: return false
 	if not r.get("queen",false) is bool: return false
+	if not r.get("roads",0) is int or r.get("roads",0) not in [0,1,2,3]: return false
 	if not r.get("route",0) is int or r.get("route",0) not in [0,1,2] or not r.get("bonus",false) is bool: return false
 	var minimum=0 if r.has("reserve") else 2
 	if r.cards.size()<minimum or r.cards.size()>4 or r.pair.size()!=2: return false

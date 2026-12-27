@@ -115,6 +115,9 @@ var hunt_seed=0
 const Trial=preload("res://scripts/trial.gd")
 var trial=Trial.new()
 var trial_day=0
+var road_flags=0
+var stage=preload("res://scripts/route_stages.gd").new()
+var foes=preload("res://scripts/route_foes.gd").new()
 var lit=0
 var last_result={}
 const Ledger=preload("res://scripts/ledger.gd")
@@ -249,6 +252,8 @@ func begin_hunt(repeat_seed=false):
 	hand=0
 	forms=[0,0,0,0]
 	hunt=Hunt.new()
+	if trial_day: road_flags=0
+	elif not repeat_seed: road_flags=3
 	if not repeat_seed: queen=false
 	starting_pair=pair.duplicate()
 	starting_variant=variant_index
@@ -311,6 +316,14 @@ func switch_mask():
 	announcement=0
 	fx("ring",hero,HUES[current()],0.22,48)
 	play_fx("swap")
+
+# Each fork keeps its own choice for a retry. Trial routes always use the original map.
+func road_option():
+	if trial_day: return 0
+	return 1 if wave==1 else (2 if wave==3 else 0)
+
+func road_id():
+	return road_flags & road_option()
 
 func start_wave():
 	traits=MaskTraits.new()
@@ -421,10 +434,11 @@ func start_wave():
 		for i in range(6 + wave):
 			spawn(0,CENTER + Vector2(395,218)*Vector2.from_angle(i*TAU/(6+wave)+0.5))
 	hunt.reset(self)
+	stage.begin(self,road_id())
 	play_fx("ready")
 
-func build_power(stage,order=deck,cards=collection):
-	var value=1.0+mini(gems,hunter.gem_cap)*hunter.gem_power+stage*hunter.wave_power
+func build_power(wave_index,order=deck,cards=collection):
+	var value=1.0+mini(gems,hunter.gem_cap)*hunter.gem_power+wave_index*hunter.wave_power
 	for id in order:
 		if borrowed.enhanced(id,cards,bare_start()): value+=borrowed.rules.slot_power
 	return value
@@ -552,6 +566,7 @@ func ignite(e,gen=0,owner=WOLF,react=true):
 	if react and fresh and e.ice>0: element_reaction(e,false,owner)
 
 func interrupt_attack(e,color):
+	if e.has("breed") and foes.interrupt(self,e,color): return
 	if e.k>BOSS: hunt.disrupt()
 	elif e.k!=1 and e.k!=2 and not e.has("slam"): return
 	# Longer than the 0.26 s between wind pulses. Never shorten a spent attack's cooldown.
@@ -735,6 +750,7 @@ func damage(e,amount,direct=true,owner=-1):
 	if e.k>BOSS: hunt.defeat(self)
 	kills += 1
 	final_hits[owner]+=1
+	if e.has("breed"): foes.on_death(self,e,owner)
 	burst(e.p,RED if e.k!=BOSS else GOLD,6)
 	drops.append(e.p)
 	if e.gen>0 and e.burn>0:
@@ -1971,6 +1987,9 @@ func plan_raid(style):
 	return {"entries":entries,"opening":opening,"style":style,"time":TELEGRAPH}
 
 func direct_wave(dt):
+	if stage.id:
+		stage.tick(self,dt)
+		return
 	if wave==0 and not trial_day: hare.tick(self)
 	if wave==4: return
 	if raid.is_empty():
@@ -2008,6 +2027,7 @@ func spawn_pack():
 	next_spawn = elapsed + (2.7 if boss!=null else rate)
 	if enemies.size()>=MOB_LIMIT: return
 	var n = 2 + int(wave>=2) + int(elapsed>17)
+	if stage.id: n-=1
 	if boss!=null: n=2
 	for i in mini(n,MOB_LIMIT-enemies.size()):
 		var origin = CENTER+Vector2(605,290)*Vector2.from_angle(encounter_rng.randf()*TAU)
@@ -2105,6 +2125,9 @@ func update_enemy(e,dt,lure):
 	if e.get("bound_until",0)>elapsed or (e.ice>0 and e.k!=BOSS): return
 	var speed = e.speed*(0.72 if e.frost>0 else 1.0)
 	e.cd-=dt
+	if e.has("breed"):
+		foes.update(self,e,dt,target,lured)
+		return
 	var was_charging=e.charge>0
 	if e.has("moth") and trial.seeking(e,elapsed):
 		trial.fly(self,e,dt,lure)

@@ -1,0 +1,46 @@
+[
+  {"name":"原路"},
+  {
+    "name":"雾潮栈桥", "lanes":3, "warning":1.45, "duration":0.65,
+    "source":"栈桥涌潮", "cue":"weave", "push_speed":190, "active_hint":"涌潮横扫 · 冻住水道中的敌人",
+    "freeze_limit":6, "freeze_layers":3, "foe_push":86,
+    "foe_cap":3, "breed_caps":{"hook":1,"frog":2}, "inset":24,
+    "hazards":[
+      {"at":3.0,  "lanes":[1],   "dir":1,  "hint":"潮水将至 · 上下换道，引敌冰封"},
+      {"at":8.0,  "follow":true, "dir":-1, "hint":"潮水锁定 · 离开水道，留下敌人"},
+      {"at":13.0, "lanes":[0,2], "dir":1,  "hint":"两侧涨潮 · 回到中路"},
+      {"at":17.5, "lanes":[1],   "dir":-1, "hint":"中路回潮 · 上下换道"},
+      {"at":22.0, "follow":true, "dir":1,  "hint":"潮水锁定 · 离开脚下水道"},
+      {"at":26.5, "lanes":[0,2], "dir":-1, "hint":"两侧涨潮 · 回到中路"}
+    ],
+    "groups":[
+      {"at":1.7,  "foes":[["hook",320,-65]]},
+      {"at":5.8,  "foes":[["frog",-210,155]]},
+      {"at":10.8, "foes":[["frog",230,-175],["frog",-235,90]]},
+      {"at":15.6, "foes":[["hook",-310,85]]},
+      {"at":20.3, "foes":[["frog",210,160],["hook",-275,-135]]},
+      {"at":25.0, "foes":[["frog",-230,-95],["frog",200,175]]}
+    ]
+  },
+  {
+    "name":"烬铁工坊", "lanes":5, "warning":1.45, "duration":1.0,
+    "source":"工坊炉火", "cue":"boom", "ignite_limit":6, "active_hint":"炉火喷发 · 引敌入火",
+    "foe_cap":3, "breed_caps":{"core":1,"smith":2}, "inset":24,
+    "hazards":[
+      {"at":3.0,  "lanes":[1,2],   "hint":"炉排升温 · 横移躲火"},
+      {"at":7.6,  "lanes":[0,4],   "hint":"边炉喷火 · 向内收"},
+      {"at":12.2, "lanes":[1,3],   "hint":"双炉升温 · 引敌入火"},
+      {"at":16.8, "lanes":[0,2,4], "hint":"三炉齐燃 · 退入空档"},
+      {"at":21.4, "lanes":[1,3],   "hint":"炉排交替 · 横移躲火"},
+      {"at":26.0, "lanes":[0,2,4], "hint":"三炉齐燃 · 退入空档"}
+    ],
+    "groups":[
+      {"at":1.7,  "foes":[["smith",-300,100]]},
+      {"at":6.0,  "foes":[["core",180,-85]]},
+      {"at":10.5, "foes":[["smith",300,-90],["core",-180,130]]},
+      {"at":15.1, "foes":[["smith",270,160],["smith",-320,-55]]},
+      {"at":19.9, "foes":[["core",-160,-135]]},
+      {"at":24.6, "foes":[["smith",-285,145],["core",190,-75]]}
+    ]
+  }
+]

@@ -13,6 +13,7 @@ static func snapshot(game):
 	state.weighted=game.weighted_draft
 	state.hunt=game.hunt.save()
 	state.queen=game.queen
+	state.roads=game.road_flags
 	state.pursuit_casts=game.pursuit_casts
 	state.thread_hits=game.thread_hits
 	state.ember_bursts=game.ember_bursts
@@ -46,6 +47,8 @@ static func valid(s):
 		if not s.get(k,0) is int or s.get(k,0)<0 or s.get(k,0)>1000000: return false
 	if s.wave>4 or s.starting_variant>(1 if pool==Book.LEGACY else Book.BARE) or s.hp<1 or s.hp>8 or s.healed>2: return false
 	var day=s.get("trial_day",0)
+	var roads=s.get("roads",0)
+	if not roads is int or roads<0 or roads>3 or (day!=0 and roads!=0): return false
 	if not s.get("queen",false) is bool or (day!=0 and s.get("queen",false)): return false
 	var lit=s.get("lit",0)
 	if not day is int or not lit is int or lit<0 or lit>2*s.wave: return false
@@ -116,6 +119,7 @@ static func restore(game,data):
 	var copy=data.duplicate(true)
 	for k in FIELDS: game.set(k,copy[k])
 	game.trial_day=copy.get("trial_day",0)
+	game.road_flags=copy.get("roads",0)
 	game.queen=copy.get("queen",false)
 	game.lit=copy.get("lit",0)
 	game.pool_size=copy.get("pool",Book.LEGACY)
