@@ -225,6 +225,9 @@ func hud(g):
 	if return_aligned(g):
 		msg+="回刃已对准盾背 · 保持路线"
 		hue=g.MINT
+	elif s.left>0.75 and g.fox_links.aligned(g):
+		msg+="刀印已在盾后 · 保持连线，下刀回斩"
+		hue=g.MINT
 	elif offset.dot(e.dir)<=-s.rules.back_depth:
 		msg+="从青色背面普攻，反扫前方" if s.energy else "从背后普攻，破盾使其易伤"
 		hue=g.MINT

@@ -104,6 +104,7 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 	_watch_swing=false
 	if first and wait>0.1:
 		_opening=false
+		if mask==FOX: _opening_volley={"linked":fox_links.armed}
 		if mask in [CROW,WOLF] and shots.size()>start:
 			_opening_volley=shots[start].volley
 			opening_hits=_opening_volley.hits

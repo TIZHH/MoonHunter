@@ -47,31 +47,43 @@ func _controls(g):
 
 func _opening(g):
 	var mask=g.offer[0]
-	var form=g.crow_links.form_for(g) if mask==g.CROW else -1
-	var preview=mask==g.CROW and form<0 and g.offer[1] in [g.growth.WIDE,g.growth.FOCUSED]
+	var links=g.free_build_art.attack_links(g,mask)
+	var form=links.form_for(g) if links!=null else -1
+	var preview=links!=null and form<0 and g.offer[1] in [g.growth.WIDE,g.growth.FOCUSED]
 	var panel=form>=0 or preview
 	if not panel and g.opening_hits.is_empty(): return
 	# Keep measuring the opening mask after Q. The moving partner display
 	# above and the live combo count below belong to the current hunter.
 	var half=160 if panel else 116
-	var x=1260-half if g.hero.x<890 or g.hero.y>215 else 20+half
-	g.draw_rect(Rect2(x-half,78,half*2,108 if panel else 34),Color("080e20eb"))
+	var x=1260-half if g.hero.x<890 or g.hero.y>250 else 20+half
+	var height=108 if panel else 34
+	if panel and mask==g.FOX: height+=26
+	g.draw_rect(Rect2(x-half,78,half*2,height),Color("080e20eb"))
 	g.mid("%s首轮普攻直击  %d 靶"%[g.MASKS[mask],g.opening_count()],x,102,17,g.HUES[mask],true)
 	if not panel: return
 	if preview: form=g.offer[1]
 	var sub=g.pair[1-g.pair.find(mask)]
-	var link=g.crow_links.rule(sub,form)
-	var trigger="两箭分别命中不同敌人" if form==g.growth.WIDE else "同一箭穿过两名敌人"
-	var state="首轮未触发"
+	var link=links.rule(sub,form)
+	var trigger=g.free_build_art.link_trigger(g,mask,form)
+	var state="首刀未留印" if mask==g.FOX else "首轮未触发"
 	var hue=g.PALE
 	if preview:
 		state="原构筑无此连招"
 	elif g.opening_linked():
-		state="首轮已触发"
+		state="首刀已留印" if mask==g.FOX else "首轮已触发"
 		hue=g.MINT
 	g.mid(g.MASKS[sub]+" · "+link.name+"    "+state,x,129,17,hue,true)
 	g.mid(trigger,x,153,16,g.GOLD if not preview else g.PALE)
 	g.mid(link.tip,x,176,16,g.WHITE if not preview else g.PALE)
+	if mask==g.FOX:
+		var note="按 Tab 试用强化后练习回斩" if preview else "走位调线 · 赤狐下刀回斩"
+		var color=g.PALE
+		if links.counters>0:
+			note="最近回斩  %d 靶   ·   累计 %d 次"%[links.last_hits,links.counters]
+			color=g.MINT if links.last_hits>0 else g.GOLD
+		elif links.armed: color=g.MINT
+		elif links.charges>0: note="刀印已消失 · 尚未回斩"
+		g.mid(note,x,201,16,color,true)
 
 func hud(g):
 	g.draw_rect(Rect2(0,0,1280,65),Color("080e20f7"))

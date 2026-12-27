@@ -7,8 +7,20 @@ func _bolt(g,a,b,hue):
 	g.draw_polyline(points,hue,5)
 	g.draw_polyline(points,g.WHITE,2)
 
+func _blade_mark(g,at,start,t):
+	var finish=start+Vector2(0,19)
+	g.draw_dashed_line(at,finish,Color(g.MINT,0.66),2,6)
+	g.diamond(at,8,g.INK)
+	g.diamond(at,6,g.GOLD)
+	g.diamond(at,3,g.WHITE)
+	if t>0.65 or g.subtle:
+		var k=0.48 if g.subtle else clampf((t-0.65)/0.35,0,1)
+		var edge=at.lerp(finish,k)
+		g.draw_line(at,edge,g.MINT,3)
+		g.draw_line(edge-Vector2(3,7),edge+Vector2(3,7),g.WHITE,3)
+
 func _pierce(g,m,p,t):
-	var rule=g.growth.card(m,4).profile
+	var rule=g.growth.card(m,g.growth.FOCUSED).profile
 	var hue=g.HUES[m]
 	var origin=p+Vector2.LEFT*116
 	var travel=0.92 if g.subtle else minf(1.0,t*1.55)
@@ -46,6 +58,7 @@ func _pierce(g,m,p,t):
 				g.draw_line(launch,wing,Color(hue,0.64),2)
 				g.draw_line(wing,tip,hue,5)
 			g.draw_line(launch,tip,g.WHITE,4)
+			if travel>=0.90: _blade_mark(g,origin+Vector2.RIGHT*242,origin,t)
 		g.STAG:
 			g.draw_line(launch,tip,Color(hue,0.42),15)
 			g.draw_line(launch,tip,hue,7)
@@ -56,14 +69,14 @@ func _pierce(g,m,p,t):
 func _preview(g,m,id,p):
 	var hue=g.HUES[m]
 	var t=0.6 if g.subtle else fposmod(g.clock_time*0.83,1.0)
-	if id==4:
+	if id==g.growth.FOCUSED:
 		_pierce(g,m,p,t)
 		return
-	if id==0 and m==g.FOX: p.x+=70
+	if id==g.growth.WIDE and m==g.FOX: p.x+=70
 	var start=p+Vector2.LEFT*70
 	g.sprite(g.players[m],start,3)
 	p.x+=24
-	if id==0:
+	if id==g.growth.WIDE:
 		match m:
 			g.CROW,g.WOLF:
 				var rule=g.growth.card(m,id)
@@ -79,7 +92,11 @@ func _preview(g,m,id,p):
 					g.diamond(tip,5,g.WHITE)
 			g.FOX:
 				for i in 3:
-					g.draw_arc(start,44-i*4,t*TAU,t*TAU+5.1,28,g.WHITE if i==0 else Color(hue,0.7),3)
+					g.draw_arc(start,33-i*4,t*TAU,t*TAU+5.1,28,g.WHITE if i==0 else Color(hue,0.7),3)
+				for side in [-1,1]:
+					var at=start+Vector2.RIGHT*56*side
+					g.sprite(g.mobs[0],at,2)
+					if t>0.24: _blade_mark(g,at+Vector2(0,-23),start,t)
 			g.STAG:
 				for j in [-1,0,1]:
 					var target=p+Vector2(40-abs(j)*22,j*34)
@@ -139,20 +156,21 @@ func _card(g,index,x,y):
 	g.draw_rect(Rect2(x-162,y+12,28,29),g.GOLD if focused else g.INK)
 	g.mid(str(index+1),x-148,y+34,20,g.INK if focused else g.GOLD,true)
 	g.label(card.name,x-119,y+35,23,g.WHITE,true)
-	var shape=id==0 or id==4
+	var shape=id in [g.growth.WIDE,g.growth.FOCUSED]
 	var tag="连锁  %d / 3"%id
-	if id==0: tag="形态 · 范围"
-	if id==4: tag="形态 · 前刺" if mask==g.FOX else "形态 · 直线"
+	if id==g.growth.WIDE: tag="形态 · 范围"
+	if id==g.growth.FOCUSED: tag="形态 · 前刺" if mask==g.FOX else "形态 · 直线"
 	g.mid(tag,x+108,y+33,17,hue if shape else g.MINT,true)
-	if mask==g.CROW and shape:
+	var links=g.free_build_art.attack_links(g,mask)
+	if links!=null and shape:
 		var sub=g.pair[1-g.pair.find(mask)]
-		var link=g.crow_links.rule(sub,id)
+		var link=links.rule(sub,id)
 		_preview(g,mask,id,Vector2(x,y+86))
 		g.mid(card.tip,x,y+143,17,g.WHITE if focused else g.PALE)
 		g.draw_rect(Rect2(x-172,y+151,344,48),Color(g.HUES[sub],0.09))
-		var trigger="两箭各中一敌" if id==0 else "一箭穿过两敌"
-		g.mid(trigger+"  →  "+g.MASKS[sub]+" · "+link.name,x,y+170,17,g.HUES[sub],true)
-		g.mid(link.tip,x,y+192,16,g.WHITE)
+		var trigger=g.free_build_art.link_trigger(g,mask,id)
+		g.mid(trigger+"  →  "+g.MASKS[sub]+" · "+link.name,x,y+170,16,g.HUES[sub],true)
+		g.mid(("下刀 · " if mask==g.FOX else "")+link.tip,x,y+192,16,g.WHITE)
 	else:
 		_preview(g,mask,id,Vector2(x,y+105))
 		g.mid(card.tip,x,y+186,18,g.WHITE if focused else g.PALE)
@@ -176,7 +194,7 @@ func _row(g,start,count,y):
 	g.label(g.MASKS[mask]+("  ·  上场" if g.current()==mask else "  ·  后备"),header,y-14,20,hue,true)
 	g.label(line,header+158,y-14,17,g.PALE)
 	for j in count: _card(g,start+j,x+j*392,y)
-	if count>1 and f.offers[start][1]==0 and f.offers[start+1][1]==4:
+	if count>1 and f.offers[start][1]==g.growth.WIDE and f.offers[start+1][1]==g.growth.FOCUSED:
 		var middle=Vector2(x+196,y+103)
 		g.diamond(middle,19,g.INK)
 		g.mid("或",middle.x,middle.y+6,17,g.GOLD,true)
@@ -189,14 +207,17 @@ func _choice(g,last):
 	var text=g.MASKS[mask]+" · "+g.growth.card(mask,id).name
 	if last:
 		text+="    /    本局最后一次强化，选好后将带入首领战"
-	elif id==0 or id==4:
-		var excluded=g.growth.card(mask,4 if id==0 else 0).name
+	elif id in [g.growth.WIDE,g.growth.FOCUSED]:
+		var other=g.growth.FOCUSED if id==g.growth.WIDE else g.growth.WIDE
+		var excluded=g.growth.card(mask,other).name
 		text+="    /    本局放弃「"+excluded+"」，仍可搭配连锁强化"
 	else:
 		if id==3: text+="    /    完成这条连锁"
 		else: text+="    /    下次可选「"+g.growth.card(mask,id+1).name+"」"
-		if 0 not in g.growth.owned[mask] and 4 not in g.growth.owned[mask]:
+		if g.growth.WIDE not in g.growth.owned[mask] and g.growth.FOCUSED not in g.growth.owned[mask]:
 			text+="，仍可选择形态"
+	if mask==g.FOX and id in [g.growth.WIDE,g.growth.FOCUSED]:
+		text+="    ·    留印后走位，下一刀收回刀印"
 	g.mid(text,640,641,19,g.GOLD,true)
 
 func draw(g):

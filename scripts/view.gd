@@ -26,6 +26,7 @@ var blade_art=preload("res://scripts/return_blade_art.gd").new()
 var wind_evo_art=preload("res://scripts/wind_evolution_art.gd").new()
 var growth_art=preload("res://scripts/growth_art.gd").new()
 var free_build_art=preload("res://scripts/free_build_art.gd").new()
+var fox_art=preload("res://scripts/fox_link_art.gd").new()
 var crow_art=preload("res://scripts/crow_link_art.gd").new()
 var guard_art=preload("res://scripts/mirror_guard_art.gd").new()
 var pendulum_art=preload("res://scripts/pendulum_art.gd").new()
@@ -1208,6 +1209,7 @@ func draw_fight():
 	if free_build.active:
 		partner_attack.draw(self)
 		crow_art.fuse(self)
+		if fox_links.armed: fox_art.path(self)
 		growth.draw(self)
 	if wind_evo.kind!=0: wind_evo_art.draw(self)
 	if free_build.active and free_build.stage>=3 and card_cd<=0 and next_card()==WIND:
@@ -1255,6 +1257,7 @@ func draw_fight():
 		for f in effects:
 			if f.k=="reaction": draw_effect(f)
 	if wind_evo.kind==wind_evo.DRAGON: wind_evo_art.head(self)
+	if fox_links.armed: fox_art.marks(self)
 	if blade.phase!="idle": blade_art.draw(self)
 	elif card_cd<=0 and free_build.blade_ready(self): draw_blade_aim()
 	# Keep the player's volley beneath enemy warnings and incoming shots.
@@ -1294,6 +1297,7 @@ func draw_fight():
 		if current()==STAG and w.beam and route[1]!=null:
 			var path=Armory.beam_path(enemies,route[0],route[1],w.get("reach",ARC_REACH),w)
 			draw_dashed_line(route[0],path.end,HUES[STAG],2,9)
+		if guide and current()==FOX and not fox_links.armed: fox_art.sight(self,w)
 		if guide and current()==CROW and crow_links.form_for(self)>=0: crow_art.sight(self,w)
 		if guide and card_cd<=0: draw_preview()
 		if route[1]!=null:

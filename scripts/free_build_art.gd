@@ -22,6 +22,21 @@ func _main_name(g,i):
 func _partner(g,i):
 	return g.partner_attack.rule(g.pair[i],g.pair[1-i])
 
+# The offer, range and pause screens look up a mask, not the currently
+# equipped hand. They can be showing the other hunter after a swap.
+func attack_links(g,mask):
+	if mask==g.CROW: return g.crow_links
+	if mask==g.FOX: return g.fox_links
+	return null
+
+func link_trigger(g,mask,form,brief=false):
+	var wide=form==g.growth.WIDE
+	if mask==g.FOX:
+		if brief: return "前后留印" if wide else "尖端留印"
+		return "同刀前后各中一敌" if wide else "长刺刀尖命中"
+	if brief: return "两箭分击" if wide else "一箭穿二"
+	return "两箭分别命中不同敌人" if wide else "同一箭穿过两名敌人"
+
 func _awakened(g,id,link):
 	return (link and id>=0 and g.free_build.stage>=4) or (not link and g.free_build.stage>=3 and id>=0 and id not in [g.WIND,g.THROW])
 
@@ -312,6 +327,9 @@ func _hand(g,i,x):
 	var bait=g.live_decoy()
 	if bait!=null and bait.mask==mask:
 		cue=("冲刺引爆" if g.dash_cd<=0 else "假身挡弹")+("   ·   "+cue if cue!="" else "")
+	if mask==g.FOX and g.fox_links.armed:
+		var seconds=ceilf(g.fox_links.left*10)/10
+		cue="刀印 %.1f 秒  ·  "%seconds+("走位调线，下刀回斩" if active else "Q 切回赤狐，下刀回斩")
 	g.label(cue if cue!="" else note,x+135,703,15,g.GOLD if cue!="" else g.PALE)
 	if active and g.bond.enabled: _bar(g,x+68,707,72,g.traits.progress(g),tint)
 
@@ -324,9 +342,10 @@ func hud(g):
 	for id in g.growth.owned[mask]:
 		if id==g.growth.WIDE or id==g.growth.FOCUSED: form=g.growth.card(mask,id).name
 	var primary=_partner(g,g.hand).name
-	var crow_form=g.crow_links.form_for(g) if mask==g.CROW else -1
+	var links=attack_links(g,mask)
+	var shape=links.form_for(g) if links!=null else -1
 	var title=primary
-	if crow_form>=0: title=g.crow_links.rule(g.pair[1-g.hand],crow_form).name
+	if shape>=0: title=links.rule(g.pair[1-g.hand],shape).name
 	g.mid(form+" · "+title,518,674,17,g.HUES[mask],true)
 	var w=g.wind_evo
 	if g.blade.phase=="aim":
@@ -337,8 +356,9 @@ func hud(g):
 		g.mid(cue+"  ·  命中 %d"%g.blade.hits,518,698,15,g.MINT,true)
 	elif w.kind==w.SHIELD:
 		g.mid("风盾 ×%d  ·  %.1f 秒"%[w.remaining,ceilf(w.left*10)/10],518,698,15,g.MINT,true)
-	elif crow_form>=0:
-		g.mid("首击 "+primary+"  ·  连招 ×%d"%g.crow_links.counters,518,698,15,g.MINT,true)
+	elif shape>=0:
+		var count="回斩" if mask==g.FOX else "连招"
+		g.mid("首击 "+primary+"  ·  "+count+" ×%d"%links.counters,518,698,15,g.MINT,true)
 	else:
 		g.mid("Q 换面   E 施法",518,698,15,g.PALE)
 	g.draw_rect(Rect2(602,658,2,49),g.BLUE)
@@ -360,7 +380,8 @@ func _summary_mask(g,i,x):
 	g.label(("主手 · " if lead else "后备 · ")+role.name,x+227,191,18,g.GOLD,true)
 	g.label("E",x+117,231,18,g.PALE,true)
 	_loadout(g,i,x+155,231)
-	var form=g.crow_links.form_for(g) if mask==g.CROW else -1
+	var links=attack_links(g,mask)
+	var form=links.form_for(g) if links!=null else -1
 	var y=263 if form>=0 else 273
 	g.label(role.name,x+29,y,18,g.GOLD,true)
 	g.label(role.tip,x+127,y,17,g.WHITE)
@@ -368,9 +389,9 @@ func _summary_mask(g,i,x):
 	g.label(move.name,x+29,y,18,g.HUES[mask],true)
 	g.label(move.tip,x+127,y,17,g.WHITE)
 	if form>=0:
-		var link=g.crow_links.rule(g.pair[1-i],form)
-		g.label(link.name+" ×%d"%g.crow_links.counters,x+29,317,16,g.MINT,true)
-		g.label(("两箭分击" if form==0 else "一箭穿二")+" · "+link.tip,x+127,317,16,g.WHITE)
+		var link=links.rule(g.pair[1-i],form)
+		g.label(link.name+" ×%d"%links.counters,x+29,317,16,g.MINT,true)
+		g.label(link_trigger(g,mask,form,true)+" · "+link.tip,x+127,317,15,g.WHITE)
 	g.draw_rect(Rect2(x+28,332 if form>=0 else 326,433,2),g.BLUE)
 	_growth(g,mask,x+29,363)
 

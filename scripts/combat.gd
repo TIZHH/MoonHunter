@@ -19,6 +19,7 @@ const ElementTools=preload("res://scripts/element_tools.gd")
 var elements_tool=ElementTools.new()
 # Armed only during the weapon’s own sword or staff attack, never its borrowed follow-up.
 var weapon_swing=false
+var fox_links=preload("res://scripts/fox_links.gd").new()
 var crow_links=preload("res://scripts/crow_links.gd").new()
 var crow_notice_at=0.0
 var partner_attack=preload("res://scripts/partner_attack.gd").new()
@@ -457,6 +458,7 @@ func start_wave():
 	growth.begin_wave()
 	partner_attack.reset()
 	crow_links.reset()
+	fox_links.reset()
 	crow_notice_at=0.0
 	blade.reset()
 	wind_evo.reset()
@@ -1764,13 +1766,15 @@ func deflect(origin,mult,move=null,dir=Vector2.RIGHT,beam_end=null):
 		fx("note",origin if beam_end==null else origin.lerp(beam_end,0.55),GOLD,0.64,0,Vector2.ZERO,0,0,"弹反 × "+str(count))
 		play_fx("parry")
 
-func slash(p,dir,r,arc,amount,element,plus,backhand=false):
+func slash(p,dir,r,arc,amount,element,plus,backhand=false,inscribe=false):
 	fx("blade",p,HUES[FOX],SWING_TIME,r,Vector2.ZERO,dir.angle(),arc)
 	effects.back().stroke=0 if arc==TAU else (2 if backhand else 1)
 	var flashes=0
 	for e in enemies:
 		var d = e.p.distance_to(p)
 		if d<r+e.r and (arc==TAU or d<1 or (d<24 and arc>=PI/2) or p.direction_to(e.p).dot(dir)>cos(arc/2)):
+			# Record the actual contact before the slash can kill or displace it.
+			if inscribe and e.hp>0: fox_links.contact(self,e)
 			var edge=d>r*BLADE_EDGE
 			if weapon_swing and edge and e.hp>0 and blade_tip==null: blade_tip=e
 			if flashes<6 and e.hp>0:
@@ -1943,6 +1947,9 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 	if target==null and not controlled: return 0.05
 	if mask==FOX:
 		if not controlled and p.distance_to(target.p)>w.reach-2+target.r: return 0.04
+		var paired=free_build.active and current()==FOX and mult==1.0 and fox_links.form_for(self)>=0
+		# Resolve the previous blade before this swing. Echoes, E and aid never enter here.
+		var returning=paired and fox_links.start(self,p,dir,w.reach)
 		build_swing(mask,mult,p,dir,w)
 		if w.get("parry",false): deflect(p,1.0,{"radius":w.reach},dir)
 		borrowed.armed=mult==1.0 and current()==mask
@@ -1952,10 +1959,11 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 			reversal.slash(self,p,dir,w.reach,arc,mask)
 		if weapon_swing and glade.active and free_build.active:
 			grass.slash(self,p,dir,w.reach,arc,pair[1-hand])
-		slash(p,dir,w.reach,arc,w.damage*mult,element,plus,index%3==1)
+		slash(p,dir,w.reach,arc,w.damage*mult,element,plus,index%3==1,paired and not returning)
 		weapon_swing=false
 		borrowed.armed=false
 		weapon_landed(mask,weapon_contact,p,dir,w.reach)
+		if paired: fox_links.finish(self)
 		weapon_contact=null
 		blade_tip=null
 	elif mask==STAG:
@@ -2777,6 +2785,7 @@ func step(dt):
 	if free_build.active:
 		partner_attack.tick(self,dt)
 		crow_links.tick(self,dt)
+		fox_links.tick(self,dt)
 		growth.tick(self,dt)
 	if blade.phase!="idle": blade.tick(self,dt)
 	if queued_card and card_cd<=0: cast_card()
