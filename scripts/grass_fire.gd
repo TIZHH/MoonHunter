@@ -56,7 +56,7 @@ func can_prime(g,i):
 	var w=g.next_weapon()
 	if mask==g.FOX:
 		var sub=g.pair[1-g.hand]
-		return sub in [g.CROW,g.WOLF] and _arc(g,i,g.hero,g.aim,w.reach,TAU if g.combo%3==2 else w.arc)
+		return sub in [g.CROW,g.WOLF] and _arc(g,i,g.hero,g.aim,w.reach,g.blade_arc(w,g.combo))
 	if mask not in [g.CROW,g.WOLF]: return false
 	var half=int(w.count/2)
 	for lane in range(-half,half+1):

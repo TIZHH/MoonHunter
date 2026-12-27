@@ -290,7 +290,10 @@ func _input(event):
 		if k in [KEY_LEFT,KEY_RIGHT]:
 			f.focus=posmod(f.focus+(1 if k==KEY_RIGHT else -1),f.offers.size())
 			hover=Vector2(-1,-1)
-		if k>=KEY_1 and k<=KEY_4: activate("growth_take",k-KEY_1)
+		if k in [KEY_UP,KEY_DOWN]:
+			f.focus_other_mask()
+			hover=Vector2(-1,-1)
+		if k>=KEY_1 and k<KEY_1+f.offers.size(): activate("growth_take",k-KEY_1)
 		if k==KEY_ENTER: activate("growth_take",f.focus)
 		return
 	if mode=="free_menu":

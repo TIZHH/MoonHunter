@@ -1736,7 +1736,7 @@ func slash(p,dir,r,arc,amount,element,plus,backhand=false):
 	var flashes=0
 	for e in enemies:
 		var d = e.p.distance_to(p)
-		if d<r+e.r and (arc==TAU or d<24 or p.direction_to(e.p).dot(dir)>cos(arc/2)):
+		if d<r+e.r and (arc==TAU or d<1 or (d<24 and arc>=PI/2) or p.direction_to(e.p).dot(dir)>cos(arc/2)):
 			var edge=d>r*BLADE_EDGE
 			if weapon_swing and edge and e.hp>0 and blade_tip==null: blade_tip=e
 			if flashes<6 and e.hp>0:
@@ -1899,6 +1899,10 @@ func thunder_beam(origin,target,w,mult,element,plus,feed=null):
 		burst(e.p,HUES[STAG],3)
 		staff_hit(e,w.damage*mult,element,plus,feed,origin)
 
+func blade_arc(w,index):
+	if index%3==2 and not w.has("title") and not w.get("focused",false): return TAU
+	return w.arc
+
 func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 	var w=weapon(mask) if profile==null else profile
 	var target = auto_target(p,mask) if not controlled and mult==1.0 else nearest(p)
@@ -1909,7 +1913,7 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 		if w.get("parry",false): deflect(p,1.0,{"radius":w.reach},dir)
 		borrowed.armed=mult==1.0 and current()==mask
 		weapon_swing=borrowed.armed
-		var arc=TAU if index%3==2 and not w.has("title") else w.arc
+		var arc=blade_arc(w,index)
 		if weapon_swing and glade.active and free_build.active:
 			grass.slash(self,p,dir,w.reach,arc,pair[1-hand])
 		slash(p,dir,w.reach,arc,w.damage*mult,element,plus,index%3==1)
@@ -2187,7 +2191,7 @@ func update_shots(dt):
 					if group.size()==1 and b.mult==1.0 and b.volley.get("hand",-1)==hand_revision:
 						weapon_landed(b.mask,e,b.volley.origin,b.v.normalized())
 					if b.heated: split_volley(b,e)
-					# One shockwave on the third connected pellet, even across a pack.
+					# The third contact triggers once per volley, including a single piercing slug.
 					if group.size()==3:
 						combo_hits[WOLF]+=1
 						fx("ring",e.p,HUES[2],0.18,b.weapon.shock)

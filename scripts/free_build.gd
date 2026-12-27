@@ -68,6 +68,17 @@ func draft(g):
 	g.mode="growth"
 	g.play_fx("ready")
 
+func focus_other_mask():
+	if offers.is_empty() or offers.front()[0]==offers.back()[0]: return
+	var split=1
+	while offers[split][0]==offers.front()[0]: split+=1
+	# Both rows are centered. Stay near the same column when a row shrinks.
+	var target=split if focus<split else 0
+	var source=0 if focus<split else split
+	var width=offers.size()-split if focus<split else split
+	var offset=roundi((2*width-offers.size())*0.5)
+	focus=target+clampi(focus-source+offset,0,width-1)
+
 func budget() -> int:
 	return int(rules.opening_points)+int(rules.points_per_stage)*stage
 

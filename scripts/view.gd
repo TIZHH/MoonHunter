@@ -239,7 +239,7 @@ func draw_help():
 		["挑选搭档","Tab 选两张面具，Q 定首发。后备从第一轮普攻就会出手相助。"],
 		["战斗","WASD 移动，自动瞄准。按住左键指向目标，空格冲刺。"],
 		["切换与施法","Q 换面，E 或右键施放当前招式。两面分别冷却，换面不会施法。"],
-		["专属成长","战斗中选 6 次强化。选定面具的专属路线，冻结、碎冰等效果能跨面联动。"],
+		["专属成长","战斗中选 6 次强化。每面普攻形态二选一，还能沿专属路线连升三次。"],
 		["幕间整备","Q 选编辑对象，A / D 选主招，W / S 选联动，第四幕起按 F 切换形态。"],
 		["通关","前四幕各生存 30 秒，第五幕击败首领。Esc 暂停，续玩会从幕首重来。"]
 	]
@@ -359,7 +359,12 @@ func actor(id,p,dir,tint=Color.WHITE,shade=null):
 	var reach=30.0
 	if id==FOX:
 		var swing=-1.25 if count%3!=2 else 1.25
-		if strike>0: swing=blade_angle(0 if forms[FOX]==1 else count%3,1-strike)
+		if strike>0:
+			var w=weapon(FOX)
+			swing=blade_angle(0 if w.arc==TAU else count%3,1-strike)
+			if w.get("focused",false):
+				swing=0.0
+				reach+=strike*20
 		dir=dir.rotated(swing)
 		reach+=strike*7
 	elif id==WOLF: reach-=strike*6
@@ -667,6 +672,18 @@ func draw_blade(f,t):
 	draw_arc(f.p,f.r-5,start,end,56,Color(f.c,alpha*0.40),10)
 	draw_arc(f.p,f.r,start,end,56,Color(WHITE,alpha*0.86),2)
 	draw_arc(f.p,f.r*BLADE_EDGE,start,end,48,Color(f.c,alpha*0.35),2)
+	if f.arc<PI/2:
+		# Point and side rails follow the entire narrow hit sector, even with reduced FX.
+		var axis=Vector2.from_angle(f.a)
+		var point=f.p+axis*f.r
+		var root_pos=f.p+axis*(36+t*100)
+		draw_line(root_pos,point,Color(f.c,alpha),10)
+		draw_line(root_pos,point,Color(WHITE,alpha),3)
+		for side in [-1,1]:
+			var flank=f.p+Vector2.from_angle(f.a+side*f.arc*0.5)*f.r
+			draw_line(f.p.lerp(flank,0.27),flank,Color(f.c,alpha*0.55),2)
+			draw_line(point-axis*30+axis.orthogonal()*side*13,point,Color(WHITE,alpha),4)
+		return
 	if f.arc<PI and f.r>210:
 		# Draw the full crescent on impact, even before the moving blade reaches it.
 		for i in 20:
@@ -1223,7 +1240,7 @@ func draw_fight():
 	# Keep the player's volley beneath enemy warnings and incoming shots.
 	for b in shots:
 		if b.mask>=0:
-			var heavy_shot=b.mask in [CROW,WOLF] and forms[b.mask]==2
+			var heavy_shot=b.mask in [CROW,WOLF] and (forms[b.mask]==2 or b.weapon.get("focused",false))
 			if b.heated:
 				var tail=b.p-b.v*0.068
 				draw_line(b.p,tail,FLAME,8 if not subtle else 5)
@@ -1239,7 +1256,13 @@ func draw_fight():
 		if hero.distance_to(cursor)>40 and route[0]==hero:
 			draw_dashed_line(hero+aim*40,cursor,Color("fff7d988"),1,7)
 		var w=next_weapon()
-		if current() in [WOLF,CROW] and w.get("radial",false):
+		if w.get("focused",false) and current() in [WOLF,CROW]:
+			draw_dashed_line(hero+aim*44,hero+aim*w.reach,Color(HUES[current()],0.65),2,9)
+		elif w.get("focused",false) and current()==FOX:
+			for side in [-1,1]:
+				var edge=aim.rotated(side*w.arc*0.5)
+				draw_dashed_line(hero+edge*44,hero+edge*w.reach,Color(GOLD,0.5),2,9)
+		elif current() in [WOLF,CROW] and w.get("radial",false):
 			for i in int(w.count):
 				var ray=aim.rotated(i*w.spread)
 				draw_line(hero+ray*45,hero+ray*110,Color(GOLD,0.5),2)
@@ -1363,7 +1386,7 @@ func draw_fight():
 		draw_colored_polygon(PackedVector2Array([edge-wing,edge+hit_dir*11,edge+wing]),Color(WHITE,fade))
 	if invul>0.27:
 		draw_arc(hero,30,-PI/2,TAU*invul/1.05-PI/2,38,WHITE,2)
-	if current()==FOX:
+	if current()==FOX and not weapon(FOX).get("focused",false) and weapon(FOX).arc!=TAU:
 		for i in 3:
 			diamond(hero+Vector2((i-1)*11,32),4,GOLD if combo%3==2 else (HUES[FOX] if i<combo%3 else BLUE))
 	if card_cd<=0: diamond(hero-Vector2(0,36),6,HUES[current()])

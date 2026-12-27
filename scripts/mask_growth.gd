@@ -1,6 +1,8 @@
 extends RefCounted
 
 static var rules=JSON.parse_string(FileAccess.get_file_as_string("res://data/mask_growth.json"))
+const WIDE=0
+const FOCUSED=4
 var owned=[[],[],[],[]]
 var active=[]
 var pool=[]
@@ -35,10 +37,13 @@ func card(mask:int,id:int) -> Dictionary:
 func options(mask:int) -> Array[int]:
 	var result:Array[int]=[]
 	if mask<0 or mask>=owned.size(): return result
-	for id in rules.cards[mask].size():
-		if id in owned[mask]: continue
+	var picks=owned[mask]
+	var shaped=WIDE in picks or FOCUSED in picks
+	for value in rules.offer_order:
+		var id=int(value)
+		if id in picks or (shaped and (id==WIDE or id==FOCUSED)): continue
 		var need=int(card(mask,id).get("need",-1))
-		if need<0 or need in owned[mask]: result.append(id)
+		if need<0 or need in picks: result.append(id)
 	return result
 
 func take(mask:int,id:int) -> bool:
@@ -53,8 +58,11 @@ func profile(g,mask,w) -> Dictionary:
 	var cached=_profiles[mask]
 	if cached!=null and is_same(cached.base,w): return cached.weapon
 	var changed=w.duplicate()
-	if 0 in owned[mask]:
-		var rule=card(mask,0)
+	if FOCUSED in owned[mask]:
+		changed.merge(card(mask,FOCUSED).profile,true)
+		changed.focused=true
+	elif WIDE in owned[mask]:
+		var rule=card(mask,WIDE)
 		match mask:
 			g.CROW,g.WOLF:
 				changed.count=int(rule.count)
@@ -71,7 +79,7 @@ func profile(g,mask,w) -> Dictionary:
 	return changed
 
 func swing(g,mask,origin,dir,w):
-	if not g.free_build.active or 0 not in owned[mask] or g.subtle: return
+	if not g.free_build.active or WIDE not in owned[mask] or g.subtle: return
 	if mask==g.CROW or mask==g.WOLF:
 		var spread=w.spread*(w.count-1)
 		g.fx("fan",origin,g.HUES[mask],0.12,39,Vector2.ZERO,dir.angle(),spread)

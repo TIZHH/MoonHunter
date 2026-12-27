@@ -307,7 +307,11 @@ func hud(g):
 	# Slots stay fixed. E timers swap with the active hand in combat.gd.
 	_hand(g,0,10)
 	_hand(g,1,851)
-	g.mid("普攻 · "+_partner(g,g.hand).name,518,674,18,g.HUES[g.current()],true)
+	var mask=g.current()
+	var form="普攻"
+	for id in g.growth.owned[mask]:
+		if id==g.growth.WIDE or id==g.growth.FOCUSED: form=g.growth.card(mask,id).name
+	g.mid(form+" · "+_partner(g,g.hand).name,518,674,17,g.HUES[mask],true)
 	var w=g.wind_evo
 	if g.blade.phase=="aim":
 		g.mid("走位调线  %.1f 秒"%(ceilf(g.blade.left*10)/10),518,698,15,g.GOLD,true)

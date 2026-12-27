@@ -52,6 +52,7 @@ static func _growth_valid(s,rules,cards) -> bool:
 	for mask in cards.size():
 		var ids=s.owned[mask]
 		if not ids is Array or ids.size()>cards[mask].size(): return false
+		if 0 in ids and 4 in ids: return false
 		if mask not in s.pair and not ids.is_empty(): return false
 		picks-=ids.size()
 		if picks<0: return false

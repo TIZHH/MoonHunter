@@ -40,16 +40,16 @@ func fire():
 func choices():
 	for mask in 4:
 		setup(mask)
-		check(growth.options(mask)==[0,1],"two starting options")
+		check(growth.options(mask)==[0,4,1],"two forms and a passive")
 		check(not growth.take(mask,2) and not growth.take(mask,3),"locked follow-ups")
 		check(growth.take(mask,1) and not growth.take(mask,1),"take exactly once")
-		check(growth.options(mask)==[0,2],"branch unlock")
-		check(growth.take(mask,2) and growth.options(mask)==[0,3],"last branch unlock")
+		check(growth.options(mask)==[0,4,2],"branch unlock")
+		check(growth.take(mask,2) and growth.options(mask)==[0,4,3],"last branch unlock")
 		check(growth.take(mask,3) and growth.take(mask,0) and growth.options(mask).is_empty(),"four picks complete")
-		check(growth.options(g.pair[1])==[0,1],"independent partner")
+		check(growth.options(g.pair[1])==[0,4,1],"independent partner")
 		g.start_wave()
 		check(growth.owned[mask].size()==4,"carry picks across acts")
-	check(not growth.take(-1,0) and not growth.take(4,1) and not growth.take(1,4),"invalid picks")
+	check(not growth.take(-1,0) and not growth.take(4,1) and not growth.take(1,5),"invalid picks")
 
 func full(mask):
 	setup(mask)

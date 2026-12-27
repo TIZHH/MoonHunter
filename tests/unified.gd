@@ -51,7 +51,7 @@ func run():
 	frames(68)
 	key(KEY_Q)
 	frames(460)
-	check(f.offers.size()==4 and g.mode=="growth","natural first pause")
+	check(f.offers.size()==6 and g.mode=="growth","natural first pause")
 	await snap("unified_growth")
 	choose(0,0)
 	frames(20)

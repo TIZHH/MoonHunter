@@ -7,9 +7,59 @@ func _bolt(g,a,b,hue):
 	g.draw_polyline(points,hue,5)
 	g.draw_polyline(points,g.WHITE,2)
 
+func _pierce(g,m,p,t):
+	var rule=g.growth.card(m,4).profile
+	var hue=g.HUES[m]
+	var origin=p+Vector2.LEFT*116
+	var travel=0.92 if g.subtle else minf(1.0,t*1.55)
+	var tip=origin+Vector2.RIGHT*(32+218*travel)
+	var count=3 if m==g.FOX else int(rule.count if m==g.STAG else rule.pierce)
+	for j in count:
+		var at=origin+Vector2.RIGHT*(78+140*j/float(maxi(1,count-1)))
+		var hit=tip.x>=at.x
+		g.sprite(g.mobs[0],at,2,Color("ffe5c1") if hit else Color("abafd2"))
+		if not hit: continue
+		if m==g.WOLF:
+			var h=15+roundi(5*sin(t*23+j*4))
+			g.draw_rect(Rect2(at.x-6,at.y-h-9,12,h),g.FLAME)
+			g.draw_rect(Rect2(at.x-3,at.y-h-15,6,h+4),g.GOLD)
+			if j==count-1:
+				var radius=clampf((t-0.54)*90,10,40)
+				g.draw_arc(at,radius,0,TAU,20,g.GOLD,3)
+		else:
+			g.draw_line(at+Vector2(-6,16),at+Vector2(6,-16),hue,4)
+			g.diamond(at,5,g.WHITE)
+	var launch=origin+Vector2.RIGHT*19
+	match m:
+		g.CROW:
+			g.draw_line(launch,tip,Color(hue,0.65),3)
+			g.draw_line(tip-Vector2(27,0),tip,g.WHITE,3)
+			for side in [-1,1]:
+				g.draw_line(tip,tip+Vector2(-12,side*7),hue,4)
+		g.WOLF:
+			g.draw_line(launch,tip,Color(g.FLAME,0.6),5)
+			g.draw_line(tip-Vector2(23,0),tip,g.GOLD,7)
+			g.diamond(tip,6,g.WHITE)
+		g.FOX:
+			for side in [-1,1]:
+				var wing=tip+Vector2(-24,side*22)
+				g.draw_line(launch,wing,Color(hue,0.64),2)
+				g.draw_line(wing,tip,hue,5)
+			g.draw_line(launch,tip,g.WHITE,4)
+		g.STAG:
+			g.draw_line(launch,tip,Color(hue,0.42),15)
+			g.draw_line(launch,tip,hue,7)
+			g.draw_line(launch,tip,g.WHITE,3)
+			g.diamond(tip,7,g.WHITE)
+	g.sprite(g.players[m],origin,3)
+
 func _preview(g,m,id,p):
 	var hue=g.HUES[m]
 	var t=0.6 if g.subtle else fposmod(g.clock_time*0.83,1.0)
+	if id==4:
+		_pierce(g,m,p,t)
+		return
+	if id==0 and m==g.FOX: p.x+=70
 	var start=p+Vector2.LEFT*70
 	g.sprite(g.players[m],start,3)
 	p.x+=24
@@ -68,40 +118,97 @@ func _preview(g,m,id,p):
 					if m==g.WOLF: g.draw_arc(tip,10,0,TAU,12,g.GOLD,3)
 					else: _bolt(g,tip,tip+axis.orthogonal()*19,hue)
 
+func _card(g,index,x,y):
+	var f=g.free_build
+	var offer=f.offers[index]
+	var mask=offer[0]
+	var id=offer[1]
+	var card=g.growth.card(mask,id)
+	var hue=g.HUES[mask]
+	var focused=index==f.focus
+	var rect=Rect2(x-179,y,358,206)
+	# Keep the hit area still when switching between keyboard and mouse.
+	g.click_area(rect,"growth_take",index)
+	var edge=g.GOLD if focused else hue.darkened(0.34)
+	g.box(rect,Color("1a304d") if focused else g.PANEL,edge)
+	g.draw_rect(Rect2(x-174,y+5,348,43),Color(hue,0.12))
+	g.draw_rect(Rect2(x-162,y+12,28,29),g.GOLD if focused else g.INK)
+	g.mid(str(index+1),x-148,y+34,20,g.INK if focused else g.GOLD,true)
+	g.label(card.name,x-119,y+35,23,g.WHITE,true)
+	var shape=id==0 or id==4
+	var tag="连锁  %d / 3"%id
+	if id==0: tag="形态 · 范围"
+	if id==4: tag="形态 · 前刺" if mask==g.FOX else "形态 · 直线"
+	g.mid(tag,x+108,y+33,17,hue if shape else g.MINT,true)
+	_preview(g,mask,id,Vector2(x,y+105))
+	g.mid(card.tip,x,y+186,18,g.WHITE if focused else g.PALE)
+	if focused:
+		g.diamond(Vector2(x,y+203),7,g.GOLD)
+		g.diamond(Vector2(x,y+203),3,g.INK)
+
+func _row(g,start,count,y):
+	var f=g.free_build
+	var mask=f.offers[start][0]
+	var hue=g.HUES[mask]
+	var x=640-(count-1)*196
+	var left=x-179
+	var names=PackedStringArray()
+	for id in g.growth.owned[mask]:
+		names.append(g.growth.card(mask,id).name)
+	var line="尚未强化" if names.is_empty() else "已选    "+"  /  ".join(names)
+	# A short row can have three previous upgrades. Centre the cards
+	# independently of the heading so the full list always fits.
+	var header=minf(300,left)
+	g.label(g.MASKS[mask]+("  ·  上场" if g.current()==mask else "  ·  后备"),header,y-14,20,hue,true)
+	g.label(line,header+158,y-14,17,g.PALE)
+	for j in count: _card(g,start+j,x+j*392,y)
+	if count>1 and f.offers[start][1]==0 and f.offers[start+1][1]==4:
+		var middle=Vector2(x+196,y+103)
+		g.diamond(middle,19,g.INK)
+		g.mid("或",middle.x,middle.y+6,17,g.GOLD,true)
+
+func _choice(g,last):
+	var f=g.free_build
+	var choice=f.offers[f.focus]
+	var mask=choice[0]
+	var id=choice[1]
+	var text=g.MASKS[mask]+" · "+g.growth.card(mask,id).name
+	if last:
+		text+="    /    本局最后一次强化，选好后将带入首领战"
+	elif id==0 or id==4:
+		var excluded=g.growth.card(mask,4 if id==0 else 0).name
+		text+="    /    本局放弃「"+excluded+"」，仍可搭配连锁强化"
+	else:
+		if id==3: text+="    /    完成这条连锁"
+		else: text+="    /    下次可选「"+g.growth.card(mask,id+1).name+"」"
+		if 0 not in g.growth.owned[mask] and 4 not in g.growth.owned[mask]:
+			text+="，仍可选择形态"
+	g.mid(text,640,641,19,g.GOLD,true)
+
 func draw(g):
 	var f=g.free_build
+	if f.offers.is_empty(): return
 	g.draw_rect(g.SCREEN,Color("030919b8"))
-	g.mid("普 攻 强 化",640,79,38,g.WHITE,true)
-	g.ornament(640,106,162)
+	g.label("普 攻 强 化",68,59,33,g.WHITE,true)
+	g.mid("每次选一张    ·    每副面具的两种形态二选一，连锁可另选",640,55,19,g.PALE)
 	var total=0
 	for m in g.pair: total+=g.growth.owned[m].size()
-	g.mid("第 %d / 6 次    ·    任选一张，本局仅强化对应面具    ·    战斗已暂停"%(total+1),640,146,19,g.PALE)
-	for i in f.offers.size():
-		var offer=f.offers[i]
-		var m=offer[0]
-		var id=offer[1]
-		var card=g.growth.card(m,id)
-		var center=640+(i-(f.offers.size()-1)*0.5)*302
-		var active=i==f.focus
-		var y=177 if active else 187
-		var rect=Rect2(center-143,y,286,330)
-		g.click_area(rect,"growth_take",i)
-		var hue=g.HUES[m]
-		g.box(rect,Color("1b304c") if active else g.PANEL,g.GOLD if active else hue)
-		g.draw_rect(Rect2(center-137,y+6,274,45),Color(hue,0.11))
-		g.label(str(i+1),center-118,y+35,22,g.GOLD,true)
-		g.mid(g.MASKS[m]+(" · 上场" if g.current()==m else " · 后备"),center,y+35,19,hue,true)
-		_preview(g,m,id,Vector2(center,y+106))
-		g.mid(card.name,center,y+184,28,g.WHITE,true)
-		var lines=card.tip.split("，",false,1)
-		for j in lines.size():
-			g.mid(lines[j],center,y+223+j*29,18,g.PALE)
-		var hint="独立改造" if id==0 else ("路线终点" if id==3 else "解锁  ·  "+g.growth.card(m,id+1).name)
-		g.draw_rect(Rect2(center-115,y+274,230,2),g.BLUE)
-		g.mid(hint,center,y+308,17,g.GOLD if active else hue,true)
-	for j in 2:
-		var m=g.pair[j]
-		var names=[]
-		for id in g.growth.owned[m]: names.append(g.growth.card(m,id).name)
-		g.mid(g.MASKS[m]+"     "+("尚未强化" if names.is_empty() else "   /   ".join(names)),640,562+j*34,18,g.HUES[m],true)
-	g.mid("点击卡片或按对应数字选择     ·     ←  →  切换     Enter 确认",640,663,19,g.WHITE,true)
+	var limit=0
+	for events in f.rules.rewards: limit+=events.size()
+	g.label("第 %d / %d 次"%[total+1,limit],1084,56,21,g.GOLD,true)
+	g.draw_rect(Rect2(68,77,1144,2),g.BLUE)
+	var split=1
+	while split<f.offers.size() and f.offers[split][0]==f.offers[0][0]: split+=1
+	var two=split<f.offers.size()
+	_row(g,0,split,125 if two else 248)
+	if two:
+		_row(g,split,f.offers.size()-split,388)
+	else:
+		var done=g.pair[1] if g.pair[0]==f.offers[0][0] else g.pair[0]
+		var names=PackedStringArray()
+		for id in g.growth.owned[done]: names.append(g.growth.card(done,id).name)
+		g.mid(g.MASKS[done]+" 已满    ·    "+"  /  ".join(names),640,526,18,g.HUES[done],true)
+	_choice(g,total+1>=limit)
+	var keys="1 – %d"%f.offers.size() if f.offers.size()>1 else "1"
+	var move="← → 选牌     ↑ ↓ 换面具" if two else "← → 选牌"
+	g.mid("战斗已暂停     ·     点击或按 "+keys+" 选择     ·     "+move+"     ·     Enter 确认",640,686,18,g.WHITE,true)
