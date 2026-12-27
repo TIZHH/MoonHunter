@@ -391,9 +391,10 @@ func draw_picker():
 		var a=opening[1]
 		var b=opening[2]
 		mid("首次 Q   "+CARDS[a]+" · "+TIPS[a]+"      →      再按 Q   "+CARDS[b]+" · "+TIPS[b]+"  +  "+link_info(a,b).hint,640,693,16,PALE)
-		button(Rect2(238,606,197,51),"换起手牌  Tab","variant")
-		button(Rect2(458,601,364,61),"进入试炼      Enter" if pending_day else "进入夜林      Enter","go",0,true)
-		button(Rect2(845,606,197,51),"交换顺序  Q","reverse")
+		button(Rect2(107,606,218,51),"换起手牌  Tab","variant")
+		button(Rect2(347,606,205,51),"交换顺序  Q","reverse")
+		button(Rect2(574,606,239,51),"练习连招  V","practice")
+		button(Rect2(835,601,338,61),"进入试炼      Enter" if pending_day else "进入夜林      Enter","go",0,true)
 	else:
 		var first=MASKS[pair[0]] if pair.size()==1 else "待选"
 		mid("首发    "+first+"        /        后备    待选",640,579,22,WHITE,true)

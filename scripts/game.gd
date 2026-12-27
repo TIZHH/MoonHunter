@@ -162,8 +162,12 @@ func edit_card(id,right):
 		selected=-1
 
 func activate(action,v=0,right=false):
-	if action=="practice" and (mode=="reward" or (mode=="deck" and forge_mask()>=0)) and practice==null:
-		practice=preload("res://scripts/practice.gd").new()
+	if action=="practice" and practice==null:
+		if mode=="pick" and pair.size()==2:
+			practice=preload("res://scripts/opening_practice.gd").new()
+		elif mode=="reward" or (mode=="deck" and forge_mask()>=0):
+			practice=preload("res://scripts/practice.gd").new()
+		else: return
 		add_child(practice)
 		return
 	if action=="pick_reward":
@@ -423,6 +427,7 @@ func _input(event):
 			if k>=KEY_1 and k<=KEY_5: activate(["sound","shake","fullscreen","subtle","guide"][k-KEY_1])
 			if k==KEY_ENTER: activate("title")
 		"pick":
+			if k==KEY_V: activate("practice")
 			if k==KEY_TAB and pair.size()==2: activate("variant")
 			if k==KEY_Q and pair.size()==2: activate("reverse")
 			if k>=KEY_1 and k<=KEY_4: activate("mask",k-KEY_1)

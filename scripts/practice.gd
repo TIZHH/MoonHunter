@@ -20,20 +20,18 @@ func _ready():
 	sound_hook=game.sound_hook
 	shake_on=game.shake_on
 	subtle=game.subtle
+	configure(game)
+	restart()
+
+func configure(game):
 	if game.mode=="deck":
 		forge_id=game.forge_mask()
 		forge_choice=game.forms[forge_id]
 	else:
 		choice=maxi(0,game.focused_choice())
 		insert_at=game.draft_slot()
-	restart()
 
-func restart():
-	var game=get_parent()
-	pair=game.pair.duplicate()
-	if reversed: pair.reverse()
-	hunt_seed=731
-	begin_hunt(true)
+func equip(game):
 	forms=game.forms.duplicate()
 	power=game.power
 	awake=game.awake
@@ -45,8 +43,19 @@ func restart():
 		if deck.size()==4: deck.remove_at(insert_at)
 		deck.insert(insert_at,collection.size())
 		collection.append(game.choices[choice])
+
+func training_spots():
+	return [Vector2(115,-45),Vector2(155,12),Vector2(217,63),Vector2(285,0),Vector2(-170,0),Vector2(-240,60),Vector2(0,175)]
+
+func restart():
+	var game=get_parent()
+	pair=game.pair.duplicate()
+	if reversed: pair.reverse()
+	hunt_seed=731
+	begin_hunt(true)
+	equip(game)
 	enemies.clear()
-	var spots=[Vector2(115,-45),Vector2(155,12),Vector2(217,63),Vector2(285,0),Vector2(-170,0),Vector2(-240,60),Vector2(0,175)]
+	var spots=training_spots()
 	if live_fire: spots=[Vector2(-235,0),Vector2(235,0),Vector2(0,-227),Vector2(90,196)]
 	for i in spots.size():
 		var kind=(1 if i==3 else 2) if live_fire else 3
@@ -123,7 +132,7 @@ func cast_next():
 
 func leave():
 	var game=get_parent()
-	if forge_id<0:
+	if game.mode=="reward":
 		game.preview_choice=choice
 		game.preview_slot=insert_at
 	game.practice=null
@@ -148,12 +157,8 @@ func _process(dt):
 			step(1.0/60)
 	queue_redraw()
 
-func draw_hud(slam_left=0.0):
-	super.draw_hud(slam_left)
-	draw_rect(Rect2(0,0,1280,66),INK)
-	button(Rect2(24,10,146,46),"重试   R","reset")
+func draw_training_header(toggle):
 	button(Rect2(1075,10,181,46),"返回锻造   Esc" if forge_id>=0 else "返回选牌   Esc","back")
-	var toggle="F 回木桩" if live_fire else "F 练弹反与诱敌"
 	if forge_id>=0:
 		var style=Armory.styles[forge_choice]
 		mid("试锻   "+weapon(forge_id).name+" · "+style+"式首击"+Armory.openers[forge_id][style].title+"    /    ← → 换武器    Tab 换首发    /    "+toggle,640,26,17,GOLD,true)
@@ -168,6 +173,15 @@ func draw_hud(slam_left=0.0):
 		elif i==insert_at: name_text="【"+name_text+"】"
 		names.append(("▶ " if slot==i else "")+name_text)
 	mid("    →    ".join(names),640,53,18,WHITE,true)
+
+func coaching():
+	return ""
+
+func draw_hud(slam_left=0.0):
+	super.draw_hud(slam_left)
+	draw_rect(Rect2(0,0,1280,66),INK)
+	button(Rect2(24,10,146,46),"重试   R","reset")
+	draw_training_header("F 回木桩" if live_fire else "F 练弹反与诱敌")
 	if live_fire:
 		var stats="弹反 %d    吸弹 %d    引爆 %d    中招 %d"%[parries,blocked,traps_fired,hits_taken]
 		draw_rect(Rect2(430,610,420,32),Color("080e20ed"))
@@ -185,6 +199,8 @@ func draw_hud(slam_left=0.0):
 		elif dash_primed and c==SILK: msg="先按空格冲刺留下青点    /    走远后再用牵丝"
 		elif previous_card==THROW and c==FUSE: msg="按住左键瞄准另一端的敌人    /    Q 点火，引信爆炸时沿线炸回金环"
 		elif previous_card>=0: msg+="     +     "+CARDS[previous_card]+"让这招"+Book.link(previous_card).hint
+		var lesson=coaching()
+		if not lesson.is_empty(): msg=lesson
 		var y=589 if hero.y<156 else 106
 		draw_rect(Rect2(232,y-26,816,38),Color("080e20dc"))
 		mid(msg,640,y,18,MINT,true)

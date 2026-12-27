@@ -436,6 +436,7 @@ func light_wire(victim):
 
 func backblast(start,finish,owner):
 	var wire=Book.links.wire
+	var hits=0
 	fx("beam",start,FLAME,0.28,wire.width,finish)
 	fx("ring",finish,FLAME,0.36,wire.radius)
 	fx("note",finish,GOLD,0.82,0,Vector2.ZERO,0,0,"远投回爆")
@@ -446,6 +447,8 @@ func backblast(start,finish,owner):
 		if target.hp<=0: continue
 		if target.p.distance_to(finish)<=wire.radius+target.r or on_wire(target,start,finish):
 			damage(target,wire.damage*power,false,owner)
+			hits+=1
+	return hits
 
 func arm_fuse(victim,owner,plus):
 	# A second copy can catch a transferred fuse before its timer ends.

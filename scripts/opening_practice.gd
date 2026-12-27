@@ -1,0 +1,134 @@
+extends "res://scripts/practice.gd"
+
+static var lessons=JSON.parse_string(FileAccess.get_file_as_string("res://data/lessons.json"))
+const ACCEPT=Rect2(893,10,166,46)
+var variants=3
+var guided=false
+var success=""
+var completed=[]
+var retry_hint=""
+var retry_until=0.0
+
+func configure(game):
+	variant_index=game.variant_index
+	variants=game.variant_count()
+	guided=CROW in game.pair and FOX in game.pair
+
+func equip(_game):
+	# begin_hunt already equipped the chosen starter. Never import the last run's gear.
+	success=""
+	retry_until=0.0
+
+func training_spots():
+	if not guided: return super.training_spots()
+	var points=[]
+	for p in lessons[variant_index].spots: points.append(Vector2(p[0],p[1]))
+	return points
+
+func select_opening():
+	var game=get_parent()
+	game.variant_index=variant_index
+	game.pair=pair.duplicate()
+	leave()
+
+func handle(event):
+	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed and ACCEPT.has_point(event.position):
+		select_opening()
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		match event.keycode:
+			KEY_ENTER,KEY_KP_ENTER:
+				select_opening()
+				return
+			KEY_TAB:
+				reversed=not reversed
+				restart()
+				return
+			KEY_LEFT,KEY_RIGHT,KEY_1,KEY_2,KEY_3:
+				if event.keycode in [KEY_LEFT,KEY_RIGHT]:
+					variant_index=posmod(variant_index+(1 if event.keycode==KEY_RIGHT else -1),variants)
+				else:
+					var index=event.keycode-KEY_1
+					if index>=variants: return
+					variant_index=index
+				restart()
+				return
+	super.handle(event)
+
+func award(result):
+	if not success.is_empty(): return
+	success=result
+	if variant_index not in completed: completed.append(variant_index)
+	fx("ring",hero,GOLD,0.35,74)
+	play_fx("ready")
+
+func retry_tip(msg):
+	retry_hint=msg
+	retry_until=elapsed+4
+
+func pincer(z):
+	var bow=dealt[CROW]
+	var blade=dealt[FOX]
+	super.pincer(z)
+	if guided and dealt[CROW]>bow and dealt[FOX]>blade:
+		award("夹击成功   冰羽扇与裂空斩都已命中")
+	elif guided: retry_tip("夹击没能两招都命中，按 R 重试，朝木桩冲出蓝圈")
+
+func backblast(start,finish,owner):
+	var count=super.backblast(start,finish,owner)
+	if guided:
+		if count>=lessons[1].minimum: award("回爆成功   炸中 %d 敌"%count)
+		else: retry_tip("回爆命中 %d 敌    /    按 R 重试，先瞄最左，再瞄最右"%count)
+	return count
+
+func reap_thread():
+	var net=thread_corner!=null
+	var before=thread_hits
+	super.reap_thread()
+	if guided and net:
+		if thread_hits-before>=lessons[2].minimum:
+			award("收网成功   围住 %d 敌"%(thread_hits-before))
+		else: retry_tip("收网命中 %d 敌    /    按 R 重试，先看左下角的网内目标数"%(thread_hits-before))
+
+func draw_training_header(toggle):
+	button(ACCEPT,"选用  Enter","accept",0,true)
+	button(Rect2(1075,10,181,46),"取消   Esc","back")
+	var title=("★ " if variant_index in completed else "")+starter()[0]
+	var progress="本次完成 %d/%d"%[completed.size(),variants] if guided else "自由练习"
+	mid(title+"    /    "+progress+"    /    ← → 换起手    Tab 换首发    "+toggle,532,26,17,GOLD,true)
+	var seq=PackedStringArray()
+	for i in 2:
+		var mask=pair[1-i]
+		seq.append(("▶ " if i==slot else "")+MASKS[mask]+" · "+CARDS[collection[i]])
+	var goal="    /    "+lessons[variant_index].goal if guided else ""
+	if not success.is_empty(): goal="    /    ★ "+success
+	mid("   →   ".join(seq)+goal,532,53,17,MINT if not success.is_empty() else WHITE,true)
+	if elapsed>25: mid("%d 秒后重置"%ceili(30-elapsed),93,93,15,GOLD,true)
+
+func coaching():
+	if not guided: return ""
+	if not success.is_empty(): return "← → 试另一套    /    Enter 带回选人页    /    R 再练一次"
+	if elapsed<retry_until: return retry_hint
+	if live_fire: return ""
+	var c=collection[slot]
+	var cast="按 Q" if swap_cd<=0 else "换面就绪后按 Q"
+	match variant_index:
+		0:
+			if pending_pincer()!=null: return "按住 D 向右走出蓝圈，或 D + 空格冲出，让两招夹住木桩"
+			if c==SHADE: return cast+" 打出留身，蓝圈出现后向右冲刺"
+			if swaps: return "留身已结束，按 R 重试    /    蓝圈出现后 3 秒内向右出圈"
+			return "按 Q 用聚风把木桩拉到一起，先留在原地"
+		1:
+			for e in enemies:
+				if e.has("wire"): return "橙线已点燃，等引信爆炸，观察火光沿线炸回金环"
+			if c==THROW: return "按住左键瞄准最左侧木桩，"+cast+" 远投，记住金环位置"
+			if previous_card!=THROW: return "按 Q 打出引信，下一张远投后再接引信"
+			return "按住左键瞄准最右侧木桩，"+cast+"，让金线穿过多只木桩"
+		2:
+			if thread_anchor!=null:
+				if thread_corner==null: return cast+" 切逐影，接着按 D + 空格冲刺留点"
+				return "按 S 向下走，圈住至少两只带粉色菱形的木桩，"+cast+" 收网"
+			if dash_primed: return "按住 D 再按空格，向右冲刺留下青点"
+			if thread_corner!=null: return "沿 D 向右走到木桩群右侧，"+cast+" 用牵丝定粉点"
+			return "按 Q 打出"+CARDS[c]+"，准备逐影冲刺"
+	return ""
