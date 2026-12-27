@@ -76,6 +76,9 @@ var ferry=preload("res://scripts/ferry.gd").new()
 var ferry_enabled=false
 var shell_enabled=false
 const WIRE=32
+var coil_enabled=false
+var coil=preload("res://scripts/coil_guard.gd").new()
+var coil_round=preload("res://scripts/coil_round.gd").new()
 var wire_selected=false
 var wire=preload("res://scripts/live_wire.gd").new()
 var thread_conducted=false
@@ -299,6 +302,7 @@ func begin_hunt(repeat_seed=false,first_ferry=true):
 		valve_enabled=not trial_day
 		brute_enabled=not trial_day
 		burrow_enabled=not trial_day
+		coil_enabled=not trial_day
 		cave_selected=false
 		star_selected=false
 		wire_selected=false
@@ -524,6 +528,7 @@ func start_wave():
 	star.begin(self,road_id()==STAR and not hunt.route)
 	burrow.begin(star.active and burrow_enabled)
 	wire.begin(road_id()==WIRE)
+	coil.begin(wire.active and coil_enabled)
 	stage.begin(self,road_id() if road_id() in [1,2] else 0)
 	valve.begin(valve_enabled and not trial_day and stage.id==2)
 	crab.begin(shell_enabled and not trial_day and stage.id==1)
@@ -835,6 +840,7 @@ func damage(e,amount,direct=true,owner=-1,origin=null):
 	if e.hp<=0 or amount<=0: return
 	if mirror!=null and e.k==BOSS: amount=mirror.absorb(amount)
 	if e.has("wirer"): amount=wire.absorb(e,amount)
+	if e.has("coil"): amount=coil.absorb(e,amount)
 	if e.has("crystal"): amount=brute.intercept(self,e,amount,owner,origin)
 	if e.weak>0: amount*=1.25
 	if e.has("warded"): amount=hunt.intercept(self,e,amount)
@@ -847,6 +853,7 @@ func damage(e,amount,direct=true,owner=-1,origin=null):
 	if e.hp>0: return
 	if e.has("crystal"): brute.defeat(self,e)
 	if e.has("wirer"): wire.defeat(self,e)
+	if e.has("coil"): coil.defeat(self,e)
 	if e.has("oracle"): star.defeat(self,e)
 	if e.has("burrow"): burrow.defeat(self,e)
 	if e.has("chime"): cave.defeat(self,e)
@@ -1606,7 +1613,7 @@ func deflect(origin,mult,move=null,dir=Vector2.RIGHT,beam_end=null):
 	# Resolve at the slash site. A thrown or echoed blade protects that location.
 	var count=0
 	for b in shots.duplicate():
-		if b.mask!=-1: continue
+		if b.mask!=-1 or b.t<=0: continue
 		if beam_end!=null:
 			if not on_surge(origin,beam_end,b.p): continue
 		elif not in_technique(move,origin,dir,b.p): continue
@@ -1616,6 +1623,9 @@ func deflect(origin,mult,move=null,dir=Vector2.RIGHT,beam_end=null):
 		count+=1
 		parries+=1
 		fx("ring",b.p,WHITE,0.16,23)
+		if b.has("heavy_coil"):
+			coil_round.reflect(self,b)
+			continue
 		if count<=3:
 			var target=nearest(b.p,550)
 			if target!=null:
@@ -1964,8 +1974,8 @@ func projectile(p,v):
 	shots.append({"mask":-1,"p":p,"v":v,"t":6.0})
 
 # Shared by actual projectile travel and the aiming guide. Parallel fire lanes count.
-func fire_crossing(start,finish):
-	var first=elements_tool.fire_crossing(start,finish)
+func fire_crossing(start,finish,include_trail=true):
+	var first=elements_tool.fire_crossing(start,finish) if include_trail else null
 	var best=INF if first==null else start.distance_squared_to(first)
 	for z in zones:
 		if z.k!="wall" or z.t<=0: continue
@@ -2019,6 +2029,8 @@ func update_shots(dt):
 			if intercept_decoy(bait,old,b.p):
 				if b.get("gold_tail",false): reward_banner("假身夺弹")
 				b.t=0
+			elif b.has("heavy_coil"):
+				coil_round.travel(self,b,old)
 			elif b.p.distance_to(hero)<SHOT_HIT_RADIUS:
 				hurt("月弩齐射" if b.get("outpost_arrow",false) else "敌方弹幕",-b.v)
 				b.t=0
@@ -2171,11 +2183,12 @@ func plan_raid(style):
 	return {"entries":entries,"opening":opening,"style":style,"time":TELEGRAPH}
 
 func fixed_caster(e):
-	return e.has("chime") or e.has("oracle") or e.has("wirer")
+	return e.has("chime") or e.has("oracle") or e.has("wirer") or (e.has("coil") and coil.anchored(e))
 
 func direct_wave(dt):
 	if wire.active:
 		wire.tick(self,dt)
+		if coil.active: coil.tick(self,dt)
 		return
 	if star.active:
 		star.tick(self,dt)
@@ -2397,6 +2410,7 @@ func update_enemy(e,dt,lure):
 		return
 	# Recovery and weakness share the same clock, even while frozen.
 	if e.has("burrow") and burrow.enemy(self,e,dt): return
+	if e.has("coil") and coil.enemy(self,e,dt): return
 	if e.get("bound_until",0)>elapsed or (e.ice>0 and e.k!=BOSS): return
 	if e.has("wirer"): return
 	if e.has("oracle"):

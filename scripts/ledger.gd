@@ -14,6 +14,7 @@ const CAVE_GROUP=21
 const BRUTE_CAVE_GROUP=24
 const BRUTE_OTHER_GROUP=27
 const BURROW_GROUP=30
+const COIL_GROUP=31
 var records={}
 var elite=[]
 var duo=[]
@@ -85,13 +86,15 @@ static func encode(r):
 	var star=r.get("star",false)
 	var wire=r.get("wire",false)
 	var burrow=r.get("burrow",false)
+	var coil=r.get("coil",false)
 	var flags=r.get("roads",0)
 	if not flags is int or flags<0 or flags>7: return ""
 	if not cave is bool or not brute is bool or (cave and (flags&1)): return ""
 	if not star is bool or not burrow is bool or (star and (flags&4)): return ""
-	if not wire is bool or (wire and (flags&2)): return ""
+	if not wire is bool or not coil is bool or (wire and (flags&2)): return ""
 	var long_code=cave or brute or star
-	var prefix_build=(EXTENDED | (build&15)) if encounters or long_code or burrow or wire else build
+	var full_code=burrow or wire or coil
+	var prefix_build=(EXTENDED | (build&15)) if encounters or long_code or full_code else build
 	var value=(int(r.get("weighted",false))<<39)|(r.seed<<7)|(prefix_build<<1)|int(r.get("queen",false))
 	var raw=""
 	var check=1
@@ -102,12 +105,13 @@ static func encode(r):
 	var prefix=raw.substr(0,4)+"-"+raw.substr(4)+"-"
 	if r.get("bells",false): flags|=8
 	if r.get("ferry",false): flags|=16
-	if burrow or wire:
-		# The 13-character format keeps the three forks separate from
-		# encounters. Pre-burrow runs need an opt-out after choosing wire.
+	if full_code:
+		# Y and Z share the same 13-character layout. Only Z enables the
+		# guard, independently of the selected fourth act.
+		var marker=COIL_GROUP if coil else BURROW_GROUP
 		var routes=(build>>4)|(int(cave)<<2)|(int(star)<<3)|(int(wire)<<4)
 		encounters|=(int(brute)<<3)|(int(not burrow)<<4)
-		for digit in [BURROW_GROUP,flags,routes,encounters]:
+		for digit in [marker,flags,routes,encounters]:
 			prefix+=LETTERS[digit]
 			check=(check*3+digit)%32
 		return prefix+LETTERS[check]
@@ -152,11 +156,14 @@ static func decode(text):
 	var star=false
 	var wire=false
 	var burrow=false
+	var coil=false
 	if extended!=(build>=EXTENDED): return {}
 	var flags=0
 	var encounters=0
 	if raw.length()==13:
-		if raw[8]!=LETTERS[BURROW_GROUP]: return {}
+		var marker=LETTERS.find(raw[8])
+		if marker not in [BURROW_GROUP,COIL_GROUP]: return {}
+		coil=marker==COIL_GROUP
 		flags=LETTERS.find(raw[9])
 		var routes=LETTERS.find(raw[10])
 		encounters=LETTERS.find(raw[11])
@@ -167,9 +174,9 @@ static func decode(text):
 		wire=bool(routes&16)
 		brute=bool(encounters&8)
 		burrow=not (encounters&16)
-		if not burrow and not wire: return {}
+		if not burrow and not wire and not coil: return {}
 		if (cave and (flags&1)) or (star and (flags&4)) or (wire and (flags&2)): return {}
-		for digit in [BURROW_GROUP,flags,routes,encounters]:
+		for digit in [marker,flags,routes,encounters]:
 			check=(check*3+digit)%32
 	elif extended:
 		var high=LETTERS.find(raw[8])
@@ -202,4 +209,5 @@ static func decode(text):
 	if order%2: p.reverse()
 	return {"roads":flags&7,"cave":cave,"star":star,"bells":bool(flags&8),"ferry":bool(flags&16),"weighted":bool(value>>39),
 		"shell":bool(encounters&SHELL),"thief":bool(encounters&THIEF),"valve":bool(encounters&VALVE),"brute":brute,
-		"burrow":burrow,"wire":wire,"seed":(value>>7)&0xffffffff,"pair":p,"variant":Book.BARE if build>=36 else build%3,"queen":bool(value&1)}
+		"burrow":burrow,"wire":wire,"coil":coil,
+		"seed":(value>>7)&0xffffffff,"pair":p,"variant":Book.BARE if build>=36 else build%3,"queen":bool(value&1)}

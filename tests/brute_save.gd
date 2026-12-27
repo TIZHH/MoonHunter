@@ -29,6 +29,7 @@ func summary():
 
 func codes():
 	var r=g.Trial.summary(g)
+	r.erase("coil")
 	r.erase("burrow")
 	for i in 48:
 		r.opening=Ledger.PAIRS[int((i%12)/2)].duplicate()

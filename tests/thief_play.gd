@@ -32,6 +32,7 @@ func run():
 	g.variant_index=1
 	g.begin_hunt()
 	g.hunt_seed=1110
+	g.coil_enabled=false
 	g.burrow_enabled=false
 	g.brute_enabled=false
 	g.valve_enabled=false # Reproduce the v0.42 release code.

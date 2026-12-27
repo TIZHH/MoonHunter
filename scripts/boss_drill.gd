@@ -34,6 +34,7 @@ func setup(g,pair:Array,queen:bool,lesson:int,with_cards:bool,hard:bool):
 	g.star_selected=false
 	g.wire_selected=false
 	g.burrow_enabled=false
+	g.coil_enabled=false
 	g.road_flags=[1,g.Outpost.FLAG,2,0][index]
 	# The normal reset prepares wave zero. Only play the entry cue for wave four.
 	var sound=g.sound_hook

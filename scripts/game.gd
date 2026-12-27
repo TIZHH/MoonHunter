@@ -325,6 +325,7 @@ func activate(action,v=0,right=false):
 					wire_selected=invite.get("wire",false)
 					brute_enabled=invite.get("brute",true)
 					burrow_enabled=invite.get("burrow",true)
+					coil_enabled=invite.get("coil",true)
 					ferry_enabled=pending_ferry
 					weighted_draft=invite.get("weighted",true)
 					pool_size=CARDS.size()

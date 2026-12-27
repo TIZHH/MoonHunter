@@ -96,6 +96,7 @@ func _spawn(g,event):
 	foe.dir=axis
 	foe.lured=bait!=null
 	g.fx("ring",a,g.GOLD,0.24,34)
+	if g.coil.active: g.coil.spawn(g)
 
 func absorb(e,amount) -> float:
 	if phase=="warning" and is_same(e,foe) and e.ice<=0: return amount*rules.shield_multiplier
@@ -203,6 +204,7 @@ func _counter(g,mask,silk):
 	grounded=silk
 	owner=mask if mask>=0 else g.current()
 	_enter("return",rules["return"],"牵丝接地 · 电流回击" if silk else "穿索反击")
+	if not bell and g.coil.active: g.coil.counter(g,a,b,owner)
 	var caster=g.boss if bell else foe
 	var damage=g.bell_lanes.rules.backlash if bell else rules.backlash
 	var weak=g.bell_lanes.rules.weak_seconds if bell else rules.weak_seconds

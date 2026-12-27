@@ -7,6 +7,7 @@ const POST="J222-245A-YZ4HC"
 
 func payloads():
 	var r=g.Trial.summary(g)
+	r.erase("coil")
 	# Cover all 48 starter IDs, cycling independent encounter and fork bits.
 	for i in 48:
 		r.opening=Ledger.PAIRS[int((i%12)/2)].duplicate()
@@ -37,7 +38,7 @@ func payloads():
 				check(Ledger.decode(raw.left(size)).is_empty(),"truncated "+code)
 	# Matching checksums with reserved marker, conflicting roads, invalid
 	# starter high bits, or a reserved route/encounter bit.
-	for suffix in ["ZVCHT","YZCH4","YVGHC","YVDH3","YVUHG","YVCZG"]:
+	for suffix in ["XVCH5","YZCH4","YVGHC","YVDH3","YVUHG","YVCZG"]:
 		check(Ledger.decode("J222-245A-"+suffix).is_empty(),"invalid payload "+suffix)
 	for code in [STEPPE+"2",STEPPE.left(-1)+"Z","J222-245A-YVC?Y"]:
 		check(Ledger.decode(code).is_empty(),"bad input "+code)

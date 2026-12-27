@@ -30,6 +30,7 @@ func codes():
 	# Three starter groups, each with all combinations of cave, brute
 	# and earlier encounters. No combat frames needed.
 	var r=g.Trial.summary(g)
+	r.erase("coil")
 	r.erase("burrow")
 	r.star=true
 	for starter in [[[0,1],0],[[2,3],0],[[0,1],g.Book.BARE]]:

@@ -13,6 +13,8 @@ var brute_art=preload("res://scripts/brute_art.gd").new()
 var cave_art=preload("res://scripts/cave_art.gd").new()
 var burrow_art=preload("res://scripts/burrow_art.gd").new()
 var star_art=preload("res://scripts/star_art.gd").new()
+var coil_art=preload("res://scripts/coil_art.gd").new()
+var coil_warning=""
 var wire_art=preload("res://scripts/wire_art.gd").new()
 const BELL_NAMES={32:"电索",16:"落星",8:"石窟",1:"涌潮",4:"月弩",2:"炉火"}
 var post_art=preload("res://scripts/outpost_art.gd").new()
@@ -279,7 +281,7 @@ func draw_code():
 		if info.cave: second="回声石窟·晶甲" if info.brute else "回声石窟"
 		if info.roads&1 and info.shell: second+="·冰蟹"
 		var fourth=stage.title_for(2) if info.roads&2 else WAVE_NAMES[3]
-		if info.wire: fourth="鸣雷栈道"
+		if info.wire: fourth="鸣雷栈道·甲卫" if info.coil else "鸣雷栈道"
 		if info.roads&2 and info.valve: fourth+="·断火"
 		var third=outpost.rules.name if info.roads&Outpost.FLAG else WAVE_NAMES[2]
 		if info.star: third="落星荒原·沙潜兽" if info.burrow else "落星荒原"
@@ -779,6 +781,8 @@ func draw_reward():
 		elif road_id()==STAR and c in [WIND,BAIT]:
 			mid("荒原   ·   "+("红圈锁定后聚怪入圈" if c==WIND else "留假身引星，提前撤离"),x,321,16,GOLD,true)
 		elif road_id()==CAVE and c==BAIT: mid("石窟   ·   留假身引导声波撞柱",x,321,16,GOLD,true)
+		elif coil_enabled and road_id()==WIRE and c in [WIND,FIRE]:
+			mid("栈道   ·   "+("把重弹卷到风眼引爆" if c==WIND else "火路可以截爆重弹"),x,321,16,GOLD,true)
 		elif road_id()==WIRE and c==SILK: mid("栈道   ·   牵丝横跨电索可接地反击",x,321,16,GOLD,true)
 		elif road_id()==WIRE and c==BAIT and STAG in pair: mid("栈道   ·   鸣鹿假身也能接力导电",x,321,16,GOLD,true)
 		elif valve_enabled and road_id()==2 and c in [FUSE,ICE]:
@@ -1016,6 +1020,7 @@ func draw_deck():
 			var guide_text=road_tip(road_id()) if road_id() else scout_report()
 			if wave==1: guide_text+="    /    G 轮换栈桥、林间、石窟"
 			if wave==3:
+				if wire_selected and coil_enabled: guide_text="第三索通电时冲刺横穿，让甲卫倒戈"
 				guide_text+="    /    G 轮换工坊、长夜、栈道"
 			if wave==3 and bell_enabled and not queen:
 				guide_text+="   ·   守钟者回响  "+(bell_order() if road_flags or cave_selected or star_selected or wire_selected else "无")
@@ -1085,7 +1090,7 @@ func draw_outcome():
 		label("鸣雷栈道   ·   "+road_tip(WIRE),55,56,17,MINT,true)
 		if paused:
 			label("牵丝横跨电索可接地，每根丝限一次。鸣鹿雷柱或假身靠近电索，反击能多跳一敌。",55,84,16,GOLD,true)
-			label("也可以击杀或冻结架线者断电。",55,112,16,MINT,true)
+			label("第三索穿索让甲卫倒戈，重弹可侧移、弹反或用火墙引爆。" if coil.active else "也可以击杀或冻结架线者断电。",55,112,16,MINT,true)
 	elif star.active:
 		label("落星荒原   ·   "+road_tip(STAR),55,56,17,MINT,true)
 		if paused and burrow.active:
@@ -1140,6 +1145,7 @@ func draw_stats(paused):
 		advice["冰蟹冲撞"]="退潮后离开红线。冻结和聚风都能打断冲撞。"
 		advice["冰蟹追击"]="趁它冲过头时反击，或在涨潮前主动碎壳。"
 	if burrow.active: advice[burrow.rules.source]="沙脊停住就离开紫圈。把落星引到沙脊上能打断破土。"
+	if coil.active: advice[coil.rules.burst.source]="横移躲开重弹，或用赤狐弹反、烬狼火墙引爆。"
 	if wire.active: advice[wire.rules.source]=road_tip(WIRE)
 	if star.active: advice[star.rules.source]=road_tip(STAR)
 	if cave.active: advice[cave.rules.source]=road_tip(CAVE)
@@ -1420,6 +1426,7 @@ func draw_monster(e):
 		return
 	if e.has("crystal"): brute_art.monster(self,e,p,tint)
 	elif e.has("burrow"): burrow_art.monster(self,e,p,tint)
+	elif e.has("coil"): coil_art.monster(self,e,p,tint)
 	elif e.has("wirer"): wire_art.monster(self,e,p,tint)
 	elif e.has("oracle"): star_art.monster(self,e,p,tint)
 	elif e.has("chime"): cave_art.monster(self,e,p,tint)
@@ -2083,6 +2090,7 @@ func draw_fight():
 	if brute.foe!=null: brute_art.overlay(self)
 	if burrow.active: burrow_art.overlay(self)
 	if wire.phase!="idle": wire_art.overlay(self)
+	if coil.foe!=null: coil_art.overlay(self)
 	if star.active: star_art.overlay(self)
 	if bell_kind==STAR: star_art.meteor(self,bell_star.p,bell_star.radius,bell_star.progress,bell_star.locked)
 	if cave.active: cave_art.overlay(self)
@@ -2110,6 +2118,7 @@ func draw_fight():
 	if fox_ready and next_card()==THROW:
 		var near=auto_target(hero,current())
 		protect=cast_point(FOX,THROW,cursor if manual else (near.p if near!=null else hero+aim*140))
+	coil_warning=""
 	cave_parry_ready=false
 	if cave.phase=="fly" and fox_ready:
 		cave_parry_ready=slash_ready and in_technique(guard_move,protect,aim,cave.p)
@@ -2130,6 +2139,16 @@ func draw_fight():
 			if can_counter or parry:
 				draw_arc(b.p,14,0,TAU,12,INK,4)
 				draw_arc(b.p,14,0,TAU,12,GOLD,2)
+			if b.has("heavy_coil"):
+				coil_art.shot(self,b)
+				if next_card()==WIND and card_cd<=0 and b in wind_counter.preview(self):
+					coil_warning="现在按 E · 卷回重弹引爆"
+				elif parry: coil_warning="现在按 E · 弹回重弹"
+				elif can_counter: coil_warning="空格穿柱 · 弹回重弹"
+				elif (hero-b.p).dot(b.v)>0:
+					coil_warning="重弹袭来 · 横移躲开"
+					if current()==WOLF and card_cd<=0 and deck.is_empty(): coil_warning="朝来弹按 E 立火墙 · 或横移躲开"
+				continue
 			draw_circle(b.p,12,Color("ff11365e"))
 			draw_circle(b.p,10,INK)
 			draw_circle(b.p,8,RED)
@@ -2504,6 +2523,10 @@ func draw_hud(slam_left=0.0):
 		mid("−1    "+last_hit,x+88,99,17,WHITE,true)
 	if ferry.active and not ferry.hint.is_empty() and announcement<=0:
 		ferry_art.hud(self)
+	elif coil.active and not coil_warning.is_empty():
+		draw_encounter_label(coil_warning,GOLD)
+	elif coil.active and coil.phase in ["friendly","aim","rest"] and not coil.hint.is_empty():
+		draw_encounter_label(coil.hint,RED if coil.phase=="aim" else MINT)
 	elif wire.phase!="idle" and not wire.hint.is_empty():
 		draw_wire_hint()
 	elif star.active and (not star.hint.is_empty() or not burrow.hint.is_empty()):
@@ -2606,7 +2629,9 @@ func draw_wire_hint():
 		elif wire_art.crossing(self,wire)!=null: msg="空格 · 现在穿索反击"
 		else: msg="对准电索，出现青色箭头时冲刺"
 	if wire.phase in ["warning","live"]:
-		if wire_thread_ready(): msg="牵丝已横跨电索 · 通电时自动反击"
+		if coil.phase=="march": msg=coil.hint
+		if coil.phase=="charge" and dash_cd<=0 and dash<=0: msg="横穿电索让甲卫倒戈 · "+("现在按空格" if wire_art.crossing(self,wire)!=null else "找青色箭头")
+		if wire_thread_ready(): msg="牵丝已横跨电索 · 甲卫将倒戈" if coil.phase=="march" else "牵丝已横跨电索 · 通电时自动反击"
 		elif thread_anchor!=null and not thread_conducted: msg+="   /   拉丝横跨电索"
 		elif wire_post(wire.a,wire.b)!=null: msg+="   /   鸣鹿接力就绪"
 	draw_encounter_label(msg,color,wire.a.y<205 and hero.y<547)

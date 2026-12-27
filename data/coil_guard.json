@@ -1,0 +1,27 @@
+{
+  "index": 3,
+  "hp": 210,
+  "radius": 23,
+  "speed": 88,
+  "start": 0.45,
+  "socket": 0.78,
+  "finish": 0.95,
+  "shield": 0.45,
+  "aim": 0.85,
+  "shot_speed": 235,
+  "rest": 0.8,
+  "friendly": {
+    "duration": 1.65,
+    "pulses": 3,
+    "reach": 340,
+    "limit": 2,
+    "damage": 72
+  },
+  "burst": {
+    "damage": 80,
+    "radius": 142,
+    "limit": 5,
+    "arm_distance": 60,
+    "source": "蓄雷甲卫 · 重弹"
+  }
+}

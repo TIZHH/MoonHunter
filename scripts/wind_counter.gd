@@ -39,8 +39,11 @@ func resolve(game):
 	if gold: game.reward_banner("卷回齐射")
 	if mask==game.FOX: game.parries+=count
 	for b in selected:
+		if b.has("heavy_coil"):
+			game.coil_round.explode(game,b,center,mask,"卷雷引爆")
+			continue
 		var target=game.nearest(center,rules.target_reach)
-		if target==null: break
+		if target==null: continue
 		game.fx("bolt",b.p,color,0.24,0,target.p)
 		game.burst(target.p,color,4)
 		match mask:
