@@ -171,6 +171,7 @@ func _path(g,m,a,b,ink,tracking,dangerous):
 
 func _dash(g,m):
 	if not m.claimable() or g.dash_cd>0: return
+	if g.blade.can_claim(g): return
 	# A solid mint double chevron shows the hunter's route. Thin gold/red
 	# single chevrons belong exclusively to the incoming and reflected arrow.
 	var crossing=m.can_cross(g)
@@ -263,6 +264,17 @@ func hud(g,show_clock=true):
 			color=g.MINT
 		elif g.free_build.active and g.next_card()==g.WIND and g.free_build.wind[g.hand]==1 and g.card_cd<=0:
 			message="按 E 展开风盾 · 让镜箭撞上风盾"
+			color=g.GOLD
+	if m.claimable() and not g.reed_parry_ready:
+		if g.blade.phase!="idle" and g.blade.mirror_point!=null:
+			if g.blade.can_claim(g):
+				message="回刃穿镜可反击 · 留意来箭" if g.blade.phase=="return" else "保持虚线穿镜 · 回刃夺箭"
+				color=g.MINT
+			else:
+				message="回刃赶不及 · 侧移或冲刺避箭"
+				color=g.RED
+		elif m.phase=="track" and g.free_build.blade_ready(g) and g.card_cd<=0:
+			message="左键瞄准水镜另一侧 · 按 E 投出回刃"
 			color=g.GOLD
 	if show_clock and m.phase!="rest":
 		g.mid(tag,896,25,17,color,true)

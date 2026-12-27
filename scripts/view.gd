@@ -22,6 +22,7 @@ var burrow_art=preload("res://scripts/burrow_art.gd").new()
 var star_art=preload("res://scripts/star_art.gd").new()
 var coil_art=preload("res://scripts/coil_art.gd").new()
 var coil_warning=""
+var blade_art=preload("res://scripts/return_blade_art.gd").new()
 var wind_evo_art=preload("res://scripts/wind_evolution_art.gd").new()
 var free_build_art=preload("res://scripts/free_build_art.gd").new()
 var wire_art=preload("res://scripts/wire_art.gd").new()
@@ -1641,6 +1642,16 @@ func draw_effect(f):
 			sprite(players[int(f.r)],Vector2(x-gap,y),2,Color(WHITE,c.a))
 			sprite(players[int(f.a)],Vector2(x+gap,y),2,Color(WHITE,c.a),true)
 			mid("双面齐发",x,y+6,18,c,true)
+		"assist":
+			# Show which reserve answered without covering the target's silhouette.
+			var alpha=clampf(f.t*5.0,0.0,1.0)
+			var x=clampf(p.x,106,1174)
+			var y=clampf(p.y-59-(0 if subtle else 21*t),103,600)
+			if y<141 and absf(x-640)<306: y=clampf(p.y+60,164,600)
+			draw_rect(Rect2(x-92,y-18,184,36),Color(INK,0.88*alpha))
+			draw_rect(Rect2(x-92,y-18,3,36),Color(f.c,alpha))
+			sprite(players[int(f.r)],Vector2(x-68,y),2,Color(WHITE,alpha))
+			mid("援助  "+f.text,x+17,y+6,16,Color(f.c,alpha),true)
 		"note","reaction":
 			var x=clampf(p.x,86,1194)
 			var y=clampf(p.y-46-33*t,98,605)
@@ -2115,6 +2126,8 @@ func draw_fight():
 		for f in effects:
 			if f.k=="reaction": draw_effect(f)
 	if wind_evo.kind==wind_evo.DRAGON: wind_evo_art.head(self)
+	if blade.phase!="idle": blade_art.draw(self)
+	elif card_cd<=0 and free_build.blade_ready(self): draw_blade_aim()
 	# Keep the player's volley beneath enemy warnings and incoming shots.
 	for b in shots:
 		if b.mask>=0:
@@ -2356,6 +2369,30 @@ func draw_fuse_lock(victim):
 			draw_polyline(bracket,INK,5)
 			draw_polyline(bracket,col,3)
 
+func blade_destination():
+	var target=auto_target(hero,current())
+	var mark=cursor if manual else (target.p if target!=null else hero+aim*140)
+	return cast_point(current(),THROW,mark)
+
+func draw_blade_aim():
+	var mark=blade_destination()
+	if not manual and not reed.claimable(): return
+	var contact=blade.mirror_crossing(self,mark,hero)
+	if not blade.in_time(self,mark,hero,contact,blade.rules.aim): contact=null
+	var color=MINT if contact!=null else GOLD
+	if manual or contact!=null:
+		draw_dashed_line(hero,mark,Color(color,0.7),2,9)
+		if contact!=null:
+			diamond(contact,12,INK)
+			diamond(contact,9,MINT)
+			diamond(contact,4,WHITE)
+	if hero.distance_to(mark)<24: return
+	var dir=mark.direction_to(hero)
+	var tip=mark+dir*22
+	for s in [-1,1]:
+		draw_line(tip,tip-dir.rotated(0.63*s)*13,INK,6)
+		draw_line(tip,tip-dir.rotated(0.63*s)*13,color,3)
+
 func draw_wind_path():
 	var form=free_build.wind[hand]
 	if form==1:
@@ -2399,7 +2436,7 @@ func draw_preview():
 		draw_dashed_line(hero,point,MINT,2,9)
 		diamond(point,9,HUES[STAG])
 		preview_radius(point,decoy.catch_radius,MINT)
-	elif next==STAG and card==THROW:
+	elif next==STAG and card==THROW and not free_build.blade_ready(self):
 		draw_dashed_line(hero,point,color,3,9)
 	if card==THROW and deck[slot]==awake:
 		preview_at(next,hero,hero,Color(HUES[next],0.4),card)

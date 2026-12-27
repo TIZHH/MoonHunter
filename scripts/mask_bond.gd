@@ -35,7 +35,7 @@ func strike(g,mask,e,origin,dir):
 	var color=g.HUES[partner]
 	var target=e if e.hp>0 else g.nearest(e.p,rules.retarget)
 	var point=target.p if target!=null else e.p
-	g.fx("note",point,color,0.58,0,Vector2.ZERO,0,0,g.MASKS[partner]+" · "+rule.name)
+	g.fx("assist",point,color,rules.notice,partner,Vector2.ZERO,0,0,g.MASKS[partner]+" · "+rule.name)
 	g.play_fx(rule.cue)
 	match partner:
 		g.CROW:

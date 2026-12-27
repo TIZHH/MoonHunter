@@ -5,6 +5,7 @@ var active=false
 var stage=0
 var edit=0
 var stats=[0,0,0,0]
+var returns=[false,false]
 var wind=[0,0]
 var mains=[]
 var links=[]
@@ -24,6 +25,7 @@ func reset():
 	active=false
 	stage=0
 	edit=0
+	returns.fill(false)
 	wind.fill(0)
 	stats.fill(0)
 	mains=[rules.mains[0],rules.mains[1]]
@@ -101,6 +103,9 @@ func _shade(g,mask,dir):
 	helper.facing=dir
 	helper.attack_at=-1.0
 
+func blade_ready(g) -> bool:
+	return active and stage>0 and mains[g.hand]==g.THROW and returns[g.hand]
+
 func cast(g,mask,card,origin,dir,point) -> bool:
 	if not active or mask!=g.current() or card!=mains[g.hand]: return false
 	var link=links[g.hand]
@@ -130,6 +135,9 @@ func cast(g,mask,card,origin,dir,point) -> bool:
 		_: return false
 	casts+=1
 	var name=g.CARDS[card] if form==0 else ("风盾" if form==1 else "游龙")
+	if blade_ready(g):
+		name="回刃"
+		g.blade.launch(g,mask,origin)
 	g.last_card=g.Book.technique(mask,card).name+" · "+name+"＋"+g.CARDS[link]
 	g.play_fx(g.Book.actions.sound[link])
 	# A one-card loadout has no next-card seam; never carry a previous

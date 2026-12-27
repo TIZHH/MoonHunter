@@ -19,6 +19,7 @@ const ElementTools=preload("res://scripts/element_tools.gd")
 var elements_tool=ElementTools.new()
 # Armed only during the weapon’s own sword or staff attack, never its borrowed follow-up.
 var weapon_swing=false
+var blade=preload("res://scripts/return_blade.gd").new()
 var wind_evo=preload("res://scripts/wind_evolution.gd").new()
 var wind_counter=preload("res://scripts/wind_counter.gd").new()
 var borrowed=MaskPass.new()
@@ -431,6 +432,7 @@ func next_bell():
 	return bell_roads[bell_index%bell_roads.size()] if not bell_roads.is_empty() else 0
 
 func start_wave():
+	blade.reset()
 	wind_evo.reset()
 	reset_bells()
 	traits=MaskTraits.new()
@@ -2620,6 +2622,8 @@ func step(dt):
 	if bond.enabled:
 		traits.tick(self,dt,distance)
 		bond.tick(self,dt)
+	# Finish crossings before the archer advances, just like a dash.
+	if blade.phase!="idle": blade.tick(self,dt)
 	if queued_card and card_cd<=0: cast_card()
 	if trial_day: trial.tick(self,dt)
 	if hunt.route: hunt.tick(self,dt)

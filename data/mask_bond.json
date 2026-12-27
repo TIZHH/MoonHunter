@@ -1,5 +1,6 @@
 {
   "interval": 4,
+  "notice": 0.75,
   "retarget": 220,
   "reserve": [
     {"name":"冰锁", "tip":"冻住命中目标，打断蓄力", "damage":5, "layers":3, "cue":"frost"},

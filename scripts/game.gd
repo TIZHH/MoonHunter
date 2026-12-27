@@ -187,6 +187,9 @@ func free_action(action,v):
 			if f.stage==0:
 				pair=Ledger.PAIRS[(Ledger.PAIRS.find(pair)+1)%Ledger.PAIRS.size()].duplicate()
 		"free_edit": f.edit=v
+		"free_blade":
+			if f.stage>0 and f.mains[f.edit]==THROW:
+				f.returns[f.edit]=not f.returns[f.edit]
 		"free_wind":
 			if f.stage>0 and f.mains[f.edit]==WIND:
 				f.wind[f.edit]=posmod(f.wind[f.edit]+v,3)
@@ -206,6 +209,7 @@ func free_action(action,v):
 func activate(action,v=0,right=false):
 	if action=="free_leave": action="title"
 	if action=="title" and free_build.active:
+		blade.reset()
 		wind_evo.reset()
 		free_build.reset()
 		pair=before_free.pair
@@ -535,7 +539,9 @@ func _input(event):
 		if k in [KEY_W,KEY_S]: activate("free_link",-1 if k==KEY_W else 1)
 		if k==KEY_TAB: activate("free_pair")
 		if k==KEY_Q: activate("free_edit",1-free_build.edit)
-		if k==KEY_F: activate("free_wind",-1 if event.shift_pressed else 1)
+		if k==KEY_F:
+			var f=free_build
+			activate("free_blade" if f.mains[f.edit]==THROW else "free_wind",-1 if event.shift_pressed else 1)
 		if k==KEY_ENTER: activate("free_start")
 		if k==KEY_ESCAPE: activate("title")
 		return

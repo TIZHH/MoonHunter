@@ -161,13 +161,21 @@ func can_cross(g) -> bool:
 
 func dash(g,old,next) -> bool:
 	if not claimable() or not _crosses(old,next): return false
+	return _claim(g,g.dash_owner if g.dash_owner>=0 else g.current(),guide,g.hero,"夺镜")
+
+func claim_blade(g,mask,contact) -> bool:
+	# A dash or a parry can spend the opportunity while the blade travels.
+	if not claimable(): return false
+	return _claim(g,mask,contact,contact,"回刃夺镜")
+
+func _claim(g,mask,contact,note_at,label) -> bool:
 	claimed=true
 	captures+=1
-	owner=g.dash_owner if g.dash_owner>=0 else g.current()
+	owner=mask
 	end=source
-	hint="夺镜成功 · 箭将折回弓手"
-	g.fx("ring",guide,g.MINT,0.26,42)
-	g.fx("note",g.hero,g.MINT,0.65,0,Vector2.ZERO,0,0,"夺镜")
+	hint=label+"成功 · 箭将折回弓手"
+	g.fx("ring",contact,g.MINT,0.26,42)
+	g.fx("note",note_at,g.MINT,0.65,0,Vector2.ZERO,0,0,label)
 	g.play_fx("pluck")
 	return true
 
