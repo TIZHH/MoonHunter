@@ -85,6 +85,7 @@ static func encode(r):
 	if r.get("thief",false): encounters|=THIEF
 	if r.get("valve",false): encounters|=VALVE
 	var cave=r.get("cave",false)
+	var reed=r.get("reed",false)
 	var brute=r.get("brute",false)
 	var star=r.get("star",false)
 	var wire=r.get("wire",false)
@@ -98,10 +99,11 @@ static func encode(r):
 	var flags=r.get("roads",0)
 	if not flags is int or flags<0 or flags>7: return ""
 	if not cave is bool or not brute is bool or (cave and (flags&1)): return ""
+	if not reed is bool or (reed and (cave or (flags&1))): return ""
 	if not star is bool or not burrow is bool or (star and (flags&4)): return ""
 	if not wire is bool or not coil is bool or (wire and (flags&2)): return ""
 	var long_code=cave or brute or star
-	var opening_code=lamp or glade or wisp
+	var opening_code=lamp or glade or wisp or reed
 	var full_code=burrow or wire or coil or opening_code
 	var prefix_build=(EXTENDED | (build&15)) if encounters or long_code or full_code else build
 	var value=(int(r.get("weighted",false))<<39)|(r.seed<<7)|(prefix_build<<1)|int(r.get("queen",false))
@@ -121,6 +123,12 @@ static func encode(r):
 		var marker=COIL_GROUP if coil else BURROW_GROUP
 		var starter=build>>4
 		var routes=(3 if opening_code else starter)|(int(cave)<<2)|(int(star)<<3)|(int(wire)<<4)
+		if reed:
+			# In digit 13, group 3 selects the reed bank. Its two unused
+			# road bits (cave, bridge) store groups 0/1/2 as 00/10/11.
+			if starter>=1: routes|=4
+			if starter==2: flags|=1
+			starter=3
 		encounters|=(int(brute)<<3)|(int(not burrow)<<4)
 		var payload=[marker,flags,routes,encounters]
 		if opening_code:
@@ -170,6 +178,7 @@ static func decode(text):
 	var build=(value>>1)&63
 	var extended=raw.length()>=11
 	var cave=false
+	var reed=false
 	var brute=false
 	var star=false
 	var wire=false
@@ -194,12 +203,20 @@ static func decode(text):
 		var payload=[marker,flags,routes,encounters]
 		if starter==3:
 			var opening=LETTERS.find(raw[12])
-			if opening<0 or (opening&3)==3: return {}
+			if opening<0: return {}
 			glade=bool(opening&GLADE)
 			lamp=not (opening&NO_LAMP)
 			wisp=bool(opening&WISP)
-			if (glade and (flags&16)) or (not glade and not lamp and not wisp): return {}
 			starter=opening&3
+			reed=starter==3
+			if (glade and (flags&16)) or (not glade and not lamp and not wisp and not reed): return {}
+			if reed:
+				if (flags&1) and not (routes&4): return {}
+				starter=int(bool(routes&4))+(flags&1)
+				# The checksum uses the original payload. Consumers only
+				# receive the logical roads, never the temporary bits.
+				flags&=~1
+				routes&=~4
 			payload.append(opening)
 		build=(starter<<4)|(build&15)
 		cave=bool(routes&4)
@@ -242,5 +259,5 @@ static func decode(text):
 	if order%2: p.reverse()
 	return {"roads":flags&7,"cave":cave,"star":star,"bells":bool(flags&8),"ferry":bool(flags&16),"weighted":bool(value>>39),
 		"shell":bool(encounters&SHELL),"thief":bool(encounters&THIEF),"valve":bool(encounters&VALVE),"brute":brute,
-		"burrow":burrow,"wire":wire,"coil":coil,"lamp":lamp,"glade":glade,"wisp":wisp,
+		"burrow":burrow,"wire":wire,"coil":coil,"lamp":lamp,"glade":glade,"wisp":wisp,"reed":reed,
 		"seed":(value>>7)&0xffffffff,"pair":p,"variant":Book.BARE if build>=36 else build%3,"queen":bool(value&1)}

@@ -12,6 +12,8 @@ var glade_art=preload("res://scripts/glade_art.gd").new()
 var lamp_art=preload("res://scripts/lamp_art.gd").new()
 var spark_warning=""
 var mirror_art=null
+var reed_art=preload("res://scripts/reed_art.gd").new()
+var reed_parry_ready=false
 var cave_parry_ready=false
 var brute_art=preload("res://scripts/brute_art.gd").new()
 var cave_art=preload("res://scripts/cave_art.gd").new()
@@ -286,6 +288,7 @@ func draw_code():
 		if info.ferry and info.lamp: first+="·吞灯蛾"
 		if info.glade and info.wisp: first+="·草灵"
 		var second=stage.title_for(1) if info.roads&1 else WAVE_NAMES[1]
+		if info.reed: second="镜苇滩·苇弓手"
 		if info.cave: second="回声石窟·晶甲" if info.brute else "回声石窟"
 		if info.roads&1 and info.shell: second+="·冰蟹"
 		var fourth=stage.title_for(2) if info.roads&2 else WAVE_NAMES[3]
@@ -578,6 +581,7 @@ func wave_name():
 	if wave==0 and ferry_enabled and not trial_day: return "芦灯渡"
 	if road_id()==WIRE: return "鸣雷栈道"
 	if road_id()==STAR: return "落星荒原"
+	if road_id()==REED: return "镜苇滩"
 	if road_id()==CAVE: return "回声石窟"
 	if road_id()==Outpost.FLAG: return outpost.rules.name
 	if road_id(): return stage.title_for(road_id())
@@ -696,6 +700,7 @@ func focused_choice():
 func road_tip(id):
 	if id==WIRE: return "金线预警，变红后冲刺穿索反击，或绕过端点"
 	if id==STAR: return "引金圈罩住星占者，变红后撤离反砸它"
+	if id==REED: return "冲刺穿过水镜反射来箭，或等红线锁定再侧移"
 	if id==CAVE: return "让石柱挡在你与鸣钟蝠之间，反射声波震晕它"
 	if id==Outpost.FLAG and thief_enabled and not hunt.route: return "进金圈夺弩，碰到或击倒盗弩贼追回第二箭"
 	if id==Outpost.FLAG: return "人或假身进金圈夺弩，离开红线躲盾冲"
@@ -795,6 +800,8 @@ func draw_reward():
 			mid("荒原   ·   "+("把沙脊卷进落星红圈" if c==WIND else "假身把沙潜兽和落星引到一处"),x,321,16,GOLD,true)
 		elif road_id()==STAR and c in [WIND,BAIT]:
 			mid("荒原   ·   "+("红圈锁定后聚怪入圈" if c==WIND else "留假身引星，提前撤离"),x,321,16,GOLD,true)
+		elif road_id()==REED and c==BAIT: mid("镜滩   ·   留假身引开折射箭",x,321,16,GOLD,true)
+		elif road_id()==REED and c==PURSUIT: mid("镜滩   ·   穿镜夺箭，落地追击",x,321,16,GOLD,true)
 		elif road_id()==CAVE and c==BAIT: mid("石窟   ·   留假身引导声波撞柱",x,321,16,GOLD,true)
 		elif coil_enabled and road_id()==WIRE and c in [WIND,FIRE]:
 			mid("栈道   ·   "+("把重弹卷到风眼引爆" if c==WIND else "火路可以截爆重弹"),x,321,16,GOLD,true)
@@ -1028,12 +1035,13 @@ func draw_deck():
 		elif road_option():
 			var alt=WAVE_NAMES[wave] if road_id() else stage.title_for(road_option())
 			if wave==1 and not road_id(): alt="回声石窟"
-			if cave_selected and wave==1: alt=stage.title_for(1)
+			if cave_selected and wave==1: alt="镜苇滩"
+			if reed_selected and wave==1: alt=stage.title_for(1)
 			if wave==3 and not road_id(): alt="鸣雷栈道"
 			if wire_selected and wave==3: alt=stage.title_for(2)
 			button(Rect2(158,617,264,52),"改走"+alt+"   G","destination")
 			var guide_text=road_tip(road_id()) if road_id() else scout_report()
-			if wave==1: guide_text+="    /    G 轮换栈桥、林间、石窟"
+			if wave==1: guide_text+="    /    G 轮换栈桥、林间、石窟、镜滩"
 			if wave==3:
 				if wire_selected and coil_enabled: guide_text="第三索通电时冲刺横穿，让甲卫倒戈"
 				guide_text+="    /    G 轮换工坊、长夜、栈道"
@@ -1118,6 +1126,11 @@ func draw_outcome():
 		if paused and burrow.active:
 			label("沙潜兽  ·  等沙脊进入金圈，变红就离开。没引到落星时避开紫色裂地。",55,84,16,GOLD,true)
 			label("霜鸦霜环能冰封裂地。蝉蜕引沙引星，聚风把附近沙脊拖进红圈。",55,112,16,MINT,true)
+	elif reed.active:
+		label("镜苇滩   ·   "+road_tip(REED),55,56,17,MINT,true)
+		if paused:
+			label("从中央向右冲刺穿镜。反击由冲刺时的面具决定。",55,84,16,GOLD,true)
+			label("赤狐可弹反飞箭，蝉蜕可引箭。已夺镜 %d 次，反击 %d 次。"%[reed.captures,reed.counters],55,112,16,MINT,true)
 	elif cave.active:
 		label("回声石窟   ·   "+road_tip(CAVE),55,56,17,MINT,true)
 		if paused: label("石柱可穿过   /   赤狐可弹反声波，蝉蜕可诱导锁定",55,84,16,GOLD,true)
@@ -1172,6 +1185,7 @@ func draw_stats(paused):
 	if coil.active: advice[coil.rules.burst.source]="横移躲开重弹，或用赤狐弹反、烬狼火墙引爆。"
 	if wire.active: advice[wire.rules.source]=road_tip(WIRE)
 	if star.active: advice[star.rules.source]=road_tip(STAR)
+	if reed.active: advice[reed.rules.source]=road_tip(REED)
 	if cave.active: advice[cave.rules.source]=road_tip(CAVE)
 	if brute.active: advice[brute.rules.source]="等它锁定方向，侧移躲开再打背部，或迎面冲刺穿过它。"
 	if not bell_roads.is_empty():
@@ -1453,6 +1467,7 @@ func draw_monster(e):
 	elif e.has("coil"): coil_art.monster(self,e,p,tint)
 	elif e.has("wirer"): wire_art.monster(self,e,p,tint)
 	elif e.has("oracle"): star_art.monster(self,e,p,tint)
+	elif e.has("reed_archer"): reed_art.monster(self,e,p,tint)
 	elif e.has("chime"): cave_art.monster(self,e,p,tint)
 	elif e.has("valve"): valve_art.monster(self,e,p,tint)
 	elif e.has("thief"): thief_art.monster(self,e,p,tint)
@@ -2022,6 +2037,7 @@ func draw_fight():
 	elif outpost.active: post_art.floor_art(self)
 	elif wire.active: wire_art.floor_art(self)
 	elif road_id()==STAR: star_art.floor_art(self)
+	elif reed.active: reed_art.ground(self)
 	elif cave.active: cave_art.floor_art(self)
 	elif stage.id: route_art.floor_art(self)
 	if bell_kind==CAVE: bell_echo.draw(self)
@@ -2123,6 +2139,7 @@ func draw_fight():
 	if coil.foe!=null: coil_art.overlay(self)
 	if star.active: star_art.overlay(self)
 	if bell_kind==STAR: star_art.meteor(self,bell_star.p,bell_star.radius,bell_star.progress,bell_star.locked)
+	if reed.active: reed_art.overlay(self)
 	if cave.active: cave_art.overlay(self)
 	if thief.active: thief_art.overlay(self)
 	if valve.foe!=null: valve_art.overlay(self)
@@ -2153,13 +2170,18 @@ func draw_fight():
 	coil_warning=""
 	spark_warning=""
 	cave_parry_ready=false
-	if cave.phase=="fly" and fox_ready:
-		cave_parry_ready=slash_ready and in_technique(guard_move,protect,aim,cave.p)
-		if dual_guard: cave_parry_ready=cave_parry_ready or in_technique(guard_move,hero,aim,cave.p)
-		if not aid.is_empty(): cave_parry_ready=cave_parry_ready or in_technique(guard_move,aid[0],aid[1],cave.p)
-		if cave_parry_ready:
-			draw_arc(cave.p,28,0,TAU,20,INK,6)
-			draw_arc(cave.p,28,0,TAU,20,GOLD,3)
+	reed_parry_ready=false
+	var mirror_arrow=reed.phase=="fly" and not reed.claimed
+	if fox_ready and (cave.phase=="fly" or mirror_arrow):
+		var site=reed.p if mirror_arrow else cave.p
+		var ready_here=slash_ready and in_technique(guard_move,protect,aim,site)
+		if dual_guard: ready_here=ready_here or in_technique(guard_move,hero,aim,site)
+		if not aid.is_empty(): ready_here=ready_here or in_technique(guard_move,aid[0],aid[1],site)
+		if ready_here:
+			reed_parry_ready=mirror_arrow
+			cave_parry_ready=not mirror_arrow
+			draw_arc(site,28,0,TAU,20,INK,6)
+			draw_arc(site,28,0,TAU,20,GOLD,3)
 	for b in shots:
 		if b.mask<0:
 			if b.get("gold_tail",false):
@@ -2610,6 +2632,8 @@ func draw_hud(slam_left=0.0):
 		draw_wire_hint()
 	elif star.active and (not star.hint.is_empty() or not burrow.hint.is_empty()):
 		draw_star_hint()
+	elif reed.active and not reed.hint.is_empty():
+		reed_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif cave.active and (not cave.hint.is_empty() or not brute.hint.is_empty()):
 		draw_cave_hint()
 	elif bell_kind or preparing_lane():

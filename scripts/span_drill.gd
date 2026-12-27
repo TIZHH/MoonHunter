@@ -30,6 +30,7 @@ func setup(g,pair:Array,with_cards:bool,hard:bool):
 	g.queen=false
 	g.bell_enabled=false
 	g.cave_selected=false
+	g.reed_selected=false
 	g.star_selected=false
 	g.wire_selected=true
 	g.coil_enabled=true

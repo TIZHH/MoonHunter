@@ -74,6 +74,8 @@ func run():
 	press(KEY_G)
 	check(g.cave_selected and g.road_id()==g.CAVE,"optional cave")
 	press(KEY_G)
+	check(g.reed_selected and g.road_id()==g.REED,"optional reed bank")
+	press(KEY_G)
 	await snap("fork")
 	press(KEY_ENTER)
 	var checkpoint=Save.snapshot(g)

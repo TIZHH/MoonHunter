@@ -328,6 +328,7 @@ func activate(action,v=0,right=false):
 					thief_enabled=invite.get("thief",true)
 					valve_enabled=invite.get("valve",true)
 					cave_selected=invite.get("cave",false)
+					reed_selected=invite.get("reed",false)
 					star_selected=invite.get("star",false)
 					wire_selected=invite.get("wire",false)
 					brute_enabled=invite.get("brute",true)
@@ -391,9 +392,12 @@ func activate(action,v=0,right=false):
 		"destination":
 			if mode=="deck" and road_option():
 				if wave==1:
-					if cave_selected:
-						cave_selected=false
+					if reed_selected:
+						reed_selected=false
 						road_flags|=1
+					elif cave_selected:
+						cave_selected=false
+						reed_selected=true
 					elif road_flags&1: road_flags&=~1
 					else: cave_selected=true
 				elif wave==2:

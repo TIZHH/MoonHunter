@@ -97,6 +97,9 @@ var burrow_enabled=false
 var burrow=preload("res://scripts/burrow.gd").new()
 var star=preload("res://scripts/starfall.gd").new()
 var bell_star=preload("res://scripts/bell_star.gd").new()
+const REED=64
+var reed_selected=false
+var reed=preload("res://scripts/reed.gd").new()
 const CAVE=8
 var brute_enabled=false
 var brute=preload("res://scripts/crystal_brute.gd").new()
@@ -314,6 +317,7 @@ func begin_hunt(repeat_seed=false,first_ferry=true,first_glade=false):
 		lamp_enabled=not trial_day
 		wisp_enabled=not trial_day
 		cave_selected=false
+		reed_selected=false
 		star_selected=false
 		wire_selected=false
 		ferry_enabled=not trial_day and first_ferry
@@ -390,6 +394,7 @@ func road_option():
 	return 0
 
 func road_id():
+	if wave==1 and reed_selected and not trial_day: return REED
 	if wave==1 and cave_selected and not trial_day: return CAVE
 	if wave==2 and star_selected and not trial_day: return STAR
 	if wave==3 and wire_selected and not trial_day: return WIRE
@@ -538,6 +543,7 @@ func start_wave():
 	hunt.reset(self)
 	outpost.begin(road_id()==Outpost.FLAG)
 	thief.begin(thief_enabled and outpost.active and not trial_day and not hunt.route)
+	reed.begin(road_id()==REED)
 	cave.begin(self,road_id()==CAVE)
 	brute.begin(cave.active and brute_enabled)
 	star.begin(self,road_id()==STAR and not hunt.route)
@@ -876,6 +882,7 @@ func damage(e,amount,direct=true,owner=-1,origin=null):
 	if e.has("wisp"): wisp.defeat(self,e,owner)
 	if e.has("oracle"): star.defeat(self,e)
 	if e.has("burrow"): burrow.defeat(self,e)
+	if e.has("reed_archer"): reed.defeat(self,e)
 	if e.has("chime"): cave.defeat(self,e)
 	if e.has("valve"): valve.defeat(self,e,owner)
 	if e.has("thief"): thief.defeat(self,e)
@@ -1631,6 +1638,7 @@ func entry(mask,origin,dir,point,mult,card=WIND,element=-1,plus=false):
 
 func deflect(origin,mult,move=null,dir=Vector2.RIGHT,beam_end=null):
 	if move==null: move=Book.technique(FOX,WIND)
+	if reed.active: reed.parry(self,origin,dir,move,beam_end)
 	if cave.active: cave.parry(self,origin,dir,move,beam_end)
 	# Resolve at the slash site. A thrown or echoed blade protects that location.
 	var count=0
@@ -2213,9 +2221,12 @@ func trip_glade(e,patch_index):
 func fixed_caster(e):
 	if e.has("wisp"): return true
 	if e.has("panther"): return glade.anchored(e)
-	return e.has("chime") or e.has("oracle") or e.has("wirer") or (e.has("coil") and coil.anchored(e)) or (e.has("lamp_moth") and lamp.anchored(e))
+	return e.has("reed_archer") or e.has("chime") or e.has("oracle") or e.has("wirer") or (e.has("coil") and coil.anchored(e)) or (e.has("lamp_moth") and lamp.anchored(e))
 
 func direct_wave(dt):
+	if reed.active:
+		reed.tick(self,dt)
+		return
 	if wire.active:
 		wire.tick(self,dt)
 		if coil.active: coil.tick(self,dt)
@@ -2281,7 +2292,7 @@ func spawn_pack():
 	next_spawn = elapsed + (2.7 if boss!=null else rate)
 	if enemies.size()>=MOB_LIMIT: return
 	var n = 2 + int(wave>=2) + int(elapsed>17)
-	if stage.id or cave.active or star.active or wire.active: n-=1
+	if stage.id or reed.active or cave.active or star.active or wire.active: n-=1
 	if outpost.active: n-=int(outpost.rules.fewer_reinforcements)
 	if boss!=null: n=2
 	for i in mini(n,MOB_LIMIT-enemies.size()):
@@ -2455,6 +2466,9 @@ func update_enemy(e,dt,lure):
 	if e.has("oracle"):
 		star.enemy(self,e,dt)
 		return
+	if e.has("reed_archer"):
+		reed.enemy(self,e,dt)
+		return
 	if e.has("chime"):
 		cave.enemy(self,e,dt)
 		return
@@ -2558,6 +2572,7 @@ func step(dt):
 		hero+=dash_dir*dt*hunter.dash_speed
 		if brute.foe!=null: brute.dash(self,old_pos,bound(hero))
 		if wire.phase=="live": wire.dash(self,old_pos,bound(hero))
+		if reed.active: reed.dash(self,old_pos,bound(hero))
 	else: hero+=walking.normalized()*dt*hunter.walk_speed
 	hero=bound(hero)
 	if dash<=0 and resonant_start!=null:
