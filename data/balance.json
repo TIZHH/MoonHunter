@@ -18,6 +18,11 @@
     "unseen_weight": 3,
     "repeat_weight": 1
   },
+  "moon_hare": {
+    "warning":12.8, "start":14, "end":20.8,
+    "lane_offset":135, "hp":125, "speed":207, "radius":20,
+    "charges":2, "entry_share":1.0
+  },
   "banner": {
     "offset": 388,
     "spacing": 128,

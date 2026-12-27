@@ -34,6 +34,7 @@ var keepers=[]
 var bell
 var mobs = []
 var moths=[]
+var hare_frames=[]
 var clock_time = 0.0
 var sound_on = true
 var shake_on = true
@@ -75,6 +76,7 @@ func prepare_view():
 		arms.append(Pixels.weapons(i,HUES[i]))
 	for rows in Pixels.MONSTERS: mobs.append(Pixels.texture(rows,RED))
 	for rows in Pixels.MOTHS: moths.append(Pixels.texture(rows,GOLD))
+	for rows in Pixels.HARE: hare_frames.append(Pixels.texture(rows,Color("db8038")))
 	for i in 2: elites.append(Pixels.elite(i))
 	for i in 2: queens.append(Pixels.queen(i==1))
 	for rows in Book.GLYPHS: icons.append(Pixels.texture(rows,Color.WHITE))
@@ -1132,7 +1134,17 @@ func draw_monster(e):
 	if e.has("knot"):
 		draw_knot(e)
 		return
-	if e.k==BOSS and queen: draw_queen(e,p,tint)
+	if e.has("hare"):
+		var phase=0.0 if e.ice>0 else absf(sin(elapsed*12))
+		var face_left=hare.start.x>hare.exit_point.x
+		var at=p-Vector2(0,phase*9)
+		draw_circle(at,30,Color(GOLD,0.13))
+		sprite(hare_frames[int(phase>0.55)],at,3,tint,face_left)
+		diamond(at-Vector2(0,35),8,INK)
+		diamond(at-Vector2(0,35),6,GOLD)
+		draw_rect(Rect2(p.x-29,p.y+24,58,9),INK)
+		draw_rect(Rect2(p.x-27,p.y+26,54*e.hp/e.maxhp,5),GOLD)
+	elif e.k==BOSS and queen: draw_queen(e,p,tint)
 	elif e.k==BOSS: draw_keeper(e,p,tint)
 	elif e.k>BOSS: elite_portrait(e.k-Hunt.PRIEST,p,3,tint)
 	elif e.has("moth"):
@@ -1153,7 +1165,7 @@ func draw_monster(e):
 		diamond(p+Vector2(0,-e.r-17),7,GOLD)
 		if e.burn>0:
 			for dx in [-12,12]: diamond(p+Vector2(dx,-e.r-17),4,HUES[WOLF])
-	if e.k!=BOSS and e.hp<e.maxhp:
+	if e.k!=BOSS and e.hp<e.maxhp and not e.has("hare"):
 		draw_rect(Rect2(p.x-15,p.y-e.r-14,30,4),INK)
 		draw_rect(Rect2(p.x-15,p.y-e.r-14,30*e.hp/e.maxhp,3),HUES[0] if e.frost else RED)
 	if e.frost>0:
@@ -1261,6 +1273,14 @@ func draw_effect(f):
 				draw_line(center,f.to,c,3)
 				diamond(p.lerp(f.to,t if s==1 else 1-t),6,c)
 			draw_line(p,f.to,Color(WHITE,c.a),2)
+		"duet":
+			var y=clampf(p.y-67-26*t,104,590)
+			var x=clampf(p.x,85,1195)
+			var gap=52+sin(PI*t)*16
+			draw_rect(Rect2(x-44,y-16,88,31),Color(INK,c.a))
+			sprite(players[int(f.r)],Vector2(x-gap,y),2,Color(WHITE,c.a))
+			sprite(players[int(f.a)],Vector2(x+gap,y),2,Color(WHITE,c.a),true)
+			mid("双面齐发",x,y+6,18,c,true)
 		"note","reaction":
 			var x=clampf(p.x,86,1194)
 			var y=clampf(p.y-46-33*t,98,605)
@@ -1348,6 +1368,22 @@ func draw_standard(p,col):
 		draw_rect(Rect2(p+Vector2(i*5,-33+shift),Vector2(5,18 if i<4 else 8)),col)
 		if i>=4: draw_rect(Rect2(p+Vector2(i*5,-21+shift),Vector2(5,6)),col)
 	diamond(p+Vector2(11,-24),5,INK)
+
+func draw_hare_route():
+	if not hare.announced or (hare.dispatched and hare.foe==null) or elapsed>=hare.config.end: return
+	var start=hare.start if hare.foe==null else hare.foe.p
+	var end=hare.exit_point
+	var dir=start.direction_to(end)
+	if hare.foe==null:
+		sprite(hare_frames[0],start,3,WHITE,end.x<start.x)
+		draw_arc(start,36,0,TAU,28,GOLD,3)
+	draw_dashed_line(start,end,Color(GOLD,0.45 if hare.foe==null else 0.23),2,11)
+	var count=maxi(1,int(start.distance_to(end)/150))
+	for i in count:
+		var tip=start.lerp(end,(i+fposmod(elapsed,1))/count)
+		for side in [-1,1]: draw_line(tip,tip-dir.rotated(side*0.6)*11,GOLD,3)
+	diamond(end,13,GOLD)
+	diamond(end,8,INK)
 
 func draw_raid():
 	var progress=1.0-raid.time/TELEGRAPH
@@ -1591,6 +1627,7 @@ func draw_fight():
 	for p in drops:
 		diamond(p,8,Color("1f7ebc66"))
 		diamond(p,4,Color("68e1ff"))
+	draw_hare_route()
 	for z in zones: draw_area(z)
 	var heading_dir=dash_heading()
 	var charged_post=dash_post(heading_dir)
@@ -1923,11 +1960,12 @@ func draw_hud(slam_left=0.0):
 		var next=pair[(1-hand+i)%2]
 		var caption=("下一招" if i==0 else "随后")+" · "+Book.technique(next,collection[id]).name
 		var opener=opener_name(next,collection[id])
-		if i==0 and thread_anchor!=null: caption+=" / 收线"
+		if hare.charges>i: caption+=" + "+Book.technique(pair[(hand+i)%2],collection[id]).name
+		elif i==0 and thread_anchor!=null: caption+=" / 收线"
 		elif collection[id]==SILK: caption+=" / 留线"
 		elif collection[id]==PURSUIT: caption+=" / 补招"
 		if not opener.is_empty(): caption+=" ★"
-		label(caption,x,667,14,GOLD if not opener.is_empty() else (PIGMENT[SILK] if i==0 and thread_anchor!=null else PALE))
+		label(caption,x,667,14,GOLD if hare.charges>i or not opener.is_empty() else (PIGMENT[SILK] if i==0 and thread_anchor!=null else PALE))
 		sprite(icons[collection[id]],Vector2(x-35,682),4,PIGMENT[collection[id]])
 		label(MASKS[next]+" · "+card_name(id),x,689,18,HUES[next],true)
 		var prior=previous_card if i==0 else collection[deck[slot]]
@@ -1945,6 +1983,7 @@ func draw_hud(slam_left=0.0):
 			if foe.hp>0 and on_thread(foe): targets+=1
 		var area="网内" if thread_corner!=null else "沿线"
 		label(area+"  %d 个目标"%targets,290,667,15,PIGMENT[SILK] if targets else PALE,true)
+	elif hare.charges>0: label("双面齐发 × %d"%hare.charges,290,667,15,GOLD,true)
 	var bait=live_decoy()
 	var shadow=pending_pincer()
 	if bait!=null:
@@ -1991,6 +2030,11 @@ func draw_hud(slam_left=0.0):
 		var y=593 if hero.y<160 else 103
 		draw_rect(Rect2(380,y-25,520,37),Color("080e20ef"))
 		mid(text,640,y,18,MINT if banner_won else GOLD,true)
+	elif elapsed<hare.until or (hare.announced and not hare.dispatched and elapsed<hare.config.end):
+		var y=598 if hero.y<164 else 103
+		var msg=hare.notice if elapsed<hare.until else "站上金线迎击月兔    /    击败它可让两副面具一起出招"
+		draw_rect(Rect2(356,y-26,568,38),Color("080e20ea"))
+		mid(msg,640,y,18,GOLD,true)
 	elif announcement>0:
 		var id=deck[posmod(slot-1,deck.size())]
 		var card=collection[id]
@@ -2001,7 +2045,11 @@ func draw_hud(slam_left=0.0):
 		draw_rect(Rect2(429,y-28,422,40 if link_notice.is_empty() else 64),Color("080e20df"))
 		if not link_notice.is_empty(): mid(link_notice,640,y+25,17,GOLD,true)
 		sprite(icons[card],Vector2(458,y-8),3,PIGMENT[card])
-		mid(last_card+"    /    "+beat,655,y,21,GOLD if id==awake else HUES[current()],true)
+		mid(last_card+"    /    "+beat,655,y,18 if hare.joint_cast else 21,GOLD if id==awake or hare.joint_cast else HUES[current()],true)
+	elif hare.foe!=null:
+		var y=598 if hero.y<164 else 103
+		draw_rect(Rect2(373,y-26,534,38),Color("080e20e6"))
+		mid("站上金线，聚风或冻结拦截月兔    /    双面齐发 × %d"%int(hare.config.charges),640,y,17,GOLD,true)
 	elif hunt.active() and elapsed<2.6:
 		mid("金线分担伤害   /   冻结祭司或用聚风断线" if hunt.route==1 else "虚线预警   /   避开荆棘或冲刺穿越",640,118,18,GOLD,true)
 	elif trial_day and elapsed<3:

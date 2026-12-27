@@ -32,6 +32,16 @@ static func elite(index):
 		rows.append(half+half.reverse())
 	return texture(rows,Color("ffac43") if index==0 else Color("f06585"))
 
+const HARE = [
+["........ay..ay...", ".......away.awa..", ".......awya.awa..", "........awyaawa..",
+ ".........awwwwya.", ".....aaarwwwwwwa.", "..rrawwwrwwwbwby.", "aa.aywwwrywwbmwa.",
+ "awaaywwwyrrwway..", ".yaaawwwwwrray...", "....aywwwwwwa....", "....ayyyayaya....",
+ ".....aaa..aaa...."],
+[".................", "....aaa...aa.....", "....awwaa.awya...", ".....aywwaayyya..",
+ ".......aawwwwwya.", "a...aaarwwwwwwwa.", "wa.awwwrwwwwbwby.", "aywwwwwrywwwbmwa.",
+ ".aywwwwyrrwwaay..", "..aywwwwwwrryaa..", ".ayayaaywwwwwyaa.", "aaa....aaayyyaaa.",
+ "................."]]
+
 const MOTHS = [
 [".rr....r.r....rr.","ryyr..r...r..ryyr","rywrr.bbbbb.rrwyr","rrryrrawwwarryrrr",".ryrrbrrbrrbrryr.","..rrpybbabbyprr..","...rrybryrbyrr...","..ryrrbrwrbrryr..","..rrr..byb..rrr..","..r....brb....r..",".......r.r......."],
 [".......r.r.......","......r...r......","...rr.bbbbb.rr...","..ryyrarwraryyr..","..rywbrrbrrbwyr..","...rrybbabbyrr...","...rrybryrbyrr...","....yrbrwrbry....","...ryr.byb.ryr...","...rr..brb..rr...",".......r.r......."]]

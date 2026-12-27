@@ -45,6 +45,8 @@ var thread_hits=0
 var ember_bursts=0
 const BOSS = 4
 const Hunt=preload("res://scripts/elite_hunt.gd")
+const MoonHare=preload("res://scripts/moon_hare.gd")
+var hare=MoonHare.new()
 var hunt=Hunt.new()
 const PLAYER_RADIUS = 12.0
 const CHARGE_DISTANCE = 307.0
@@ -234,6 +236,7 @@ func begin_hunt(repeat_seed=false):
 	start_wave()
 
 func start_wave():
+	hare=MoonHare.new()
 	banner_won=false
 	free_swap=false
 	banner_until=0.0
@@ -576,6 +579,7 @@ func damage(e,amount,direct=true,owner=-1):
 	e.hp -= amount
 	e.hurt = 0.075
 	if e.hp>0: return
+	if e.has("hare"): hare.catch_hare(self)
 	if e.get("standard",false): break_banner(e)
 	if e.has("knot"):
 		loom.cut(self,e,owner)
@@ -886,6 +890,10 @@ func apply_link(card,point,wired=false):
 
 func switch_mask():
 	if swap_cd>0: return
+	# A kill by this very swap awards the NEXT two swaps, including a thread kill.
+	var duet=hare.charges>0
+	hare.joint_cast=duet
+	if duet: hare.charges-=1
 	if banner_won: banner_until=0
 	queued_swap=false
 	dash_primed=false
@@ -905,6 +913,7 @@ func switch_mask():
 	attack_cd = 0.1
 	attacking=0.0
 	last_card = Book.technique(current(),card).name+" · "+CARDS[card]+("Ⅱ" if ranked(card) else "")+(" ✦" if plus else "")
+	if duet: last_card=Book.technique(old,card).name+" + "+last_card
 	announcement = 1.05
 	var mark = cursor if manual else (target.p if target!=null else hero+aim*140)
 	var point = cast_point(current(),card,mark)
@@ -965,7 +974,14 @@ func switch_mask():
 		attacking=SWING_TIME
 	if trial_day: trial.on_swap(self)
 	apply_link(card,point,wired)
+	if duet:
+		hare.until=0
+		fx("duet",hero,GOLD,0.62,old,Vector2.ZERO,current())
+		if old==CROW: entry(old,origin,dir,point,hare.config.entry_share,card,buff,plus)
 	entry(current(),origin,dir,origin if card==THROW else point,0.7 if plus and card==THROW else 1.0,card,buff,plus)
+	if duet and old!=CROW: entry(old,origin,dir,point,hare.config.entry_share,card,buff,plus)
+	# Reaping a thread can defeat the hare before this swap starts its cooldown.
+	if not duet and hare.charges>0: swap_cd=0
 	previous_card=card
 	previous_site=hero
 	shaken = 0.11
@@ -1551,6 +1567,7 @@ func plan_raid(style):
 	return {"entries":entries,"opening":opening,"style":style,"time":TELEGRAPH}
 
 func direct_wave(dt):
+	if wave==0 and not trial_day: hare.tick(self)
 	if wave==4: return
 	if raid.is_empty():
 		if raid_index>=RAID_TIMES[wave].size() or elapsed<RAID_TIMES[wave][raid_index]: return
@@ -1668,6 +1685,9 @@ func update_enemy(e,dt,lure):
 		e.mark-=dt
 		if e.mark<=0: explode(e)
 	if e.hp<=0 or e.has("knot"): return
+	if e.has("hare"):
+		hare.run(self,dt)
+		return
 	var lured=lure!=null and can_lure(e)
 	var target=lure if lured else hero
 	var d = target-e.p
