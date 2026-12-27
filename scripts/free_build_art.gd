@@ -238,6 +238,7 @@ func menu(g):
 		var tip="解锁主招    A / D 选择，也能保留基础技。"
 		if f.stage==2: tip="解锁联动    W / S 选择，按 E 随主招或基础技一起释放。"
 		if f.stage==3: tip="解锁进化    F 切换聚风或远投形态，蝉蜕与引信自动觉醒。"
+		if f.stage==3 and g.pendulum_selected: tip="悬灯锁定后，冲刺穿过金芯反击。远投、回刃、剑气或雷索也能截灯。"
 		if f.stage==4: tip="联动强化    回响追加两次，余火传火，留身随行。"
 		g.label(tip,56,616,19,g.GOLD,true)
 		g.label("剩余生命 %d / 8    ·    Q 切换首发，分别编辑两副面具的招式"%g.hp,56,652,18,g.WHITE,true)

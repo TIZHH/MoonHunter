@@ -205,6 +205,7 @@ func _sword(g,a,dt) -> bool:
 	var speed=card(g.FOX,2).speed if a.back else rule.speed
 	var old=a.p
 	a.p=old.move_toward(a.dest,speed*dt)
+	if g.pendulum.active: g.pendulum.cut(g,old,a.p,rule.width,g.FOX,"剑气")
 	for e in g.enemies:
 		if a.seen.size()>=rule.limit: break
 		if e.hp<=0 or e in a.seen: continue
@@ -253,6 +254,7 @@ func _lightning(g,a):
 	_area(g,g.STAG,a.p,card(g.STAG,1))
 	if 2 not in owned[g.STAG]: return
 	if _last!=null and _last!=a.p and _last.distance_to(a.p)<=rule.reach:
+		if g.pendulum.active: g.pendulum.cut(g,_last,a.p,rule.width,g.STAG,"雷索")
 		g.fx("beam",_last,hue,0.24,rule.width,a.p)
 		g.fx("bolt",_last,hue,0.27,1,a.p)
 		var hits=0

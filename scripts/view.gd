@@ -26,6 +26,7 @@ var blade_art=preload("res://scripts/return_blade_art.gd").new()
 var wind_evo_art=preload("res://scripts/wind_evolution_art.gd").new()
 var growth_art=preload("res://scripts/growth_art.gd").new()
 var free_build_art=preload("res://scripts/free_build_art.gd").new()
+var pendulum_art=preload("res://scripts/pendulum_art.gd").new()
 var wire_art=preload("res://scripts/wire_art.gd").new()
 const BELL_NAMES={32:"电索",16:"落星",8:"石窟",1:"涌潮",4:"月弩",2:"炉火"}
 var post_art=preload("res://scripts/outpost_art.gd").new()
@@ -265,6 +266,7 @@ func wave_name():
 	if wave==2 and hunt.route: return Hunt.NAMES[hunt.route]
 	if wave==0 and glade_selected and not trial_day: return "萤火林"
 	if wave==0 and ferry_enabled and not trial_day: return "芦灯渡"
+	if wave==3 and pendulum_selected: return "悬灯长廊"
 	if road_id()==WIRE: return "鸣雷栈道"
 	if road_id()==STAR: return "落星荒原"
 	if road_id()==REED: return "镜苇滩"
@@ -561,6 +563,7 @@ func draw_monster(e):
 		return
 	if e.has("crystal"): brute_art.monster(self,e,p,tint)
 	elif e.has("burrow"): burrow_art.monster(self,e,p,tint)
+	elif e.has("pendulum"): pendulum_art.enemy(self,e,p,tint)
 	elif e.has("coil"): coil_art.monster(self,e,p,tint)
 	elif e.has("wirer"): wire_art.monster(self,e,p,tint)
 	elif e.has("oracle"): star_art.monster(self,e,p,tint)
@@ -1142,6 +1145,7 @@ func draw_fight():
 	elif ferry.active: ferry_art.floor_art(self)
 	elif not bell_roads.is_empty(): bell_art.floor_art(self)
 	elif outpost.active: post_art.floor_art(self)
+	elif pendulum.active: pendulum_art.floor_art(self)
 	elif wire.active: wire_art.floor_art(self)
 	elif road_id()==STAR: star_art.floor_art(self)
 	elif reed.active:
@@ -1254,6 +1258,7 @@ func draw_fight():
 	card_art.draw(self)
 	if brute.foe!=null: brute_art.overlay(self)
 	if burrow.active: burrow_art.overlay(self)
+	if pendulum.active: pendulum_art.draw(self)
 	if wire.phase!="idle": wire_art.overlay(self)
 	if coil.foe!=null: coil_art.overlay(self)
 	if star.active: star_art.overlay(self)
@@ -1678,6 +1683,8 @@ func draw_hud(slam_left=0.0):
 		ferry_art.hud(self)
 	elif lamp.active and not spark_warning.is_empty():
 		draw_encounter_label(spark_warning,GOLD)
+	elif pendulum.active and (pendulum.phase!="idle" or pendulum.notice_left>0 or elapsed<2.0):
+		pendulum_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif coil.active and not coil_warning.is_empty():
 		draw_encounter_label(coil_warning,GOLD)
 	elif coil.active and coil.phase in ["friendly","aim","rest"] and not coil.hint.is_empty():

@@ -1,0 +1,21 @@
+{
+  "name": "悬灯使",
+  "source": "悬灯使 · 坠灯",
+  "events": [2, 12, 22],
+  "offset": [355, -145],
+  "hp": 340,
+  "caster_radius": 22,
+  "track": 1.2,
+  "lock": 1.5,
+  "radius": 102,
+  "core": 23,
+  "impact": 0.30,
+  "return_speed": 920,
+  "min_return": 0.22,
+  "width": 20,
+  "limit": 5,
+  "damage": 57,
+  "backlash": 200,
+  "weak": 1.65,
+  "notice": 0.95
+}

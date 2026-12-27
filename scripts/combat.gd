@@ -97,6 +97,8 @@ var wire=preload("res://scripts/live_wire.gd").new()
 var thread_conducted=false
 var dash_owner=-1
 const STAR=16
+var pendulum=preload("res://scripts/pendulum.gd").new()
+var pendulum_selected=false
 var star_selected=false
 var burrow_enabled=false
 var burrow=preload("res://scripts/burrow.gd").new()
@@ -327,6 +329,7 @@ func begin_hunt(repeat_seed=false,first_ferry=true,first_glade=false):
 		glint_enabled=not trial_day
 		cave_selected=false
 		reed_selected=false
+		pendulum_selected=false
 		star_selected=false
 		wire_selected=false
 		ferry_enabled=not trial_day and first_ferry
@@ -568,6 +571,7 @@ func start_wave():
 	brute.begin(cave.active and brute_enabled)
 	star.begin(self,road_id()==STAR and not hunt.route)
 	burrow.begin(star.active and burrow_enabled)
+	pendulum.begin(free_build.active and wave==3 and pendulum_selected)
 	wire.begin(road_id()==WIRE)
 	coil.begin(wire.active and coil_enabled)
 	stage.begin(self,road_id() if road_id() in [1,2] else 0)
@@ -912,6 +916,7 @@ func damage(e,amount,direct=true,owner=-1,origin=null):
 	if e.has("lamp_moth"): lamp.defeat(self,e)
 	if e.has("panther"): glade.defeat(self,e)
 	if e.has("wisp"): wisp.defeat(self,e,owner)
+	if e.has("pendulum"): pendulum.defeat(self,e)
 	if e.has("oracle"): star.defeat(self,e)
 	if e.has("burrow"): burrow.defeat(self,e)
 	if e.has("reed_archer"): reed.defeat(self,e)
@@ -1551,6 +1556,7 @@ func cast_card():
 			origin = point
 			destination=point
 			throw_site=origin
+			if pendulum.active: pendulum.cut(self,point,point,0.0,current(),"远投")
 			if current()==STAG:
 				fx("bolt",hero,HUES[3],0.25,0,origin)
 				for e in enemies:
@@ -2286,11 +2292,14 @@ func trip_glade(e,patch_index):
 	grass.trigger(self,e,patch_index)
 
 func fixed_caster(e):
-	if e.has("wisp"): return true
+	if e.has("wisp") or e.has("pendulum"): return true
 	if e.has("panther"): return glade.anchored(e)
 	return e.has("reed_archer") or e.has("chime") or e.has("oracle") or e.has("wirer") or (e.has("coil") and coil.anchored(e)) or (e.has("lamp_moth") and lamp.anchored(e))
 
 func direct_wave(dt):
+	if pendulum.active:
+		pendulum.tick(self,dt)
+		return
 	if reed.active:
 		if glint.active: glint.tick(self,dt)
 		reed.tick(self,dt)
@@ -2497,7 +2506,7 @@ func update_enemy(e,dt,lure):
 	if e.mark>0:
 		e.mark-=dt
 		if e.mark<=0: explode(e)
-	if e.hp<=0 or e.has("knot"): return
+	if e.hp<=0 or e.has("knot") or e.has("pendulum"): return
 	if e.has("lamplighter"):
 		ferry.enemy(self,e,dt)
 		return
@@ -2640,6 +2649,7 @@ func step(dt):
 		effects.back().flip=aim.x<0
 		hero+=dash_dir*dt*hunter.dash_speed
 		if brute.foe!=null: brute.dash(self,old_pos,bound(hero))
+		if pendulum.active: pendulum.cut(self,old_pos,bound(hero),PLAYER_RADIUS,dash_owner,"冲刺")
 		if wire.phase=="live": wire.dash(self,old_pos,bound(hero))
 		if reed.active: reed.dash(self,old_pos,bound(hero))
 	else: hero+=walking.normalized()*dt*hunter.walk_speed*free_build.speed()

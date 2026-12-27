@@ -10,7 +10,7 @@ try {
     $env:APPDATA = Join-Path $PWD '.build\verify'
     if ((& $Engine --version) -notmatch '^4\.6\.1\.') { throw 'Expected Godot 4.6.1' }
     # Legacy menu, sharing, trial and rotating deck fixtures are tied to v0.58.0.
-    $suites = 'unified','partner_attack','mask_growth','resonance'
+    $suites = 'unified','partner_attack','mask_growth','resonance','pendulum','pendulum_play'
     if ($Full) { $suites += 'aim','wind_counter','mask_traits','bond_effects' }
     foreach ($suite in $suites) {
         $env:APPDATA = Join-Path $PWD ".build\verify-$suite"
