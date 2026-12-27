@@ -1,0 +1,18 @@
+{
+  "name": "双生回响",
+  "source": "守钟者 · 双生放射",
+  "step": 0.55,
+  "offset": 150,
+  "spread": 115,
+  "guard": 6.0,
+  "guard_factor": 0.5,
+  "hp": 128,
+  "speed": 50,
+  "grace": 0.85,
+  "warn": 1.1,
+  "count": 12,
+  "shot_speed": 215,
+  "rest": 2.25,
+  "damage": 250,
+  "weak": 2.6
+}

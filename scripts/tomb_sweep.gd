@@ -53,7 +53,52 @@ func _eligible(g):
 	return false
 
 func can_cast(g):
-	return g.card_cd<=0 and g.next_card()<0 and _eligible(g)
+	if g.card_cd>0: return false
+	var card=g.next_card()
+	if card<0: return _eligible(g)
+	if g.bell_kind!=g.TOMB: return false
+	if card==g.WIND: return in_gust(g)
+	if card!=g.THROW or g.tomb.phase!="down": return false
+	var mark=g.aimed_point(card,null if g.manual else g.auto_target(g.hero,g.current()))
+	return _in_throw(g,mark)
+
+# The gust needs both bodies inside its normal circle *before* they move.
+func in_gust(g):
+	if g.tomb.phase!="pair": return false
+	for e in g.tomb.members:
+		if e==null or e.hp<=0 or e.p.distance_to(g.hero)>=g.WIND_REACH: return false
+	return true
+
+func line_up(g):
+	var d=g.hero.direction_to(g.boss.p)
+	if d==Vector2.ZERO: d=g.aim
+	for i in 2:
+		_pull(g,g.tomb.members[i],g.hero+d*(rules.gather+(i-0.5)*rules.spacing))
+	return d
+
+func _in_throw(g,point):
+	if g.tomb.phase!="down": return false
+	var e=g.tomb.members[1-g.tomb.down_slot]
+	return e!=null and e.hp>0 and e.p.distance_to(point)<=rules.throw_radius
+
+# Reposition only the survivor. Keep the actual throw landing point, so a
+# barely clipped target may still escape the follow-up slash.
+func reel_goal(g):
+	var e=g.tomb.members[1-g.tomb.down_slot]
+	var d=g.boss.p.direction_to(g.tomb.ghost)
+	if d==Vector2.ZERO: d=g.boss.p.direction_to(e.p)
+	var goal=g.boss.p+d*(g.boss.r+e.r)*signf(d.dot(e.p-g.boss.p))
+	return g.bound(e.p.move_toward(goal,rules.throw_pull))
+
+func reel_aligned(g):
+	var line=_line(g,g.tomb.ghost,reel_goal(g),g.current())
+	return g.sling.crosses(g.boss.p,g.boss.r,line[0],line[1],line[2])
+
+func reel(g,point):
+	if not _in_throw(g,point): return
+	var e=g.tomb.members[1-g.tomb.down_slot]
+	_pull(g,e,reel_goal(g))
+	g.fx("bolt",point,g.GOLD,0.23,1,e.p)
 
 func _pull(g,e,goal):
 	var from=e.p
@@ -63,7 +108,7 @@ func _pull(g,e,goal):
 	g.fx("bolt",from,g.MINT,0.24,1,e.p)
 	g.fx("ring",e.p,g.GOLD,0.24,e.r+12)
 
-# Only the original bare E pulls. Keep the regular mask action and
+# For the cardless E keep the regular mask action and
 # cooldown, adapting its aim to the new formation.
 func cast(g):
 	if not _eligible(g): return null
@@ -98,8 +143,14 @@ func _line(g,first,last,mask):
 
 func preview(g):
 	var f=g.tomb
+	if g.bell_kind==g.TOMB and f.phase=="pair" and f.members[0]!=null and f.members[1]!=null:
+		return _line(g,f.members[0].p,f.members[1].p,g.current())
 	if f.phase!="down" or f.members[1-f.down_slot]==null: return []
 	return _line(g,f.ghost,f.members[1-f.down_slot].p,g.current())
+
+func aligned(g):
+	var line=preview(g)
+	return g.boss!=null and line.size()==3 and g.sling.crosses(g.boss.p,g.boss.r,line[0],line[1],line[2])
 
 # Snapshot the actual finishing mask, even for an arrow, burn or post
 # that lands after a swap. Defer area damage until death chains finish.
@@ -140,6 +191,8 @@ func resolve(g):
 	for e in g.enemies:
 		if e.hp<=0 or e.has("tomb_slot") or not g.sling.crosses(e.p,e.r,a,b,width): continue
 		_hit(g,e)
+		if g.bell_kind==g.TOMB and is_same(e,g.boss) and e.hp>0:
+			g.bell_tomb.counter(g)
 		hits+=1
 		if hits>=rules.limit: break
 	g.play_fx(["frost","slash","ember","zap"][partner])

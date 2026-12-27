@@ -416,7 +416,11 @@ func menu(g):
 		if f.stage==3 and g.guard_selected: tip="藏锋庭    正面打盾蓄能，绕后或远投到盾后，借力扫敌。"
 		if f.stage==3 and g.pendulum_selected: tip="悬灯锁定后，冲刺穿过金芯反击。远投、回刃、剑气或雷索也能截灯。"
 		if f.stage==4: tip="联动强化    回响追加两次，余火传火，留身随行。"
-		if f.stage==4 and not g.queen and g.gale_selected:
+		if f.stage==4 and not g.queen and g.TOMB in g.bell_itinerary():
+			tip="双生回响    走位让双兽连线穿过守钟者，限时双杀破防。"
+			if f.mains[f.edit]==g.WIND: tip="双生回响    E 聚风让双兽对准守钟者，趁连线变亮接连击倒。"
+			elif f.mains[f.edit]==g.THROW: tip="双生回响    先击倒一只，E 远投拉回另一只，反扫首领破防。"
+		elif f.stage==4 and not g.queen and g.gale_selected:
 			tip="逆风回响    左键瞄青环反风。"
 			if g.pair[f.edit]==g.FOX: tip="逆风回响    挥刀切风带。"
 			if g.pair[f.edit]==g.STAG: tip="逆风回响    引雷打首领或带内雷柱。"

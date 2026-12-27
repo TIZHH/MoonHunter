@@ -1,9 +1,16 @@
 extends RefCounted
 
 # Only visited roads leave an imprint. Alternatives share their chapter's slot.
-const TINT={32768:Color("ffdc82"),16384:Color("b7a6ff"),8192:Color("ffcc93"),4096:Color("70ffec"),2048:Color("ffb374"),1024:Color("c59aff"),512:Color("90edff"),256:Color("95baff"),128:Color("60f6cd"),64:Color("ff937c"),32:Color("7aeaff"),16:Color("ffcd77"),8:Color("ac9aff"),1:Color("51dcec"),4:Color("ffc962"),2:Color("ff7744")}
-const ANGLES={32768:PI/12,16384:PI*11/12,8192:PI/2,4096:PI*11/12,2048:PI/2,1024:PI/12,512:PI/2,256:PI/12,128:PI*11/12,64:PI/2,32:PI/12,16:PI/2,8:PI*11/12,1:PI*11/12,4:PI/2,2:PI/12}
+const TINT={65536:Color("69ffdc"),32768:Color("ffdc82"),16384:Color("b7a6ff"),8192:Color("ffcc93"),4096:Color("70ffec"),2048:Color("ffb374"),1024:Color("c59aff"),512:Color("90edff"),256:Color("95baff"),128:Color("60f6cd"),64:Color("ff937c"),32:Color("7aeaff"),16:Color("ffcd77"),8:Color("ac9aff"),1:Color("51dcec"),4:Color("ffc962"),2:Color("ff7744")}
+const ANGLES={65536:-PI/2,32768:PI/12,16384:PI*11/12,8192:PI/2,4096:PI*11/12,2048:PI/2,1024:PI/12,512:PI/2,256:PI/12,128:PI*11/12,64:PI/2,32:PI/12,16:PI/2,8:PI*11/12,1:PI*11/12,4:PI/2,2:PI/12}
 const GLYPHS={
+	65536:[
+		".c.........o.",".cc.......oo.",".cwc.....owo.",
+		".ccccc.ooooo.","cccccc.oooooo","ccwwcc.ooowwo",
+		".cdccw.wowoo.","..ccc...ooo..","...d..w..o...",
+		"..cd.ccw.oo..",".ccc..w..ooo.","..d...w...o..",
+		"......w......"
+	],
 	32768:[
 		"......o......",".....owo.....","....occco....",
 		"...owwccco...","...owcccco...",".c.owcdcco.c.",
@@ -163,7 +170,7 @@ func _dial(g):
 	# Keep the same physical slot for each road, including short itineraries.
 	# During the dock wave the seal at three o'clock looks like a third
 	# target directly beside the far bell. Keep only the two live bells.
-	if g.bell_kind==g.DOCK: return
+	if g.bell_kind in [g.DOCK,g.TOMB]: return
 	var queued=g.next_bell()
 	for id in g.bell_roads:
 		var angle=ANGLES[id]
@@ -188,7 +195,7 @@ func floor_art(g):
 	if g.bell_roads.is_empty(): return
 	_dial(g)
 	_chimes(g)
-	if g.bell_kind in [g.SAIL,g.QUARRY,g.IMPRINT,g.WELL,g.ROLLER,g.RIVER,g.ALLEY,g.GALE,g.DOCK]: return
+	if g.bell_kind in [g.SAIL,g.QUARRY,g.IMPRINT,g.WELL,g.ROLLER,g.RIVER,g.ALLEY,g.GALE,g.DOCK,g.TOMB]: return
 	var lanes=g.bell_lanes
 	if lanes.id==0 or lanes.rects.is_empty(): return
 	# Reuse the exact outlying road telegraphs, then mark the primary lane.
@@ -216,7 +223,7 @@ func warning(g):
 	var kind=g.bell_kind
 	# The mirror landing and the hunter's imprint each have their own
 	# bearing. The generic clock would cover the keeper's target brackets.
-	if kind in [g.IMPRINT,g.WELL,g.ROLLER,g.RIVER,g.ALLEY,g.GALE,g.DOCK]: return
+	if kind in [g.IMPRINT,g.WELL,g.ROLLER,g.RIVER,g.ALLEY,g.GALE,g.DOCK,g.TOMB]: return
 	if kind==g.QUARRY:
 		# The rock has its own countdown and five rays. Place the quarry
 		# glyph behind the boss during aim, clear of the stone and the hunter.

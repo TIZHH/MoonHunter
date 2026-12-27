@@ -5,6 +5,8 @@
   "gather": 83,
   "spacing": 42,
   "drag": 145,
+  "throw_radius": 64,
+  "throw_pull": 112,
   "stop": 38,
   "reach": 224,
   "long_reach": 374,

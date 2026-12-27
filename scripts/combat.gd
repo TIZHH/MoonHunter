@@ -150,6 +150,8 @@ const ROLLER=2048
 const RIVER=4096
 const ALLEY=8192
 const GALE=16384
+const TOMB=65536
+var bell_tomb=preload("res://scripts/bell_tomb.gd").new()
 const DOCK=32768
 var bell_dock=preload("res://scripts/bell_dock.gd").new()
 var bell_gale=preload("res://scripts/bell_gale.gd").new()
@@ -546,6 +548,7 @@ func road_id():
 func bell_itinerary():
 	var result=[]
 	if bell_enabled and not trial_day and not queen:
+		if free_build.active and tomb_selected: result.append(TOMB)
 		if free_build.active and gale_selected: result.append(GALE)
 		elif free_build.active and river_selected: result.append(RIVER)
 		elif free_build.active and sail_selected: result.append(SAIL)
@@ -593,6 +596,7 @@ func clear_dock_echo():
 		chimes.clear()
 
 func reset_bells():
+	bell_tomb.clear(self)
 	clear_dock_echo()
 	clear_gale_echo()
 	clear_alley_echo()
@@ -813,6 +817,7 @@ func build_power(wave_index,order=deck,cards=collection):
 	return value
 
 func finish_wave():
+	bell_tomb.clear(self)
 	clear_dock_echo()
 	if tomb.active:
 		tomb.begin(false)
@@ -1134,6 +1139,8 @@ func explode(e):
 func damage(e,amount,direct=true,owner=-1,origin=null):
 	if e.hp<=0 or amount<=0: return
 	if mirror!=null and e.k==BOSS: amount=mirror.absorb(amount)
+	if e.k==BOSS and bell_kind==TOMB and bell_tomb.protected_by_pair(self):
+		amount*=bell_tomb.rules.guard_factor
 	if e.has("wirer"): amount=wire.absorb(e,amount)
 	if e.has("coil"): amount=coil.absorb(e,amount)
 	if e.has("lamp_moth"): amount=lamp.absorb(e,amount)
@@ -1856,6 +1863,7 @@ func cast_card():
 	# Use the resolved point, not the cursor beyond maximum throw range.
 	if reed.active and card in [WIND,THROW]:
 		reed.route(self,card,wind_center() if card==WIND else point,current())
+	if bell_kind==TOMB and card==THROW: soul.reel(self,point)
 	if dock.active: chimes.cast(self,card,point)
 	if gale.active: drift.cast(self,card,point)
 	if river.active or bell_kind==RIVER: lantern.cast(self)
@@ -1881,7 +1889,12 @@ func cast_card():
 			var center = wind_center()
 			destination=center
 			if honey.active: honey.gust(self,hero,WIND_REACH,pair[1-hand])
+			var line_up=bell_kind==TOMB and soul.in_gust(self)
 			pull(center,hero)
+			if line_up:
+				dir=soul.line_up(self)
+				center=hero+dir*soul.rules.gather
+				destination=center
 			if alley.active and rubble.in_reach(self): rubble.gust(self)
 			if can_drag_burrow(): burrow.drag(self,center)
 			# Only the real card can return bullets. Pull pulses and repeat casts cannot.
@@ -2762,6 +2775,7 @@ func update_shots(dt):
 				if b.has("river_event"): source=bell_river.rules.source
 				if b.has("alley_event"): source="守钟者 · 断垣齐射"
 				if b.has("well_event"): source="守钟者 · 飞星"
+				if b.has("tomb_event"): source=bell_tomb.rules.source
 				hurt(lamp.rules.source if b.has("lamp_spark") else source,-b.v)
 				b.t=0
 		else:
@@ -3217,7 +3231,9 @@ func strike_ground(point):
 func start_bell(e,target):
 	bell_kind=next_bell()
 	bell_index+=1
-	if bell_kind==DOCK:
+	if bell_kind==TOMB:
+		bell_windup=bell_tomb.begin(self,target)
+	elif bell_kind==DOCK:
 		chimes.clear()
 		bell_windup=bell_dock.begin(self,target)
 	elif bell_kind==GALE:
@@ -3272,7 +3288,11 @@ func tick_bell(e,dt):
 	# branch when a bell has an empty ray list, including on early capture.
 	var done=false
 	var resolved=false
-	if bell_kind==DOCK:
+	if bell_kind==TOMB:
+		done=bell_tomb.tick(self,dt)
+		resolved=done
+		if done: bell_tomb.clear(self)
+	elif bell_kind==DOCK:
 		done=bell_dock.tick(self,dt)
 		resolved=done
 		if done: clear_dock_echo()
@@ -3471,7 +3491,7 @@ func update_enemy(e,dt,lure):
 	var was_charging=e.charge>0
 	if e.k==BOSS and bell_kind:
 		# The approach is a positioning cue, not another body charge.
-		var stepping=bell_kind in [ALLEY,GALE,DOCK] or (bell_kind==IMPRINT and imprint.phase=="step")
+		var stepping=bell_kind in [ALLEY,GALE,DOCK,TOMB] or (bell_kind==IMPRINT and imprint.phase=="step")
 		tick_bell(e,dt)
 		if stepping or e.hp<=0: return
 	elif e.has("moth") and trial.seeking(e,elapsed):
@@ -3519,7 +3539,7 @@ func update_enemy(e,dt,lure):
 		if e.k==2 and dist<375: dir=dir.orthogonal()*0.42
 		e.p+=dir*speed*dt
 		if e.k!=0: e.p=bound(e.p)
-	if e.k==BOSS and bell_kind in [ALLEY,GALE,DOCK]: return
+	if e.k==BOSS and bell_kind in [ALLEY,GALE,DOCK,TOMB]: return
 	if e.p.distance_to(hero)<e.r+PLAYER_RADIUS:
 		if elapsed>=e.get("contact_after",0): hurt("守墓兽" if e.has("tomb_slot") else ("冲锋" if was_charging else "触碰敌人"),e.p-hero)
 		if e.k!=BOSS and not was_charging and e.windup<=0 and e.charge<=0: e.p+=hero.direction_to(e.p)*14
@@ -3707,7 +3727,11 @@ func step(dt):
 		bell_kind=0
 		boss.windup=0
 	# Finish nested damage and growth effects before resolving a twin kill.
-	if tomb.active and soul.pending: soul.resolve(self)
+	if tomb.active and soul.pending and hp>0: soul.resolve(self)
+	if bell_kind==TOMB and (hp<=0 or boss==null or boss.hp<=0):
+		bell_tomb.clear(self)
+		bell_kind=0
+		if boss!=null: boss.windup=0
 	enemies=enemies.filter(func(e):return e.hp>0)
 	if hp<=0 or (boss!=null and boss.hp<=0):
 		win=hp>0
