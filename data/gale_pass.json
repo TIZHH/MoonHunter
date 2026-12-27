@@ -1,0 +1,18 @@
+{
+  "name": "风隼",
+  "source": "风隼 · 逆风扇射",
+  "events": [2, 10, 17, 24],
+  "warn": 1.15,
+  "blow": 3.2,
+  "second": 1.45,
+  "reverse": 2.0,
+  "radius": 26,
+  "distance": 255,
+  "rise": 84,
+  "band_offset": 105,
+  "width": 80,
+  "bend": 0.48,
+  "speed": 220,
+  "angles": [-0.34, -0.17, 0, 0.17, 0.34],
+  "escorts": [[60, -32], [94, 24]]
+}

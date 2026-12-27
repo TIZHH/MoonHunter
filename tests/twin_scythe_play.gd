@@ -14,7 +14,7 @@ func setup_act(form):
 		key(KEY_ENTER)
 	check(g.fox_links.form_for(g)==form,"chosen shape")
 	finish_act()
-	for i in 4: previous_road()
+	for i in 5: previous_road()
 	check(g.free_road_name()=="双镰庭" and g.free_build.roads[1]==5 and g.twin_selected,"twin selection")
 	await snap("ts_camp")
 	key(KEY_ESCAPE)

@@ -181,6 +181,9 @@ var cave_selected=false
 var puppet_selected=false
 var puppet=preload("res://scripts/puppeteer.gd").new()
 var honey_selected=false
+var gale_selected=false
+var gale=preload("res://scripts/gale_pass.gd").new()
+var drift=preload("res://scripts/gale_drift.gd").new()
 var river_selected=false
 var river=preload("res://scripts/lantern_river.gd").new()
 var lantern=preload("res://scripts/lantern_return.gd").new()
@@ -419,6 +422,7 @@ func begin_hunt(repeat_seed=false,first_ferry=true,first_glade=false):
 		twin_selected=false
 		honey_selected=false
 		shoal_selected=false
+		gale_selected=false
 		river_selected=false
 		puppet_selected=false
 		reed_selected=false
@@ -731,6 +735,8 @@ func start_wave():
 	sail.begin(free_build.active and wave==1 and sail_selected)
 	twin.begin(free_build.active and wave==1 and twin_selected)
 	honey.begin(free_build.active and wave==1 and honey_selected and not trial_day)
+	gale.begin(free_build.active and wave==1 and gale_selected and not trial_day)
+	drift.clear()
 	river.begin(free_build.active and wave==1 and river_selected and not trial_day)
 	lantern.clear()
 	shoal.begin(free_build.active and wave==1 and shoal_selected and not trial_day)
@@ -1803,6 +1809,7 @@ func cast_card():
 	# Use the resolved point, not the cursor beyond maximum throw range.
 	if reed.active and card in [WIND,THROW]:
 		reed.route(self,card,wind_center() if card==WIND else point,current())
+	if gale.active: drift.cast(self,card,point)
 	if river.active or bell_kind==RIVER: lantern.cast(self)
 	if shoal.active and card in [WIND,THROW]: ripple.cast(self,card,point)
 	if crab.active: crab.cast(self,current(),card)
@@ -2297,6 +2304,7 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 	if controlled and mult==1.0 and current()==mask and mask in [FOX,STAG]:
 		if resin.active: sap.melee(self,mask,p,dir,w,index)
 		if mist.active: bloom.melee(self,mask,p,dir,w,index)
+		if gale.active: drift.melee(self,mask,p,dir,w,index)
 		if river.active or bell_kind==RIVER: lantern.melee(self,mask,p,dir,w,index)
 		if shoal.active: ripple.melee(self,mask,p,dir,w,index)
 		if well.phase=="open": sling.melee(self,mask,p,dir,w,index)
@@ -2423,6 +2431,9 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 			if controlled and mist.phase in ["grow","lock"]:
 				volley.mist_event=mist.index
 				volley.mist_partner=pair[1-hand]
+			if controlled and gale.active and gale.phase in ["warn","blow"]:
+				volley.gale_index=gale.index
+				volley.gale_partner=pair[1-hand]
 			if controlled and (river.active or bell_kind==RIVER) and lantern.stock>0:
 				volley.river_index=lantern.scene(self).index
 				volley.river_batch=lantern.releases
@@ -2656,7 +2667,9 @@ func update_shots(dt):
 		# A borrowed fox blade can parry a later bullet during this same pass.
 		if b.t<=0: continue
 		var old=b.p
-		b.p+=b.v*minf(b.t,dt)
+		if gale.active and gale.phase in ["blow","reverse"]:
+			if drift.advance(self,b,minf(b.t,dt)): continue
+		else: b.p+=b.v*minf(b.t,dt)
 		b.t-=dt
 		if b.mask==-1:
 			if resin.active and sap.parry(self,old,b.p):
@@ -2688,6 +2701,7 @@ func update_shots(dt):
 				if b.has("maw_spit"): source=maw.rules.source
 				if b.has("mist_spore"): source=mist.rules.source
 				if b.has("kite"): source=mill.rules.source
+				if b.has("gale_event"): source=gale.rules.source
 				if b.has("river_event"): source=bell_river.rules.source
 				if b.has("alley_event"): source="守钟者 · 断垣齐射"
 				if b.has("well_event"): source="守钟者 · 飞星"
@@ -2977,6 +2991,10 @@ func direct_wave(dt):
 		roller.tick(self,dt)
 		if entering and roller.phase=="stun": bank.reinforce(self)
 		return
+	if gale.active:
+		gale.tick(self,dt)
+		drift.tick(self,dt)
+		return
 	if river.active:
 		lantern.tick(dt)
 		river.tick(self,dt)
@@ -3076,7 +3094,7 @@ func spawn_pack():
 	next_spawn = elapsed + (2.7 if boss!=null else rate)
 	if enemies.size()>=MOB_LIMIT: return
 	var n = 2 + int(wave>=2) + int(elapsed>17)
-	if stage.id or reed.active or cave.active or sail.active or twin.active or imprint.active or (roller.active and bell_kind!=ROLLER) or honey.active or shoal.active or river.active or star.active or wire.active or (alley.active and bell_kind!=ALLEY) or cart.active or lance.active or guard.active or quarry.active or lake.active or well.active or maw.active: n-=1
+	if stage.id or reed.active or cave.active or sail.active or twin.active or imprint.active or (roller.active and bell_kind!=ROLLER) or honey.active or shoal.active or river.active or gale.active or star.active or wire.active or (alley.active and bell_kind!=ALLEY) or cart.active or lance.active or guard.active or quarry.active or lake.active or well.active or maw.active: n-=1
 	if hunt.reserved>0:
 		var paid=mini(n,hunt.reserved)
 		hunt.reserved-=paid

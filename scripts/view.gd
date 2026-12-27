@@ -30,6 +30,7 @@ var twin_art=preload("res://scripts/twin_scythe_art.gd").new()
 var imprint_art=preload("res://scripts/imprint_art.gd").new()
 var alley_art=preload("res://scripts/breach_alley_art.gd").new()
 var roller_art=preload("res://scripts/roller_art.gd").new()
+var gale_art=preload("res://scripts/gale_pass_art.gd").new()
 var river_art=preload("res://scripts/lantern_river_art.gd").new()
 var shoal_art=preload("res://scripts/moon_shoal_art.gd").new()
 var honey_art=preload("res://scripts/honey_art.gd").new()
@@ -324,6 +325,7 @@ func wave_name():
 	if road_id()==CAVE: return "回声石窟"
 	if wave==1 and sail_selected: return "潮帆港"
 	if wave==1 and twin_selected: return "双镰庭"
+	if wave==1 and gale_selected and not trial_day: return "逆风峡"
 	if wave==1 and river_selected: return "浮灯河"
 	if wave==1 and shoal_selected: return "月下浅滩"
 	if wave==1 and honey_selected: return "夜蜜花谷"
@@ -1243,6 +1245,7 @@ func draw_fight():
 	elif twin.active: twin_art.floor_art(self)
 	elif alley.active and bell_kind!=ALLEY: alley_art.floor_art(self)
 	elif roller.active: roller_art.floor_art(self)
+	elif gale.active: gale_art.floor_art(self)
 	elif river.active: river_art.floor_art(self)
 	elif shoal.active: shoal_art.floor_art(self)
 	elif honey.active: honey_art.floor_art(self)
@@ -1327,6 +1330,7 @@ func draw_fight():
 		if bell_kind==ALLEY: bell_alley_art.world(self)
 		else: alley_art.world(self)
 		rubble.draw(self)
+	if gale.active: gale_art.world(self)
 	if river.active: river_art.world(self)
 	if shoal.active: shoal_art.draw(self)
 	if honey.active: honey_art.draw(self)
@@ -1382,20 +1386,21 @@ func draw_fight():
 		var victim=fuse_target()
 		if victim!=null: draw_fuse_lock(victim)
 	if manual:
-		if hero.distance_to(cursor)>40 and route[0]==hero:
+		var bent=gale.active and gale.phase!="idle" and current() in [WOLF,CROW]
+		if not bent and hero.distance_to(cursor)>40 and route[0]==hero:
 			draw_dashed_line(hero+aim*40,cursor,Color("fff7d988"),1,7)
 		var w=next_weapon()
-		if w.get("focused",false) and current() in [WOLF,CROW]:
+		if not bent and w.get("focused",false) and current() in [WOLF,CROW]:
 			draw_dashed_line(hero+aim*44,hero+aim*w.reach,Color(HUES[current()],0.65),2,9)
 		elif w.get("focused",false) and current()==FOX:
 			for side in [-1,1]:
 				var edge=aim.rotated(side*w.arc*0.5)
 				draw_dashed_line(hero+edge*44,hero+edge*w.reach,Color(GOLD,0.5),2,9)
-		elif current() in [WOLF,CROW] and w.get("radial",false):
+		elif not bent and current() in [WOLF,CROW] and w.get("radial",false):
 			for i in int(w.count):
 				var ray=aim.rotated(i*w.spread)
 				draw_line(hero+ray*45,hero+ray*110,Color(GOLD,0.5),2)
-		elif current()==WOLF or (current()==CROW and w.count>1):
+		elif not bent and (current()==WOLF or (current()==CROW and w.count>1)):
 			for s in [-1,1]:
 				var side=aim.rotated(s*int(w.count/2)*w.spread)
 				draw_dashed_line(hero+side*44,hero+side*w.reach,Color(GOLD,0.39),2,9)
@@ -1444,6 +1449,9 @@ func draw_fight():
 	elif roller.phase=="stun": roller_art.overlay(self)
 	if bell_kind==ALLEY: bell_alley_art.overlay(self)
 	elif alley.active: alley_art.overlay(self)
+	if gale.active:
+		gale_art.overlay(self)
+		drift.draw(self)
 	if river.active: river_art.overlay(self)
 	if shoal.active: shoal_art.overlay(self)
 	if honey.active:
@@ -1532,7 +1540,7 @@ func draw_fight():
 					coil_warning="重弹袭来 · 横移躲开"
 					if current()==WOLF and card_cd<=0 and deck.is_empty(): coil_warning="朝来弹按 E 立火墙 · 或横移躲开"
 				continue
-			if b.has("river_event") or b.has("alley_event"):
+			if b.has("river_event") or b.has("alley_event") or b.has("gale_event"):
 				var tail=b.p-b.v.normalized()*22
 				draw_line(tail,b.p,INK,9)
 				draw_line(tail,b.p,Color("ff7a64"),4)
@@ -1961,6 +1969,8 @@ func draw_hud(slam_left=0.0):
 	elif imprint.active and not imprint.echo and (imprint.phase!="idle" or imprint.index==0 or imprint.notice_left>0): imprint_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif alley.active and (alley.phase!="idle" or alley.index==0 or alley.notice_left>0 or rubble.notice_left>0): alley_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif roller.active and (roller.phase!="idle" or roller.index==0 or bank.notice_left>0): roller_art.hud(self,raid.is_empty() and slam_left<=0)
+	elif gale.active and (gale.phase!="idle" or gale.index==0 or drift.notice_left>0):
+		gale_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif river.active and (river.phase!="idle" or river.index==0 or river.notice_left>0 or lantern.notice_left>0): river_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif shoal.active and (shoal.phase!="idle" or shoal.index==0 or shoal.notice_left>0 or ripple.notice_left>0): shoal_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif honey.active and (honey.phase!="idle" or honey.index==0 or honey.notice_left>0): honey_art.hud(self,raid.is_empty() and slam_left<=0)

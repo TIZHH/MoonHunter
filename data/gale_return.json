@@ -1,0 +1,16 @@
+{
+  "speed": 580,
+  "reach": 635,
+  "limit": 12,
+  "width": 12,
+  "wide": 32,
+  "pierce": 3,
+  "hits_per_target": 3,
+  "damage": 23,
+  "slash": 25,
+  "arc": 16,
+  "arc_reach": 168,
+  "throw_radius": 58,
+  "notice": 1.1,
+  "tips": ["给反射箭叠霜", "追斩反射箭命中的敌人", "让反射箭点燃敌人", "从反射箭命中处连锁引雷"]
+}

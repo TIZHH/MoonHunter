@@ -249,6 +249,9 @@ func _skills(g):
 				hint="击倒牵偶师，或让同一发弹丸穿过纸兵再击中牵偶师。"
 				if g.CROW in g.pair: hint="冻结牵偶师，或击杀冻住的纸兵。寒冰爆破能波及邻兵。"
 				if f.mains[f.edit]==g.WIND: hint+=" 聚风也能断线。"
+			if g.gale_selected:
+				var sub=g.pair[1-f.edit]
+				hint="借风反射    ·    后备"+g.MASKS[sub]+g.drift.rules.tips[sub]
 			if g.river_selected:
 				var sub=g.pair[1-f.edit]
 				hint="E 或攒满三箭    ·    后备"+g.MASKS[sub]+g.lantern.rules.tips[sub]
@@ -331,6 +334,12 @@ func menu(g):
 				_: tip="镜苇滩    空格冲刺穿过水镜夺箭，镜影显形后普攻触发夹击。"
 		if f.stage==1 and g.cave_selected: tip="引声撞柱储存回声    ·    Q 选择搭档，靠近亮柱按 E 一起出招。"
 		if f.stage==1 and g.puppet_selected: tip="暗影突袭    金线保住纸兵，先断线再清兵。留意金旗和侧翼突袭。"
+		if f.stage==1 and g.gale_selected:
+			tip="逆风峡    吹风时手瞄打中风隼，让敌弹飞回去。"
+			if g.pair[f.edit]==g.FOX: tip="逆风峡    吹风时挥刀切风带，反击敌弹。"
+			if f.mains[f.edit]==g.WIND: tip+="靠近风带按 E 聚风。"
+			elif g.pair[f.edit]==g.STAG: tip+="雷柱落进风带可以导风。"
+			elif f.mains[f.edit]==g.THROW: tip+="瞄准风隼按 E 远投。"
 		if f.stage==1 and g.river_selected:
 			tip="浮灯河    跟船站进青带挡箭。手瞄船放箭，或攒满三箭和后备一起反击。"
 		if f.stage==1 and g.shoal_selected:

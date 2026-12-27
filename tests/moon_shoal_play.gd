@@ -24,7 +24,7 @@ func natural():
 		check(g.mode=="growth","early picks")
 		key(KEY_2 if t==9 else KEY_1)
 	finish_act()
-	for i in 2: previous_road()
+	for i in 3: previous_road()
 	check(g.shoal_selected and g.free_road_name()=="月下浅滩" and g.free_build.roads[1]==7,"shoal route")
 	await snap("ms100_menu")
 	key(KEY_ESCAPE)
