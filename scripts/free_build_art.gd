@@ -245,6 +245,9 @@ func _skills(g):
 			if g.cave_selected:
 				hint="柱边按 E · "+g.MASKS[g.pair[1-f.edit]]+"从柱脚施放"+g.Book.technique(g.pair[1-f.edit],-1).name
 				if g.STAG in g.pair: hint+="    /    鸣鹿可借亮柱导雷"
+			if g.twin_selected:
+				hint="外环亮起后，回中心按 E 让后备"+g.MASKS[g.pair[1-f.edit]]+"反扫环内敌人。"
+				if g.FOX in g.pair: hint+=" 赤狐刀印回斩能提前断外环。"
 			if g.sail_selected:
 				var partner=g.pair[1-f.edit]
 				hint="帆后按 E    ·    后备"+g.MASKS[partner]+"反击    "+g.sail.rules.masks[partner].tip
@@ -293,6 +296,7 @@ func menu(g):
 		var tip="解锁主招    A / D 选择，也能保留基础技。"
 		if f.stage==1 and g.road_id()==g.stage.BRIDGE: tip="雾潮栈桥    按住左键打金结或冲刺穿结，把潮钩手反拉入水。"
 		if f.stage==1 and g.cave_selected: tip="引声撞柱储存回声    ·    Q 选择搭档，靠近亮柱按 E 一起出招。"
+		if f.stage==1 and g.twin_selected: tip="双镰庭    先走出红圈，再回到中心。击倒任一镰傀能解除合击。"
 		if f.stage==1 and g.sail_selected: tip="潮帆港    红带锁定后进青道避开三连射，按 E 撑帆反击。终幕留下潮帆回响。"
 		if f.stage==2: tip="解锁联动    W / S 选择，按 E 随主招或基础技一起释放。"
 		if f.stage==2 and g.cart_selected:

@@ -1,0 +1,26 @@
+{
+  "name": "双镰傀",
+  "events": [1.6, 10.6, 22.4],
+  "offset": 148,
+  "radius": 18,
+  "hp": 220,
+  "inner_radius": 96,
+  "outer_radius": 246,
+  "inner": 1.25,
+  "outer": 1.35,
+  "rest": 1.35,
+  "flash": 0.22,
+  "inner_source": "双镰傀 · 内斩",
+  "outer_source": "双镰傀 · 外扫",
+  "damage": 55,
+  "sweep_damage": 34,
+  "sweep_limit": 4,
+  "sweep_flash": 0.36,
+  "weak": 1.35,
+  "masks": [
+    {"tip":"冰封双镰","layers":3,"cue":"frost"},
+    {"tip":"震退双镰","push":42,"cue":"slash"},
+    {"tip":"点燃双镰","cue":"ember"},
+    {"tip":"引雷反击","jump":180,"extra":25,"cue":"zap"}
+  ]
+}

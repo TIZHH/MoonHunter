@@ -228,6 +228,8 @@ func _release(g,p):
 	var r=rule(last_sub,last_form)
 	var hue=g.HUES[last_sub]
 	for point in last_points:
+		# The returning segment, never the outbound swing, severs the second sweep.
+		if g.twin.active: g.twin.cut(g,point,last_end,rules.width)
 		g.fx("sever",point,hue,0.24,rules.width,last_end)
 		g.fx("cut",point,g.GOLD,0.17,17,Vector2.ZERO,(last_end-point).angle())
 		g.burst(point,hue,4)
