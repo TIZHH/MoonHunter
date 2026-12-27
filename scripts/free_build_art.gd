@@ -323,7 +323,11 @@ func hud(g):
 	var form="普攻"
 	for id in g.growth.owned[mask]:
 		if id==g.growth.WIDE or id==g.growth.FOCUSED: form=g.growth.card(mask,id).name
-	g.mid(form+" · "+_partner(g,g.hand).name,518,674,17,g.HUES[mask],true)
+	var primary=_partner(g,g.hand).name
+	var crow_form=g.crow_links.form_for(g) if mask==g.CROW else -1
+	var title=primary
+	if crow_form>=0: title=g.crow_links.rule(g.pair[1-g.hand],crow_form).name
+	g.mid(form+" · "+title,518,674,17,g.HUES[mask],true)
 	var w=g.wind_evo
 	if g.blade.phase=="aim":
 		g.mid("走位调线  %.1f 秒"%(ceilf(g.blade.left*10)/10),518,698,15,g.GOLD,true)
@@ -333,6 +337,8 @@ func hud(g):
 		g.mid(cue+"  ·  命中 %d"%g.blade.hits,518,698,15,g.MINT,true)
 	elif w.kind==w.SHIELD:
 		g.mid("风盾 ×%d  ·  %.1f 秒"%[w.remaining,ceilf(w.left*10)/10],518,698,15,g.MINT,true)
+	elif crow_form>=0:
+		g.mid("首击 "+primary+"  ·  连招 ×%d"%g.crow_links.counters,518,698,15,g.MINT,true)
 	else:
 		g.mid("Q 换面   E 施法",518,698,15,g.PALE)
 	g.draw_rect(Rect2(602,658,2,49),g.BLUE)
@@ -354,12 +360,19 @@ func _summary_mask(g,i,x):
 	g.label(("主手 · " if lead else "后备 · ")+role.name,x+227,191,18,g.GOLD,true)
 	g.label("E",x+117,231,18,g.PALE,true)
 	_loadout(g,i,x+155,231)
-	g.label(role.name,x+29,273,18,g.GOLD,true)
-	g.label(role.tip,x+127,273,17,g.WHITE)
-	g.label(move.name,x+29,307,18,g.HUES[mask],true)
-	g.label(move.tip,x+127,307,17,g.WHITE)
-	g.draw_rect(Rect2(x+28,326,433,2),g.BLUE)
-	_growth(g,mask,x+29,362)
+	var form=g.crow_links.form_for(g) if mask==g.CROW else -1
+	var y=263 if form>=0 else 273
+	g.label(role.name,x+29,y,18,g.GOLD,true)
+	g.label(role.tip,x+127,y,17,g.WHITE)
+	y+=27 if form>=0 else 34
+	g.label(move.name,x+29,y,18,g.HUES[mask],true)
+	g.label(move.tip,x+127,y,17,g.WHITE)
+	if form>=0:
+		var link=g.crow_links.rule(g.pair[1-i],form)
+		g.label(link.name+" ×%d"%g.crow_links.counters,x+29,317,16,g.MINT,true)
+		g.label(("两箭分击" if form==0 else "一箭穿二")+" · "+link.tip,x+127,317,16,g.WHITE)
+	g.draw_rect(Rect2(x+28,332 if form>=0 else 326,433,2),g.BLUE)
+	_growth(g,mask,x+29,363)
 
 func _summary(g,finished):
 	var f=g.free_build

@@ -1,0 +1,16 @@
+{
+  "slots": 6,
+  "feedback": {"interval":1.3,"life":0.5},
+  "wide": [
+    {},
+    {"name":"牵月斩","tip":"斩过两敌之间，最多命中五敌","width":14,"damage":7,"limit":5},
+    {"name":"双焰爆","tip":"两处各爆一次，重叠只伤一次","radius":64,"damage":6,"limit":6},
+    {"name":"双引雷","tip":"两处向外引雷，各找一名旁敌","reach":185,"damage":7,"limit":2}
+  ],
+  "focused": [
+    {},
+    {"name":"断云斩","tip":"从第二个目标向两侧横斩","reach":130,"width":16,"damage":8,"limit":5},
+    {"name":"燃弦","tip":"两点间火线延迟爆燃，点燃一敌","width":23,"delay":0.4,"damage":10,"limit":6,"burn":0.72},
+    {"name":"逐雷","tip":"从第二个目标向前跳雷两次","reach":190,"damage":7,"limit":2}
+  ]
+}

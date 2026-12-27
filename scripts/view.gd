@@ -26,6 +26,7 @@ var blade_art=preload("res://scripts/return_blade_art.gd").new()
 var wind_evo_art=preload("res://scripts/wind_evolution_art.gd").new()
 var growth_art=preload("res://scripts/growth_art.gd").new()
 var free_build_art=preload("res://scripts/free_build_art.gd").new()
+var crow_art=preload("res://scripts/crow_link_art.gd").new()
 var guard_art=preload("res://scripts/mirror_guard_art.gd").new()
 var pendulum_art=preload("res://scripts/pendulum_art.gd").new()
 var lance_art=preload("res://scripts/lance_art.gd").new()
@@ -721,6 +722,7 @@ func draw_effect(f):
 	var c=Color(f.c,1-t)
 	var p=f.p
 	match f.k:
+		"crow_link": crow_art.feedback(self,f)
 		"card_art": card_art.draw_fx(self,f)
 		"resonance": resonance_art.draw_fx(self,f)
 		"fork":
@@ -1205,6 +1207,7 @@ func draw_fight():
 	elements_tool.draw(self)
 	if free_build.active:
 		partner_attack.draw(self)
+		crow_art.fuse(self)
 		growth.draw(self)
 	if wind_evo.kind!=0: wind_evo_art.draw(self)
 	if free_build.active and free_build.stage>=3 and card_cd<=0 and next_card()==WIND:
@@ -1265,6 +1268,7 @@ func draw_fight():
 				diamond(b.p,10,FLAME)
 			draw_line(b.p,b.p-b.v*(0.06 if heavy_shot else 0.035),HUES[b.mask],9 if heavy_shot else 5)
 			if heavy_shot: draw_line(b.p,b.p-b.v*0.046,WHITE,3)
+			if b.mask==CROW and b.volley.has("form"): crow_art.feather(self,b)
 			diamond(b.p,5,WHITE)
 	if card_cd<=0 and next_card()==FUSE:
 		var victim=fuse_target()
@@ -1290,6 +1294,7 @@ func draw_fight():
 		if current()==STAG and w.beam and route[1]!=null:
 			var path=Armory.beam_path(enemies,route[0],route[1],w.get("reach",ARC_REACH),w)
 			draw_dashed_line(route[0],path.end,HUES[STAG],2,9)
+		if guide and current()==CROW and crow_links.form_for(self)>=0: crow_art.sight(self,w)
 		if guide and card_cd<=0: draw_preview()
 		if route[1]!=null:
 			var enemy=route[1]

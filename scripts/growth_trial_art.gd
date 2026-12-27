@@ -45,6 +45,34 @@ func _controls(g):
 	g.draw_rect(Rect2(x-273,616,546,30),Color("080e20e6"))
 	g.mid("WASD 移动    按住左键瞄准    R 重置    Tab 对照并重置    试打不选牌",x,637,16,g.PALE,true)
 
+func _opening(g):
+	var mask=g.offer[0]
+	var form=g.crow_links.form_for(g) if mask==g.CROW else -1
+	var preview=mask==g.CROW and form<0 and g.offer[1] in [g.growth.WIDE,g.growth.FOCUSED]
+	var panel=form>=0 or preview
+	if not panel and g.opening_hits.is_empty(): return
+	# Keep measuring the opening mask after Q. The moving partner display
+	# above and the live combo count below belong to the current hunter.
+	var half=160 if panel else 116
+	var x=1260-half if g.hero.x<890 or g.hero.y>215 else 20+half
+	g.draw_rect(Rect2(x-half,78,half*2,108 if panel else 34),Color("080e20eb"))
+	g.mid("%s首轮普攻直击  %d 靶"%[g.MASKS[mask],g.opening_count()],x,102,17,g.HUES[mask],true)
+	if not panel: return
+	if preview: form=g.offer[1]
+	var sub=g.pair[1-g.pair.find(mask)]
+	var link=g.crow_links.rule(sub,form)
+	var trigger="两箭分别命中不同敌人" if form==g.growth.WIDE else "同一箭穿过两名敌人"
+	var state="首轮未触发"
+	var hue=g.PALE
+	if preview:
+		state="原构筑无此连招"
+	elif g.opening_linked():
+		state="首轮已触发"
+		hue=g.MINT
+	g.mid(g.MASKS[sub]+" · "+link.name+"    "+state,x,129,17,hue,true)
+	g.mid(trigger,x,153,16,g.GOLD if not preview else g.PALE)
+	g.mid(link.tip,x,176,16,g.WHITE if not preview else g.PALE)
+
 func hud(g):
 	g.draw_rect(Rect2(0,0,1280,65),Color("080e20f7"))
 	g.draw_rect(Rect2(0,63,1280,2),g.BLUE)
@@ -52,11 +80,7 @@ func hud(g):
 	_card(g)
 	_partner(g)
 	_buttons(g)
-	if not g.opening_hits.is_empty():
-		var x=1144 if g.hero.x<950 or g.hero.y>160 else 136
-		var hue=g.HUES[g.offer[0]]
-		g.draw_rect(Rect2(x-116,78,232,34),Color("080e20de"))
-		g.mid("%s首轮普攻直击  %d 靶"%[g.MASKS[g.offer[0]],g.opening_count()],x,102,17,hue,true)
+	_opening(g)
 	_controls(g)
 	g.draw_rect(Rect2(0,646,1280,74),Color("080e20ec"))
 	g.free_build_art.hud(g)

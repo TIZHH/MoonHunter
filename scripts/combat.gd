@@ -19,6 +19,8 @@ const ElementTools=preload("res://scripts/element_tools.gd")
 var elements_tool=ElementTools.new()
 # Armed only during the weapon’s own sword or staff attack, never its borrowed follow-up.
 var weapon_swing=false
+var crow_links=preload("res://scripts/crow_links.gd").new()
+var crow_notice_at=0.0
 var partner_attack=preload("res://scripts/partner_attack.gd").new()
 var growth=preload("res://scripts/mask_growth.gd").new()
 var other_card_cd=0.0
@@ -129,6 +131,7 @@ var crab=preload("res://scripts/ice_crab.gd").new()
 var reversal=preload("res://scripts/hook_reversal.gd").new()
 var hunt=Hunt.new()
 const PLAYER_RADIUS = 12.0
+const SHOT_RADIUS = 7.0
 const CHARGE_DISTANCE = 307.0
 const CHARGE_SPEED = 590.0
 const SHOT_HIT_RADIUS = 21.0
@@ -453,6 +456,8 @@ func next_bell():
 func start_wave():
 	growth.begin_wave()
 	partner_attack.reset()
+	crow_links.reset()
+	crow_notice_at=0.0
 	blade.reset()
 	wind_evo.reset()
 	reset_bells()
@@ -2001,6 +2006,13 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 		var volley={"hits":[],"spent":false,"swap":swaps if mult==1.0 and current()==mask else -1,
 			"origin":p,"hand":hand_revision}
 		if reversal.active and controlled and mult==1.0 and current()==mask: volley.aimed=true
+		# The whole volley owns its shape and partner, even if Q is pressed in flight.
+		if free_build.active and mask==CROW and current()==CROW and mult==1.0:
+			var form=crow_links.form_for(self)
+			if form>=0:
+				volley.form=form
+				volley.sub=pair[1-hand]
+				volley.linked=false
 		var half=int(w.count/2)
 		# When several arrows overlap at point-blank range, spend the central arrow first.
 		var lanes=range(-half,half+1)
@@ -2009,7 +2021,7 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 			lanes.push_front(0)
 		for i in lanes:
 			shots.append({"p":p,"v":dir.rotated(i*w.spread)*w.speed,"mask":mask,"weapon":w,
-				"t":w.reach/w.speed,"seen":[],"volley":volley,"heated":false,"mult":mult,"element":element,"plus":plus})
+				"t":w.reach/w.speed,"seen":[],"volley":volley,"lane":i,"heated":false,"mult":mult,"element":element,"plus":plus})
 	if w.has("title"):
 		fx("note",p,GOLD,0.82,0,Vector2.ZERO,0,0,w.title)
 		fx("ring",p,GOLD,0.22,54)
@@ -2172,6 +2184,14 @@ func split_volley(b,victim):
 		if excluded.size()>1: note="火箭 · 分叉叠霜" if ice else "跳弹 · 传火"
 		fx("note",victim.p,GOLD,0.66,0,Vector2.ZERO,0,0,note)
 
+func show_crow_link(volley,point):
+	var color=HUES[volley.sub]
+	var label=""
+	if elapsed>=crow_notice_at:
+		crow_notice_at=elapsed+crow_links.rules.feedback.interval
+		label=crow_links.rule(volley.sub,volley.form).name
+	fx("crow_link",point,color,crow_links.rules.feedback.life,volley.sub,volley.link_a,volley.form,0,label)
+
 func update_shots(dt):
 	var bait=live_decoy() if not shots.is_empty() else null
 	for b in shots.duplicate():
@@ -2203,7 +2223,7 @@ func update_shots(dt):
 				reversal.cut(self,old,b.p,0,b.mask,"冰箭" if b.mask==CROW else "火铳")
 			var group=b.volley.hits
 			for e in enemies:
-				if e.hp<=0 or e.p.distance_to(b.p)>e.r+7 or e in b.seen: continue
+				if e.hp<=0 or e.p.distance_to(b.p)>e.r+SHOT_RADIUS or e in b.seen: continue
 				if b.mask==CROW and e in group: continue
 				if b.weapon.has("hit_cap") and group.count(e)>=b.weapon.hit_cap: continue
 				b.seen.append(e)
@@ -2217,6 +2237,9 @@ func update_shots(dt):
 					if b.mult==1.0: strike_fuse(e)
 					if group.size()==1 and b.mult==1.0 and b.volley.get("hand",-1)==hand_revision:
 						weapon_landed(b.mask,e,b.volley.origin,b.v.normalized())
+					if b.volley.has("form") and not b.volley.linked:
+						if crow_links.contact(self,b.volley,b.lane,e,b.v.normalized()):
+							show_crow_link(b.volley,e.p)
 					if b.heated: split_volley(b,e)
 					if b.seen.size()>=b.weapon.pierce:
 						b.t=0
@@ -2753,6 +2776,7 @@ func step(dt):
 	# Finish crossings before the archer advances, just like a dash.
 	if free_build.active:
 		partner_attack.tick(self,dt)
+		crow_links.tick(self,dt)
 		growth.tick(self,dt)
 	if blade.phase!="idle": blade.tick(self,dt)
 	if queued_card and card_cd<=0: cast_card()

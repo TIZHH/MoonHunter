@@ -70,6 +70,10 @@ func _preview(g,m,id,p):
 				for j in int(rule.count):
 					var axis=Vector2.RIGHT.rotated((j-(rule.count-1)*0.5)*rule.spread)
 					var tip=start+axis*(65+68*t)
+					if m==g.CROW:
+						var at=start+axis*117
+						tip=start+axis*(65+76*minf(1.0,t*1.34))
+						g.sprite(g.mobs[0],at,1,Color("ffe5c1") if tip.distance_to(start)>=117 else Color("abafd2"))
 					g.draw_line(start+axis*24,tip,Color(hue,0.38),3)
 					g.draw_line(tip-axis*16,tip,hue,4)
 					g.diamond(tip,5,g.WHITE)
@@ -140,8 +144,18 @@ func _card(g,index,x,y):
 	if id==0: tag="形态 · 范围"
 	if id==4: tag="形态 · 前刺" if mask==g.FOX else "形态 · 直线"
 	g.mid(tag,x+108,y+33,17,hue if shape else g.MINT,true)
-	_preview(g,mask,id,Vector2(x,y+105))
-	g.mid(card.tip,x,y+186,18,g.WHITE if focused else g.PALE)
+	if mask==g.CROW and shape:
+		var sub=g.pair[1-g.pair.find(mask)]
+		var link=g.crow_links.rule(sub,id)
+		_preview(g,mask,id,Vector2(x,y+86))
+		g.mid(card.tip,x,y+143,17,g.WHITE if focused else g.PALE)
+		g.draw_rect(Rect2(x-172,y+151,344,48),Color(g.HUES[sub],0.09))
+		var trigger="两箭各中一敌" if id==0 else "一箭穿过两敌"
+		g.mid(trigger+"  →  "+g.MASKS[sub]+" · "+link.name,x,y+170,17,g.HUES[sub],true)
+		g.mid(link.tip,x,y+192,16,g.WHITE)
+	else:
+		_preview(g,mask,id,Vector2(x,y+105))
+		g.mid(card.tip,x,y+186,18,g.WHITE if focused else g.PALE)
 	if focused:
 		g.diamond(Vector2(x,y+203),7,g.GOLD)
 		g.diamond(Vector2(x,y+203),3,g.INK)

@@ -8,6 +8,7 @@ var _snapshot={}
 var _refill_at=INF
 var _next_round=INF
 var opening_hits=[]
+var _opening_volley={}
 var _opening=true
 var _watch_swing=false
 
@@ -60,6 +61,7 @@ func _restart_range():
 	_opening=true
 	_watch_swing=false
 	opening_hits=[]
+	_opening_volley={}
 	buff_end=0.0
 	buff_plus=false
 	last_card=""
@@ -102,13 +104,18 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 	_watch_swing=false
 	if first and wait>0.1:
 		_opening=false
-		if mask in [CROW,WOLF] and shots.size()>start: opening_hits=shots[start].volley.hits
+		if mask in [CROW,WOLF] and shots.size()>start:
+			_opening_volley=shots[start].volley
+			opening_hits=_opening_volley.hits
 	return wait
 
 func hit(e,base,mask,element=-1,plus=false,origin=null,weapon_shot=false):
 	if _watch_swing and weapon_swing and e.hp>0 and mask==offer[0]:
 		opening_hits.append(e)
 	super.hit(e,base,mask,element,plus,origin,weapon_shot)
+
+func opening_linked() -> bool:
+	return _opening_volley.get("linked",false)
 
 func opening_count():
 	# A shotgun can land several pellets on one dummy.
