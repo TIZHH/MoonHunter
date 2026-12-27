@@ -235,6 +235,10 @@ func activate(action,v=0,_right=false):
 		"quit": get_tree().quit()
 		"title":
 			if imprint.echo: reset_bells()
+			if reversal.active:
+				tow.clear()
+				tow_assist.clear()
+				reversal.begin(false)
 			blade.reset()
 			wind_evo.reset()
 			free_build.reset()

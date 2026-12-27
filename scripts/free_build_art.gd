@@ -309,7 +309,7 @@ func menu(g):
 		g.label("初始 %d 点，每幕再得 %d 点。战斗中另选 6 次面具专属强化。"%[f.budget(),int(f.rules.points_per_stage)],56,686,17,g.PALE)
 	else:
 		var tip="解锁主招    A / D 选择，也能保留基础技。"
-		if f.stage==1 and g.road_id()==g.stage.BRIDGE: tip="雾潮栈桥    按住左键打金结或冲刺穿结，把潮钩手反拉入水。"
+		if f.stage==1 and g.road_id()==g.stage.BRIDGE: tip="雾潮栈桥    左键打金结，移动拖敌入水。进青框或离开潮道，让"+g.MASKS[g.pair[1-f.edit]]+"反击。"
 		if f.stage==1 and g.reed_selected:
 			match f.mains[f.edit]:
 				g.WIND: tip="镜苇滩    红线锁定后，靠近水镜折点按 E 聚风，让返箭穿过怪群。"

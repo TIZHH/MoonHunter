@@ -81,7 +81,7 @@ func _collect(g,start):
 	_picked.clear()
 	# Keep only the closest bodies to the knot, breaking ties in spawn order.
 	for e in g.enemies:
-		if not _ordinary(g,e): continue
+		if not _ordinary(g,e) or e.ice>0 or g.fixed_caster(e): continue
 		var foot=Geometry2D.get_closest_point_to_segment(e.p,start,p)
 		var width=rules.width+e.r
 		if e.p.distance_squared_to(foot)>width*width: continue
@@ -126,6 +126,8 @@ func _reverse(g,mask,reason) -> bool:
 		if e.charge>0 or e.windup>0: g.interrupt_attack(e,g.MINT)
 		var side=-1 if i%2==0 else 1
 		_tow(g,e,p+Vector2.RIGHT*side*rules.spacing,until)
+	var partner=g.pair[1] if g.pair[0]==owner else g.pair[0]
+	g.tow.start(g,hook,_picked,p,until,partner)
 	_picked.clear()
 	notice=reason+"反拉 × "+str(pulled+1)+(" · 拖入潮道" if in_tide(g) else " · 定身易伤")
 	notice_left=rules.notice_duration

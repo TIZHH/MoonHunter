@@ -51,6 +51,7 @@ var cart_art=preload("res://scripts/fire_cart_art.gd").new()
 var wire_art=preload("res://scripts/wire_art.gd").new()
 const BELL_NAMES={512:"照影",256:"矿场",128:"潮帆",64:"铁骑",32:"电索",16:"落星",8:"石窟",1:"涌潮",4:"月弩",2:"炉火"}
 var post_art=preload("res://scripts/outpost_art.gd").new()
+var tow_art=preload("res://scripts/tide_tow_art.gd").new()
 var route_art=preload("res://scripts/route_art.gd").new()
 var valve_art=preload("res://scripts/valve_art.gd").new()
 var kiln_art=preload("res://scripts/forge_shift_art.gd").new()
@@ -345,7 +346,7 @@ func road_tip(id):
 	if id==Outpost.FLAG and thief_enabled and not hunt.route: return "进金圈夺弩，碰到或击倒盗弩贼追回第二箭"
 	if id==Outpost.FLAG: return "人或假身进金圈夺弩，离开红线躲盾冲"
 	if id==2 and valve_enabled: return "击倒、冻结或引信断火  ·  双炉亮铜闸时，手瞄关一侧"
-	if id==1 and reversal.active: return "按住左键打金结，把钩手拉入潮水 · 进青框避潮"
+	if id==1 and reversal.active: return "左键打金结，移动拖敌入水 · 进青框或离开潮道"
 	if id==1 and shell_enabled: return "上下换道或进青框避潮，赤狐、烬狼能碎壳"
 	if id==1: return "上下换道躲钩避扑，把怪留在潮水里冻住"
 	return "避开亮起的炉排，绕过鼓风匠扇面，抢杀蓄爆的炉芯兽炸敌"
@@ -1285,6 +1286,7 @@ func draw_fight():
 	if cart.active: cart_art.draw(self)
 	if spiders.active and spiders.phase!="idle": spider_art.draw(self)
 	if mill.active: mill_art.draw(self)
+	if tow.active: tow_art.draw(self)
 	if drum.active: drum_art.draw(self)
 	if bamboo.active: bamboo_art.draw(self)
 	# A lethal switch can freeze the frame before the next simulation cleanup.
@@ -1385,6 +1387,7 @@ func draw_fight():
 	if cart.active: cart_art.overlay(self)
 	if spiders.active and spiders.phase!="idle": spider_art.overlay(self)
 	if mill.active: mill_art.overlay(self)
+	if tow.active: tow_art.overlay(self)
 	if drum.active: drum_art.overlay(self)
 	if bamboo.active: bamboo_art.overlay(self)
 	if thief.active: thief_art.overlay(self)
@@ -1883,6 +1886,9 @@ func draw_hud(slam_left=0.0):
 		draw_outpost_hint()
 	elif outpost.active and outpost.phase!="idle" and hunt.victory_time<=0 and (outpost.phase!="held" or outpost.fired==1 or announcement<=0):
 		draw_outpost_hint()
+	elif tow.active: tow_art.hud(self)
+	elif tow_assist.notice_left>0:
+		draw_encounter_label(tow_assist.notice,MINT if tow_assist.partner>=0 else GOLD)
 	elif reversal.valid() or reversal.notice_left>0:
 		route_art.reversal_hud(self)
 	elif stage.id and (stage.hint!="" or elapsed<2.75):

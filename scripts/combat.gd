@@ -169,6 +169,8 @@ var thief_enabled=false
 var thief=preload("res://scripts/bolt_thief.gd").new()
 var crab=preload("res://scripts/ice_crab.gd").new()
 var reversal=preload("res://scripts/hook_reversal.gd").new()
+var tow=preload("res://scripts/tide_tow.gd").new()
+var tow_assist=preload("res://scripts/tow_assist.gd").new()
 var hunt=Hunt.new()
 const PLAYER_RADIUS = 12.0
 const SHOT_RADIUS = 7.0
@@ -675,6 +677,8 @@ func start_wave():
 	valve.begin(valve_enabled and not trial_day and stage.id==2)
 	crab.begin(shell_enabled and not trial_day and stage.id==1)
 	reversal.begin(free_build.active and stage.id==stage.BRIDGE)
+	tow.clear()
+	tow_assist.clear()
 	play_fx("ready")
 
 func build_power(wave_index,order=deck,cards=collection):
@@ -1692,6 +1696,8 @@ func cast_card():
 	var dir = aim
 	var wired=false
 	var destination=hero
+	# Cast onto a live rope or cut a fresh knot, never both with one E.
+	if tow.active: tow_assist.cast(self,card,point)
 	if reversal.valid():
 		if card==WIND: reversal.cut(self,hero,hero,WIND_REACH,current(),"聚风")
 		elif card==THROW: reversal.cut(self,point,point,0,current(),"远投")
@@ -2787,7 +2793,10 @@ func direct_wave(dt):
 		if thief.active: thief.tick(self,dt)
 		return
 	if stage.id:
-		if reversal.active: reversal.tick(self,dt)
+		if reversal.active:
+			reversal.tick(self,dt)
+			tow_assist.tick(self,dt)
+			if tow.active: tow.tick(self,dt)
 		stage.tick(self,dt)
 		return
 	if wave==0 and not trial_day and not free_build.active: hare.tick(self)
