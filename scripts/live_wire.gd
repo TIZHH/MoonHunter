@@ -122,6 +122,15 @@ func tick_bell(g,dt) -> bool:
 	_advance(g,dt)
 	return not bell
 
+func start_single(g,number):
+	# A short encounter has its own clock. Do not fast-forward the hero or
+	# mutate the shared event table to play a particular wire.
+	index=int(number)
+	_spawn(g,rules.events[index-1])
+
+func tick_single(g,dt):
+	if phase!="idle": _advance(g,dt)
+
 func tick(g,dt):
 	if not active or bell: return
 	var due=-1

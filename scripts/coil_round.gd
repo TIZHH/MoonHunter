@@ -16,12 +16,13 @@ func travel(g,b,old):
 func reflect(g,b):
 	var guard=g.coil.foe
 	var landing=guard.p if guard!=null and guard.hp>0 else b.coil_origin
-	explode(g,b,landing,g.FOX,"重弹反击",guard)
+	explode(g,b,landing,g.FOX,"重弹反击",guard,"赤狐弹回")
 
-func explode(g,b,landing,owner,caption,priority=null):
+func explode(g,b,landing,owner,caption,priority=null,method=""):
 	# A borrowed slash may have removed this shot during update_shots.
 	if b.get("detonated",false): return
 	b.detonated=true
+	b.counter_kind=caption if method.is_empty() else method
 	b.t=0
 	var rules=g.coil.rules.burst
 	var hits=0

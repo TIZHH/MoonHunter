@@ -252,9 +252,10 @@ func draw_ledger():
 	label("斩将    同一局获得精英复制奖励并通关",726,566,18,RED if page in ledger.elite else PALE)
 	mid(ledger.rank_name()+"      /      "+"八灯破晓"+("   已达成" if ledger.lanterns else "   未达成"),355,649,19,GOLD,true)
 	mid("双牌  %d / 12      ·      斩将  %d / 12      ·      八灯需逐灯试炼满灯通关"%[ledger.duo.size(),ledger.elite.size()],355,687,16,PALE)
-	button(Rect2(663,614,232,56),"首领练习   V","boss_practice")
-	button(Rect2(909,614,293,56),"再战原局    Enter" if code else "发起讨伐    Enter","replay",0,true)
-	mid("练习直达首领，不计战绩。正式讨伐从第一幕开始。",932,699,16,PALE)
+	button(Rect2(663,614,152,56),"首领练习 V","boss_practice")
+	button(Rect2(825,614,152,56),"栈道短战 T","span_practice")
+	button(Rect2(987,614,215,56),"再战原局  Enter" if code else "发起讨伐  Enter","replay",0,true)
+	mid("练习与短战不计战绩。正式讨伐从第一幕开始。",932,699,16,PALE)
 
 func copy_caption(code):
 	return ("已复制   " if Time.get_ticks_msec()<copied_until else "同局码  C   ")+code
@@ -2335,6 +2336,16 @@ func opening_tip():
 	if card_cd>0: return "用过的牌排到队尾    /    接下来是 "+name_text
 	return "按 E 或鼠标右键    →    "+name_text+"    /    "+card_tip(next_card())
 
+func draw_wave_progress():
+	mid(wave_info()+"      00:%02d"%ceili(30-elapsed),640,42,24,WHITE,true)
+	draw_rect(Rect2(0,62,1280*elapsed/30,3),HUES[current()])
+
+func draw_score():
+	if mirror!=null: label("反照  "+str(mirror.reflections),970,41,19,MINT,true)
+	else: label("击杀  "+str(kills),970,41,19,WHITE,true)
+	if mirror!=null: button(Rect2(1110,11,147,43),"退出  Esc","leave")
+	else: button(Rect2(1110,11,147,43),"暂停  Esc","pause")
+
 func draw_hud(slam_left=0.0):
 	draw_rect(Rect2(0,0,1280,65),Color("080e20d6"))
 	for i in 8: sprite(emblems[3],Vector2(38+i*31,32),3,RED if hp>i else Color("394362"))
@@ -2379,11 +2390,7 @@ func draw_hud(slam_left=0.0):
 		draw_rect(Rect2(464,39,352,10),BLUE)
 		draw_rect(Rect2(464,39,352*foe.hp/foe.maxhp,10),RED)
 		if hunt.ward>0 and hunt.silence<=0: draw_rect(Rect2(464,51,352*hunt.ward/Hunt.SHIELD,4),Hunt.GOLD)
-	else:
-		mid(wave_info()+"      00:%02d"%ceili(30-elapsed),640,42,24,WHITE,true)
-		draw_rect(Rect2(0,62,1280*elapsed/30,3),HUES[current()])
-	if mirror!=null: label("反照  "+str(mirror.reflections),970,41,19,MINT,true)
-	else: label("击杀  "+str(kills),970,41,19,WHITE,true)
+	else: draw_wave_progress()
 	if ferry.active and ferry.phase!="idle": ferry_art.clock(self)
 	if wire.active and raid.is_empty() and slam_left<=0: wire_art.clock(self)
 	if star.active and raid.is_empty() and slam_left<=0: star_art.clock(self)
@@ -2404,8 +2411,7 @@ func draw_hud(slam_left=0.0):
 		var y=39 if slam_left<=0 else 50
 		mid(RAID_LABELS[raid.style],891,y,18,RED,true)
 		draw_rect(Rect2(844,y+7,94*raid.time/TELEGRAPH,3),RED)
-	if mirror!=null: button(Rect2(1110,11,147,43),"退出  Esc","leave")
-	else: button(Rect2(1110,11,147,43),"暂停  Esc","pause")
+	draw_score()
 	draw_rect(Rect2(0,646,1280,74),Color("080e20e6"))
 	if bond.enabled: pair_ui.hud(self)
 	else:

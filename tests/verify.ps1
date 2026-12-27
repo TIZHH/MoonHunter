@@ -16,7 +16,7 @@ try {
     $suites += 'roads','terrain','foe_moves'
     $suites += 'outpost','warden','post_shot'
     $suites += 'keeper','bell_lanes','bell_post'
-    $suites += 'drill_play','drill_isolation'
+    $suites += 'drill_play','drill_isolation','span_play','span_isolation'
     $suites += 'mirror_play','mirror_state'
     $suites += 'ferry_play','ferry_save'
     $suites += 'shell_play','shell_save'
