@@ -27,6 +27,13 @@
     "speed": 248,
     "spread": 0.21
   },
+  "relay": {
+    "width": 18,
+    "limit": 3,
+    "frost": 1,
+    "notice_interval": 0.85,
+    "practice_spots": [[220,0],[248,110],[264,-121],[312,195],[375,-207]]
+  },
   "post_dash": {
     "trigger_radius": 38,
     "reach": 490,

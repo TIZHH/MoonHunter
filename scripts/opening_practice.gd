@@ -23,10 +23,15 @@ func equip(_game):
 func elemental():
 	return variant_index==0 and CROW in pair and WOLF in pair
 
+func relay_drill():
+	return variant_index==0 and STAG in pair and WOLF in pair
+
 func training_spots():
-	if not guided and not elemental(): return super.training_spots()
+	if not guided and not elemental() and not relay_drill(): return super.training_spots()
 	var points=[]
-	var arrangement=elements.practice_spots if elemental() else lessons[variant_index].spots
+	var arrangement=lessons[variant_index].spots
+	if elemental(): arrangement=elements.practice_spots
+	if relay_drill(): arrangement=relay.practice_spots
 	for p in arrangement: points.append(Vector2(p[0],p[1]))
 	return points
 
@@ -71,6 +76,11 @@ func retry_tip(msg):
 	retry_hint=msg
 	retry_until=elapsed+4
 
+func relay_feedback(feed,post):
+	super.relay_feedback(feed,post)
+	if relay_drill() and feed.left<relay.limit and feed.element==FIRE:
+		award("引雷传火   点燃 %d 敌"%(int(relay.limit)-feed.left))
+
 func element_reaction(source,freeze,owner):
 	var count=super.element_reaction(source,freeze,owner)
 	if elemental() and count>0 and freeze==(pair[0]==CROW):
@@ -108,6 +118,7 @@ func draw_training_header(toggle):
 	var title=("★ " if variant_index in completed else "")+starter()[0]
 	var progress="本次完成 %d/%d"%[completed.size(),variants] if guided else "自由练习"
 	if elemental(): progress="冰火顺序 %d/2"%reactions.size()
+	if relay_drill(): progress="接力练习"
 	mid(title+"    /    "+progress+"    /    ← → 换起手    Tab 换首发    "+toggle,532,26,17,GOLD,true)
 	var seq=PackedStringArray()
 	for i in 2:
@@ -115,11 +126,18 @@ func draw_training_header(toggle):
 		seq.append(("▶ " if i==slot else "")+MASKS[mask]+" · "+CARDS[collection[i]])
 	var goal="    /    "+lessons[variant_index].goal if guided else ""
 	if elemental(): goal="    /    先点燃再冻结，触发群冻" if pair[0]==CROW else "    /    先冻结再点燃，触发飞焰"
+	if relay_drill(): goal="    /    让雷杖借火点燃后排"
 	if not success.is_empty(): goal="    /    ★ "+success
 	mid("   →   ".join(seq)+goal,532,53,17,MINT if not success.is_empty() else WHITE,true)
 	if elapsed>25: mid("%d 秒后重置"%ceili(30-elapsed),93,93,15,GOLD,true)
 
 func coaching():
+	if relay_drill() and not live_fire:
+		if not success.is_empty(): return "接力已点火    /    按住左键瞄准雷柱，侧移观察连线颜色"
+		if swaps==0 and pair[0]!=STAG: return "先按 Tab 让鸣鹿首发，第一张牌就能切烬狼铺火"
+		if swaps==0: return "站在原地，松开左键，按 Q 让烬狼横铺火墙"
+		if current()==WOLF: return "等换面就绪按 Q 切鸣鹿，接力线穿过火墙会变橙色"
+		return "按住左键瞄准雷柱，移动让接力线穿过火墙    /    R 重试"
 	if elemental():
 		if not success.is_empty():
 			return "冰火两招都已掌握    /    Enter 带回选人页" if reactions.size()==2 else "按 Tab 交换首发，试试另一种冰火顺序"

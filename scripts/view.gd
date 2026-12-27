@@ -10,6 +10,8 @@ const PALE = Color("b5c7e7")
 const BLUE = Color("4a608b")
 const PANEL = Color("0d162e")
 var fire_hint=""
+var relay_hint=""
+var relay_color=MINT
 var fire_aligned=false
 var post_hint=""
 var post_ready=false
@@ -354,6 +356,8 @@ func draw_picker():
 	if STAG in pair and pair.size()==2:
 		var partner=pair[0] if pair[1]==STAG else pair[1]
 		hint="冲过金顶雷柱可沿冲刺方向放电。鸣鹿能跳电，换"+MASKS[partner]+"再冲可"+["冻结一排敌人","弹反沿线敌弹","点燃沿线敌人"][partner]+"。"
+		if partner==WOLF: hint="雷杖接力线穿过火墙或着火的敌人时，雷击也会点火。选「雷火阵地」按 V 练习。"
+		elif partner==CROW: hint="雷杖接力线穿过带霜的敌人时，雷击能传霜。按住左键瞄准雷柱，移动改变连线。"
 	if CROW in pair and FOX in pair and SHADE in starter():
 		hint="留身后，朝怪群走出蓝圈或冲刺。两副面具从两端夹击，霜鸦先冰冻，赤狐再碎冰。"
 	if pair.size()==2 and starter().slice(1)==[THROW,FUSE]:
@@ -1539,6 +1543,23 @@ func draw_post_guide(post,dir):
 		draw_dashed_line(post.p+side*surge.half_width,finish+side*surge.half_width,Color(col,0.83),2,9)
 		draw_line(finish,finish-dir*17+side*12,GOLD,3)
 
+func draw_relay(post):
+	var feed=sample_relay(hero,post)
+	relay_hint="接力 · 可截弹"
+	relay_color=MINT
+	draw_dashed_line(hero,post,Color(MINT,0.68),2,7)
+	if feed!=null:
+		var cold=feed.element==ICE
+		relay_color=HUES[CROW] if cold else FLAME
+		relay_hint=("接力传霜" if cold else "接力传火")+" · 可截弹"
+		draw_dashed_line(feed.point,post,relay_color,4,8)
+		diamond(feed.point,10,INK)
+		diamond(feed.point,7,relay_color)
+		if not subtle:
+			for i in 3:
+				diamond(feed.point.lerp(post,fposmod(elapsed*1.15+i/3.0,1)),4,WHITE)
+	diamond(post-Vector2(0,44),8,relay_color)
+
 func draw_fire_guide():
 	fire_hint=""
 	fire_aligned=false
@@ -1579,6 +1600,7 @@ func draw_fight():
 	draw_elite_field()
 	if trial_day and trial.open(elapsed): draw_site()
 	var route=[hero,null]
+	relay_hint=""
 	if current()==STAG:
 		var reach=next_weapon().get("reach",ARC_REACH)
 		if manual: route=manual_arc(hero,aim,reach)
@@ -1587,9 +1609,7 @@ func draw_fight():
 			if target!=null:
 				var source=auto_relay(hero,target)
 				if source.distance_to(target.p)<reach: route=[source,target]
-		if route[0]!=hero:
-			draw_dashed_line(hero,route[0],Color(MINT,0.68),2,7)
-			diamond(route[0]-Vector2(0,44),8,MINT)
+		if route[0]!=hero: draw_relay(route[0])
 	if not raid.is_empty(): draw_raid()
 	# A lethal switch can freeze the frame before the next simulation cleanup.
 	for e in enemies:
@@ -1894,6 +1914,7 @@ func draw_hud(slam_left=0.0):
 	label(MASKS[current()]+"  /  "+weapon(current()).name,96,681,19,HUES[current()],true)
 	var pending=next_weapon().get("title","")
 	if not pending.is_empty(): label("★ "+pending,97,706,15,GOLD,true)
+	elif not relay_hint.is_empty(): label(relay_hint,97,706,15,relay_color,true)
 	elif fire_hint.is_empty(): label("手动瞄准" if manual else "自动攻击",97,706,15,PALE)
 	else: label(fire_hint,97,706,15,GOLD if fire_aligned else PALE,true)
 	for i in 2:

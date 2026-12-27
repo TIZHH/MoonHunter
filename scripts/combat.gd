@@ -51,7 +51,10 @@ const CHARGE_DISTANCE = 307.0
 const CHARGE_SPEED = 590.0
 const SHOT_HIT_RADIUS = 21.0
 const ARC_REACH = 448.0
-const RELAY_WIDTH = 18.0
+var relay=Book.balance.relay
+var relay_notice_at=0.0
+# Preview and combat each sample synchronously. Never attach this temporary data to a zone.
+var relay_sample={"element":-1,"source":null,"point":Vector2.ZERO,"left":0}
 var fuse=Book.balance.fuse
 var crossing=Book.balance.fire_crossing
 var elements=Book.balance.elements
@@ -236,6 +239,8 @@ func start_wave():
 	banner_until=0.0
 	banner_notice=""
 	crossing_notice_at=0.0
+	relay_notice_at=0.0
+	relay_sample.source=null
 	element_notice_at=0.0
 	previous_card=-1
 	throw_site=Vector2.ZERO
@@ -1060,7 +1065,17 @@ func slash(p,dir,r,arc,amount,element,plus,backhand=false):
 			if e.k!=BOSS and e.windup<=0 and e.charge<=0:
 				e.push=p.direction_to(e.p)*(31 if arc==TAU else 15)
 
-func chain(p,first,amount,count,element,plus):
+func staff_hit(e,amount,element,plus,feed):
+	if feed!=null and feed.left>0 and e.hp>0 and not is_same(e,feed.source):
+		if feed.element==FIRE and e.burn<=0:
+			feed.left-=1
+			ignite(e,0,STAG)
+		elif feed.element==ICE and e.ice<=0 and e.immune<=0:
+			feed.left-=1
+			chill(e,relay.frost,STAG)
+	hit(e,amount,STAG,element,plus)
+
+func chain(p,first,amount,count,element,plus,feed=null):
 	var used = []
 	var from = p
 	var e = first
@@ -1068,7 +1083,7 @@ func chain(p,first,amount,count,element,plus):
 		if e==null: break
 		if i>0: combo_hits[STAG]+=1
 		fx("bolt",from,HUES[3],0.17,1,e.p)
-		hit(e,amount,STAG,element,plus)
+		staff_hit(e,amount,element,plus,feed)
 		used.append(e)
 		from = e.p
 		e = nearest(from,166,used)
@@ -1103,6 +1118,41 @@ func auto_relay(p,target):
 			source=z.p
 	return source
 
+func sample_relay(p,post):
+	if p.is_equal_approx(post): return null
+	var sample=relay_sample
+	sample.source=null
+	sample.element=-1
+	sample.left=int(relay.limit)
+	var wall=fire_crossing(p,post)
+	var best=INF
+	if wall!=null:
+		best=p.distance_squared_to(wall)
+		sample.point=wall
+		sample.element=FIRE
+	for e in enemies:
+		if e.hp<=0 or (e.burn<=0 and e.ice<=0 and e.frost<=0): continue
+		var contact=Geometry2D.get_closest_point_to_segment(e.p,p,post)
+		var distance=p.distance_squared_to(contact)
+		if distance>=best or e.p.distance_to(contact)>relay.width+e.r: continue
+		best=distance
+		sample.source=e
+		sample.point=contact
+		sample.element=ICE if e.ice>0 or e.frost>0 else FIRE
+	return sample if sample.element>=0 else null
+
+func relay_feedback(feed,post):
+	if feed.left>=relay.limit: return
+	var cold=feed.element==ICE
+	var hue=HUES[CROW] if cold else FLAME
+	fx("ring",feed.point,hue,0.23,34)
+	fx("bolt",feed.point,hue,0.22,1,post)
+	if elapsed>=relay_notice_at:
+		relay_notice_at=elapsed+relay.notice_interval
+		var text="引雷传霜" if cold else "引雷传火"
+		fx("reaction",post,hue,0.7,0,Vector2.ZERO,0,0,text+" × %d"%(int(relay.limit)-feed.left))
+		play_fx("split")
+
 func ground_shot(p,post):
 	# One enemy shot per live staff cast. The post's own pulses never intercept.
 	if p.is_equal_approx(post): return
@@ -1110,7 +1160,7 @@ func ground_shot(p,post):
 	for b in shots:
 		if b.mask!=-1: continue
 		var point=Geometry2D.get_closest_point_to_segment(b.p,p,post)
-		if b.p.distance_squared_to(point)>RELAY_WIDTH*RELAY_WIDTH: continue
+		if b.p.distance_squared_to(point)>relay.width*relay.width: continue
 		if closest==null or p.distance_squared_to(b.p)<p.distance_squared_to(closest.p): closest=b
 	if closest==null: return
 	shots.erase(closest)
@@ -1138,12 +1188,12 @@ func next_weapon():
 		return Armory.boosted(m,forms[m])
 	return weapon(m)
 
-func thunder_beam(origin,target,w,mult,element,plus):
+func thunder_beam(origin,target,w,mult,element,plus,feed=null):
 	var path=Armory.beam_path(enemies,origin,target,w.get("reach",ARC_REACH),w)
 	fx("beam",origin,HUES[STAG],0.19,w.width,path.end)
 	for e in path.hits:
 		burst(e.p,HUES[STAG],3)
-		hit(e,w.damage*mult,STAG,element,plus)
+		staff_hit(e,w.damage*mult,element,plus,feed)
 
 func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 	var w=weapon(mask) if profile==null else profile
@@ -1162,9 +1212,12 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 		else:
 			from=auto_relay(p,target)
 		if target!=null and from.distance_to(target.p)<w.get("reach",ARC_REACH):
+			var feed=null
 			if from!=p:
 				fx("bolt",p,HUES[STAG],0.17,1,from)
-				if mult==1.0: ground_shot(p,from)
+				if mult==1.0:
+					ground_shot(p,from)
+					feed=sample_relay(p,from)
 			if w.get("radial",false):
 				var struck=[]
 				fx("pulse",from,HUES[STAG],0.27,ARC_REACH)
@@ -1173,9 +1226,10 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 					if victim==null: break
 					struck.append(victim)
 					fx("bolt",from,HUES[STAG],0.25,1,victim.p)
-					hit(victim,w.damage*mult,STAG,element,plus)
-			elif w.beam: thunder_beam(from,target,w,mult,element,plus)
-			else: chain(from,target,w.damage*mult,int(w.count),element,plus)
+					staff_hit(victim,w.damage*mult,element,plus,feed)
+			elif w.beam: thunder_beam(from,target,w,mult,element,plus,feed)
+			else: chain(from,target,w.damage*mult,int(w.count),element,plus,feed)
+			if feed!=null: relay_feedback(feed,from)
 		elif controlled and not w.has("title"): fx("bolt",p,HUES[3],0.13,1,p+dir*365)
 		else: return 0.06
 	else:
