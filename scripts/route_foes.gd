@@ -15,6 +15,10 @@ func spawn(g,id,pos):
 	e.launch=e.p
 	e.lock=e.p
 	e.spent=false
+	if id=="warden":
+		e.post=e.p
+		e.breath=0.0
+		e.shield_hit=false
 	return e
 
 # Combat already applies status timers, control, knockback and the CD tick.
@@ -23,8 +27,12 @@ func update(g,e,dt,target:Vector2,lured:bool):
 	if e.hp<=0 or e.spent: return
 	var rule=rules[e.breed]
 	if e.charge>0:
+		var old=e.p
 		e.charge=maxf(0,e.charge-dt)
 		e.p=e.launch.lerp(e.lock,1.0-e.charge/rule.duration)
+		if e.breed=="warden":
+			_shield(g,e,rule,old)
+			return
 		if e.charge<=0:
 			g.fx("slam",e.lock,g.HUES[g.CROW],0.28,rule.radius)
 			g.play_fx("thud")
@@ -35,7 +43,7 @@ func update(g,e,dt,target:Vector2,lured:bool):
 		e.windup=maxf(0,e.windup-dt)
 		if e.windup>0: return
 		match e.breed:
-			"frog":
+			"frog","warden":
 				e.charge=rule.duration
 				g.play_fx("dash")
 				return
@@ -46,9 +54,16 @@ func update(g,e,dt,target:Vector2,lured:bool):
 				return
 		_recover(e,rule)
 		return
+	var defending=false
+	if e.breed=="warden":
+		e.breath=maxf(0,e.breath-dt)
+		if e.breath>0: return
+		# A spent guard goes home instead of pursuing the hunter across the arena.
+		defending=e.cd>0 or e.post.distance_to(target)>rule.patrol
+		if defending: target=e.post
 	var dist=e.p.distance_to(target)
 	if dist>0: e.dir=e.p.direction_to(target)
-	if e.cd<=0 and dist<=rule.reach:
+	if not defending and e.cd<=0 and dist<=rule.reach:
 		_warn(g,e,rule,target,lured)
 		return
 	var speed=e.speed*(0.72 if e.frost>0 else 1.0)
@@ -65,7 +80,8 @@ func _warn(g,e,rule,target,lured):
 		"frog": e.lock=g.bound(target)
 		"core": e.lock=e.p
 		"smith": e.lock=e.p+e.dir*rule.reach
-		"hook":
+		"hook","warden":
+			if e.breed=="warden": e.shield_hit=false
 			# Clip the ray without changing its angle near the arena edges.
 			var length=rule.reach
 			for axis in 2:
@@ -89,9 +105,29 @@ func interrupt(g,e,color):
 		e.lock=e.p
 		e.lured=false
 		e.cd=maxf(e.cd,rules[e.breed].recover)
+		if e.breed=="warden": e.breath=rules.warden.pause
 	else:
 		e.cd=maxf(e.cd,0.45)
 	return true
+
+func _shield(g,e,rule,old):
+	# Sweep the travelled segment, not the whole warning lane. A dodge consumes
+	# the contact too, so the tail of the same charge cannot hit a second time.
+	if not e.shield_hit:
+		var foot=old if old==e.p else Geometry2D.get_closest_point_to_segment(g.hero,old,e.p)
+		if foot.distance_squared_to(g.hero)<=rule.radius*rule.radius:
+			e.shield_hit=true
+			if g.invul<=0 and g.dash<=0:
+				var start=g.hero
+				g.hurt(rule.name,-e.dir)
+				g.hero=g.bound(start+e.dir*rule.push)
+				g.fx("sever",start,g.GOLD,0.21,8,g.hero)
+				g.burst(start,g.GOLD,6)
+	if e.charge<=0:
+		_recover(e,rule)
+		e.breath=rule.pause
+		g.fx("ring",e.p,g.GOLD,0.22,rule.radius)
+		g.play_fx("thud")
 
 func _hook(g,e,rule):
 	var foot=e.launch if e.launch==e.lock else Geometry2D.get_closest_point_to_segment(g.hero,e.launch,e.lock)

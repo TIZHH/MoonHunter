@@ -48,7 +48,7 @@ static func valid(s):
 	if s.wave>4 or s.starting_variant>(1 if pool==Book.LEGACY else Book.BARE) or s.hp<1 or s.hp>8 or s.healed>2: return false
 	var day=s.get("trial_day",0)
 	var roads=s.get("roads",0)
-	if not roads is int or roads<0 or roads>3 or (day!=0 and roads!=0): return false
+	if not roads is int or roads<0 or roads>7 or (day!=0 and roads!=0): return false
 	if not s.get("queen",false) is bool or (day!=0 and s.get("queen",false)): return false
 	var lit=s.get("lit",0)
 	if not day is int or not lit is int or lit<0 or lit>2*s.wave: return false

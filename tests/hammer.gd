@@ -12,6 +12,7 @@ func check(ok,msg):
 
 func guards():
 	g.begin_hunt()
+	g.road_flags=0 # Original forest formation
 	g.wave=2
 	g.start_wave()
 	g.raid=g.plan_raid(5)

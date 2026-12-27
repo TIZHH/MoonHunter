@@ -70,7 +70,7 @@ func run():
 	var choice=Save.snapshot(g)
 	check(Save.valid(choice),"saved menu")
 	press(KEY_G)
-	check(Save.restore(g,choice) and g.road_flags==2,"restore forest")
+	check(Save.restore(g,choice) and g.road_flags==6,"restore forest")
 	press(KEY_G)
 	await snap("fork")
 	press(KEY_ENTER)
@@ -82,13 +82,14 @@ func run():
 	var old=checkpoint.duplicate(true)
 	old.erase("roads")
 	check(Save.restore(g,old) and g.stage.id==0,"old checkpoint")
-	old.roads=4
+	old.roads=8
 	check(not Save.valid(old),"invalid flags")
 	Save.restore(g,checkpoint)
 	await preview(1)
 	g.activate("skip")
+	press(KEY_G) # Take the old third act
 	g.activate("continue")
-	check(not g.stage.id and g.stage.rects.is_empty() and g.stage.hint.is_empty(),"intervening forest")
+	check(not g.outpost.active and not g.stage.id and g.stage.rects.is_empty() and g.stage.hint.is_empty(),"intervening forest")
 	g.finish_wave()
 	g.activate("skip")
 	press(KEY_G)
@@ -103,7 +104,7 @@ func run():
 	g.activate("continue")
 	check(not g.stage.id and g.boss!=null,"boss field")
 	var r=g.Trial.summary(g)
-	for flags in 4:
+	for flags in 8:
 		r.roads=flags
 		var code=g.Ledger.encode(r)
 		var raw=g.Ledger.clean(code)

@@ -300,7 +300,7 @@ func activate(action,v=0,right=false):
 				if not invite.is_empty():
 					hunt_seed=invite.get("seed",randi())
 					queen=invite.queen
-					road_flags=invite.get("roads",3)
+					road_flags=invite.get("roads",ALL_ROADS)
 					weighted_draft=invite.get("weighted",true)
 					pool_size=CARDS.size()
 					begin_hunt(true)

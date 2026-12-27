@@ -95,7 +95,7 @@ static func decode(text):
 	if raw.length()==10:
 		var branch=LETTERS.find(raw[8])
 		roads=posmod(branch-check,32)
-		if branch<0 or roads not in [1,2,3]: return {}
+		if branch<0 or roads<1 or roads>7: return {}
 	if raw[-1]!=LETTERS[(check+3*roads)%32]: return {}
 	var order=build-36 if build>=36 else int(build/3)
 	var p=PAIRS[int(order/2)].duplicate()

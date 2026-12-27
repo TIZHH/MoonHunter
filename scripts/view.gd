@@ -5,6 +5,7 @@ const MOON = preload("res://art/moon.png")
 const FOREST = preload("res://art/forest.png")
 const COURT = preload("res://art/cemetery.png")
 var card_art=preload("res://scripts/card_art.gd").new()
+var post_art=preload("res://scripts/outpost_art.gd").new()
 var route_art=preload("res://scripts/route_art.gd").new()
 var resonance_art=preload("res://scripts/resonance_art.gd").new()
 var pair_ui=preload("res://scripts/pair_ui.gd").new()
@@ -256,7 +257,8 @@ func draw_code():
 	else:
 		var second=stage.title_for(1) if info.roads&1 else WAVE_NAMES[1]
 		var fourth=stage.title_for(2) if info.roads&2 else WAVE_NAMES[3]
-		mid("第二幕   "+second+"      /      第四幕   "+fourth+"      /      整牌时按 G 可改道",640,451,18,PALE)
+		var third=outpost.rules.name if info.roads&Outpost.FLAG else WAVE_NAMES[2]
+		mid(second+"   →   "+third+"   →   "+fourth+"      /      整牌按 G 改道",640,451,18,PALE)
 	button(Rect2(256,560,332,58),"粘贴同局码   Ctrl + V","paste")
 	if not info.is_empty(): button(Rect2(692,560,332,58),"选择面具   Enter","replay",0,true)
 	else: button(Rect2(692,560,332,58),"讨伐册   Esc","ledger")
@@ -528,6 +530,7 @@ func wave_info():
 	return "第 "+str(wave+1)+" 幕   /   "+wave_name()
 
 func wave_name():
+	if road_id()==Outpost.FLAG: return outpost.rules.name
 	if road_id(): return stage.title_for(road_id())
 	return "织夜女王" if queen and wave==4 else WAVE_NAMES[wave]
 
@@ -642,6 +645,7 @@ func focused_choice():
 	return -1
 
 func road_tip(id):
+	if id==Outpost.FLAG: return "人或假身进金圈夺弩，离开红线躲盾冲"
 	if id==1: return "上下换道躲钩避扑，把怪留在潮水里冻住"
 	return "避开亮起的炉排，绕过鼓风匠扇面，抢杀蓄爆的炉芯兽炸敌"
 
@@ -793,7 +797,7 @@ func elite_portrait(index,p,scale_px,tint=Color.WHITE):
 
 func draw_fork():
 	button(Rect2(41,35,179,47),"返回整牌  Esc","back_deck")
-	mid("林 间 岔 路",640,75,36,WHITE,true)
+	mid("月弩哨关  ·  精英" if road_id()==Outpost.FLAG else "林 间 岔 路",640,75,36,WHITE,true)
 	mid("第三幕   /   30 秒内击杀精英立即回 1 格血，活到幕末再复制一张牌。原有选牌保留。",640,122,19,PALE)
 	for i in 2:
 		var x=106+i*546
@@ -931,7 +935,11 @@ func draw_deck():
 		if wave==2 and hp>=2 and not collection.is_empty():
 			button(Rect2(158,617,264,52),"精英岔路   F","fork")
 			mid("押 1 格生命，击杀回血，过幕复制牌",290,695,15,GOLD)
-		if road_option():
+		if road_option()==Outpost.FLAG:
+			var alt=WAVE_NAMES[2] if road_id() else outpost.rules.name
+			button(Rect2(44,31,230,46),"改走"+alt+"   G","destination")
+			mid(road_tip(road_id()) if road_id() else scout_report(),733,702,16,GOLD)
+		elif road_option():
 			var alt=WAVE_NAMES[wave] if road_id() else stage.title_for(road_option())
 			button(Rect2(158,617,264,52),"改走"+alt+"   G","destination")
 			var guide_text=road_tip(road_id()) if road_id() else scout_report()
@@ -941,7 +949,7 @@ func draw_deck():
 			sprite(queens[0] if queen else keepers[0],Vector2(197,643),1.5)
 			var advice="月下墓园   /   打破编号丝锚可反伤女王。沿青色缺口通行，或冲刺穿过红线。" if queen else "夜林   /   守钟者会冲锋与齐射。按 G 可改走月下墓园，挑战织夜女王。"
 			mid(advice,640,699,16,GOLD)
-		var heading_text="普通路线   Enter" if wave==2 else "迎战  ·  "+wave_name()
+		var heading_text=wave_name()+"   Enter" if wave==2 else "迎战  ·  "+wave_name()
 		button(Rect2(476,612,328,62),heading_text,"continue",0,true)
 		button(Rect2(834,617,196,52),"切换首发  Tab","reverse")
 
@@ -980,7 +988,12 @@ func draw_outcome():
 		if hunt.copy_id>=0: line="复制 "+CARDS[collection[hunt.copy_id]]
 		elif wave==2 and hunt.foe!=null and hunt.foe.hp<=0 and paused: line="存活至幕末领奖"
 		label(Hunt.NAMES[hunt.route]+"   /   "+line,55,125,16,MINT)
-	if paused and stage.id:
+	if outpost.active:
+		label("弩台   %d / %d      本人或假身进圈 %.2f 秒"%[outpost.captured,outpost.rules.sites.size(),outpost.rules.capture],55,56,17,GOLD,true)
+		if paused:
+			var m=outpost.owner if outpost.phase=="held" else current()
+			label(MASKS[m]+" · "+post_shot.rules[m].name+"    "+post_shot.rules[m].tip,55,84,15,HUES[m],true)
+	elif paused and stage.id:
 		var breeds=["hook","frog"] if stage.id==1 else ["smith","core"]
 		for i in 2:
 			var rule=foes.rules[breeds[i]]
@@ -1011,7 +1024,10 @@ func draw_stats(paused):
 	for id in deck: names.append(card_name(id))
 	mid("无牌 · 基础技" if names.is_empty() else "    →    ".join(names),640,389,22,GOLD)
 	var advice={"敌方弹幕":"迎着弹幕冲刺，利用短暂无敌穿过它。","冲锋":"看到红线后，向侧面移动或冲刺。","触碰敌人":"试着留住技能，等包围圈缩小时再反击。","重甲落锤":"离开橙红圆圈，或用聚风、冻结打断举锤。"}
-	if stage.id:
+	if outpost.active:
+		advice["月弩齐射"]="夺下金圈，或在红线锁定后横移、弹反。"
+		advice[foes.rules.warden.name]=foes.rules.warden.tip
+	elif stage.id:
 		for rule in foes.rules.values(): advice[rule.name]=rule.tip
 		advice[stage.rules[stage.id].source]=road_tip(stage.id)
 	var note="守钟者已倒下，黎明穿过了夜林。" if win else "最后一击 · "+last_hit+"     "+advice.get(last_hit,"")
@@ -1275,7 +1291,8 @@ func draw_monster(e):
 	if e.has("knot"):
 		draw_knot(e)
 		return
-	if e.has("breed"): route_art.monster(self,e)
+	if e.get("breed","")=="warden": post_art.monster(self,e)
+	elif e.has("breed"): route_art.monster(self,e)
 	elif e.has("hare"):
 		var phase=0.0 if e.ice>0 else absf(sin(elapsed*12))
 		var face_left=hare.start.x>hare.exit_point.x
@@ -1825,8 +1842,10 @@ func draw_fire_guide():
 
 func draw_fight():
 	draw_texture_rect(COURT if queen and boss!=null else FOREST,SCREEN,false)
-	if stage.id: route_art.floor_art(self)
+	if outpost.active: post_art.floor_art(self)
+	elif stage.id: route_art.floor_art(self)
 	if shaken>0 and shake_on: draw_set_transform(Vector2(3*sin(elapsed*187),3*cos(elapsed*129)))
+	if outpost.active: post_art.machine(self)
 	for p in drops:
 		diamond(p,8,Color("1f7ebc66"))
 		diamond(p,4,Color("68e1ff"))
@@ -1979,7 +1998,8 @@ func draw_fight():
 
 func draw_warning(e):
 	if e.has("breed"):
-		route_art.warning(self,e)
+		if e.breed=="warden": post_art.warning(self,e)
+		else: route_art.warning(self,e)
 		return
 	if e.k==Hunt.TRAPPER:
 		draw_thorns(false)
@@ -2285,7 +2305,9 @@ func draw_hud(slam_left=0.0):
 		var x=1065 if hero.x<275 and hero.y<166 else 38
 		box(Rect2(x,74,177,37),PANEL,RED)
 		mid("−1    "+last_hit,x+88,99,17,WHITE,true)
-	if stage.id and (stage.hint!="" or elapsed<2.75):
+	if outpost.active and outpost.phase!="idle" and hunt.victory_time<=0 and (outpost.phase!="held" or outpost.fired==1 or announcement<=0):
+		draw_outpost_hint()
+	elif stage.id and (stage.hint!="" or elapsed<2.75):
 		var msg=stage.hint if stage.hint!="" else road_tip(stage.id)
 		var y=593 if hero.y<162 else 105
 		var width=heavy.get_string_size(msg,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x+44
@@ -2344,6 +2366,25 @@ func draw_hud(slam_left=0.0):
 		var y=601 if hero.y<165 else 74
 		draw_rect(Rect2(640-w/2,y,w,38),Color("080e20db"))
 		mid(msg,640,y+26,18,HUES[current()],true)
+
+func draw_outpost_hint():
+	var hue=GOLD
+	var msg=""
+	match outpost.phase:
+		"open":
+			var tip="占领中  %d%%"%int(outpost.progress*100) if outpost.occupied else "本人或假身进金圈"
+			var shot=post_shot.rules[current()]
+			msg="%s   ·   %s %s   /   %.1f 秒"%[tip,shot.name,shot.tip,outpost.left]
+		"held":
+			hue=HUES[outpost.owner]
+			msg="援射   "+post_shot.rules[outpost.owner].name+"   ·   "+post_shot.rules[outpost.owner].tip
+		"hostile":
+			hue=RED
+			msg="敌弩锁定    /    侧移躲开红线或弹反"
+	var y=594 if hero.y<164 else 105
+	var width=heavy.get_string_size(msg,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x+44
+	draw_rect(Rect2(640-width/2,y-25,width,37),Color("080e20ef"))
+	mid(msg,640,y,18,hue,true)
 
 func _draw():
 	buttons.clear()

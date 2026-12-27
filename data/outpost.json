@@ -1,0 +1,8 @@
+{
+  "name":"月弩哨关",
+  "sites":[[1.5,373,260],[11,907,448],[20.5,640,354]],
+  "radius":84, "window":4.8, "capture":0.75,
+  "guard_gap":154, "guards":2, "guard_stun":1.2, "fewer_reinforcements":1,
+  "support":4.2, "interval":1.2, "shots":4,
+  "warning":1.12, "speed":335, "spread":[-0.42,-0.21,0,0.21,0.42]
+}

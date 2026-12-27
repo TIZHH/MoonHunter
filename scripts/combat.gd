@@ -115,6 +115,10 @@ var hunt_seed=0
 const Trial=preload("res://scripts/trial.gd")
 var trial=Trial.new()
 var trial_day=0
+const Outpost=preload("res://scripts/outpost.gd")
+const ALL_ROADS=1|2|Outpost.FLAG
+var outpost=Outpost.new()
+var post_shot=preload("res://scripts/post_shot.gd").new()
 var road_flags=0
 var stage=preload("res://scripts/route_stages.gd").new()
 var foes=preload("res://scripts/route_foes.gd").new()
@@ -253,7 +257,7 @@ func begin_hunt(repeat_seed=false):
 	forms=[0,0,0,0]
 	hunt=Hunt.new()
 	if trial_day: road_flags=0
-	elif not repeat_seed: road_flags=3
+	elif not repeat_seed: road_flags=ALL_ROADS
 	if not repeat_seed: queen=false
 	starting_pair=pair.duplicate()
 	starting_variant=variant_index
@@ -320,7 +324,11 @@ func switch_mask():
 # Each fork keeps its own choice for a retry. Trial routes always use the original map.
 func road_option():
 	if trial_day: return 0
-	return 1 if wave==1 else (2 if wave==3 else 0)
+	match wave:
+		1: return 1
+		2: return Outpost.FLAG
+		3: return 2
+	return 0
 
 func road_id():
 	return road_flags & road_option()
@@ -434,7 +442,8 @@ func start_wave():
 		for i in range(6 + wave):
 			spawn(0,CENTER + Vector2(395,218)*Vector2.from_angle(i*TAU/(6+wave)+0.5))
 	hunt.reset(self)
-	stage.begin(self,road_id())
+	outpost.begin(road_id()==Outpost.FLAG)
+	stage.begin(self,0 if outpost.active else road_id())
 	play_fx("ready")
 
 func build_power(wave_index,order=deck,cards=collection):
@@ -1836,7 +1845,7 @@ func update_shots(dt):
 				if b.get("gold_tail",false): reward_banner("假身夺弹")
 				b.t=0
 			elif b.p.distance_to(hero)<SHOT_HIT_RADIUS:
-				hurt("敌方弹幕",-b.v)
+				hurt("月弩齐射" if b.get("outpost_arrow",false) else "敌方弹幕",-b.v)
 				b.t=0
 		else:
 			if not b.heated and (not zones.is_empty() or elements_tool.trail_count>0):
@@ -1987,6 +1996,9 @@ func plan_raid(style):
 	return {"entries":entries,"opening":opening,"style":style,"time":TELEGRAPH}
 
 func direct_wave(dt):
+	if outpost.active:
+		outpost.tick(self,dt)
+		return
 	if stage.id:
 		stage.tick(self,dt)
 		return
@@ -2028,6 +2040,7 @@ func spawn_pack():
 	if enemies.size()>=MOB_LIMIT: return
 	var n = 2 + int(wave>=2) + int(elapsed>17)
 	if stage.id: n-=1
+	if outpost.active: n-=int(outpost.rules.fewer_reinforcements)
 	if boss!=null: n=2
 	for i in mini(n,MOB_LIMIT-enemies.size()):
 		var origin = CENTER+Vector2(605,290)*Vector2.from_angle(encounter_rng.randf()*TAU)

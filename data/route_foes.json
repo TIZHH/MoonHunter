@@ -22,5 +22,12 @@
     "base":0, "body":21, "hp":98, "speed":132,
     "delay":0.55, "windup":1.06, "recover":1.05,
     "reach":110, "hold":45, "radius":138, "damage":60, "limit":6
+  },
+  "warden": {
+    "name":"守弩卫", "tip":"侧闪盾冲，趁硬直进圈夺弩",
+    "base":3, "body":21, "hp":156, "speed":108,
+    "delay":0.65, "windup":0.94, "cooldown":2.75, "recover":1.55,
+    "reach":270, "hold":42, "radius":31, "duration":0.38,
+    "patrol":400, "push":96, "pause":0.7
   }
 }

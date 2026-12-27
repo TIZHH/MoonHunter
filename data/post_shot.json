@@ -1,0 +1,6 @@
+[
+  {"name":"霜穿矢", "tip":"穿透四敌，各叠两层霜", "cue":"arrow", "limit":4, "damage":18, "width":15, "layers":2},
+  {"name":"截月刃", "tip":"斩线碎冰，拦下三颗敌弹", "cue":"slash", "limit":3, "damage":17, "width":28, "shatter":18, "intercepts":3},
+  {"name":"爆炎矢", "tip":"落点爆裂，点燃四敌", "cue":"ember", "limit":4, "damage":15, "radius":100},
+  {"name":"引雷矢", "tip":"跳电四敌，传火或传霜", "cue":"zap", "limit":4, "damage":16, "reach":205, "layers":1}
+]
