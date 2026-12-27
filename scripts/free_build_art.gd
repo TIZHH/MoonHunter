@@ -322,6 +322,10 @@ func menu(g):
 			tip="烽火驿    普攻命中三次、聚风或站进车前金框，夺车交给"+g.MASKS[g.pair[1-f.edit]]+"反冲。"
 		if f.stage==2 and g.lance_selected: tip="断锋隘    打齐三骑、冻结或聚风破阵。守钟者会召回铁骑。"
 		if f.stage==3: tip="解锁进化    F 切换聚风或远投形态，蝉蜕与引信自动觉醒。"
+		if f.stage==3 and g.quarry_selected:
+			tip="碎月矿场    红道锁定后侧移。巨石挡弹，冻结推石巨像可让石头滚回去。"
+			if f.mains[f.edit]==g.WIND: tip="碎月矿场    侧移避开红道，靠近石头按 E 聚风，反推巨石碾敌。"
+			elif f.mains[f.edit]==g.THROW: tip="碎月矿场    按住左键瞄准石头，按 E 远投，让巨石滚回去。"
 		if f.stage==3 and g.guard_selected: tip="藏锋庭    正面打盾蓄能，绕后或远投到盾后，借力扫敌。"
 		if f.stage==3 and g.pendulum_selected: tip="悬灯锁定后，冲刺穿过金芯反击。远投、回刃、剑气或雷索也能截灯。"
 		if f.stage==4: tip="联动强化    回响追加两次，余火传火，留身随行。"

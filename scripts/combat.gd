@@ -111,6 +111,8 @@ var pendulum=preload("res://scripts/pendulum.gd").new()
 var pendulum_selected=false
 var guard=preload("res://scripts/mirror_guard.gd").new()
 var guard_selected=false
+var quarry=preload("res://scripts/quarry.gd").new()
+var quarry_selected=false
 const LANCE=64
 const SAIL=128
 var lance=preload("res://scripts/lance.gd").new()
@@ -362,6 +364,7 @@ func begin_hunt(repeat_seed=false,first_ferry=true,first_glade=false):
 		reed_selected=false
 		pendulum_selected=false
 		guard_selected=false
+		quarry_selected=false
 		lance_selected=false
 		cart_selected=false
 		star_selected=false
@@ -624,6 +627,7 @@ func start_wave():
 	relic.begin(star.active and free_build.active and wave==2)
 	pendulum.begin(free_build.active and wave==3 and pendulum_selected)
 	guard.begin(free_build.active and wave==3 and guard_selected)
+	quarry.begin(free_build.active and wave==3 and quarry_selected)
 	lance.begin(free_build.active and wave==2 and lance_selected)
 	cart.begin(free_build.active and wave==2 and cart_selected)
 	wire.begin(road_id()==WIRE)
@@ -799,6 +803,7 @@ func chill(e,layers,owner=CROW,react=true):
 		if owner==CROW: combo_hits[CROW]+=1
 		e.frost = 0
 		e.ice = 1.5
+		if e.has("quarry"): quarry.freeze(self,e,owner)
 		if e.has("puppeteer"): puppet.freeze(self,e,owner)
 		if e.has("lancer"): lance.break_rank(self,"冻结",owner)
 		e.immune = 2.1
@@ -983,6 +988,7 @@ func damage(e,amount,direct=true,owner=-1,origin=null):
 	if e.has("wisp"): wisp.defeat(self,e,owner)
 	if e.has("pendulum"): pendulum.defeat(self,e)
 	if e.has("mirror_guard"): guard.defeat(self,e)
+	if e.has("quarry"): quarry.defeat(self,e)
 	if e.has("lancer"): lance.break_rank(self,"击杀",owner)
 	if e.has("fire_cart"): cart.defeat(self,e,owner)
 	if e.has("oracle"): star.defeat(self,e)
@@ -1617,6 +1623,9 @@ func cast_card():
 		elif card==THROW: reversal.cut(self,point,point,0,current(),"远投")
 	if crab.active: crab.cast(self,current(),card)
 	if card==THROW and thief.foe!=null: thief.cast(self,card,point)
+	# Echoes and wind pulses must not launch the stone a second time.
+	if quarry.active and card in [WIND,THROW]:
+		quarry.cast(self,card,hero if card==WIND else point,current())
 	match card:
 		FIRE,ICE:
 			elements_tool.cast(self,card,plus)
@@ -2337,6 +2346,8 @@ func update_shots(dt):
 				b.t=0
 			elif b.has("heavy_coil"):
 				coil_round.travel(self,b,old)
+			elif quarry.active and quarry.block(self,b,old):
+				b.t=0
 			elif relic.active and relic.intercept(self,b,old):
 				b.t=0
 			elif b.has("lamp_spark") and b.p.distance_squared_to(b.lamp_origin)<lamp.rules.arm_distance**2:
@@ -2516,7 +2527,7 @@ func trip_glade(e,patch_index):
 func fixed_caster(e):
 	# Keep the pulled group on the announced knot through the incoming tide.
 	if reversal.active and e.get("towed_until",0.0)>elapsed and e.ice<=0: return true
-	if e.has("kite") or e.has("twin_scythe"): return true
+	if e.has("kite") or e.has("twin_scythe") or e.has("quarry"): return true
 	if e.has("puppeteer") or e.has("paper_guard"): return true
 	if e.has("cart_escort") or e.has("fire_cart") or e.has("tide_archer") or e.has("wisp") or e.has("pendulum") or e.has("mirror_guard") or e.has("lancer"): return true
 	if e.has("panther"): return glade.anchored(e)
@@ -2533,6 +2544,9 @@ func direct_wave(dt):
 		return
 	if lance.active and not lance.echo:
 		lance.tick(self,dt)
+		return
+	if quarry.active:
+		quarry.tick(self,dt)
 		return
 	if guard.active:
 		guard.tick(self,dt)
@@ -2621,7 +2635,7 @@ func spawn_pack():
 	next_spawn = elapsed + (2.7 if boss!=null else rate)
 	if enemies.size()>=MOB_LIMIT: return
 	var n = 2 + int(wave>=2) + int(elapsed>17)
-	if stage.id or reed.active or cave.active or sail.active or twin.active or star.active or wire.active or cart.active or lance.active or guard.active: n-=1
+	if stage.id or reed.active or cave.active or sail.active or twin.active or star.active or wire.active or cart.active or lance.active or guard.active or quarry.active: n-=1
 	if outpost.active: n-=int(outpost.rules.fewer_reinforcements)
 	if boss!=null: n=2
 	for i in mini(n,MOB_LIMIT-enemies.size()):
@@ -2781,7 +2795,7 @@ func update_enemy(e,dt,lure):
 		e.mark-=dt
 		if e.mark<=0: explode(e)
 	if e.has("puppeteer") or e.has("paper_guard"): return
-	if e.hp<=0 or e.has("knot") or e.has("kite") or e.has("twin_scythe") or e.has("cart_escort") or e.has("fire_cart") or e.has("tide_archer") or e.has("pendulum") or e.has("mirror_guard") or e.has("lancer"): return
+	if e.hp<=0 or e.has("quarry") or e.has("knot") or e.has("kite") or e.has("twin_scythe") or e.has("cart_escort") or e.has("fire_cart") or e.has("tide_archer") or e.has("pendulum") or e.has("mirror_guard") or e.has("lancer"): return
 	if e.has("lamplighter"):
 		ferry.enemy(self,e,dt)
 		return
