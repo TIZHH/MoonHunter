@@ -56,7 +56,7 @@ func tick(g,dt):
 	distance=minf(rules.length,distance+rules.speed*dt)
 	var end=origin+axis*distance
 	for e in g.enemies:
-		if e.hp<=0 or e.has("ram_beast") or e in seen: continue
+		if e.hp<=0 or e.has("ram_beast") or e.k==g.BOSS or e in seen: continue
 		if not g.sling.crosses(e.p,rules.half_width,start,end,e.r): continue
 		seen.append(e)
 		hits+=1
@@ -102,8 +102,7 @@ func gust(g):
 func _through(f,p):
 	if p==null or f.foe==null or f.phase!="stun": return false
 	if (p.x-f.gap.x)*f.dir.x<0: return false
-	var q=p.lerp(f.foe.p,(f.gap.x-p.x)/(f.foe.p.x-p.x))
-	return absf(q.y-f.gap.y)<f.rules.height*0.5
+	return f.broken>=0 and contact(f.pieces[f.broken],p,f.foe.p)<=1.0
 
 func preview(g):
 	if spent or not g.manual or not _through(g.alley,g.hero): return false
@@ -136,7 +135,7 @@ func respond(g):
 	if f.index!=event: return
 	# A lethal opening hit removes the wall before the reserve fires.
 	var point=origin
-	var dir=-axis
+	var dir=point.direction_to(f.foe.p) if g.bell_kind==g.ALLEY and f.foe!=null else -axis
 	var hue=g.HUES[partner]
 	var move=g.Book.technique(partner,-1)
 	var wide=form==g.growth.WIDE

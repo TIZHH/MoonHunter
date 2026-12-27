@@ -59,7 +59,8 @@ var wire_art=preload("res://scripts/wire_art.gd").new()
 var bell_river_art=preload("res://scripts/bell_river_art.gd").new()
 var bell_well_art=preload("res://scripts/bell_well_art.gd").new()
 var bell_roller_art=preload("res://scripts/bell_roller_art.gd").new()
-const BELL_NAMES={4096:"浮灯",2048:"回岩",1024:"引星",512:"照影",256:"矿场",128:"潮帆",64:"铁骑",32:"电索",16:"落星",8:"石窟",1:"涌潮",4:"月弩",2:"炉火"}
+var bell_alley_art=preload("res://scripts/bell_alley_art.gd").new()
+const BELL_NAMES={8192:"断垣",4096:"浮灯",2048:"回岩",1024:"引星",512:"照影",256:"矿场",128:"潮帆",64:"铁骑",32:"电索",16:"落星",8:"石窟",1:"涌潮",4:"月弩",2:"炉火"}
 var post_art=preload("res://scripts/outpost_art.gd").new()
 var tow_art=preload("res://scripts/tide_tow_art.gd").new()
 var route_art=preload("res://scripts/route_art.gd").new()
@@ -789,6 +790,7 @@ func draw_effect(f):
 	var c=Color(f.c,1-t)
 	var p=f.p
 	match f.k:
+		"wall_return": bell_alley_art.counter(self,f,t)
 		"river_return": river_art.counter(self,f,t)
 		"crow_link": crow_art.feedback(self,f)
 		"wolf_link": wolf_art.badge(self,f)
@@ -1236,7 +1238,7 @@ func draw_fight():
 	elif cave.active: cave_art.floor_art(self)
 	elif sail.active: sail_art.floor_art(self)
 	elif twin.active: twin_art.floor_art(self)
-	elif alley.active: alley_art.floor_art(self)
+	elif alley.active and bell_kind!=ALLEY: alley_art.floor_art(self)
 	elif roller.active: roller_art.floor_art(self)
 	elif river.active: river_art.floor_art(self)
 	elif shoal.active: shoal_art.floor_art(self)
@@ -1319,7 +1321,8 @@ func draw_fight():
 	if bell_kind==ROLLER: bell_roller_art.world(self)
 	elif roller.active: roller_art.world(self)
 	if alley.active:
-		alley_art.world(self)
+		if bell_kind==ALLEY: bell_alley_art.world(self)
+		else: alley_art.world(self)
 		rubble.draw(self)
 	if river.active: river_art.world(self)
 	if shoal.active: shoal_art.draw(self)
@@ -1435,7 +1438,8 @@ func draw_fight():
 	if twin.active: twin_art.overlay(self)
 	if bell_kind==ROLLER: bell_roller_art.overlay(self)
 	elif roller.phase=="stun": roller_art.overlay(self)
-	if alley.active: alley_art.overlay(self)
+	if bell_kind==ALLEY: bell_alley_art.overlay(self)
+	elif alley.active: alley_art.overlay(self)
 	if river.active: river_art.overlay(self)
 	if shoal.active: shoal_art.overlay(self)
 	if honey.active:
@@ -1523,7 +1527,7 @@ func draw_fight():
 					coil_warning="重弹袭来 · 横移躲开"
 					if current()==WOLF and card_cd<=0 and deck.is_empty(): coil_warning="朝来弹按 E 立火墙 · 或横移躲开"
 				continue
-			if b.has("river_event"):
+			if b.has("river_event") or b.has("alley_event"):
 				var tail=b.p-b.v.normalized()*22
 				draw_line(tail,b.p,INK,9)
 				draw_line(tail,b.p,Color("ff7a64"),4)
@@ -1808,7 +1812,7 @@ func draw_hud(slam_left=0.0):
 		elif bell_forge.active: bell_forge_art.clock(self)
 		elif bell_kind:
 			# The shared imprint HUD owns both the form clock and its warning.
-			if bell_kind not in [IMPRINT,WELL,ROLLER,RIVER]:
+			if bell_kind not in [IMPRINT,WELL,ROLLER,RIVER,ALLEY]:
 				var hue=bell_art.TINT[bell_kind]
 				mid(BELL_NAMES[bell_kind]+"回响",892,39,18,hue,true)
 				draw_rect(Rect2(844,48,94*boss.windup/bell_windup,3),hue)
@@ -1937,6 +1941,7 @@ func draw_hud(slam_left=0.0):
 	elif quarry.active and (quarry.phase!="idle" or quarry.index==0 or quarry.notice_left>0):
 		quarry_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif guard.active and (guard.phase!="idle" or guard.notice_left>0 or guard.index==0): guard_art.hud(self)
+	elif bell_kind==ALLEY: bell_alley_art.hud(self)
 	elif bell_kind==ROLLER or (bell_kind==0 and bell_roller.notice_left>0): bell_roller_art.hud(self)
 	elif bell_kind==RIVER or (bell_kind==0 and bell_river.notice_left>0): bell_river_art.hud(self)
 	elif bell_kind==WELL or (bell_kind==0 and bell_well.notice_left>0): bell_well_art.hud(self)

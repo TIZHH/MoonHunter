@@ -23,17 +23,36 @@ func slide(g,old:Vector2,to:Vector2,radius:float) -> Vector2:
 			elif old.y>=b.y and p.y<b.y: p.y=b.y
 	return p
 
-func block(g,a,b):
-	var f=g.alley
+# Use the same segment clipping for the warning, live projectile and
+# manual attacks grazing a corner of the opening.
+func contact(rect:Rect2,a:Vector2,b:Vector2) -> float:
+	var delta=b-a
+	var lo=0.0
+	var hi=1.0
+	for axis in 2:
+		if is_zero_approx(delta[axis]):
+			if a[axis]<rect.position[axis] or a[axis]>=rect.end[axis]: return INF
+			continue
+		var near=(rect.position[axis]-a[axis])/delta[axis]
+		var far=(rect.end[axis]-a[axis])/delta[axis]
+		lo=maxf(lo,minf(near,far))
+		hi=minf(hi,maxf(near,far))
+		if hi<lo: return INF
+	return lo
+
+func first_stop(f,a,b,pad) -> float:
+	var t=INF
 	for i in f.pieces.size():
-		if i==f.broken: continue
-		var rect=f.pieces[i].grow(g.SHOT_RADIUS)
-		# Hostile shots travel less than the wall thickness at the fixed step.
-		if not rect.has_point(a) and not rect.has_point(b): continue
-		g.fx("ring",b,g.GOLD,0.18,17)
-		g.burst(b,g.GOLD,3)
-		return true
-	return false
+		if i!=f.broken: t=minf(t,contact(f.pieces[i].grow(pad),a,b))
+	return t
+
+func block(g,a,shot):
+	var t=first_stop(g.alley,a,shot.p,g.SHOT_RADIUS)
+	if t==INF: return false
+	shot.p=a.lerp(shot.p,t)
+	g.fx("ring",shot.p,g.GOLD,0.18,17)
+	g.burst(shot.p,g.GOLD,3)
+	return true
 
 func steer(g,e,target,dir):
 	var f=g.alley
