@@ -1,0 +1,9 @@
+{
+  "radius": 30,
+  "inset": 65,
+  "separation": 140,
+  "snap": 32,
+  "damage": 320,
+  "weak": 2.2,
+  "notice": 1.28
+}

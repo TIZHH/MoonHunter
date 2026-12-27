@@ -56,7 +56,10 @@ func preview(g):
 	if f.phase!="stun": return result
 	var room=f.arena(g)
 	var p=f.p
-	var d=p.direction_to(g.cursor) if p.distance_to(g.cursor)>5 else -f.dir
+	var aim=g.cursor
+	if g.bell_kind==g.ROLLER and g.bell_roller.armed and aim.distance_to(g.bell_roller.guide)<=g.bell_roller.rules.snap:
+		aim=g.bell_roller.guide
+	var d=p.direction_to(aim) if p.distance_to(aim)>5 else -f.dir
 	# Fold outward aims back into the court. A ray through an exact corner
 	# reflects both axes in one hit, just as the on-screen guide shows.
 	if d.dot(f.dir)>0: d=d.bounce(f.dir)
@@ -79,6 +82,9 @@ func preview(g):
 func launch(g,skill):
 	var f=g.roller
 	if f.phase!="stun" or (not skill and not near(g)): return
+	# Holding the attack button while the charge ends should not spend the
+	# counter on a stray shot. Normal attacks and E still resolve as usual.
+	if g.bell_kind==g.ROLLER and not g.bell_roller.preview(g): return
 	var path=preview(g)
 	if path.size()<2: return
 	clear()
@@ -87,6 +93,8 @@ func launch(g,skill):
 	owner=g.current()
 	partner=g.pair[1-g.hand]
 	_power=g.power
+	# The keeper is only struck through the reflected core. Never tug or chill it.
+	if g.bell_kind==g.ROLLER: _seen.append(g.boss)
 	f.phase="return"
 	f.lured=false
 	f.duration=0.0
@@ -101,6 +109,8 @@ func launch(g,skill):
 	g.play_fx("parry")
 
 func _sweep(g,start,end):
+	if g.bell_kind==g.ROLLER:
+		g.bell_roller.sweep(g,start,end,bounces,owner,_power,_radius)
 	for e in g.enemies:
 		if e.hp<=0 or not g.sling.crosses(e.p,e.r,start,end,_radius) or e in _seen: continue
 		_seen.append(e)
@@ -128,7 +138,7 @@ func _rebound(g):
 	# Pull towards the outgoing leg, not the wall already behind the beast.
 	var focus=p.move_toward(_path[1],rules.pull*0.5)
 	for e in g.enemies:
-		if e.hp<=0 or e.p.distance_to(p)>rules.pull: continue
+		if e.hp<=0 or e.k==g.BOSS or e.p.distance_to(p)>rules.pull: continue
 		e.push=focus-e.p
 		g.fx("sever",e.p,g.HUES[partner],0.23,9,focus)
 

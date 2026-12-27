@@ -131,6 +131,8 @@ const SAIL=128
 const QUARRY=256
 const IMPRINT=512
 const WELL=1024
+const ROLLER=2048
+var bell_roller=preload("res://scripts/bell_roller.gd").new()
 var bell_well=preload("res://scripts/bell_well.gd").new()
 var return_stars=preload("res://scripts/return_stars.gd").new()
 var lance=preload("res://scripts/lance.gd").new()
@@ -504,7 +506,8 @@ func bell_itinerary():
 		if free_build.active and sail_selected: result.append(SAIL)
 		elif cave_selected: result.append(CAVE)
 		for flag in [1,Outpost.FLAG,2]:
-			if flag==Outpost.FLAG and free_build.active and imprint_selected: result.append(IMPRINT)
+			if flag==Outpost.FLAG and free_build.active and roller_selected: result.append(ROLLER)
+			elif flag==Outpost.FLAG and free_build.active and imprint_selected: result.append(IMPRINT)
 			elif flag==Outpost.FLAG and lance_selected: result.append(LANCE)
 			elif flag==Outpost.FLAG and star_selected: result.append(STAR)
 			elif flag==2 and free_build.active and well_selected: result.append(WELL)
@@ -513,7 +516,14 @@ func bell_itinerary():
 			elif road_flags & flag: result.append(flag)
 	return result
 
+func clear_roller_echo():
+	if bell_kind==ROLLER:
+		roller.begin(false)
+		bank.clear()
+	bell_roller.clear()
+
 func reset_bells():
+	clear_roller_echo()
 	bell_well.clear(self)
 	return_stars.clear()
 	if imprint.echo: imprint.begin(false)
@@ -2786,6 +2796,7 @@ func fixed_caster(e):
 	return e.has("reed_archer") or e.has("chime") or e.has("oracle") or e.has("wirer") or (e.has("coil") and coil.anchored(e)) or (e.has("lamp_moth") and lamp.anchored(e))
 
 func direct_wave(dt):
+	if bell_roller.notice_left>0: bell_roller.fade(dt)
 	if return_stars.flash>0: return_stars.flash=maxf(0.0,return_stars.flash-dt)
 	if bell_kind!=WELL and bell_well.notice_left>0: bell_well.fade(dt)
 	# Keep the ordinary raid clock running between puppet formations.
@@ -2834,7 +2845,7 @@ func direct_wave(dt):
 	if imprint.active and not imprint.echo:
 		imprint.tick(self,dt)
 		return
-	if roller.active:
+	if roller.active and bell_kind!=ROLLER:
 		bank.fade(dt)
 		var entering=roller.phase=="charge"
 		roller.tick(self,dt)
@@ -2927,7 +2938,7 @@ func spawn_pack():
 	next_spawn = elapsed + (2.7 if boss!=null else rate)
 	if enemies.size()>=MOB_LIMIT: return
 	var n = 2 + int(wave>=2) + int(elapsed>17)
-	if stage.id or reed.active or cave.active or sail.active or twin.active or imprint.active or roller.active or honey.active or shoal.active or star.active or wire.active or cart.active or lance.active or guard.active or quarry.active or lake.active or well.active: n-=1
+	if stage.id or reed.active or cave.active or sail.active or twin.active or imprint.active or (roller.active and bell_kind!=ROLLER) or honey.active or shoal.active or star.active or wire.active or cart.active or lance.active or guard.active or quarry.active or lake.active or well.active: n-=1
 	if hunt.reserved>0:
 		var paid=mini(n,hunt.reserved)
 		hunt.reserved-=paid
@@ -2978,7 +2989,12 @@ func strike_ground(point):
 func start_bell(e,target):
 	bell_kind=next_bell()
 	bell_index+=1
-	if bell_kind==WELL:
+	if bell_kind==ROLLER:
+		bell_roller.clear()
+		bank.clear()
+		var turn=floori(float(bell_index-1)/maxi(1,bell_roads.size()))
+		bell_windup=roller.begin_echo(self,turn)
+	elif bell_kind==WELL:
 		return_stars.clear()
 		bell_windup=bell_well.begin(self,target)
 	elif bell_kind==IMPRINT:
@@ -3013,7 +3029,20 @@ func tick_bell(e,dt):
 	# branch when a bell has an empty ray list, including on early capture.
 	var done=false
 	var resolved=false
-	if bell_kind==WELL:
+	if bell_kind==ROLLER:
+		var last=roller.phase
+		roller.tick(self,dt)
+		if last=="charge" and roller.phase=="stun": bell_roller.arm(self)
+		done=roller.phase=="idle"
+		resolved=done
+		if done:
+			roller.begin(false)
+			bank.clear()
+			if not bell_roller.broken:
+				bell_roller.clear()
+				bell_roller.notice="错过反击 · 留意下次墙靶"
+				bell_roller.notice_left=bell_roller.rules.notice
+	elif bell_kind==WELL:
 		return_stars.tick(self,dt)
 		done=bell_well.tick(self,dt)
 		resolved=done
@@ -3339,6 +3368,13 @@ func step(dt):
 				var offset=diff.normalized()*(size-diff.length())*0.22
 				if e.k!=BOSS and e.windup<=0 and e.charge<=0 and e.get("crab_phase","chase")=="chase": e.p+=offset
 				if other.k!=BOSS and other.windup<=0 and other.charge<=0 and other.get("crab_phase","chase")=="chase": other.p-=offset
+	if (bell_kind==ROLLER or bell_roller.notice_left>0 or bell_roller.broken) and (hp<=0 or boss==null or boss.hp<=0):
+		clear_roller_echo()
+		if bell_kind==ROLLER:
+			bell_kind=0
+			if boss!=null:
+				boss.windup=0.0
+				boss.lured=false
 	if bell_kind==WELL and (hp<=0 or boss==null or boss.hp<=0):
 		bell_well.clear(self)
 		return_stars.clear()

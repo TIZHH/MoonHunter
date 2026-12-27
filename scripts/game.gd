@@ -237,7 +237,7 @@ func activate(action,v=0,_right=false):
 	match action:
 		"quit": get_tree().quit()
 		"title":
-			if imprint.echo or bell_kind==WELL: reset_bells()
+			if imprint.echo or bell_kind in [WELL,ROLLER] or bell_roller.notice_left>0 or bell_roller.broken: reset_bells()
 			if roller.active:
 				roller.begin(false)
 				bank.clear()

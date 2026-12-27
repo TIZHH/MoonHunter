@@ -42,6 +42,12 @@ func begin(enabled:bool):
 	hits=0
 	_previous=Vector2.ZERO
 
+func begin_echo(g,turn):
+	begin(true)
+	index=turn%rules.directions.size()
+	_start(g)
+	return rules.track+rules.lock+rules.charge+rules.stun
+
 func _aim(g):
 	var bait=g.live_decoy()
 	lured=bait!=null

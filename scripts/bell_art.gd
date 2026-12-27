@@ -1,9 +1,16 @@
 extends RefCounted
 
 # Only visited roads leave an imprint. Alternatives share their chapter's slot.
-const TINT={1024:Color("c59aff"),512:Color("90edff"),256:Color("95baff"),128:Color("60f6cd"),64:Color("ff937c"),32:Color("7aeaff"),16:Color("ffcd77"),8:Color("ac9aff"),1:Color("51dcec"),4:Color("ffc962"),2:Color("ff7744")}
-const ANGLES={1024:PI/12,512:PI/2,256:PI/12,128:PI*11/12,64:PI/2,32:PI/12,16:PI/2,8:PI*11/12,1:PI*11/12,4:PI/2,2:PI/12}
+const TINT={2048:Color("ffb374"),1024:Color("c59aff"),512:Color("90edff"),256:Color("95baff"),128:Color("60f6cd"),64:Color("ff937c"),32:Color("7aeaff"),16:Color("ffcd77"),8:Color("ac9aff"),1:Color("51dcec"),4:Color("ffc962"),2:Color("ff7744")}
+const ANGLES={2048:PI/2,1024:PI/12,512:PI/2,256:PI/12,128:PI*11/12,64:PI/2,32:PI/12,16:PI/2,8:PI*11/12,1:PI*11/12,4:PI/2,2:PI/12}
 const GLYPHS={
+	2048:[
+		".....www.....",".w..wcccw..w.",".cwcccdcccwc.",
+		"..ccddcddcc..",".wdccwwwccdw.","cdwwccdccwwdc",
+		"cdd.wwdww.ddc","ccdd..c..ddcc",".cccdwcwdccc.",
+		"..dcwcccwcd..","...dcdddcd...",
+		"....ddcdd....","......d......"
+	],
 	1024:[
 		"......w......","......w......","...d..w..dcc.",
 		"..d..cwc..o.c",".d...cwc.o..c","....cwwwc..c.",
@@ -150,7 +157,7 @@ func floor_art(g):
 	if g.bell_roads.is_empty(): return
 	_dial(g)
 	_chimes(g)
-	if g.bell_kind in [g.SAIL,g.QUARRY,g.IMPRINT,g.WELL]: return
+	if g.bell_kind in [g.SAIL,g.QUARRY,g.IMPRINT,g.WELL,g.ROLLER]: return
 	var lanes=g.bell_lanes
 	if lanes.id==0 or lanes.rects.is_empty(): return
 	# Reuse the exact outlying road telegraphs, then mark the primary lane.
@@ -178,7 +185,7 @@ func warning(g):
 	var kind=g.bell_kind
 	# The mirror landing and the hunter's imprint each have their own
 	# bearing. The generic clock would cover the keeper's target brackets.
-	if kind in [g.IMPRINT,g.WELL]: return
+	if kind in [g.IMPRINT,g.WELL,g.ROLLER]: return
 	if kind==g.QUARRY:
 		# The rock has its own countdown and five rays. Place the quarry
 		# glyph behind the boss during aim, clear of the stone and the hunter.

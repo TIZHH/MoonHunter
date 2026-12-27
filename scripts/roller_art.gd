@@ -173,6 +173,7 @@ func _banks(g,f):
 	var width=g.bank.width(g)
 	var aiming=f.phase=="stun"
 	var c=g.MINT
+	if aiming and g.bell_kind==g.ROLLER and not g.bell_roller.preview(g): c=g.PALE
 	for i in range(1,path.size()):
 		var a=path[i-1]
 		var b=path[i]

@@ -53,7 +53,8 @@ var lance_art=preload("res://scripts/lance_art.gd").new()
 var cart_art=preload("res://scripts/fire_cart_art.gd").new()
 var wire_art=preload("res://scripts/wire_art.gd").new()
 var bell_well_art=preload("res://scripts/bell_well_art.gd").new()
-const BELL_NAMES={1024:"引星",512:"照影",256:"矿场",128:"潮帆",64:"铁骑",32:"电索",16:"落星",8:"石窟",1:"涌潮",4:"月弩",2:"炉火"}
+var bell_roller_art=preload("res://scripts/bell_roller_art.gd").new()
+const BELL_NAMES={2048:"回岩",1024:"引星",512:"照影",256:"矿场",128:"潮帆",64:"铁骑",32:"电索",16:"落星",8:"石窟",1:"涌潮",4:"月弩",2:"炉火"}
 var post_art=preload("res://scripts/outpost_art.gd").new()
 var tow_art=preload("res://scripts/tide_tow_art.gd").new()
 var route_art=preload("res://scripts/route_art.gd").new()
@@ -1296,7 +1297,8 @@ func draw_fight():
 	if guard.active: guard_art.draw(self)
 	if sail.active: sail_art.draw(self)
 	if twin.active: twin_art.draw(self)
-	if roller.active: roller_art.world(self)
+	if bell_kind==ROLLER: bell_roller_art.world(self)
+	elif roller.active: roller_art.world(self)
 	if shoal.active: shoal_art.draw(self)
 	if honey.active: honey_art.draw(self)
 	if puppet.active: puppet_art.draw(self)
@@ -1405,7 +1407,8 @@ func draw_fight():
 	if bell_kind==SAIL or bell_sail.flash>0: sail_art.echo_overlay(self)
 	if sail.active: sail_art.overlay(self)
 	if twin.active: twin_art.overlay(self)
-	if roller.phase=="stun": roller_art.overlay(self)
+	if bell_kind==ROLLER: bell_roller_art.overlay(self)
+	elif roller.phase=="stun": roller_art.overlay(self)
 	if shoal.active: shoal_art.overlay(self)
 	if honey.active:
 		honey_sting.overlay(self)
@@ -1758,7 +1761,7 @@ func draw_hud(slam_left=0.0):
 		elif bell_forge.active: bell_forge_art.clock(self)
 		elif bell_kind:
 			# The shared imprint HUD owns both the form clock and its warning.
-			if bell_kind not in [IMPRINT,WELL]:
+			if bell_kind not in [IMPRINT,WELL,ROLLER]:
 				var hue=bell_art.TINT[bell_kind]
 				mid(BELL_NAMES[bell_kind]+"回响",892,39,18,hue,true)
 				draw_rect(Rect2(844,48,94*boss.windup/bell_windup,3),hue)
@@ -1883,6 +1886,7 @@ func draw_hud(slam_left=0.0):
 	elif quarry.active and (quarry.phase!="idle" or quarry.index==0 or quarry.notice_left>0):
 		quarry_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif guard.active and (guard.phase!="idle" or guard.notice_left>0 or guard.index==0): guard_art.hud(self)
+	elif bell_kind==ROLLER or (bell_kind==0 and bell_roller.notice_left>0): bell_roller_art.hud(self)
 	elif bell_kind==WELL or (bell_kind==0 and bell_well.notice_left>0): bell_well_art.hud(self)
 	elif bell_kind==IMPRINT or (bell_kind==0 and imprint.echo and imprint.notice_left>0):
 		imprint_art.hud(self,bell_kind==IMPRINT or (boss.cd>0 and next_card()!=BAIT))
