@@ -137,6 +137,9 @@ var lance=preload("res://scripts/lance.gd").new()
 var lance_selected=false
 var cart=preload("res://scripts/fire_cart.gd").new()
 var imprint_selected=false
+var roller_selected=false
+var roller=preload("res://scripts/roller.gd").new()
+var bank=preload("res://scripts/rock_bank.gd").new()
 var imprint=preload("res://scripts/imprint.gd").new()
 var cart_selected=false
 var star_selected=false
@@ -403,6 +406,7 @@ func begin_hunt(repeat_seed=false,first_ferry=true,first_glade=false):
 		lance_selected=false
 		cart_selected=false
 		imprint_selected=false
+		roller_selected=false
 		star_selected=false
 		wire_selected=false
 		ferry_enabled=not trial_day and first_ferry
@@ -689,6 +693,8 @@ func start_wave():
 	lance.begin(free_build.active and wave==2 and lance_selected)
 	cart.begin(free_build.active and wave==2 and cart_selected)
 	imprint.begin(free_build.active and wave==2 and imprint_selected and not trial_day)
+	roller.begin(free_build.active and wave==2 and roller_selected and not trial_day)
+	bank.clear()
 	wire.begin(road_id()==WIRE)
 	coil.begin(wire.active and coil_enabled)
 	stage.begin(self,road_id() if road_id() in [1,2] else 0)
@@ -1651,6 +1657,7 @@ func apply_link(card,point,wired=false,rounds=0):
 func cast_card():
 	if card_cd>0: return
 	# Capture the reserve on the committed E, before the main skill hits.
+	if roller.phase=="stun": bank.launch(self,true)
 	if well.phase=="open": sling.cast(self)
 	if drum.active: drum.cast(self)
 	if mill.active: mill.cast(self)
@@ -2206,6 +2213,7 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 	var w=weapon(mask) if profile==null else profile
 	var target = auto_target(p,mask) if not controlled and mult==1.0 else nearest(p)
 	if target==null and not controlled: return 0.05
+	if roller.phase=="stun" and controlled and mult==1.0 and mask==current(): bank.launch(self,false)
 	if controlled and mult==1.0 and current()==mask and mask in [FOX,STAG]:
 		if shoal.active: ripple.melee(self,mask,p,dir,w,index)
 		if well.phase=="open": sling.melee(self,mask,p,dir,w,index)
@@ -2826,6 +2834,12 @@ func direct_wave(dt):
 	if imprint.active and not imprint.echo:
 		imprint.tick(self,dt)
 		return
+	if roller.active:
+		bank.fade(dt)
+		var entering=roller.phase=="charge"
+		roller.tick(self,dt)
+		if entering and roller.phase=="stun": bank.reinforce(self)
+		return
 	if shoal.active:
 		ripple.tick(dt)
 		shoal.tick(self,dt)
@@ -2913,7 +2927,7 @@ func spawn_pack():
 	next_spawn = elapsed + (2.7 if boss!=null else rate)
 	if enemies.size()>=MOB_LIMIT: return
 	var n = 2 + int(wave>=2) + int(elapsed>17)
-	if stage.id or reed.active or cave.active or sail.active or twin.active or imprint.active or honey.active or shoal.active or star.active or wire.active or cart.active or lance.active or guard.active or quarry.active or lake.active or well.active: n-=1
+	if stage.id or reed.active or cave.active or sail.active or twin.active or imprint.active or roller.active or honey.active or shoal.active or star.active or wire.active or cart.active or lance.active or guard.active or quarry.active or lake.active or well.active: n-=1
 	if hunt.reserved>0:
 		var paid=mini(n,hunt.reserved)
 		hunt.reserved-=paid

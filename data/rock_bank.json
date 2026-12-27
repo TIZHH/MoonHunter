@@ -1,0 +1,17 @@
+{
+  "reach": 300,
+  "speed": 1090,
+  "max_duration": 1.1,
+  "guard_pause": 0.56,
+  "wide": 74,
+  "damage": 53,
+  "pull": 180,
+  "fire": 2.2,
+  "jump": 195,
+  "lightning": 26,
+  "max_jumps": 3,
+  "guard_gap": 66,
+  "safe": 162,
+  "notice": 1.4,
+  "verbs": ["冻结", "弹墙聚怪", "留火", "跳电"]
+}

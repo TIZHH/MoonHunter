@@ -1,0 +1,13 @@
+{
+  "name": "滚石兽",
+  "source": "滚石兽 · 直冲",
+  "events": [2, 9, 16, 22.8],
+  "directions": [[0, 1], [1, 0], [-1, 0], [0, -1]],
+  "radius": 36,
+  "inset": 75,
+  "corner": 36,
+  "track": 1.4,
+  "lock": 0.85,
+  "charge": 0.58,
+  "stun": 3
+}

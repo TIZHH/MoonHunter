@@ -176,6 +176,7 @@ func update_roads():
 	lance_selected=selected_roads[2]=="lance"
 	cart_selected=selected_roads[2]=="cart"
 	imprint_selected=selected_roads[2]=="imprint"
+	roller_selected=selected_roads[2]=="roller"
 	pendulum_selected=selected_roads[3]=="pendulum"
 	guard_selected=selected_roads[3]=="guard"
 	lake_selected=selected_roads[3]=="lake"
@@ -237,6 +238,9 @@ func activate(action,v=0,_right=false):
 		"quit": get_tree().quit()
 		"title":
 			if imprint.echo or bell_kind==WELL: reset_bells()
+			if roller.active:
+				roller.begin(false)
+				bank.clear()
 			if shoal.active:
 				shoal.begin(false)
 				ripple.clear()
