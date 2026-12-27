@@ -245,6 +245,9 @@ func _skills(g):
 			if g.cave_selected:
 				hint="柱边按 E · "+g.MASKS[g.pair[1-f.edit]]+"从柱脚施放"+g.Book.technique(g.pair[1-f.edit],-1).name
 				if g.STAG in g.pair: hint+="    /    鸣鹿可借亮柱导雷"
+			if g.sail_selected:
+				var partner=g.pair[1-f.edit]
+				hint="帆后按 E    ·    后备"+g.MASKS[partner]+"反击    "+g.sail.rules.masks[partner].tip
 			g.label(hint,505,482,17,g.PALE)
 	g.draw_rect(Rect2(500,499,702,2),g.BLUE)
 	if f.stage>=3: _evolution(g)
@@ -275,6 +278,7 @@ func menu(g):
 		var tip="解锁主招    A / D 选择，也能保留基础技。"
 		if f.stage==1 and g.road_id()==g.stage.BRIDGE: tip="雾潮栈桥    按住左键打金结或冲刺穿结，把潮钩手反拉入水。"
 		if f.stage==1 and g.cave_selected: tip="引声撞柱储存回声    ·    Q 选择搭档，靠近亮柱按 E 一起出招。"
+		if f.stage==1 and g.sail_selected: tip="潮帆港    红带锁定后进青道避开三连射，按 E 撑帆反击。"
 		if f.stage==2: tip="解锁联动    W / S 选择，按 E 随主招或基础技一起释放。"
 		if f.stage==2 and g.lance_selected: tip="断锋隘    打齐三骑、冻结或聚风破阵。守钟者会召回铁骑。"
 		if f.stage==3: tip="解锁进化    F 切换聚风或远投形态，蝉蜕与引信自动觉醒。"

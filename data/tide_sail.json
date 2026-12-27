@@ -1,0 +1,24 @@
+{
+  "name": "潮弩手",
+  "source": "潮弩手 · 齐射",
+  "events": [2.0, 11.5, 21.7],
+  "hp": 245,
+  "inset": 84,
+  "track": 1.0,
+  "lock": 1.25,
+  "salvos": 3,
+  "interval": 0.62,
+  "width": 155,
+  "distance": 300,
+  "offset": 60,
+  "cover": 48,
+  "flash": 0.20,
+  "notice": 1.15,
+  "limit": 4,
+  "masks": [
+    {"tip":"沿路叠两霜","damage":22,"width":32,"layers":2,"cue":"frost"},
+    {"tip":"宽刃回斩","damage":36,"width":56,"cue":"slash"},
+    {"tip":"沿路点火","damage":22,"width":32,"cue":"ember"},
+    {"tip":"从弩手连跳三敌","damage":24,"jump":180,"cue":"zap"}
+  ]
+}

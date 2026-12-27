@@ -126,6 +126,8 @@ const CAVE=8
 var brute_enabled=false
 var brute=preload("res://scripts/crystal_brute.gd").new()
 var cave_selected=false
+var sail_selected=false
+var sail=preload("res://scripts/tide_sail.gd").new()
 var cave=preload("res://scripts/echo_cave.gd").new()
 var bell_echo=preload("res://scripts/bell_echo.gd").new()
 var valve_enabled=false
@@ -342,6 +344,7 @@ func begin_hunt(repeat_seed=false,first_ferry=true,first_glade=false):
 		wisp_enabled=not trial_day
 		glint_enabled=not trial_day
 		cave_selected=false
+		sail_selected=false
 		reed_selected=false
 		pendulum_selected=false
 		guard_selected=false
@@ -592,6 +595,7 @@ func start_wave():
 	reed.begin(road_id()==REED)
 	glint.begin(reed.active and glint_enabled)
 	cave.begin(self,road_id()==CAVE)
+	sail.begin(free_build.active and wave==1 and sail_selected)
 	brute.begin(cave.active and brute_enabled)
 	star.begin(self,road_id()==STAR and not hunt.route)
 	burrow.begin(star.active and burrow_enabled)
@@ -955,6 +959,7 @@ func damage(e,amount,direct=true,owner=-1,origin=null):
 	if e.has("burrow"): burrow.defeat(self,e)
 	if e.has("reed_archer"): reed.defeat(self,e)
 	if e.has("chime"): cave.defeat(self,e)
+	if e.has("tide_archer"): sail.defeat(self,e)
 	if e.has("valve"): valve.defeat(self,e,owner)
 	if e.has("thief"): thief.defeat(self,e)
 	if e.has("hare"): hare.catch_hare(self)
@@ -1510,6 +1515,8 @@ func apply_link(card,point,wired=false,rounds=0):
 
 func cast_card():
 	if card_cd>0: return
+	# Capture the reserve on the committed E, before the main skill hits.
+	if sail.active: sail.brace(self,pair[1-hand])
 	fresh_link=-1
 	var card=next_card()
 	var has_card=card>=0
@@ -2411,7 +2418,7 @@ func trip_glade(e,patch_index):
 func fixed_caster(e):
 	# Keep the pulled group on the announced knot through the incoming tide.
 	if reversal.active and e.get("towed_until",0.0)>elapsed and e.ice<=0: return true
-	if e.has("wisp") or e.has("pendulum") or e.has("mirror_guard") or e.has("lancer"): return true
+	if e.has("tide_archer") or e.has("wisp") or e.has("pendulum") or e.has("mirror_guard") or e.has("lancer"): return true
 	if e.has("panther"): return glade.anchored(e)
 	return e.has("reed_archer") or e.has("chime") or e.has("oracle") or e.has("wirer") or (e.has("coil") and coil.anchored(e)) or (e.has("lamp_moth") and lamp.anchored(e))
 
@@ -2438,6 +2445,9 @@ func direct_wave(dt):
 	if star.active:
 		star.tick(self,dt)
 		if burrow.active: burrow.tick(self,dt)
+		return
+	if sail.active:
+		sail.tick(self,dt)
 		return
 	if cave.active:
 		cave.tick(self,dt)
@@ -2497,7 +2507,7 @@ func spawn_pack():
 	next_spawn = elapsed + (2.7 if boss!=null else rate)
 	if enemies.size()>=MOB_LIMIT: return
 	var n = 2 + int(wave>=2) + int(elapsed>17)
-	if stage.id or reed.active or cave.active or star.active or wire.active or lance.active or guard.active: n-=1
+	if stage.id or reed.active or cave.active or sail.active or star.active or wire.active or lance.active or guard.active: n-=1
 	if outpost.active: n-=int(outpost.rules.fewer_reinforcements)
 	if boss!=null: n=2
 	for i in mini(n,MOB_LIMIT-enemies.size()):
@@ -2651,7 +2661,7 @@ func update_enemy(e,dt,lure):
 	if e.mark>0:
 		e.mark-=dt
 		if e.mark<=0: explode(e)
-	if e.hp<=0 or e.has("knot") or e.has("pendulum") or e.has("mirror_guard") or e.has("lancer"): return
+	if e.hp<=0 or e.has("knot") or e.has("tide_archer") or e.has("pendulum") or e.has("mirror_guard") or e.has("lancer"): return
 	if e.has("lamplighter"):
 		ferry.enemy(self,e,dt)
 		return

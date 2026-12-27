@@ -164,6 +164,7 @@ func update_roads():
 	ferry_enabled=selected_roads[0]=="ferry"
 	reed_selected=selected_roads[1]=="reed"
 	cave_selected=selected_roads[1]=="cave"
+	sail_selected=selected_roads[1]=="sail"
 	star_selected=selected_roads[2]=="star"
 	lance_selected=selected_roads[2]=="lance"
 	pendulum_selected=selected_roads[3]=="pendulum"

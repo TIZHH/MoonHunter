@@ -17,6 +17,7 @@ var reed_art=preload("res://scripts/reed_art.gd").new()
 var reed_parry_ready=false
 var cave_parry_ready=false
 var brute_art=preload("res://scripts/brute_art.gd").new()
+var sail_art=preload("res://scripts/tide_sail_art.gd").new()
 var cave_art=preload("res://scripts/cave_art.gd").new()
 var burrow_art=preload("res://scripts/burrow_art.gd").new()
 var star_art=preload("res://scripts/star_art.gd").new()
@@ -279,6 +280,7 @@ func wave_name():
 	if road_id()==STAR: return "落星荒原"
 	if road_id()==REED: return "镜苇滩"
 	if road_id()==CAVE: return "回声石窟"
+	if wave==1 and sail_selected: return "潮帆港"
 	if road_id()==Outpost.FLAG: return outpost.rules.name
 	if road_id(): return stage.title_for(road_id())
 	return "织夜女王" if queen and wave==4 else WAVE_NAMES[wave]
@@ -586,6 +588,7 @@ func draw_monster(e):
 	elif e.has("oracle"): star_art.monster(self,e,p,tint)
 	elif e.has("reed_archer"): reed_art.monster(self,e,p,tint)
 	elif e.has("chime"): cave_art.monster(self,e,p,tint)
+	elif e.has("tide_archer"): sail_art.monster(self,e,p,tint)
 	elif e.has("valve"): valve_art.monster(self,e,p,tint)
 	elif e.has("thief"): thief_art.monster(self,e,p,tint)
 	elif e.has("crab"): crab_art.monster(self,e,p,tint)
@@ -769,6 +772,8 @@ func draw_effect(f):
 			var alpha=clampf(f.t*5.0,0.0,1.0)
 			var x=clampf(p.x,106,1174)
 			var y=clampf(p.y-59-(0 if subtle else 21*t),103,600)
+			if sail.active and sail.foe!=null and absf(x-sail.gate.x)<130 and absf(y-sail.gate.y)<80:
+				x=sail.gate.x-sail.dir.x*142
 			if y<141 and absf(x-640)<306: y=clampf(p.y+60,164,600)
 			draw_rect(Rect2(x-92,y-18,184,36),Color(INK,0.88*alpha))
 			draw_rect(Rect2(x-92,y-18,3,36),Color(f.c,alpha))
@@ -1193,6 +1198,7 @@ func draw_fight():
 		reed_art.ground(self)
 		if glint.active: glint_art.ground(self)
 	elif cave.active: cave_art.floor_art(self)
+	elif sail.active: sail_art.floor_art(self)
 	elif stage.id: route_art.floor_art(self)
 	if bell_kind==CAVE: bell_echo.draw(self)
 	if valve.active: valve_art.floor_art(self)
@@ -1243,6 +1249,7 @@ func draw_fight():
 	if glint.active: glint_art.fire_guide(self,route[1])
 	if not raid.is_empty(): draw_raid()
 	if guard.active: guard_art.draw(self)
+	if sail.active: sail_art.draw(self)
 	if lance.active: lance_art.draw(self)
 	# A lethal switch can freeze the frame before the next simulation cleanup.
 	for e in enemies:
@@ -1326,6 +1333,7 @@ func draw_fight():
 	if glint.active: glint_art.overlay(self)
 	if reed.active: reed_art.overlay(self)
 	if cave.active: cave_art.overlay(self)
+	if sail.active: sail_art.overlay(self)
 	if thief.active: thief_art.overlay(self)
 	if valve.foe!=null: valve_art.overlay(self)
 	if traits.guard_time>0: pair_ui.fox_guard(self)
@@ -1768,6 +1776,7 @@ func draw_hud(slam_left=0.0):
 	elif lamp.active and not spark_warning.is_empty():
 		draw_encounter_label(spark_warning,GOLD)
 	elif guard.active and (guard.phase!="idle" or guard.notice_left>0 or guard.index==0): guard_art.hud(self)
+	elif sail.active and (sail.phase!="idle" or sail.notice_left>0 or sail.index==0): sail_art.hud(self)
 	elif lance.active or lance.notice_left>0: lance_art.hud(self)
 	elif pendulum.active and (pendulum.phase!="idle" or pendulum.notice_left>0 or elapsed<2.0):
 		pendulum_art.hud(self,raid.is_empty() and slam_left<=0)
