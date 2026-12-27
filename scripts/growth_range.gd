@@ -118,6 +118,11 @@ func hit(e,base,mask,element=-1,plus=false,origin=null,weapon_shot=false):
 func opening_linked() -> bool:
 	return _opening_volley.get("linked",false)
 
+func opening_peak():
+	var peak=0
+	for e in opening_hits: peak=maxi(peak,opening_hits.count(e))
+	return peak
+
 func opening_count():
 	# A shotgun can land several pellets on one dummy.
 	var total=0

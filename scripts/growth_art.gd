@@ -19,6 +19,39 @@ func _blade_mark(g,at,start,t):
 		g.draw_line(at,edge,g.MINT,3)
 		g.draw_line(edge-Vector2(3,7),edge+Vector2(3,7),g.WHITE,3)
 
+func _scatter(g,start,rule,t):
+	var center=(rule.count-1)*0.5
+	var travel=32+49*minf(1.0,t*1.8)
+	var target=start+Vector2.RIGHT*74
+	g.sprite(g.mobs[0],target,2,Color("ffe5c1") if travel>=67 else Color("abafd2"))
+	var threshold=int(g.wolf_links.rules.threshold)
+	for j in int(rule.count):
+		var axis=Vector2.RIGHT.rotated((j-center)*rule.spread)
+		var close=absf(j-center)<threshold*0.5
+		var tip=start+axis*(minf(67,travel) if close else travel)
+		var hue=g.GOLD if close else g.HUES[g.WOLF]
+		g.draw_line(start+axis*24,tip,Color(hue,0.45),2)
+		g.draw_line(tip-axis*11,tip,hue,3)
+		g.diamond(tip,4,g.WHITE if close else hue)
+	if travel>=67:
+		g.draw_arc(target,21,0,TAU,20,g.GOLD,2)
+		g.mid("×%d"%threshold,target.x+41,target.y+6,18,g.GOLD,true)
+
+func _backfire(g,origin,count,t):
+	# Flight is left to right. The return pulses travel the other way.
+	var sub=g.pair[1-g.pair.find(g.WOLF)]
+	var hue=g.HUES[sub]
+	var pulse=clampi(int((t-0.55)*count/0.45),0,count-1)
+	for j in count:
+		var at=origin+Vector2.RIGHT*(218-140*j/float(count-1))
+		if j>0:
+			var tip=at+Vector2(25,20)
+			g.draw_line(tip,tip+Vector2(20,0),hue,3)
+			for side in [-1,1]: g.draw_line(tip,tip+Vector2(7,side*6),hue,3)
+		if pulse==j or g.subtle:
+			g.draw_arc(at,18,0,TAU,16,hue,3)
+			g.diamond(at+Vector2(0,20),5,g.WHITE)
+
 func _pierce(g,m,p,t):
 	var rule=g.growth.card(m,g.growth.FOCUSED).profile
 	var hue=g.HUES[m]
@@ -32,11 +65,11 @@ func _pierce(g,m,p,t):
 		g.sprite(g.mobs[0],at,2,Color("ffe5c1") if hit else Color("abafd2"))
 		if not hit: continue
 		if m==g.WOLF:
-			var h=15+roundi(5*sin(t*23+j*4))
+			var h=12+roundi(4*sin(t*23+j*4))
 			g.draw_rect(Rect2(at.x-6,at.y-h-9,12,h),g.FLAME)
 			g.draw_rect(Rect2(at.x-3,at.y-h-15,6,h+4),g.GOLD)
 			if j==count-1:
-				var radius=clampf((t-0.54)*90,10,40)
+				var radius=clampf((t-0.54)*90,10,30)
 				g.draw_arc(at,radius,0,TAU,20,g.GOLD,3)
 		else:
 			g.draw_line(at+Vector2(-6,16),at+Vector2(6,-16),hue,4)
@@ -52,6 +85,7 @@ func _pierce(g,m,p,t):
 			g.draw_line(launch,tip,Color(g.FLAME,0.6),5)
 			g.draw_line(tip-Vector2(23,0),tip,g.GOLD,7)
 			g.diamond(tip,6,g.WHITE)
+			if travel>=0.86 and count>1: _backfire(g,origin,count,t)
 		g.FOX:
 			for side in [-1,1]:
 				var wing=tip+Vector2(-24,side*22)
@@ -78,15 +112,15 @@ func _preview(g,m,id,p):
 	p.x+=24
 	if id==g.growth.WIDE:
 		match m:
-			g.CROW,g.WOLF:
+			g.WOLF:
+				_scatter(g,start,g.growth.card(m,id),t)
+			g.CROW:
 				var rule=g.growth.card(m,id)
 				for j in int(rule.count):
 					var axis=Vector2.RIGHT.rotated((j-(rule.count-1)*0.5)*rule.spread)
-					var tip=start+axis*(65+68*t)
-					if m==g.CROW:
-						var at=start+axis*117
-						tip=start+axis*(65+76*minf(1.0,t*1.34))
-						g.sprite(g.mobs[0],at,1,Color("ffe5c1") if tip.distance_to(start)>=117 else Color("abafd2"))
+					var at=start+axis*117
+					var tip=start+axis*(65+76*minf(1.0,t*1.34))
+					g.sprite(g.mobs[0],at,1,Color("ffe5c1") if tip.distance_to(start)>=117 else Color("abafd2"))
 					g.draw_line(start+axis*24,tip,Color(hue,0.38),3)
 					g.draw_line(tip-axis*16,tip,hue,4)
 					g.diamond(tip,5,g.WHITE)
@@ -218,6 +252,9 @@ func _choice(g,last):
 			text+="，仍可选择形态"
 	if mask==g.FOX and id in [g.growth.WIDE,g.growth.FOCUSED]:
 		text+="    ·    留印后走位，下一刀收回刀印"
+	if mask==g.WOLF:
+		if id==g.growth.WIDE: text+="    ·    贴近敌人，让多弹命中同一目标"
+		if id==g.growth.FOCUSED: text+="    ·    瞄准纵列，从第三敌向第一敌回燃"
 	g.mid(text,640,641,19,g.GOLD,true)
 
 func draw(g):

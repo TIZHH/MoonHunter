@@ -26,6 +26,7 @@ var blade_art=preload("res://scripts/return_blade_art.gd").new()
 var wind_evo_art=preload("res://scripts/wind_evolution_art.gd").new()
 var growth_art=preload("res://scripts/growth_art.gd").new()
 var free_build_art=preload("res://scripts/free_build_art.gd").new()
+var wolf_art=preload("res://scripts/wolf_link_art.gd").new()
 var fox_art=preload("res://scripts/fox_link_art.gd").new()
 var crow_art=preload("res://scripts/crow_link_art.gd").new()
 var guard_art=preload("res://scripts/mirror_guard_art.gd").new()
@@ -724,6 +725,8 @@ func draw_effect(f):
 	var p=f.p
 	match f.k:
 		"crow_link": crow_art.feedback(self,f)
+		"wolf_link": wolf_art.badge(self,f)
+		"wolf_step": wolf_art.ignite(self,f)
 		"card_art": card_art.draw_fx(self,f)
 		"resonance": resonance_art.draw_fx(self,f)
 		"fork":
@@ -1209,6 +1212,7 @@ func draw_fight():
 	if free_build.active:
 		partner_attack.draw(self)
 		crow_art.fuse(self)
+		if wolf_links.pending: wolf_art.fuses(self)
 		if fox_links.armed: fox_art.path(self)
 		growth.draw(self)
 	if wind_evo.kind!=0: wind_evo_art.draw(self)
@@ -1299,6 +1303,7 @@ func draw_fight():
 			draw_dashed_line(route[0],path.end,HUES[STAG],2,9)
 		if guide and current()==FOX and not fox_links.armed: fox_art.sight(self,w)
 		if guide and current()==CROW and crow_links.form_for(self)>=0: crow_art.sight(self,w)
+		if guide and current()==WOLF and wolf_links.pending==0 and wolf_links.form_for(self)>=0: wolf_art.sight(self,w)
 		if guide and card_cd<=0: draw_preview()
 		if route[1]!=null:
 			var enemy=route[1]
@@ -1728,7 +1733,7 @@ func draw_hud(slam_left=0.0):
 					message="扑击锁定 · 侧移避开红线"
 					color=RED
 		draw_encounter_label(message,color)
-	elif glade.active and elapsed<2.6:
+	elif glade.active and (elapsed<2.6 or grass.lure_reminder(self)):
 		var tip="让萤草挡在你和影豹之间"
 		if current()==CROW: tip="冰箭射过萤草或按 E 冻草 · 扩大拦截范围"
 		elif current()==WOLF: tip="左键瞄准萤草点火 · 留在附近诱导影豹"
@@ -1736,10 +1741,15 @@ func draw_hud(slam_left=0.0):
 			if CROW in pair: tip="冰刀扫过萤草 · 扩大拦截范围"
 			elif WOLF in pair: tip="火刀扫过萤草 · 留在附近诱导影豹"
 		if CROW in pair and WOLF in pair:
+			var dual=false
 			for i in glade.patches.size():
 				if grass.frost[i]>0 and grass_fire[i]>0:
-					tip="冰火萤草已就绪 · 留在附近等影豹"
-					break
+					if hero.distance_to(glade.patches[i])<=glade.rules.fire_reach:
+						tip="冰火萤草已就绪 · 留在附近等影豹"
+						break
+					tip="冰火萤草已就绪 · 靠近这片草才能诱扑"
+					dual=true
+				if dual: continue
 				if grass.frost[i]>0: tip="用烬狼射击冰草 · 撞草时群冻再爆燃"
 				elif grass_fire[i]>0: tip="用霜鸦射击火草 · 撞草时群冻再爆燃"
 		draw_encounter_label(tip,MINT)

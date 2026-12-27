@@ -27,6 +27,7 @@ func _partner(g,i):
 func attack_links(g,mask):
 	if mask==g.CROW: return g.crow_links
 	if mask==g.FOX: return g.fox_links
+	if mask==g.WOLF: return g.wolf_links
 	return null
 
 func link_trigger(g,mask,form,brief=false):
@@ -34,6 +35,10 @@ func link_trigger(g,mask,form,brief=false):
 	if mask==g.FOX:
 		if brief: return "前后留印" if wide else "尖端留印"
 		return "同刀前后各中一敌" if wide else "长刺刀尖命中"
+	if mask==g.WOLF:
+		var n=int(g.wolf_links.rules.threshold)
+		if brief: return "同一敌人中 %d 弹"%n if wide else "穿三敌后倒序回燃"
+		return "同轮 %d 弹打中同一敌人"%n if wide else "一弹穿三敌，倒序回燃"
 	if brief: return "两箭分击" if wide else "一箭穿二"
 	return "两箭分别命中不同敌人" if wide else "同一箭穿过两名敌人"
 
@@ -330,6 +335,8 @@ func _hand(g,i,x):
 	if mask==g.FOX and g.fox_links.armed:
 		var seconds=ceilf(g.fox_links.left*10)/10
 		cue="刀印 %.1f 秒  ·  "%seconds+("走位调线，下刀回斩" if active else "Q 切回赤狐，下刀回斩")
+	if mask==g.WOLF and g.wolf_links.pending>0:
+		cue="回燃  3 → 2 → 1   ·   进行中 ×%d"%g.wolf_links.pending
 	g.label(cue if cue!="" else note,x+135,703,15,g.GOLD if cue!="" else g.PALE)
 	if active and g.bond.enabled: _bar(g,x+68,707,72,g.traits.progress(g),tint)
 
@@ -358,6 +365,7 @@ func hud(g):
 		g.mid("风盾 ×%d  ·  %.1f 秒"%[w.remaining,ceilf(w.left*10)/10],518,698,15,g.MINT,true)
 	elif shape>=0:
 		var count="回斩" if mask==g.FOX else "连招"
+		if mask==g.WOLF: count="集火" if shape==g.growth.WIDE else "回燃"
 		g.mid("首击 "+primary+"  ·  "+count+" ×%d"%links.counters,518,698,15,g.MINT,true)
 	else:
 		g.mid("Q 换面   E 施法",518,698,15,g.PALE)

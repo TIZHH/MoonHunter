@@ -57,9 +57,15 @@ func _opening(g):
 	var half=160 if panel else 116
 	var x=1260-half if g.hero.x<890 or g.hero.y>250 else 20+half
 	var height=108 if panel else 34
-	if panel and mask==g.FOX: height+=26
+	if panel and mask in [g.FOX,g.WOLF]: height+=26
 	g.draw_rect(Rect2(x-half,78,half*2,height),Color("080e20eb"))
-	g.mid("%s首轮普攻直击  %d 靶"%[g.MASKS[mask],g.opening_count()],x,102,17,g.HUES[mask],true)
+	var first="%s首轮普攻直击  %d 靶"%[g.MASKS[mask],g.opening_count()]
+	if mask==g.WOLF and panel:
+		if form==g.growth.FOCUSED:
+			first="首弹贯穿  %d 靶"%g.opening_count()
+		else:
+			first="首轮直击 %d 靶   ·   同靶最多 %d 弹"%[g.opening_count(),g.opening_peak()]
+	g.mid(first,x,102,17,g.HUES[mask],true)
 	if not panel: return
 	if preview: form=g.offer[1]
 	var sub=g.pair[1-g.pair.find(mask)]
@@ -75,6 +81,10 @@ func _opening(g):
 	g.mid(g.MASKS[sub]+" · "+link.name+"    "+state,x,129,17,hue,true)
 	g.mid(trigger,x,153,16,g.GOLD if not preview else g.PALE)
 	g.mid(link.tip,x,176,16,g.WHITE if not preview else g.PALE)
+	if mask==g.WOLF:
+		var note="贴近目标，让散弹集中命中" if form==g.growth.WIDE else "回燃顺序    第 3 靶 → 第 2 靶 → 第 1 靶"
+		if preview: note="按 Tab 试用强化，对比命中表现"
+		g.mid(note,x,201,16,g.PALE if preview else g.MINT,true)
 	if mask==g.FOX:
 		var note="按 Tab 试用强化后练习回斩" if preview else "走位调线 · 赤狐下刀回斩"
 		var color=g.PALE

@@ -22,6 +22,8 @@ var weapon_swing=false
 var fox_links=preload("res://scripts/fox_links.gd").new()
 var crow_links=preload("res://scripts/crow_links.gd").new()
 var crow_notice_at=0.0
+var wolf_links=preload("res://scripts/wolf_links.gd").new()
+var wolf_notice_at=0.0
 var partner_attack=preload("res://scripts/partner_attack.gd").new()
 var growth=preload("res://scripts/mask_growth.gd").new()
 var other_card_cd=0.0
@@ -458,6 +460,8 @@ func start_wave():
 	growth.begin_wave()
 	partner_attack.reset()
 	crow_links.reset()
+	wolf_links.reset()
+	wolf_notice_at=0.0
 	fox_links.reset()
 	crow_notice_at=0.0
 	blade.reset()
@@ -2015,12 +2019,16 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 			"origin":p,"hand":hand_revision}
 		if reversal.active and controlled and mult==1.0 and current()==mask: volley.aimed=true
 		# The whole volley owns its shape and partner, even if Q is pressed in flight.
-		if free_build.active and mask==CROW and current()==CROW and mult==1.0:
-			var form=crow_links.form_for(self)
+		if free_build.active and mask in [CROW,WOLF] and current()==mask and mult==1.0:
+			var links=crow_links if mask==CROW else wolf_links
+			var form=links.form_for(self)
 			if form>=0:
 				volley.form=form
 				volley.sub=pair[1-hand]
 				volley.linked=false
+				if mask==WOLF:
+					volley.axis=dir.normalized()
+					volley.sites=[]
 		var half=int(w.count/2)
 		# When several arrows overlap at point-blank range, spend the central arrow first.
 		var lanes=range(-half,half+1)
@@ -2271,6 +2279,13 @@ func update_shots(dt):
 							if nearby!=e: damage(nearby,13*power*b.mult,false,WOLF)
 							if nearby.k!=BOSS and nearby.windup<=0 and nearby.charge<=0:
 								nearby.push=b.v.normalized()*26
+					if b.volley.has("form") and not b.volley.linked:
+						if wolf_links.contact(self,b.volley,e,count) and elapsed>=wolf_notice_at:
+							var feedback=wolf_links.rules.feedback
+							wolf_notice_at=elapsed+feedback.interval
+							var sub=b.volley.sub
+							var name_tag=wolf_links.rule(sub,b.volley.form).name
+							fx("wolf_link",e.p,HUES[sub],feedback.life,sub,e.p,b.volley.form,0,name_tag)
 					if b.seen.size()>=b.weapon.get("pierce",1):
 						b.t=0
 						break
@@ -2786,6 +2801,7 @@ func step(dt):
 		partner_attack.tick(self,dt)
 		crow_links.tick(self,dt)
 		fox_links.tick(self,dt)
+		wolf_links.tick(self,dt)
 		growth.tick(self,dt)
 	if blade.phase!="idle": blade.tick(self,dt)
 	if queued_card and card_cd<=0: cast_card()

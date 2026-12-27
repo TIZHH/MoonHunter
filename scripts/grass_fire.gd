@@ -50,6 +50,14 @@ func _arc(g,i,p,dir,reach,arc):
 	var ray=dir.rotated(angle)
 	return _cross(g,i,p,p+ray*reach)
 
+func lure_reminder(g) -> bool:
+	var f=g.glade
+	if f.index>=f.rules.events.size() or f.rules.events[f.index][0]-g.elapsed>=2.0: return false
+	if g.CROW not in g.pair or g.WOLF not in g.pair: return false
+	for i in f.patches.size():
+		if frost[i]>0 and left[i]>0: return true
+	return false
+
 func can_prime(g,i):
 	if rest[i]>0: return false
 	var mask=g.current()
