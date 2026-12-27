@@ -34,8 +34,8 @@ func glade_payloads():
 			for size in range(9,14):
 				check(Book.decode(raw.left(size)).is_empty(),"truncated "+raw)
 	# Matching checksums cannot legalize ferry plus glade, an unneeded
-	# opt-out, a reserved bit or an out-of-range starter.
-	for suffix in ["ZZ5H8Y","ZH5HCL","ZH5HLU","ZH5H9H"]:
+	# opt-out or an out-of-range starter with or without the wisp.
+	for suffix in ["ZZ5H8Y","ZH5HCL","ZH5HMV","ZH5H9H"]:
 		check(Book.decode("J222-245A-"+suffix).is_empty(),"invalid opening "+suffix)
 
 func redraft():

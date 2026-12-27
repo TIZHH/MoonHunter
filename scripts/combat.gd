@@ -78,6 +78,8 @@ var glade_selected=false
 var glade=preload("res://scripts/glade.gd").new()
 var grass=preload("res://scripts/grass_fire.gd").new()
 var grass_fire=grass.left
+var wisp_enabled=false
+var wisp=preload("res://scripts/wisp.gd").new()
 var lamp_enabled=false
 var lamp=preload("res://scripts/lamp_moth.gd").new()
 var shell_enabled=false
@@ -310,6 +312,7 @@ func begin_hunt(repeat_seed=false,first_ferry=true,first_glade=false):
 		burrow_enabled=not trial_day
 		coil_enabled=not trial_day
 		lamp_enabled=not trial_day
+		wisp_enabled=not trial_day
 		cave_selected=false
 		star_selected=false
 		wire_selected=false
@@ -440,6 +443,7 @@ func start_wave():
 	lamp.begin(ferry.active and lamp_enabled)
 	glade.begin(glade_selected and not ferry.active and not trial_day and wave==0)
 	grass.clear()
+	wisp.begin(self,glade.active and wisp_enabled)
 	banner_won=false
 	free_card=false
 	banner_until=0.0
@@ -869,6 +873,7 @@ func damage(e,amount,direct=true,owner=-1,origin=null):
 	if e.has("coil"): coil.defeat(self,e)
 	if e.has("lamp_moth"): lamp.defeat(self,e)
 	if e.has("panther"): glade.defeat(self,e)
+	if e.has("wisp"): wisp.defeat(self,e,owner)
 	if e.has("oracle"): star.defeat(self,e)
 	if e.has("burrow"): burrow.defeat(self,e)
 	if e.has("chime"): cave.defeat(self,e)
@@ -1483,7 +1488,7 @@ func cast_card():
 			if can_drag_burrow(): burrow.drag(self,center)
 			# Only the real card can return bullets. Pull pulses and repeat casts cannot.
 			wind_counter.resolve(self)
-			if plus: zone("wind",center,1.5)
+			if plus: zone("wind",center,1.5).mask=current()
 		THROW:
 			origin = point
 			destination=point
@@ -1563,11 +1568,13 @@ func cast_card():
 		play_fx(["frost","slash","gun","zap"][current()])
 	play_fx(Book.actions.sound[card] if has_card else "swap")
 
-func pull(center,origin,radius=WIND_REACH):
+func pull(center,origin,radius=WIND_REACH,mask=-1):
 	var affected=ferry.active and ferry.pull(self,center,origin,radius)
 	if crab.active and crab.pull(self,center,origin,radius): affected=true
+	if wisp.foe!=null and wisp.pull(self,center,origin,radius,current() if mask<0 else mask): affected=true
 	fx("pull",origin,MINT,0.25,radius,center)
 	for e in enemies:
+		if e.has("wisp"): continue
 		if e.hp>0 and e.p.distance_to(origin)<radius:
 			affected=true
 			if e.k==BOSS or e.has("knot") or fixed_caster(e) or brute.anchored(e): e.weak = 1.0
@@ -1950,7 +1957,7 @@ func update_zones(dt):
 					z.cd=0.95
 			"wind":
 				z.cd=0.26
-				pull(z.p,z.p)
+				pull(z.p,z.p,WIND_REACH,z.mask)
 			"wall":
 				z.cd=0.12
 				for e in enemies:
@@ -2204,6 +2211,7 @@ func trip_glade(e,patch_index):
 	grass.trigger(self,e,patch_index)
 
 func fixed_caster(e):
+	if e.has("wisp"): return true
 	if e.has("panther"): return glade.anchored(e)
 	return e.has("chime") or e.has("oracle") or e.has("wirer") or (e.has("coil") and coil.anchored(e)) or (e.has("lamp_moth") and lamp.anchored(e))
 
@@ -2231,6 +2239,7 @@ func direct_wave(dt):
 	if glade.active:
 		grass.tick(self,dt)
 		glade.tick(self,dt)
+		if wisp.active: wisp.tick(self,dt)
 		return
 	if ferry.active:
 		ferry.tick(self,dt)
@@ -2440,6 +2449,7 @@ func update_enemy(e,dt,lure):
 	if e.has("coil") and coil.enemy(self,e,dt): return
 	if e.has("lamp_moth") and lamp.enemy(self,e,dt): return
 	if e.has("panther") and glade.enemy(self,e,dt): return
+	if e.has("wisp") and wisp.enemy(self,e,dt): return
 	if e.get("bound_until",0)>elapsed or (e.ice>0 and e.k!=BOSS): return
 	if e.has("wirer"): return
 	if e.has("oracle"):

@@ -29,6 +29,7 @@ func summary():
 
 func codes():
 	var r=g.Trial.summary(g)
+	r.erase("wisp")
 	r.erase("lamp")
 	r.erase("coil")
 	r.erase("burrow")

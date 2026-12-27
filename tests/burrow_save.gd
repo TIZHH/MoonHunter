@@ -7,6 +7,7 @@ const POST="J222-245A-YZ4HC"
 
 func payloads():
 	var r=g.Trial.summary(g)
+	r.erase("wisp")
 	r.erase("lamp")
 	r.erase("coil")
 	# Cover all 48 starter IDs, cycling independent encounter and fork bits.

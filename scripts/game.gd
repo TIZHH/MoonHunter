@@ -334,6 +334,7 @@ func activate(action,v=0,right=false):
 					burrow_enabled=invite.get("burrow",true)
 					coil_enabled=invite.get("coil",true)
 					lamp_enabled=invite.get("lamp",true)
+					wisp_enabled=invite.get("wisp",true)
 					ferry_enabled=pending_ferry
 					glade_selected=pending_glade
 					weighted_draft=invite.get("weighted",true)

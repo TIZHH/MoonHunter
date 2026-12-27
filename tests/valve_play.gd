@@ -15,6 +15,7 @@ func setup_forge(bare=true):
 	g.variant_index=g.Book.BARE if bare else 0
 	g.begin_hunt()
 	g.hunt_seed=1110
+	g.wisp_enabled=false
 	g.lamp_enabled=false
 	g.coil_enabled=false
 	g.burrow_enabled=false

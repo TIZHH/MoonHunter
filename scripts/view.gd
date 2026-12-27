@@ -7,6 +7,7 @@ const COURT = preload("res://art/cemetery.png")
 var card_art=preload("res://scripts/card_art.gd").new()
 var bell_art=preload("res://scripts/bell_art.gd").new()
 var ferry_art=preload("res://scripts/ferry_art.gd").new()
+var wisp_art=preload("res://scripts/wisp_art.gd").new()
 var glade_art=preload("res://scripts/glade_art.gd").new()
 var lamp_art=preload("res://scripts/lamp_art.gd").new()
 var spark_warning=""
@@ -283,6 +284,7 @@ func draw_code():
 	else:
 		var first="萤火林" if info.glade else ("芦灯渡" if info.ferry else WAVE_NAMES[0])
 		if info.ferry and info.lamp: first+="·吞灯蛾"
+		if info.glade and info.wisp: first+="·草灵"
 		var second=stage.title_for(1) if info.roads&1 else WAVE_NAMES[1]
 		if info.cave: second="回声石窟·晶甲" if info.brute else "回声石窟"
 		if info.roads&1 and info.shell: second+="·冰蟹"
@@ -427,6 +429,8 @@ func draw_picker():
 	var first_road="萤火林" if pending_glade else ("芦灯渡" if pending_ferry else "夜林")
 	if pending_glade and not pending_day:
 		hint="把萤草留在你和影豹之间，诱它扑入草丛。烬狼火墙或余火能点燃萤草。"
+		if invite.get("wisp",wisp_enabled if rematch else true):
+			hint="引影豹扑进萤草，再追猎窃光草灵。击落它或用聚风夺回萤光，触发面具反击。"
 	heading(title,hint)
 	if not pending_day:
 		button(Rect2(165,31,229,46),"首幕  "+first_road+"    G 切换","first_road")
@@ -1090,7 +1094,9 @@ func draw_outcome():
 	if paused and glade.active:
 		label("萤火林   ·   萤草拦截 %d 次"%glade.traps,55,55,18,GOLD,true)
 		label("让萤草挡在你和影豹之间，红线锁定后侧移。",55,84,16,MINT,true)
-		label("火墙和余火能点燃萤草，影豹扑入会引爆。",55,112,16,GOLD,true)
+		if wisp.active:
+			label("击落草灵或聚风夺光，触发反击并引爆火草。",55,112,16,GOLD,true)
+		else: label("火墙和余火能点燃萤草，影豹扑入会引爆。",55,112,16,GOLD,true)
 	elif paused and ferry.active:
 		label("芦灯渡   ·   夺灯 %d 次"%ferry.captures,55,55,18,GOLD,true)
 		label("锁定时冲刺撞灯改向，飞行时迎灯夺取",55,84,16,MINT,true)
@@ -1452,6 +1458,7 @@ func draw_monster(e):
 	elif e.has("thief"): thief_art.monster(self,e,p,tint)
 	elif e.has("crab"): crab_art.monster(self,e,p,tint)
 	elif e.has("panther"): glade_art.monster(self,e,p,tint)
+	elif e.has("wisp"): wisp_art.monster(self,e)
 	elif e.has("lamp_moth"): lamp_art.monster(self,e,p,tint)
 	elif e.has("lamplighter"): ferry_art.monster(self,e,p,tint)
 	elif e.get("breed","")=="warden": post_art.monster(self,e)
@@ -2007,7 +2014,9 @@ func draw_fire_guide():
 func draw_fight():
 	draw_texture_rect(COURT if queen and boss!=null else FOREST,SCREEN,false)
 	if mirror!=null: mirror_art.ground(self)
-	elif glade.active: glade_art.floor_art(self)
+	elif glade.active:
+		glade_art.floor_art(self)
+		if wisp.active: wisp_art.ground(self)
 	elif ferry.active: ferry_art.floor_art(self)
 	elif not bell_roads.is_empty(): bell_art.floor_art(self)
 	elif outpost.active: post_art.floor_art(self)
@@ -2426,7 +2435,8 @@ func draw_hud(slam_left=0.0):
 		draw_rect(Rect2(464,39,352*foe.hp/foe.maxhp,10),RED)
 		if hunt.ward>0 and hunt.silence<=0: draw_rect(Rect2(464,51,352*hunt.ward/Hunt.SHIELD,4),Hunt.GOLD)
 	else: draw_wave_progress()
-	if glade.active and glade.phase in ["track","lock","stun"] and slam_left<=0:
+	var show_wisp=wisp.active and not wisp.hint.is_empty() and glade.phase not in ["flank","track","lock","rush"]
+	if glade.active and not show_wisp and glade.phase in ["track","lock","stun"] and slam_left<=0:
 		var tag={"track":"追踪","lock":"飞扑","stun":"易伤"}[glade.phase]
 		mid(tag,896,25,17,RED if glade.phase=="lock" else GOLD,true)
 		mid("%.1f 秒"%(ceilf(glade.left*10)/10),896,48,16,WHITE,true)
@@ -2566,7 +2576,8 @@ func draw_hud(slam_left=0.0):
 		var x=1065 if hero.x<275 and hero.y<166 else 38
 		box(Rect2(x,74,177,37),PANEL,RED)
 		mid("−1    "+last_hit,x+88,99,17,WHITE,true)
-	if glade.active and not glade.hint.is_empty():
+	if show_wisp: wisp_art.hud(self)
+	elif glade.active and not glade.hint.is_empty():
 		var message=glade.hint
 		var color=MINT if glade.aligned or glade.phase=="stun" else GOLD
 		if glade.aligned and glade.phase in ["track","lock"] and grass_fire[glade.patch_index]>0:

@@ -1,0 +1,10 @@
+{
+  "arrival": 8.3,
+  "gather": 1.2,
+  "departure": 12.4,
+  "cleanup": 12.58,
+  "hp": 86,
+  "radius": 16,
+  "exits": [[1226, 390], [54, 318]],
+  "feedback": 1.35
+}

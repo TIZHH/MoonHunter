@@ -50,7 +50,7 @@ func _scorch(g,e,owner):
 	g.damage(e,rules.damage,false,owner)
 	if e.hp>0: g.ignite(e,0,owner,false)
 
-func trigger(g,panther,index):
+func trigger(g,source,index):
 	if left[index]<=0: return
 	left[index]=0.0
 	var owner=owners[index]
@@ -58,16 +58,16 @@ func trigger(g,panther,index):
 	var p=g.glade.patches[index]
 	blasts+=1
 	hits=0
-	if panther.hp>0: _scorch(g,panther,owner)
+	if source.hp>0: _scorch(g,source,owner)
 	for e in g.enemies:
 		if hits>=rules.limit: break
-		if is_same(e,panther) or e.hp<=0 or e.k>=g.BOSS or e.has("hare"): continue
+		if is_same(e,source) or e.hp<=0 or e.k>=g.BOSS or e.has("hare"): continue
 		if p.distance_squared_to(e.p)<=pow(rules.radius+e.r,2): _scorch(g,e,owner)
 	g.fx("pulse",p,g.FLAME,0.30,rules.radius)
 	g.fx("ring",p,g.GOLD,0.25,rules.radius*0.66)
 	g.burst(p,g.FLAME,12)
 	var text="萤草爆燃 × %d"%hits if hits else "萤草爆燃"
-	g.fx("note",p,g.GOLD,0.8,0,Vector2.ZERO,0,0,text)
+	g.fx("note",p+Vector2.DOWN*85 if source.has("wisp") else p,g.GOLD,0.8,0,Vector2.ZERO,0,0,text)
 	g.impact_time=maxf(g.impact_time,0.055)
 	g.shaken=maxf(g.shaken,0.1)
 	g.play_fx("boom")

@@ -18,7 +18,7 @@ try {
     $suites += 'keeper','bell_lanes','bell_post'
     $suites += 'drill_play','drill_isolation','span_play','span_isolation'
     $suites += 'mirror_play','mirror_state'
-    $suites += 'glade_play','glade_save'
+    $suites += 'glade_play','glade_save','wisp_play','wisp_save'
     $suites += 'ferry_play','ferry_save','lamp_play','lamp_save'
     $suites += 'shell_play','shell_save'
     $suites += 'thief_play','thief_save'
