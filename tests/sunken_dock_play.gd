@@ -15,7 +15,7 @@ func natural():
 			key(KEY_2 if act==0 and t==9 else KEY_1)
 		finish_act()
 		if act<2: key(KEY_ENTER)
-	previous_road()
+	for i in range(g.free_build.rules.roads[3].size()-9): previous_road()
 	check(g.dock_selected and g.free_road_name()=="沉钟渡","fourth road")
 	await snap("sd112_menu")
 	key(KEY_ESCAPE)

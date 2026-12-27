@@ -432,6 +432,15 @@ func menu(g):
 			if f.mains[f.edit]==g.WIND: tip="碎月矿场    侧移避开红道，靠近石头按 E 聚风，反推巨石碾敌。"
 			elif f.mains[f.edit]==g.THROW: tip="碎月矿场    按住左键瞄准石头，按 E 远投，让巨石滚回去。"
 		if f.stage==3 and g.guard_selected: tip="藏锋庭    正面打盾蓄能，绕后或远投到盾后，借力扫敌。"
+		if f.stage==3 and g.saw_selected:
+			var sub=g.pair[1-f.edit]
+			var form=_form(g,f.edit)
+			tip="旋刃长廊    左键打嵌墙刀盘，"+g.MASKS[sub]+g.saw_counter.rules.tips[sub]+"。"
+			if f.mains[f.edit]==g.WIND:
+				tip+=["靠近按 E 聚风夺刃。","风盾能截住飞来的刀盘。","游龙碰盘，带至终点再折返。"][form]
+			elif f.mains[f.edit]==g.THROW:
+				tip+="回刃穿过刀盘能提前夺刃。" if form else "E 远投瞄准嵌墙刀盘。"
+			else: tip+="留意投刃手横移后的回程。"
 		if f.stage==3 and g.pendulum_selected: tip="悬灯锁定后，冲刺穿过金芯反击。远投、回刃、剑气或雷索也能截灯。"
 		if f.stage==4: tip="联动强化    回响追加两次，余火传火，留身随行。"
 		if f.stage==4 and not g.queen and g.TOMB in g.bell_itinerary():

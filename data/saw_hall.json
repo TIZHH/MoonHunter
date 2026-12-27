@@ -1,0 +1,16 @@
+{
+  "name": "投刃手",
+  "source": "投刃手 · 旋刃",
+  "events": [2, 9, 16, 23],
+  "radius": 28,
+  "sawyer_radius": 21,
+  "hp": 280,
+  "shift": 165,
+  "warn": 1.0,
+  "out": 1.0,
+  "stick": 1.7,
+  "back": 1.0,
+  "bend": 0.32,
+  "returning": 0.72,
+  "rest": 0.45
+}

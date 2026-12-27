@@ -28,6 +28,8 @@ func assistance():
 	g.finish_wave()
 
 func mirror():
+	# Load the fourth-act kit against the old mirror fixture only.
+	while g.free_build.stage<3: g.free_build.advance()
 	key(KEY_Q)
 	key(KEY_F)
 	await snap("blade_menu")
@@ -60,7 +62,8 @@ func mirror():
 	g.manual=false
 	check(until("return") and g.glint.forming and f.counters==1,"returned arrow activates partner")
 	await snap("blade_mirror")
-	g.finish_wave()
+	g.wave=3
+	g.mode="free_menu"
 
 func dummy(pos):
 	var e=g.spawn(0,pos)
@@ -96,6 +99,7 @@ func run():
 	root.add_child(g)
 	g.set_process(false)
 	g.sound_on=false
+	g.save_path=""
 	f=g.reed
 	await assistance()
 	await mirror()

@@ -1,0 +1,17 @@
+{
+  "flank": 128,
+  "safe": 156,
+  "throw_range": 82,
+  "min_detour": 18,
+  "width": 35,
+  "wide": 74,
+  "damage": 61,
+  "direct": 82,
+  "focused": 97,
+  "limit": 12,
+  "slash": 19,
+  "arc": 23,
+  "chain": 160,
+  "notice": 1.05,
+  "tips": ["冻结", "追斩", "点燃", "引雷"]
+}

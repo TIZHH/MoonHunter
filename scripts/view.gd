@@ -53,6 +53,7 @@ var wolf_art=preload("res://scripts/wolf_link_art.gd").new()
 var fox_art=preload("res://scripts/fox_link_art.gd").new()
 var crow_art=preload("res://scripts/crow_link_art.gd").new()
 var guard_art=preload("res://scripts/mirror_guard_art.gd").new()
+var saw_art=preload("res://scripts/saw_hall_art.gd").new()
 var ward_art=preload("res://scripts/ward_lantern_art.gd").new()
 var briar_art=preload("res://scripts/briar_art.gd").new()
 var well_art=preload("res://scripts/gravity_well_art.gd").new()
@@ -328,6 +329,7 @@ func wave_name():
 	if wave==3 and lake_selected: return "薄冰湖"
 	if wave==3 and quarry_selected: return "碎月矿场"
 	if wave==3 and guard_selected: return "藏锋庭"
+	if wave==3 and saw_selected and not trial_day: return "旋刃长廊"
 	if wave==3 and pendulum_selected: return "悬灯长廊"
 	if road_id()==WIRE: return "鸣雷栈道"
 	if road_id()==STAR: return "落星荒原"
@@ -645,6 +647,7 @@ func draw_monster(e):
 	elif e.has("ice_beast"): lake_art.enemy(self,e,p,tint)
 	elif e.has("quarry"): quarry_art.enemy(self,e,p,tint)
 	elif e.has("mirror_guard"): guard_art.enemy(self,e,p,tint)
+	elif e.has("sawyer"): saw_art.enemy(self,e,p,tint)
 	elif e.has("pendulum"): pendulum_art.enemy(self,e,p,tint)
 	elif e.has("lancer"): lance_art.enemy(self,e,p,tint)
 	elif e.has("fire_cart"): cart_art.enemy(self,e,p,tint)
@@ -1251,6 +1254,7 @@ func draw_fight():
 	elif lake.active: lake_art.floor_art(self)
 	elif quarry.active: quarry_art.floor_art(self)
 	elif guard.active: guard_art.floor_art(self)
+	elif saw.active: saw_art.floor_art(self)
 	elif pendulum.active: pendulum_art.floor_art(self)
 	elif lance.active: lance_art.floor_art(self)
 	elif imprint.active: imprint_art.floor_art(self)
@@ -1346,6 +1350,7 @@ func draw_fight():
 	if quarry.active: quarry_art.draw(self)
 	if bell_kind==QUARRY or bell_quarry.flash>0 or bell_quarry.impact_left>0: quarry_art.echo_draw(self)
 	if guard.active: guard_art.draw(self)
+	if saw.active: saw_art.world(self)
 	if sail.active: sail_art.draw(self)
 	if twin.active: twin_art.draw(self)
 	if bell_kind==ROLLER: bell_roller_art.world(self)
@@ -1485,6 +1490,7 @@ func draw_fight():
 		else: gale_art.overlay(self)
 		drift.draw(self)
 	if marsh.active: marsh_art.overlay(self)
+	if saw.active: saw_art.overlay(self)
 	if river.active: river_art.overlay(self)
 	if shoal.active: shoal_art.overlay(self)
 	if honey.active:
@@ -1996,6 +2002,8 @@ func draw_hud(slam_left=0.0):
 	elif quarry.active and (quarry.phase!="idle" or quarry.index==0 or quarry.notice_left>0):
 		quarry_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif guard.active and (guard.phase!="idle" or guard.notice_left>0 or guard.index==0): guard_art.hud(self)
+	elif saw.active and (saw.phase!="idle" or saw.index==0 or saw_counter.notice_left>0):
+		saw_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif bell_kind==GALE: bell_gale_art.hud(self)
 	elif bell_kind==ALLEY: bell_alley_art.hud(self)
 	elif bell_kind==ROLLER or (bell_kind==0 and bell_roller.notice_left>0): bell_roller_art.hud(self)

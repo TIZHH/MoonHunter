@@ -8,21 +8,27 @@ func setup():
 	key(KEY_ENTER)
 	check(is_equal_approx(g.cooldown(),3.28),"cooldown investment")
 	g.finish_wave()
+	# Load the fourth-act kit against the old mirror fixture only.
+	while g.free_build.stage<3: g.free_build.advance()
 	key(KEY_F)
 	check(g.free_build.wind==[1,0],"shield selected")
 
 func shield():
 	await snap("evo_shield_menu")
 	key(KEY_ENTER)
-	frames(170)
-	check(f.phase=="lock","first arrow lock with ordinary spawns")
+	# Cast before lock, when the wind cannot claim the mirror directly.
+	frames(157)
+	check(f.phase=="track","first arrow tracks before lock")
 	await snap("evo_lock")
+	g.enemies.assign([f.foe])
+	g.next_spawn=INF
 	key(KEY_E)
 	frames(16)
-	check(g.wind_evo.kind==1,"shield live")
+	check(g.wind_evo.kind==1 and f.phase=="lock" and not f.claimed,"shield live at lock")
 	await snap("evo_guard")
 	var hp=g.hp
 	check(until("return"),"arrow reflected by shield")
+	print("mirror ",g.wind_evo.blocked," blocks ",f.counters," counters owner ",f.owner," hp ",hp," -> ",g.hp)
 	check(g.wind_evo.blocked>=1 and f.counters==1 and f.owner==g.CROW and g.hp==hp,"one claim and no hit")
 	check(g.glint.forming,"shield activates mirror partner")
 	await snap("evo_return")
@@ -69,7 +75,8 @@ func fire_route():
 	await snap("evo_fire")
 	frames(170)
 	check(fire.trail_count==0,"trail expires")
-	g.finish_wave()
+	g.wave=2 # Historical star fixture with the same evolved loadout.
+	g.mode="free_menu"
 
 func lock_star():
 	key(KEY_W)
@@ -100,6 +107,7 @@ func run():
 	root.add_child(g)
 	g.set_process(false)
 	g.sound_on=false
+	g.save_path=""
 	f=g.reed
 	setup()
 	await shield()

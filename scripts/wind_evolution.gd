@@ -113,7 +113,9 @@ func tick(g,dt):
 		if not g.shots.is_empty():
 			consume(g,g.wind_counter.resolve(g,remaining,radius,owner))
 	else:
+		var old=p
 		p=dest if left<=0 else start.lerp(dest,progress)
+		if g.saw.active: g.saw_counter.dragon(g,old,p)
 		var limit=int(rules.dragon.pulses)
 		# Use the last pulse's origin, not the last rendered position. A
 		# long step still sweeps each span once and reaches the preview point.

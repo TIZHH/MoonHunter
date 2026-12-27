@@ -191,6 +191,7 @@ func update_roads():
 	well_selected=selected_roads[3]=="well"
 	maw_selected=selected_roads[3]=="maw"
 	dock_selected=selected_roads[3]=="dock"
+	saw_selected=selected_roads[3]=="saw"
 	quarry_selected=selected_roads[3]=="quarry"
 	wire_selected=selected_roads[3]=="wire"
 	queen=selected_roads[4]=="queen"
@@ -263,6 +264,9 @@ func activate(action,v=0,_right=false):
 			if roller.active:
 				roller.begin(false)
 				bank.clear()
+			if saw.active:
+				saw.begin(false)
+				saw_counter.clear()
 			if powder.active:
 				powder.begin(false)
 				kegs.clear()

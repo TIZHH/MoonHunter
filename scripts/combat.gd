@@ -130,6 +130,9 @@ var guard_selected=false
 var lake=preload("res://scripts/thin_ice.gd").new()
 var lake_selected=false
 var well_selected=false
+var saw_selected=false
+var saw=preload("res://scripts/saw_hall.gd").new()
+var saw_counter=preload("res://scripts/saw_counter.gd").new()
 var dock_selected=false
 var dock=preload("res://scripts/sunken_dock.gd").new()
 var chimes=preload("res://scripts/dock_chimes.gd").new()
@@ -450,6 +453,7 @@ func begin_hunt(repeat_seed=false,first_ferry=true,first_glade=false):
 		guard_selected=false
 		lake_selected=false
 		well_selected=false
+		saw_selected=false
 		dock_selected=false
 		maw_selected=false
 		quarry_selected=false
@@ -796,6 +800,8 @@ func start_wave():
 	guard.begin(free_build.active and wave==3 and guard_selected)
 	sling.clear()
 	well.begin(free_build.active and wave==3 and well_selected and not trial_day)
+	saw.begin(free_build.active and wave==3 and saw_selected and not trial_day)
+	saw_counter.clear()
 	dock.begin(free_build.active and wave==3 and dock_selected and not trial_day)
 	chimes.clear()
 	maw.begin(free_build.active and wave==3 and maw_selected and not trial_day)
@@ -829,6 +835,9 @@ func build_power(wave_index,order=deck,cards=collection):
 	return value
 
 func finish_wave():
+	if saw.active:
+		saw.begin(false)
+		saw_counter.clear()
 	if powder.active:
 		powder.begin(false)
 		kegs.clear()
@@ -1182,6 +1191,7 @@ func damage(e,amount,direct=true,owner=-1,origin=null):
 	e.hp -= amount
 	e.hurt = 0.075
 	if e.hp>0: return
+	if e.has("sawyer"): saw.defeat(self,e)
 	if e.has("fire_rat"): powder.defeat(self,e)
 	if e.has("eel"): marsh.defeat(self,e)
 	if e.has("tomb_slot"):
@@ -1889,6 +1899,7 @@ func cast_card():
 		reed.route(self,card,wind_center() if card==WIND else point,current())
 	if bell_kind==TOMB and card==THROW: soul.reel(self,point)
 	if dock.active: chimes.cast(self,card,point)
+	if saw.active: saw_counter.cast(self,card,point)
 	if powder.active: kegs.reserve(self,card,point)
 	if marsh.active: marsh_surge.cast(self,card,point)
 	if gale.active: drift.cast(self,card,point)
@@ -2395,6 +2406,7 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 	if target==null and not controlled: return 0.05
 	if roller.phase=="stun" and controlled and mult==1.0 and mask==current(): bank.launch(self,false)
 	if controlled and mult==1.0 and current()==mask and mask in [FOX,STAG]:
+		if saw.active: saw_counter.melee(self,mask,p,dir,w,index)
 		if powder.active: kegs.melee(self,mask,p,dir,w,index)
 		if resin.active: sap.melee(self,mask,p,dir,w,index)
 		if mist.active: bloom.melee(self,mask,p,dir,w,index)
@@ -2529,6 +2541,7 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 			if controlled and dock.active and chimes.ready(self):
 				volley.dock_index=dock.index
 				volley.dock_partner=pair[1-hand]
+			if controlled and saw.phase in ["out","stick"]: volley.saw_index=saw.index
 			if controlled and powder.phase=="burn": volley.powder_index=powder.index
 			if controlled and marsh.phase=="charge": volley.marsh_index=marsh.index
 			if controlled and gale.active and gale.phase in ["warn","blow"]:
@@ -2810,6 +2823,8 @@ func update_shots(dt):
 				hurt(lamp.rules.source if b.has("lamp_spark") else source,-b.v)
 				b.t=0
 		else:
+			if saw.active and b.volley.get("saw_index",-1)==saw.index:
+				saw_counter.projectile(self,b,old)
 			if powder.active and b.volley.get("powder_index",-1)==powder.index:
 				kegs.projectile(self,b,old)
 			if resin.active and b.volley.get("resin_event",-1)==resin.index:
@@ -3015,7 +3030,7 @@ func trip_glade(e,patch_index):
 	grass.trigger(self,e,patch_index)
 
 func fixed_caster(e):
-	if e.has("eel") or e.has("fire_rat"): return true
+	if e.has("sawyer") or e.has("eel") or e.has("fire_rat"): return true
 	if alley.active and e.has("ram_beast"): return true
 	if river.active and e.has("river_archer"): return true
 	if dock.active and e.has("bell_striker"): return true
@@ -3061,6 +3076,10 @@ func direct_wave(dt):
 		return
 	if lance.active and not lance.echo:
 		lance.tick(self,dt)
+		return
+	if saw.active:
+		saw_counter.tick(self,dt)
+		saw.tick(self,dt)
 		return
 	if dock.active:
 		chimes.tick(dt)
@@ -3224,7 +3243,7 @@ func spawn_pack():
 	next_spawn = elapsed + (2.7 if boss!=null else rate)
 	if enemies.size()>=MOB_LIMIT: return
 	var n = 2 + int(wave>=2) + int(elapsed>17)
-	if stage.id or reed.active or cave.active or sail.active or twin.active or imprint.active or (roller.active and bell_kind!=ROLLER) or honey.active or shoal.active or river.active or marsh.active or powder.active or (gale.active and bell_kind!=GALE) or star.active or wire.active or (alley.active and bell_kind!=ALLEY) or cart.active or lance.active or guard.active or quarry.active or lake.active or well.active or maw.active or (tomb.active and tomb.phase!="idle") or (dock.active and bell_kind!=DOCK): n-=1
+	if stage.id or reed.active or cave.active or sail.active or twin.active or imprint.active or (roller.active and bell_kind!=ROLLER) or honey.active or shoal.active or river.active or marsh.active or powder.active or saw.active or (gale.active and bell_kind!=GALE) or star.active or wire.active or (alley.active and bell_kind!=ALLEY) or cart.active or lance.active or guard.active or quarry.active or lake.active or well.active or maw.active or (tomb.active and tomb.phase!="idle") or (dock.active and bell_kind!=DOCK): n-=1
 	if hunt.reserved>0:
 		var paid=mini(n,hunt.reserved)
 		hunt.reserved-=paid
@@ -3466,7 +3485,7 @@ func update_enemy(e,dt,lure):
 	if e.mark>0:
 		e.mark-=dt
 		if e.mark<=0: explode(e)
-	if e.has("eel") or e.has("fire_rat"): return
+	if e.has("sawyer") or e.has("eel") or e.has("fire_rat"): return
 	if alley.active and e.has("ram_beast"): return
 	if river.active and e.has("river_archer"): return
 	if dock.active and e.has("bell_striker"): return

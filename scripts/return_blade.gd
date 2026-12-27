@@ -93,6 +93,7 @@ func _already_hit(e) -> bool:
 	return false
 
 func _sweep(g,old):
+	if g.saw.active: g.saw_counter.blade(g,old,p)
 	if g.pendulum.active: g.pendulum.cut(g,old,p,rules.width,owner,"回刃")
 	var length=old.distance_to(p)
 	var travelled=origin.distance_to(old)
