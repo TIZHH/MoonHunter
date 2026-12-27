@@ -8,6 +8,12 @@ const COLORS={
 	"r":"ec3654", "o":"ff792e", "y":"ffd36e", "h":"9f453a", "v":"551f37"
 }
 const FIGURES={
+	"clasp":[
+		"...#####.......","..#wwyyh#......",".#wyhhyyh#####.",
+		"#wy#..#wwwwyyh#","#yy#.##yh##hyy#","#yh##yyh##.#yw#",
+		"#hyywwww#..#yw#",".#####hyyhhyw#.","......#hyyyy#..",
+		".......#####..."
+	],
 	"hook":[
 		"......##........", "....##ww##......", "...#wccctt#.....",
 		"..#wtttttb#.....", ".#ct######b#..w.", ".#t#yy##yy##..y.",
@@ -268,6 +274,8 @@ func warning(g,e):
 			var tip=e.launch.lerp(e.lock,1-left)
 			for s in [-1,1]:
 				g.draw_line(tip,tip-e.dir*13+s*side*0.56,inner,4)
+			if g.reversal.valid() and is_same(e,g.reversal.foe):
+				_clasp(g,e,g.reversal)
 		"frog","core":
 			var frog=e.breed=="frog"
 			if frog and e.windup>0: g.draw_dashed_line(e.launch,e.lock,Color(inner,0.6),2,7)
@@ -302,6 +310,59 @@ func warning(g,e):
 	if e.windup>0:
 		if e.breed!="frog": monster(g,e)
 		_name_plate(g,e,rule.name)
+
+func _clasp(g,e,knot):
+	var p=knot.p
+	var radius=knot.rules.radius
+	var axis=e.launch.direction_to(p)
+	if axis==Vector2.ZERO: axis=e.dir
+	var tide=knot.in_tide(g)
+	var accent=g.MINT if tide else g.GOLD
+	# Leave gaps where the two edges of the dangerous hook pass the clasp.
+	for side in [0.0,PI]:
+		var a=axis.angle()+side
+		g.draw_arc(p,radius,a-0.76,a+0.76,10,g.INK,7)
+		g.draw_arc(p,radius,a-0.76,a+0.76,10,g.GOLD,3)
+		for signum in [-1,1]:
+			var stud=p+Vector2.from_angle(a+signum*0.76)*radius
+			g.diamond(stud,3,g.WHITE)
+	var alpha=0.55 if p.distance_to(g.hero)<27 else 1.0
+	g.draw_circle(p,16,Color(g.INK,0.85*alpha))
+	g.sprite(_figure("clasp"),p,2,Color(Color.WHITE,alpha),axis.x<0)
+	var available=e.launch.distance_to(p)-radius-40
+	if available<14: return
+	var step=0.5 if g.subtle else fposmod(g.elapsed*2.3,1)
+	for i in (2 if available>=44 else 1):
+		var tip=p-axis*(radius+6+i*15+(1-step)*8)
+		if tip.distance_to(g.hero)<31: continue
+		for signum in [-1,1]:
+			var back=tip-axis.rotated(signum*0.70)*13
+			g.draw_line(back,tip,g.INK,7)
+			g.draw_line(back,tip,accent,4)
+
+func reversal_hud(g):
+	var knot=g.reversal
+	var msg=knot.notice
+	var hue=g.MINT
+	var below=false
+	if knot.valid():
+		var action="左键瞄金结"
+		if g.card_cd<=0 and g.next_card()==g.WIND and knot.crosses(g.hero,g.hero,g.WIND_REACH):
+			action+=" / E 聚风"
+		elif g.card_cd<=0 and g.next_card()==g.THROW:
+			action+=" / E 远投砸结"
+		elif g.dash_cd<=0 and knot.crosses(g.hero,g.dash_end(g.dash_heading()),g.PLAYER_RADIUS):
+			action+=" / 空格穿结"
+		msg=action+("  →  反拉入潮" if knot.in_tide(g) else "  →  反拉钩手")+("  ·  侧移躲钩" if g.stage.rects.is_empty() else "")
+		hue=g.GOLD
+		below=knot.p.y<152 and g.hero.y<548
+	elif knot.notice_left<=0: return
+	if not g.stage.rects.is_empty():
+		var safe="回中路避潮" if g.stage.rects.size()==2 else "上下换道避潮"
+		if g.crab.shelled:
+			safe="青框避潮" if g.crab.protects(g.hero) else "进青框或上下换道"
+		msg+="  ·  "+safe
+	g.draw_encounter_label(msg,hue,below)
 
 func _name_plate(g,e,title):
 	var center=e.p+Vector2.UP*(65 if e.mark>0 else 47)

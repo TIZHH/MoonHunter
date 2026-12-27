@@ -2,7 +2,7 @@
   "hook": {
     "name":"潮钩手", "tip":"侧移躲钩，假身可截钩存弹",
     "base":2, "body":16, "hp":69, "speed":79,
-    "delay":0.55, "windup":0.81, "cooldown":2.85, "recover":1.1,
+    "delay":0.55, "windup":1.15, "cooldown":2.85, "recover":1.1,
     "reach":448, "hold":255, "radius":21, "drag":100
   },
   "frog": {

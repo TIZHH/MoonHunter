@@ -240,6 +240,7 @@ func menu(g):
 		g.label("初始 %d 点，每幕再得 %d 点。战斗中另选 6 次面具专属强化。"%[f.budget(),int(f.rules.points_per_stage)],56,686,17,g.PALE)
 	else:
 		var tip="解锁主招    A / D 选择，也能保留基础技。"
+		if f.stage==1 and g.road_id()==g.stage.BRIDGE: tip="雾潮栈桥    按住左键打金结或冲刺穿结，把潮钩手反拉入水。"
 		if f.stage==1 and g.cave_selected: tip="引声撞柱储存回声    ·    Q 选择搭档，靠近亮柱按 E 一起出招。"
 		if f.stage==2: tip="解锁联动    W / S 选择，按 E 随主招或基础技一起释放。"
 		if f.stage==2 and g.lance_selected: tip="断锋隘    普攻打中三骑、冻结或聚风可破阵。红道锁定后上下躲。"

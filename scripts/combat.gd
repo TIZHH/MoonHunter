@@ -123,6 +123,7 @@ var valve=preload("res://scripts/forge_valve.gd").new()
 var thief_enabled=false
 var thief=preload("res://scripts/bolt_thief.gd").new()
 var crab=preload("res://scripts/ice_crab.gd").new()
+var reversal=preload("res://scripts/hook_reversal.gd").new()
 var hunt=Hunt.new()
 const PLAYER_RADIUS = 12.0
 const CHARGE_DISTANCE = 307.0
@@ -581,6 +582,7 @@ func start_wave():
 	stage.begin(self,road_id() if road_id() in [1,2] else 0)
 	valve.begin(valve_enabled and not trial_day and stage.id==2)
 	crab.begin(shell_enabled and not trial_day and stage.id==1)
+	reversal.begin(free_build.active and stage.id==stage.BRIDGE)
 	play_fx("ready")
 
 func build_power(wave_index,order=deck,cards=collection):
@@ -1537,6 +1539,9 @@ func cast_card():
 	var dir = aim
 	var wired=false
 	var destination=hero
+	if reversal.valid():
+		if card==WIND: reversal.cut(self,hero,hero,WIND_REACH,current(),"聚风")
+		elif card==THROW: reversal.cut(self,point,point,0,current(),"远投")
 	if crab.active: crab.cast(self,current(),card)
 	if card==THROW and thief.foe!=null: thief.cast(self,card,point)
 	match card:
@@ -1656,7 +1661,7 @@ func pull(center,origin,radius=WIND_REACH,mask=-1):
 		if e.hp>0 and e.p.distance_to(origin)<radius:
 			affected=true
 			if e.has("lancer"): lance.break_rank(self,"聚风")
-			if e.k==BOSS or e.has("knot") or fixed_caster(e) or brute.anchored(e): e.weak = 1.0
+			if e.k==BOSS or e.has("knot") or fixed_caster(e) or brute.anchored(e): e.weak=maxf(e.weak,1.0)
 			else:
 				interrupt_attack(e,MINT)
 				fx("bolt",e.p,MINT,0.16,0,center)
@@ -1923,6 +1928,8 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 		borrowed.armed=mult==1.0 and current()==mask
 		weapon_swing=borrowed.armed
 		var arc=blade_arc(w,index)
+		if weapon_swing and controlled and reversal.valid():
+			reversal.slash(self,p,dir,w.reach,arc,mask)
 		if weapon_swing and glade.active and free_build.active:
 			grass.slash(self,p,dir,w.reach,arc,pair[1-hand])
 		slash(p,dir,w.reach,arc,w.damage*mult,element,plus,index%3==1)
@@ -1934,6 +1941,10 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 	elif mask==STAG:
 		var from = p
 		if controlled:
+			if mult==1.0 and current()==mask and reversal.valid():
+				var knot=reversal.p
+				if reversal.cut(self,p,p+dir*w.get("reach",ARC_REACH),0,mask,"引雷"):
+					fx("bolt",p,HUES[STAG],0.16,1,knot)
 			var route=manual_arc(p,dir,w.get("reach",ARC_REACH))
 			from=route[0]
 			target=route[1]
@@ -1974,6 +1985,7 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 		# Share only this volley's contacts and one opportunity to split.
 		var volley={"hits":[],"spent":false,"swap":swaps if mult==1.0 and current()==mask else -1,
 			"origin":p,"hand":hand_revision}
+		if reversal.active and controlled and mult==1.0 and current()==mask: volley.aimed=true
 		var half=int(w.count/2)
 		# When several arrows overlap at point-blank range, spend the central arrow first.
 		var lanes=range(-half,half+1)
@@ -2172,6 +2184,8 @@ func update_shots(dt):
 					b.heated=true
 					fx("ring",contact,GOLD,0.16,16)
 			if glade.active and free_build.active and b.mult==1.0: grass.bolt(self,b.mask,old,b.p)
+			if reversal.valid() and b.volley.get("aimed",false):
+				reversal.cut(self,old,b.p,0,b.mask,"冰箭" if b.mask==CROW else "火铳")
 			var group=b.volley.hits
 			for e in enemies:
 				if e.hp<=0 or e.p.distance_to(b.p)>e.r+7 or e in b.seen: continue
@@ -2318,6 +2332,8 @@ func trip_glade(e,patch_index):
 	grass.trigger(self,e,patch_index)
 
 func fixed_caster(e):
+	# Keep the pulled group on the announced knot through the incoming tide.
+	if reversal.active and e.get("towed_until",0.0)>elapsed and e.ice<=0: return true
 	if e.has("wisp") or e.has("pendulum") or e.has("lancer"): return true
 	if e.has("panther"): return glade.anchored(e)
 	return e.has("reed_archer") or e.has("chime") or e.has("oracle") or e.has("wirer") or (e.has("coil") and coil.anchored(e)) or (e.has("lamp_moth") and lamp.anchored(e))
@@ -2350,6 +2366,7 @@ func direct_wave(dt):
 		if thief.active: thief.tick(self,dt)
 		return
 	if stage.id:
+		if reversal.active: reversal.tick(self,dt)
 		stage.tick(self,dt)
 		return
 	if wave==0 and not trial_day and not free_build.active: hare.tick(self)
@@ -2679,6 +2696,7 @@ func step(dt):
 		hero+=dash_dir*dt*hunter.dash_speed
 		if brute.foe!=null: brute.dash(self,old_pos,bound(hero))
 		if pendulum.active: pendulum.cut(self,old_pos,bound(hero),PLAYER_RADIUS,dash_owner,"冲刺")
+		if reversal.valid(): reversal.cut(self,old_pos,bound(hero),PLAYER_RADIUS,dash_owner,"冲刺")
 		if wire.phase=="live": wire.dash(self,old_pos,bound(hero))
 		if reed.active: reed.dash(self,old_pos,bound(hero))
 	else: hero+=walking.normalized()*dt*hunter.walk_speed*free_build.speed()

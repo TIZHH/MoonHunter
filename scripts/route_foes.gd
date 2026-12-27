@@ -89,6 +89,8 @@ func _warn(g,e,rule,target,lured):
 				var edge=g.FIELD.end[axis] if e.dir[axis]>0 else g.FIELD.position[axis]
 				length=minf(length,(edge-e.p[axis])/e.dir[axis])
 			e.lock=e.p+e.dir*maxf(0,length)
+			if e.breed=="hook" and g.reversal.active and not lured:
+				g.reversal.arm(g,e,target)
 	g.play_fx("raise")
 
 func _recover(e,rule):

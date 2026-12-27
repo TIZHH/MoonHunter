@@ -1,0 +1,12 @@
+{
+  "radius": 24,
+  "ratio": 0.65,
+  "min_distance": 110,
+  "width": 36,
+  "limit": 2,
+  "spacing": 30,
+  "hold": 1.47,
+  "tide_buffer": 0.14,
+  "weak": 1.65,
+  "notice_duration": 1.1
+}

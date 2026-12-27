@@ -312,6 +312,7 @@ func road_tip(id):
 	if id==Outpost.FLAG and thief_enabled and not hunt.route: return "进金圈夺弩，碰到或击倒盗弩贼追回第二箭"
 	if id==Outpost.FLAG: return "人或假身进金圈夺弩，离开红线躲盾冲"
 	if id==2 and valve_enabled: return "横移躲火，击倒或冻住连炉芯兽可关掉一道炉排"
+	if id==1 and reversal.active: return "按住左键打金结，把钩手拉入潮水 · 进青框避潮"
 	if id==1 and shell_enabled: return "上下换道或进青框避潮，赤狐、烬狼能碎壳"
 	if id==1: return "上下换道躲钩避扑，把怪留在潮水里冻住"
 	return "避开亮起的炉排，绕过鼓风匠扇面，抢杀蓄爆的炉芯兽炸敌"
@@ -1757,6 +1758,8 @@ func draw_hud(slam_left=0.0):
 		draw_outpost_hint()
 	elif outpost.active and outpost.phase!="idle" and hunt.victory_time<=0 and (outpost.phase!="held" or outpost.fired==1 or announcement<=0):
 		draw_outpost_hint()
+	elif reversal.valid() or reversal.notice_left>0:
+		route_art.reversal_hud(self)
 	elif stage.id and (stage.hint!="" or elapsed<2.75):
 		var msg=stage.hint if stage.hint!="" else road_tip(stage.id)
 		var color=MINT if stage.id==1 else GOLD

@@ -94,6 +94,17 @@ func _inside(g,p):
 		if p.x>=r.position.x and p.x<=r.end.x and p.y>=r.position.y and p.y<=r.end.y: return true
 	return false
 
+func _freeze_lane(g,rule,priority):
+	for e in g.enemies:
+		if e.hp<=0 or e.ice>0 or e.immune>0: continue
+		var towed=e.get("towed_until",0.0)>g.elapsed
+		if towed!=priority or not _inside(g,e.p): continue
+		g.chill(e,int(rule.freeze_layers),g.reversal.owner if towed else g.current())
+		if e.ice<=0: continue
+		e.push=direction*rule.foe_push
+		frozen+=1
+		if frozen>=rule.freeze_limit: break
+
 func _apply(g,rule,dt):
 	if _inside(g,g.hero) and g.dash<=0 and not (g.crab.active and g.crab.protects(g.hero)):
 		if not struck and g.invul<=0:
@@ -102,15 +113,9 @@ func _apply(g,rule,dt):
 		if struck and id==BRIDGE:
 			g.hero=g.bound(g.hero+direction*rule.push_speed*dt)
 	if id==BRIDGE:
-		# Ice lasts longer than a surge. A creature cannot consume two slots.
-		if frozen>=rule.freeze_limit: return
-		for e in g.enemies:
-			if e.hp<=0 or e.ice>0 or e.immune>0 or not _inside(g,e.p): continue
-			g.chill(e,int(rule.freeze_layers),g.current())
-			if e.ice<=0: continue
-			e.push=direction*rule.foe_push
-			frozen+=1
-			if frozen>=rule.freeze_limit: break
+		# Towed enemies get first claim on the same six slots as the rest of the lane.
+		if frozen<rule.freeze_limit and g.reversal.active: _freeze_lane(g,rule,true)
+		if frozen<rule.freeze_limit: _freeze_lane(g,rule,false)
 		return
 	if ignited>=rule.ignite_limit: return
 	# Leave existing fire ownership intact. New burns belong to the mask
