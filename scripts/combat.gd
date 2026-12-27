@@ -94,6 +94,9 @@ var bamboo=preload("res://scripts/bamboo.gd").new()
 const BambooStrike=preload("res://scripts/bamboo_strike.gd")
 var bamboo_selected=false
 var drum_selected=false
+var tomb_selected=false
+var tomb=preload("res://scripts/twin_tomb.gd").new()
+var soul=preload("res://scripts/tomb_sweep.gd").new()
 var resin_selected=false
 var resin=preload("res://scripts/resin_slope.gd").new()
 var sap=preload("res://scripts/resin_path.gd").new()
@@ -452,6 +455,7 @@ func begin_hunt(repeat_seed=false,first_ferry=true,first_glade=false):
 		mill_selected=false
 		bamboo_selected=false
 		drum_selected=false
+		tomb_selected=false
 		resin_selected=false
 		mist_selected=false
 		glade_selected=not trial_day and not first_ferry and first_glade
@@ -650,6 +654,8 @@ func start_wave():
 	mill.begin(free_build.active and mill_selected and not trial_day and wave==0)
 	bamboo.begin(free_build.active and bamboo_selected and not trial_day and wave==0)
 	drum.begin(free_build.active and drum_selected and not trial_day and wave==0)
+	tomb.begin(free_build.active and tomb_selected and not trial_day and wave==0)
+	soul.clear()
 	resin.begin(free_build.active and resin_selected and not trial_day and wave==0)
 	sap.clear()
 	mist.begin(free_build.active and mist_selected and not trial_day and wave==0)
@@ -808,6 +814,9 @@ func build_power(wave_index,order=deck,cards=collection):
 
 func finish_wave():
 	clear_dock_echo()
+	if tomb.active:
+		tomb.begin(false)
+		soul.clear()
 	if dock.active:
 		dock.begin(false)
 		chimes.clear()
@@ -1146,6 +1155,12 @@ func damage(e,amount,direct=true,owner=-1,origin=null):
 	e.hp -= amount
 	e.hurt = 0.075
 	if e.hp>0: return
+	if e.has("tomb_slot"):
+		tomb.defeat(self,e,owner)
+		if e.get("tomb_copy",false):
+			# The original death already paid and ran all kill triggers.
+			burst(e.p,MINT,7)
+			return
 	if e.has("crystal"): brute.defeat(self,e)
 	if e.has("wirer"): wire.defeat(self,e)
 	if e.has("coil"): coil.defeat(self,e)
@@ -1944,6 +1959,11 @@ func cast_card():
 		if old==CROW: entry(old,origin,dir,point,hare.config.entry_share,card,buff,plus)
 	if kiln.safe: kiln.relay(self)
 	if bell_forge.safe: bell_forge.relay(self)
+	if tomb.active and card<0:
+		var snare=soul.cast(self)
+		if snare!=null:
+			dir=hero.direction_to(snare)
+			if current()==STAG: point=snare
 	if resin.active and card<0: sap.cast(self)
 	if mist.active and card<0: bloom.cast(self)
 	if bamboo.active and card<0: BambooStrike.echo(self,point)
@@ -3079,6 +3099,10 @@ func direct_wave(dt):
 	if spiders.active:
 		spiders.tick(self,dt)
 		return
+	if tomb.active:
+		soul.tick(dt)
+		tomb.tick(self,dt)
+		return
 	if resin.active:
 		resin.tick(self,dt)
 		sap.tick(self,dt)
@@ -3142,7 +3166,7 @@ func spawn_pack():
 	next_spawn = elapsed + (2.7 if boss!=null else rate)
 	if enemies.size()>=MOB_LIMIT: return
 	var n = 2 + int(wave>=2) + int(elapsed>17)
-	if stage.id or reed.active or cave.active or sail.active or twin.active or imprint.active or (roller.active and bell_kind!=ROLLER) or honey.active or shoal.active or river.active or (gale.active and bell_kind!=GALE) or star.active or wire.active or (alley.active and bell_kind!=ALLEY) or cart.active or lance.active or guard.active or quarry.active or lake.active or well.active or maw.active or (dock.active and bell_kind!=DOCK): n-=1
+	if stage.id or reed.active or cave.active or sail.active or twin.active or imprint.active or (roller.active and bell_kind!=ROLLER) or honey.active or shoal.active or river.active or (gale.active and bell_kind!=GALE) or star.active or wire.active or (alley.active and bell_kind!=ALLEY) or cart.active or lance.active or guard.active or quarry.active or lake.active or well.active or maw.active or (tomb.active and tomb.phase!="idle") or (dock.active and bell_kind!=DOCK): n-=1
 	if hunt.reserved>0:
 		var paid=mini(n,hunt.reserved)
 		hunt.reserved-=paid
@@ -3497,7 +3521,7 @@ func update_enemy(e,dt,lure):
 		if e.k!=0: e.p=bound(e.p)
 	if e.k==BOSS and bell_kind in [ALLEY,GALE,DOCK]: return
 	if e.p.distance_to(hero)<e.r+PLAYER_RADIUS:
-		if elapsed>=e.get("contact_after",0): hurt("冲锋" if was_charging else "触碰敌人",e.p-hero)
+		if elapsed>=e.get("contact_after",0): hurt("守墓兽" if e.has("tomb_slot") else ("冲锋" if was_charging else "触碰敌人"),e.p-hero)
 		if e.k!=BOSS and not was_charging and e.windup<=0 and e.charge<=0: e.p+=hero.direction_to(e.p)*14
 
 func step(dt):
@@ -3682,6 +3706,8 @@ func step(dt):
 		lance.begin(false)
 		bell_kind=0
 		boss.windup=0
+	# Finish nested damage and growth effects before resolving a twin kill.
+	if tomb.active and soul.pending: soul.resolve(self)
 	enemies=enemies.filter(func(e):return e.hp>0)
 	if hp<=0 or (boss!=null and boss.hp<=0):
 		win=hp>0

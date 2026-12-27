@@ -10,7 +10,7 @@ func wait_phase(state):
 func natural():
 	g.new_hunt()
 	g.hunt_seed=9607
-	for i in 3: previous_road()
+	for i in range(g.free_build.rules.roads[0].size()-5): previous_road()
 	check(g.drum_selected and g.free_road_name()=="战鼓岭" and g.free_build.roads[0]==5,"drum route")
 	await snap("dr_menu")
 	key(KEY_ENTER)

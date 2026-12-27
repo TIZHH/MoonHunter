@@ -2,8 +2,8 @@ extends "res://tests/ferry_play.gd"
 
 func setup():
 	g.new_hunt()
-	g.camp_action("free_road",-1)
-	check(g.free_build.roads[0]==7 and g.resin_selected,"one reverse step from glade reaches the resin slope")
+	g.camp_action("free_road",7-g.free_build.rules.roads[0].size())
+	check(g.free_build.roads[0]==7 and g.resin_selected,"reverse from glade reaches the resin slope")
 	g.launch_wave()
 	g.free_build.picks=g.free_build.rules.rewards[0].size()
 	g.attack_cd=INF

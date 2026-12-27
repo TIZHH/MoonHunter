@@ -15,7 +15,7 @@ func restart_mill():
 func play():
 	key(KEY_ENTER)
 	g.hunt_seed=7601
-	for i in 5: previous_road()
+	for i in range(g.free_build.rules.roads[0].size()-3): previous_road()
 	check(g.free_road_name()=="风车岭" and g.free_build.roads[0]==3,"first act reverse selection")
 	await snap("mill_menu")
 	key(KEY_ENTER)
@@ -79,7 +79,7 @@ func play():
 
 func show_pair(tabs,sub,name):
 	g.new_hunt()
-	for i in 5: previous_road()
+	for i in range(g.free_build.rules.roads[0].size()-3): previous_road()
 	for i in tabs: key(KEY_TAB)
 	key(KEY_ENTER)
 	g.attack_cd=INF

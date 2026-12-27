@@ -166,6 +166,7 @@ func update_roads():
 	drum_selected=selected_roads[0]=="drum"
 	mist_selected=selected_roads[0]=="mist"
 	resin_selected=selected_roads[0]=="resin"
+	tomb_selected=selected_roads[0]=="tomb"
 	ferry_enabled=selected_roads[0]=="ferry"
 	reed_selected=selected_roads[1]=="reed"
 	cave_selected=selected_roads[1]=="cave"
@@ -245,6 +246,9 @@ func activate(action,v=0,_right=false):
 		"quit": get_tree().quit()
 		"title":
 			if imprint.echo or bell_kind in [WELL,ROLLER,RIVER,ALLEY,GALE,DOCK] or bell_river.notice_left>0 or bell_roller.notice_left>0 or bell_roller.broken: reset_bells()
+			if tomb.active:
+				tomb.begin(false)
+				soul.clear()
 			if resin.active:
 				resin.begin(false)
 				sap.clear()

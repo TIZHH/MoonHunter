@@ -10,6 +10,7 @@ var ferry_art=preload("res://scripts/ferry_art.gd").new()
 var wisp_art=preload("res://scripts/wisp_art.gd").new()
 var glade_art=preload("res://scripts/glade_art.gd").new()
 var spider_art=preload("res://scripts/loom_spiders_art.gd").new()
+var tomb_art=preload("res://scripts/twin_tomb_art.gd").new()
 var resin_art=preload("res://scripts/resin_slope_art.gd").new()
 var mist_art=preload("res://scripts/mist_grove_art.gd").new()
 var dock_art=preload("res://scripts/sunken_dock_art.gd").new()
@@ -310,6 +311,7 @@ func wave_name():
 	if wave==2 and imprint_selected: return "照影台"
 	if wave==2 and cart_selected: return "烽火驿"
 	if wave==0 and glade_selected and not trial_day: return "萤火林"
+	if wave==0 and tomb_selected and not trial_day: return "双生冢"
 	if wave==0 and resin_selected and not trial_day: return "松脂坡"
 	if wave==0 and mist_selected and not trial_day: return "雾菇林"
 	if wave==0 and drum_selected and not trial_day: return "战鼓岭"
@@ -631,6 +633,7 @@ func draw_monster(e):
 		return
 	if e.has("crystal"): brute_art.monster(self,e,p,tint)
 	elif e.has("burrow"): burrow_art.monster(self,e,p,tint)
+	elif e.has("tomb_slot"): tomb_art.enemy(self,e,p,tint)
 	elif e.has("bell_striker"): dock_art.enemy(self,e,p,tint)
 	elif e.has("maw_beast"): maw_art.enemy(self,e,p,tint)
 	elif e.has("astrologer"): well_art.enemy(self,e,p,tint)
@@ -700,7 +703,7 @@ func draw_monster(e):
 		draw_arc(p,e.r+12,-PI/2,TAU*e.mark/fuse.duration-PI/2,32,GOLD,3)
 		if e.burn>0:
 			for dx in [-12,12]: diamond(p+Vector2(dx,-e.r-17),4,HUES[WOLF])
-	if e.k!=BOSS and e.hp<e.maxhp and not e.has("hare") and not e.has("astrologer") and not e.has("bell_striker") and not e.has("maw_beast"):
+	if e.k!=BOSS and e.hp<e.maxhp and not e.has("hare") and not e.has("astrologer") and not e.has("tomb_slot") and not e.has("bell_striker") and not e.has("maw_beast"):
 		draw_rect(Rect2(p.x-15,p.y-e.r-14,30,4),INK)
 		draw_rect(Rect2(p.x-15,p.y-e.r-14,30*e.hp/e.maxhp,3),HUES[0] if e.frost else RED)
 	if e.frost>0:
@@ -1225,6 +1228,7 @@ func draw_fight():
 		if wisp.active: wisp_art.ground(self)
 	elif ferry.active: ferry_art.floor_art(self)
 	elif mill.active: mill_art.floor_art(self)
+	elif tomb.active: tomb_art.floor_art(self)
 	elif resin.active: resin_art.floor_art(self)
 	elif mist.active: mist_art.floor_art(self)
 	elif drum.active: drum_art.floor_art(self)
@@ -1351,6 +1355,7 @@ func draw_fight():
 	if spiders.active and spiders.phase!="idle": spider_art.draw(self)
 	if mill.active: mill_art.draw(self)
 	if tow.active: tow_art.draw(self)
+	if tomb.active: tomb_art.world(self)
 	if resin.active: resin_art.world(self)
 	if mist.active: mist_art.world(self)
 	if drum.active: drum_art.draw(self)
@@ -1475,6 +1480,7 @@ func draw_fight():
 	if spiders.active and spiders.phase!="idle": spider_art.overlay(self)
 	if mill.active: mill_art.overlay(self)
 	if tow.active: tow_art.overlay(self)
+	if tomb.active: tomb_art.overlay(self)
 	if resin.active: resin_art.overlay(self)
 	if mist.active: mist_art.overlay(self)
 	if drum.active: drum_art.overlay(self)
@@ -1901,6 +1907,7 @@ func draw_hud(slam_left=0.0):
 	if show_wisp: wisp_art.hud(self)
 	elif spiders.active and spider_art.visible(self): spider_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif mill.active: mill_art.hud(self,raid.is_empty() and slam_left<=0)
+	elif tomb.active: tomb_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif resin.active and (resin.phase!="idle" or resin.index==0 or sap.notice_left>0):
 		resin_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif mist.active and (mist.phase!="idle" or mist.index==0 or bloom.notice_left>0):

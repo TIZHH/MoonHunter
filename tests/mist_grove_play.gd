@@ -13,7 +13,7 @@ func reach(state,limit=180):
 func natural():
 	g.new_hunt()
 	g.hunt_seed=10307
-	for i in 2: previous_road()
+	for i in range(g.free_build.rules.roads[0].size()-6): previous_road()
 	check(g.free_road_name()=="雾菇林" and g.mist_selected,"choose grove")
 	await snap("mg103_menu")
 	key(KEY_ENTER)

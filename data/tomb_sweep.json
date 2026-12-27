@@ -1,0 +1,22 @@
+{
+  "cast_range": 310,
+  "pair_gap": 255,
+  "aim_angle": 0.42,
+  "gather": 83,
+  "spacing": 42,
+  "drag": 145,
+  "stop": 38,
+  "reach": 224,
+  "long_reach": 374,
+  "width": 51,
+  "wide": 96,
+  "damage": 28,
+  "frost": 3,
+  "slash": 19,
+  "arc": 22,
+  "arc_reach": 169,
+  "limit": 12,
+  "flash": 0.42,
+  "notice": 1.25,
+  "tips": ["沿线冻结", "沿线追斩", "沿线点火", "沿线引雷"]
+}

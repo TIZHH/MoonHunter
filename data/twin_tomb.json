@@ -1,0 +1,14 @@
+{
+  "name": "守墓兽",
+  "events": [2, 10, 18, 25],
+  "distance": 270,
+  "spread": 84,
+  "radius": 18,
+  "speed": 91,
+  "hp": 82,
+  "window": 2.6,
+  "copy_hp": 32,
+  "safe": 100,
+  "grace": 0.45,
+  "notice": 1.1
+}
