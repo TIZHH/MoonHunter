@@ -1,0 +1,12 @@
+{
+  "source": "守钟者 · 回旋刃",
+  "step": 0.55,
+  "volley": 0.85,
+  "count": 14,
+  "gap_margin": 9,
+  "speed": 230,
+  "rest": 0.65,
+  "stun": 1.6,
+  "weak": 2.6,
+  "grace": 0.35
+}

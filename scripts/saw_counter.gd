@@ -98,9 +98,18 @@ func tick(g,dt):
 	notice_left=maxf(0,notice_left-dt)
 	if notice_left<=0: notice=""
 	var w=g.wind_evo
-	if w.kind!=w.SHIELD or w.remaining<=0 or g.saw.phase not in ["out","stick","back"]: return
-	if g.hero.distance_to(g.saw.p)<=w.radius+g.saw.rules.radius:
+	var f=g.saw
+	if f.phase not in ["out","stick","back"] or owner>=0: return
+	if w.kind==w.SHIELD and w.remaining>0 and g.hero.distance_to(f.p)<=w.radius+f.rules.radius:
 		if _turn(g,w.owner,"风盾"): w.consume(g,1)
+		return
+	if f.phase=="stick": return
+	var bait=g.live_decoy()
+	if bait==null or bait.caught>=g.decoy.capacity: return
+	if bait.p.distance_to(f.p)<=g.decoy.catch_radius+f.rules.radius and _turn(g,bait.mask,"蝉蜕"):
+		bait.caught+=1
+		g.fx("bolt",f.p,g.MINT,0.18,0,bait.p)
+		g.play_fx("pluck")
 
 func _turn(g,mask,source,via=null):
 	var f=g.saw
@@ -121,8 +130,7 @@ func _turn(g,mask,source,via=null):
 	_say(source+"夺刃 · "+g.MASKS[partner]+rules.tips[partner])
 	return true
 
-func _strike(g,e,d):
-	var target=e.has("sawyer")
+func _strike(g,e,d,target):
 	var damage=rules.damage
 	if target:
 		damage+=rules.direct
@@ -141,13 +149,23 @@ func _strike(g,e,d):
 			if other!=null:
 				g.fx("bolt",e.p,g.HUES[partner],0.22,1,other.p)
 				g.damage(other,rules.arc*_support,false,partner)
-	g.damage(e,damage*_power,false,owner)
+	# Only the direct blow to the thrower charges a live fuse. A lethal hit
+	# already detonates in damage(), with the original fuse owner's credit.
+	var primed=target and e.mark>0
+	g.damage(e,damage*_power,primed,owner)
+	if primed and e.mark>0 and e.hp>0:
+		g.explode(e)
+		g.fx("note",e.p,g.GOLD,0.70,0,Vector2.ZERO,0,0,"旋刃引爆")
 	g.impact_time=maxf(g.impact_time,0.043 if target else 0.018)
 	if target:
 		g.shaken=maxf(g.shaken,0.12)
 		g.fx("ring",e.p,g.GOLD,0.24,58)
 		g.play_fx("thud")
-		_say(method+"反击 · "+("集中重击" if form==g.growth.FOCUSED else "命中投刃手"))
+		if g.bell_kind==g.SAW and is_same(e,g.boss):
+			g.bell_saw.break_guard(g)
+			_say(method+"反斩 · 齐射打断")
+		else:
+			_say(method+"反击 · "+("集中重击" if form==g.growth.FOCUSED else "命中投刃手"))
 	elif hits==1: g.play_fx("slash")
 
 func sweep(g,a,b):
@@ -158,8 +176,9 @@ func sweep(g,a,b):
 	# for the thrower, and a bend never damages the same body twice.
 	for e in g.enemies:
 		if e.hp<=0 or e in _seen: continue
-		if hits>=rules.limit and not e.has("sawyer"): continue
+		var target=is_same(e,g.saw.foe)
+		if hits>=rules.limit and not target: continue
 		if not g.sling.crosses(e.p,e.r,a,b,width): continue
 		_seen.append(e)
-		if not e.has("sawyer"): hits+=1
-		_strike(g,e,d)
+		if not target: hits+=1
+		_strike(g,e,d,target)

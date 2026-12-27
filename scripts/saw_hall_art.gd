@@ -144,9 +144,45 @@ func _disc(g,p,r,c,reverse,stuck):
 			var a=angle+j*TAU/3
 			g.draw_arc(p,r+3,a,a+0.9,9,Color(c,0.8),2)
 
+func _landing(g,f):
+	var origin=g.bell_saw.origin
+	if origin.distance_to(f.start)>16:
+		g.draw_dashed_line(origin,f.start,Color(g.GOLD,0.65),2,9)
+		_arrow(g,origin.lerp(f.start,0.76),origin.direction_to(f.start),g.GOLD)
+	g.draw_arc(f.start,f.foe.r+7,0,TAU,32,g.GOLD,2)
+	g.sprite(g.bell_art._glyph(g.SAW),f.start,2)
+
+func _volley(g,f):
+	var rays=g.bell_saw.rays
+	if rays.is_empty(): return
+	var radius=g.SHOT_HIT_RADIUS
+	var gap_distance=f.goal.distance_to(g.hero)
+	var gap=g.bell_saw.nearest_gap(g)
+	for velocity in rays:
+		var d=velocity.normalized()
+		var a=f.goal+d*(f.foe.r+4)
+		var b=f.goal+d*maxf(velocity.length()*1.45,gap_distance+75)
+		var foot=Geometry2D.get_closest_point_to_segment(g.hero,f.goal,b)
+		var danger=foot.distance_to(g.hero)<=radius
+		if danger:
+			g.draw_line(a,b,Color(g.RED,0.15),radius*2)
+			g.draw_line(a,b,g.RED,3)
+		else: g.draw_dashed_line(a,b,Color(g.RED,0.84),2,9)
+		_arrow(g,a.lerp(b,0.22+f.progress*0.25),d,g.RED)
+	if gap!=null:
+		g.draw_arc(gap,15,0,TAU,20,g.INK,7)
+		g.draw_arc(gap,15,0,TAU,20,g.MINT,3)
+		if gap.distance_to(g.hero)>22: g.diamond(gap,5,g.MINT)
+
 func world(g):
 	var f=g.saw
 	if f.phase in ["idle","rest"]: return
+	if f.phase=="step":
+		_landing(g,f)
+		return
+	if f.phase=="volley":
+		_volley(g,f)
+		return
 	var r=f.rules.radius+g.PLAYER_RADIUS
 	var own=f.phase in ["bend","returning"]
 	var c=g.RED
@@ -161,7 +197,7 @@ func world(g):
 			if f.foe!=null and f.foe.p.distance_to(f.goal)>13:
 				g.draw_dashed_line(f.foe.p,f.goal,g.GOLD,2,8)
 				_arrow(g,f.goal,f.foe.p.direction_to(f.goal),g.GOLD)
-			g.draw_arc(f.goal,24,0,TAU,24,g.RED,2)
+			g.draw_arc(f.goal,f.foe.r+3 if f.echo else 24,0,TAU,24,g.RED,2)
 		"bend","returning":
 			c=g.MINT
 			var width=g.saw_counter.width
@@ -204,6 +240,8 @@ func _extra(g):
 		if f.wind[g.hand]==1: return " / E 风盾挡盘"
 		if f.wind[g.hand]==2: return " / 游龙碰盘带走"
 	if g.next_card()==g.THROW and f.returns[g.hand]: return " / 回刃相交夺盘"
+	if g.next_card()==g.BAIT: return " / E 留假身拦盘"
+	if g.next_card()==g.FUSE: return " / 反斩可引爆引信"
 	return ""
 
 func hud(g,show_hint=true):
@@ -213,9 +251,14 @@ func hud(g,show_hint=true):
 	var c=g.GOLD
 	var msg=""
 	match f.phase:
+		"step":
+			title="旋刃回响"
+			msg="守钟者后跳 · 夺刃反斩可打断钟弹"
 		"warn":
 			title="旋刃将至"
 			msg="横移避开直线 · 等刀盘嵌墙再夺刃"
+			if g.card_cd<=0 and g.next_card()==g.BAIT: msg="按 E 留假身拦飞盘 · 横移避开直线"
+			if g.card_cd<=0 and g.next_card()==g.FUSE: msg="横移避开直线 · 先挂引信，夺刃反斩可引爆"
 		"out","back":
 			var out=f.phase=="out"
 			title="去程" if out else "斜向回程"
@@ -239,11 +282,29 @@ func hud(g,show_hint=true):
 			c=g.MINT
 			msg="刀盘已夺 · 青线扫敌"
 			if k.partner>=0: msg+=" / "+g.MASKS[k.partner]+k.rules.tips[k.partner]
+		"volley":
+			title="环形钟弹"
+			c=g.RED
+			msg="拉开距离 · 移入青色空隙"
+			var gap=g.bell_saw.nearest_gap(g)
+			if gap==null or gap.distance_to(g.hero)>f.left*g.hunter.walk_speed*g.free_build.speed()+18:
+				msg="看准红线 · 来不及走就冲刺穿弹"
+		"rest":
+			if f.echo and g.bell_saw.broken:
+				title="反斩破甲"
+				c=g.MINT
+				msg="钟弹已打断 · 趁易伤追击守钟者"
+			elif f.echo and g.bell_saw.fired:
+				title="钟弹散开"
+				c=g.RED
+				msg="侧移躲弹 · 贴身可冲刺穿过"
 		_:
 			if f.index==0: msg="侧移躲刀盘 · 嵌墙后按住左键夺刃反斩"
-	if k.notice_left>0 and f.phase in ["idle","bend","returning","rest"]:
+	if k.notice_left>0 and (f.phase in ["idle","bend","returning"] or (f.phase=="rest" and not f.echo)):
 		msg=k.notice
 		c=g.MINT
+	if f.phase in ["bend","returning"] and f.foe!=null and f.foe.mark>0:
+		msg="反斩将引爆引信 · "+g.MASKS[k.partner]+k.rules.tips[k.partner]
 	if not title.is_empty():
 		g.mid(title,896,25,17,c,true)
 		g.mid("%.1f 秒"%(ceilf(f.left*10)/10),896,48,16,g.WHITE,true)
@@ -253,7 +314,9 @@ func hud(g,show_hint=true):
 	var y=105 if g.hero.y>=162 else 593
 	var width=g.heavy.get_string_size(msg,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x+36
 	var x=640
-	if f.phase not in ["idle","rest"] and absf(f.start.x-640)<width*0.5+100:
-		x=935 if f.start.x<640 else 345
+	var focus=f.goal if f.phase in ["volley","rest","returning","bend"] else f.start
+	if f.phase!="idle" and absf(focus.x-640)<width*0.5+100:
+		x=935 if focus.x<640 else 345
+	if g.hit_left>0 and y==105 and x-width/2<222: y=151
 	g.draw_rect(Rect2(x-width/2,y-25,width,37),Color("080e20ef"))
 	g.mid(msg,x,y,18,c,true)

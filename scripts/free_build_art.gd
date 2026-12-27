@@ -435,12 +435,15 @@ func menu(g):
 		if f.stage==3 and g.saw_selected:
 			var sub=g.pair[1-f.edit]
 			var form=_form(g,f.edit)
-			tip="旋刃长廊    左键打嵌墙刀盘，"+g.MASKS[sub]+g.saw_counter.rules.tips[sub]+"。"
+			tip="左键打嵌墙刀盘，"+g.MASKS[sub]+g.saw_counter.rules.tips[sub]+"。"
 			if f.mains[f.edit]==g.WIND:
 				tip+=["靠近按 E 聚风夺刃。","风盾能截住飞来的刀盘。","游龙碰盘，带至终点再折返。"][form]
 			elif f.mains[f.edit]==g.THROW:
 				tip+="回刃穿过刀盘能提前夺刃。" if form else "E 远投瞄准嵌墙刀盘。"
-			else: tip+="留意投刃手横移后的回程。"
+			elif f.mains[f.edit]==g.BAIT: tip+="假身拦飞盘可夺刃。"
+			elif f.mains[f.edit]==g.FUSE: tip+="反斩投刃手可引爆引信。"
+			else: tip+="留意斜向回程。"
+			tip+="反斩守钟者破防。"
 		if f.stage==3 and g.pendulum_selected: tip="悬灯锁定后，冲刺穿过金芯反击。远投、回刃、剑气或雷索也能截灯。"
 		if f.stage==4: tip="联动强化    回响追加两次，余火传火，留身随行。"
 		if f.stage==4 and not g.queen and g.TOMB in g.bell_itinerary():
@@ -456,6 +459,11 @@ func menu(g):
 			tip="浮灯回响    避开两翼，从船后穿过。左键瞄船提前反射，或攒满三弹让守钟者易伤。"
 		elif f.stage==4 and not g.queen and g.ROLLER in g.bell_itinerary():
 			tip="回岩回响    躲开红道，撞墙后瞄准墙靶。按住左键或按 E，让滚石弹回金色岩心。"
+		elif f.stage==4 and not g.queen and g.SAW in g.bell_itinerary():
+			tip="旋刃回响    左键打嵌墙刀盘，反斩打断环弹并破防。"
+			if f.mains[f.edit]==g.BAIT: tip+="假身也能拦飞盘夺刃。"
+			elif f.mains[f.edit]==g.FUSE: tip+="反斩可引爆首领的引信。"
+			else: tip+="漏接时躲进弹隙。"
 		elif f.stage==4 and g.dock_selected and not g.queen:
 			tip="沉钟回响    先转近钟减速，再转远钟破防。两面各转一钟可合奏。"
 			if g.pair[f.edit]==g.FOX and g.imprint_form(g.FOX)==g.growth.WIDE:

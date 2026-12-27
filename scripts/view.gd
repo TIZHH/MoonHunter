@@ -70,7 +70,7 @@ var bell_roller_art=preload("res://scripts/bell_roller_art.gd").new()
 var bell_alley_art=preload("res://scripts/bell_alley_art.gd").new()
 var bell_gale_art=preload("res://scripts/bell_gale_art.gd").new()
 var bell_dock_art=preload("res://scripts/bell_dock_art.gd").new()
-const BELL_NAMES={65536:"双生",32768:"沉钟",16384:"逆风",8192:"断垣",4096:"浮灯",2048:"回岩",1024:"引星",512:"照影",256:"矿场",128:"潮帆",64:"铁骑",32:"电索",16:"落星",8:"石窟",1:"涌潮",4:"月弩",2:"炉火"}
+const BELL_NAMES={131072:"旋刃",65536:"双生",32768:"沉钟",16384:"逆风",8192:"断垣",4096:"浮灯",2048:"回岩",1024:"引星",512:"照影",256:"矿场",128:"潮帆",64:"铁骑",32:"电索",16:"落星",8:"石窟",1:"涌潮",4:"月弩",2:"炉火"}
 var post_art=preload("res://scripts/outpost_art.gd").new()
 var tow_art=preload("res://scripts/tide_tow_art.gd").new()
 var route_art=preload("res://scripts/route_art.gd").new()
@@ -647,7 +647,7 @@ func draw_monster(e):
 	elif e.has("ice_beast"): lake_art.enemy(self,e,p,tint)
 	elif e.has("quarry"): quarry_art.enemy(self,e,p,tint)
 	elif e.has("mirror_guard"): guard_art.enemy(self,e,p,tint)
-	elif e.has("sawyer"): saw_art.enemy(self,e,p,tint)
+	elif e.has("sawyer") and e.k!=BOSS: saw_art.enemy(self,e,p,tint)
 	elif e.has("pendulum"): pendulum_art.enemy(self,e,p,tint)
 	elif e.has("lancer"): lance_art.enemy(self,e,p,tint)
 	elif e.has("fire_cart"): cart_art.enemy(self,e,p,tint)
@@ -1254,7 +1254,7 @@ func draw_fight():
 	elif lake.active: lake_art.floor_art(self)
 	elif quarry.active: quarry_art.floor_art(self)
 	elif guard.active: guard_art.floor_art(self)
-	elif saw.active: saw_art.floor_art(self)
+	elif saw.active and bell_kind!=SAW: saw_art.floor_art(self)
 	elif pendulum.active: pendulum_art.floor_art(self)
 	elif lance.active: lance_art.floor_art(self)
 	elif imprint.active: imprint_art.floor_art(self)
@@ -1867,7 +1867,7 @@ func draw_hud(slam_left=0.0):
 		elif bell_forge.active: bell_forge_art.clock(self)
 		elif bell_kind:
 			# The shared imprint HUD owns both the form clock and its warning.
-			if bell_kind not in [IMPRINT,WELL,ROLLER,RIVER,ALLEY,GALE,DOCK,TOMB]:
+			if bell_kind not in [IMPRINT,WELL,ROLLER,RIVER,ALLEY,GALE,DOCK,TOMB,SAW]:
 				var hue=bell_art.TINT[bell_kind]
 				mid(BELL_NAMES[bell_kind]+"回响",892,39,18,hue,true)
 				draw_rect(Rect2(844,48,94*boss.windup/bell_windup,3),hue)
