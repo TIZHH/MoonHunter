@@ -36,6 +36,7 @@ func run():
 	check(p.pair==[p.STAG,p.WOLF],"opening")
 	key(KEY_Q)
 	for i in 246: p.step(1.0/60)
+	check(p.enemies[4].fire_owner==g.STAG,"borrowed lightning carried fire along the upper branch")
 	check(p.enemies[3].burn<=0,"rear target clear of gun and fire forks")
 	key(KEY_Q)
 	for i in 12: p.step(1.0/60)

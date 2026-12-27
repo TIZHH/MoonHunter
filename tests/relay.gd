@@ -37,7 +37,7 @@ func run():
 		for m in 4: result.append(solo(m,d,false))
 		result.append(solo(g.STAG,d,true))
 		print("stationary boss 8s ",d,"px [damage,proc] crow fox wolf stag stag+post ",result)
-		check(result[4][1]==0 and result[4][0]==(299 if d==520 else 407),"solo damage preserved")
+		check(result[4][1]==0 and result[4][0]==(264 if d==520 else 394),"single target, staff via relay")
 	g.pair=[g.STAG,g.FOX]
 	g.begin_hunt()
 	g.enemies.clear()

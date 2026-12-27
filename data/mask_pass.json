@@ -1,0 +1,11 @@
+{
+  "standard": 1,
+  "enhanced": 3,
+  "slot_power": 0.15,
+  "effects": [
+    {"name":"霜爆", "tip":"命中先冻住一片", "damage":12, "radius":112, "cue":"frost"},
+    {"name":"飞刃", "tip":"落点环斩，碎冰弹反", "damage":24, "radius":124, "cue":"slash"},
+    {"name":"焰爆", "tip":"落点爆炸，点燃一片", "damage":21, "radius":116, "cue":"boom"},
+    {"name":"追雷", "tip":"跳电追敌，传火传霜", "damage":20, "radius":218, "jumps":3, "cue":"zap"}
+  ]
+}

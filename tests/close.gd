@@ -39,7 +39,7 @@ func run():
 	e=g.spawn(3,p+Vector2(75,0))
 	g.attack(g.WOLF,p,Vector2.RIGHT,0,1,-1,false,false)
 	for i in 10: g.update_shots(1.0/60)
-	check(e.burn>0 and e.push.x>0 and e.hp==4,"all five pellets before push")
+	check(e.burn>0 and e.push.x>0 and e.hp==e.maxhp-5*g.weapon(g.WOLF).damage,"all five pellets before push")
 	g.shots.clear()
 	g.enemies.clear()
 	for i in range(-1,2): g.spawn(0,p+Vector2(300,40*i))

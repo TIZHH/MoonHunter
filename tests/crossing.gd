@@ -48,7 +48,7 @@ func run():
 	g.arm_fuse(upper,g.CROW,false)
 	g.attack(g.CROW,pos,g.aim,0,1,-1,false,true)
 	for i in 23: g.update_shots(1.0/60)
-	check(near.hp==45 and not near.burn and g.shots[0].heated,"cold before, hot after")
+	check(near.hp==near.maxhp-g.weapon(g.CROW).damage and not near.burn and g.shots[0].heated,"cold before, hot after")
 	await snap("arrow")
 	for i in 9: g.update_shots(1.0/60)
 	check(far.burn and far.frost==1 and far.fire_owner==g.CROW,"fire and frost")

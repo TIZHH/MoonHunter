@@ -73,7 +73,9 @@ func run():
 			g.attack_cd=0
 			var targets=[]
 			for j in 8:
-				var d=Vector2.from_angle(j*PI/4)*187 if form==1 else Vector2.RIGHT*(110+82*j)
+				# Keep the shotgun shockwave (86 px) out of the lightning-only target.
+				var spacing=94 if m==g.WOLF else 82
+				var d=Vector2.from_angle(j*PI/4)*187 if form==1 else Vector2.RIGHT*(110+spacing*j)
 				targets.append(g.spawn(3,g.hero+d))
 			if m==g.FOX: g.projectile(g.hero+Vector2.LEFT*175,Vector2.LEFT)
 			check(g.next_weapon().has("title"),"matching style")
@@ -95,7 +97,9 @@ func run():
 				match m:
 					g.CROW: check(targets[4].ice>0 and targets[5].hp==64,"freeze five")
 					g.FOX: check(targets[3].hp<64 and targets[4].hp==64,"extended slash")
-					g.WOLF: check(targets[2].hp<64 and targets[3].hp==64,"piercing gun")
+					g.WOLF:
+						check(g.shots.is_empty() and g.dealt[g.WOLF]>0 and targets[2].hp<64,"piercing gun")
+						check(targets[3].hp==64-g.MaskPass.rules.effects[g.STAG].damage and targets[4].hp==64,"only borrowed lightning reaches fourth")
 					g.STAG: check(targets[7].hp<64,"full row")
 	print("opener failures: ",errors)
 	quit(1 if errors else 0)

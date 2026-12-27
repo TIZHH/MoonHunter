@@ -19,7 +19,6 @@ const PIGMENT=Book.COLORS
 const CARD_BEATS=["聚拢打断","异地出招","延迟重放","出圈夹击","攻击点燃","攻击附霜","冲刺引爆","标记引爆","冲刺补招","下次收线"]
 const AWAKE_BEATS=["持续聚拢","两地齐发","两次重放","残影随行","两代传火","全员碎冰","假身补招","传爆强化","两端补招","收线聚拢"]
 const PASSIVES = ["穿透整列，三次命中冻结","第三刀回旋，击碎冰壳","五弹齐发，三枚命中点燃","电弧在相邻目标间跳跃"]
-const SKILLS = ["霜环护身  /  冰扇封路","环斩护身  /  裂空远斩","横墙阻截  /  火径追击","雷池围击  /  雷柱跳电"]
 const TIPS=Book.TIPS
 const UP=Book.UP
 var emblems=[]
@@ -368,6 +367,10 @@ func draw_picker():
 	if pair.size()==2 and starter().slice(1)==[PURSUIT,SILK]:
 		hint="逐影后冲刺留下青点，走远再用牵丝定第二点。横向移动围住敌人，下次换面收网。"
 	heading(title,hint)
+	if pair.size()==2:
+		var a=pair[0]
+		var b=pair[1]
+		mid("换面后，普攻命中会借用离场面具的招式     /     "+MASKS[b]+"借"+MaskPass.rules.effects[a].name+"     ·     "+MASKS[a]+"借"+MaskPass.rules.effects[b].name,640,180,18,MINT,true)
 	button(Rect2(1080,31,167,46),"卡牌图鉴  C","library")
 	for i in 4:
 		var r=Rect2(78+i*285,198,268,333)
@@ -386,7 +389,8 @@ func draw_picker():
 		mid(MASKS[i],x,401,31,col,true)
 		mid(Armory.profiles[i][0].name,x,433,19,WHITE,true)
 		mid(PASSIVES[i],x,471,16,PALE)
-		mid(SKILLS[i],x,500,16,col)
+		var gift=MaskPass.rules.effects[i]
+		mid("借出"+gift.name+"  ·  "+gift.tip,x,500,15,col,true)
 	if pair.size()==2:
 		var opening=starter()
 		var text=opening[0]
@@ -524,12 +528,19 @@ func preview_chain(candidate=-1):
 	return result
 
 func draft_summary(candidate):
-	if candidate<0: return "当前连招    /    换面冷却 "+str(cooldown())+" 秒"
+	if candidate<0: return "奖励牌和Ⅱ级牌出战时，每格攻击 +%d%%，打出后借招 %d 次"%[roundi(MaskPass.rules.slot_power*100),MaskPass.rules.enhanced]
+	var bag=collection.duplicate()
+	bag.append(candidate)
+	var next_power=build_power(wave,order_with_card(collection.size()),bag)
+	var gain="攻击 %d%% → %d%%    /    "%[roundi(power*100),roundi(next_power*100)]
+	var source=pair[draft_slot()%2]
+	var gift=MaskPass.rules.effects[source]
+	var bonus="首次打出借"+MASKS[source]+gift.name+" × %d"%MaskPass.rules.enhanced
 	if deck.size()==4:
 		var old=deck[preview_slot]
 		var reserve="觉醒随旧牌保留在备用栏" if old==awake else "旧牌转入备用栏"
-		return "试换第 "+str(preview_slot+1)+" 格    "+card_name(old)+"  →  "+CARDS[candidate]+"    /    "+reserve+"    /    冷却 "+str(cooldown())+" 秒"
-	return "插入第 "+str(draft_slot()+1)+" 格    "+CARDS[candidate]+"    /    换面冷却 "+str(cooldown())+" → "+str(cooldown_for(deck.size()+1))+" 秒"
+		return gain+card_name(old)+" → "+CARDS[candidate]+"    /    "+reserve+"    /    "+bonus
+	return gain+bonus+"    /    换面冷却 "+str(cooldown())+" → "+str(cooldown_for(deck.size()+1))+" 秒"
 
 func draft_uses(turns,candidate):
 	var by_mask=[0,0,0,0]
@@ -655,6 +666,7 @@ func draw_reward():
 			box(reserve,BLUE if reserve.has_point(hover) else PANEL,BLUE)
 			mid("存备用",reserve.get_center().x,171,15,WHITE)
 		sprite(icons[c],Vector2(x,184),4,PIGMENT[c])
+		label("借招 × %d"%MaskPass.rules.enhanced,x-151,198,15,MINT,true)
 		mid(CARDS[c],x,236,26,PIGMENT[c],true)
 		mid("这次   "+TIPS[c],x,265,16,WHITE)
 		var turns=preview_chain(c)
@@ -831,7 +843,8 @@ func draw_deck():
 				note+= " · "+Book.technique(m,c).name
 				if deck.size()==3: note+=" / "+Book.technique(pair[i%2],c).name
 			mid(note,x,268+row*151,15,GOLD if ranked(c) else PALE)
-			if id==hunt.copy_id: label("复制",r.end.x-59,r.position.y+29,15,MINT,true)
+			var badge=("复制 · " if id==hunt.copy_id else "")+"借招 × %d"%borrowed.count_for(self,id)
+			label(badge,r.end.x-(108 if id==hunt.copy_id else 75),r.position.y+27,14,MINT if borrowed.enhanced(id,collection) else PALE,true)
 	if focus>=0:
 		var c=collection[focus]
 		mid("这次   "+TIPS[c]+"      /      下次换面   "+Book.link(c).hint,640,469,19,WHITE)
@@ -849,7 +862,7 @@ func draw_deck():
 	elif hunt.copy_id>=0 and not deck.has(hunt.copy_id):
 		var name_text=card_name(hunt.copy_id)
 		mid("四张出战时，把两张"+name_text+"放在 1、3 格，"+MASKS[pair[1]]+"每次登场都能打出。放在 2、4 格则交给"+MASKS[pair[0]]+"。",640,483,17,MINT)
-	else: mid("每张牌都给下一张留一招，最后一张传给第一张。交换牌序试试。    /    换面冷却 "+str(cooldown())+" 秒",640,483,17,PALE)
+	else: mid("出战攻击 %d%%    /    奖励牌和Ⅱ级牌每格 +%d%%，普攻借招 %d 次    /    换面冷却 %.2f 秒"%[roundi(build_power(wave)*100),roundi(MaskPass.rules.slot_power*100),MaskPass.rules.enhanced,cooldown()],640,483,17,PALE)
 	draw_chain(562,-1,focus)
 	if waking:
 		if selected>=0:
@@ -944,6 +957,8 @@ func draw_stats(paused):
 		mid("下一招    "+MASKS[pair[1-hand]]+" · "+move.name+"   基础 %.1f"%damage+"    /    "+card_name(id)+"   "+TIPS[c],640,439,18,WHITE)
 		var extra="上张 "+CARDS[previous_card]+" 让本招"+link_info(previous_card,c).hint if previous_card>=0 else "本幕第一次出牌"
 		mid(extra+"     /     再下一招会"+link_info(c,collection[deck[(slot+1)%deck.size()]]).hint+("     /     觉醒   "+UP[c] if id==awake else ""),640,470,16,MINT)
+		var gift=MaskPass.rules.effects[current()]
+		mid("换面后，"+MASKS[pair[1-hand]]+"的普攻借"+MASKS[current()]+gift.name+" × %d    /    "%borrowed.count_for(self,id)+gift.tip,640,599,18,HUES[current()],true)
 	else:
 		mid(note,640,437,18,WHITE)
 		var highlights=PackedStringArray()
@@ -1841,6 +1856,11 @@ func draw_fight():
 			draw_circle(b.p,8,RED)
 			diamond(b.p,5,WHITE)
 	actor(current(),hero,aim,Color(1,1,1,0.52 if invul>0 and not subtle and int(elapsed*16)%2 else 1.0))
+	if borrowed.left>0:
+		for i in borrowed.left:
+			var dot=hero+Vector2((i-(borrowed.left-1)*0.5)*13,30)
+			diamond(dot,7,INK)
+			diamond(dot,5,HUES[borrowed.source])
 	# Keep stored bullets visible when a charging foe overlaps the decoy.
 	var trap=live_decoy()
 	if trap!=null:
@@ -2057,6 +2077,8 @@ func draw_hud(slam_left=0.0):
 	draw_rect(Rect2(0,646,1280,74),Color("080e20e6"))
 	sprite(players[current()],Vector2(55,682),3)
 	label(MASKS[current()]+"  /  "+weapon(current()).name,96,681,19,HUES[current()],true)
+	if borrowed.left>0:
+		label("借"+MASKS[borrowed.source]+" · "+MaskPass.rules.effects[borrowed.source].name+" × %d"%borrowed.left,96,659,14,HUES[borrowed.source],true)
 	var pending=next_weapon().get("title","")
 	if not pending.is_empty(): label("★ "+pending,97,706,15,GOLD,true)
 	elif not relay_hint.is_empty(): label(relay_hint,97,706,15,relay_color,true)
@@ -2073,6 +2095,9 @@ func draw_hud(slam_left=0.0):
 		elif collection[id]==SILK: caption+=" / 留线"
 		elif collection[id]==PURSUIT: caption+=" / 补招"
 		if not opener.is_empty(): caption+=" ★"
+		if hare.charges<=i and not caption.contains("/"):
+			var giver=pair[(hand+i)%2]
+			caption+="  "+MaskPass.rules.effects[giver].name+"×%d"%borrowed.count_for(self,id)
 		label(caption,x,667,14,GOLD if hare.charges>i or not opener.is_empty() else (PIGMENT[SILK] if i==0 and thread_anchor!=null else PALE))
 		sprite(icons[collection[id]],Vector2(x-35,682),4,PIGMENT[collection[id]])
 		label(MASKS[next]+" · "+card_name(id),x,689,18,HUES[next],true)

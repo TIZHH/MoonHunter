@@ -5,6 +5,8 @@ const CENTER = Vector2(640, 354)
 const MASKS = ["霜鸦", "赤狐", "烬狼", "鸣鹿"]
 const Book=preload("res://scripts/card_book.gd")
 const Armory=preload("res://scripts/armory.gd")
+const MaskPass=preload("res://scripts/mask_pass.gd")
+var borrowed=MaskPass.new()
 var forms=[0,0,0,0]
 var hunter=Book.balance.hunter
 const CARDS=Book.NAMES
@@ -247,6 +249,8 @@ func begin_hunt(repeat_seed=false):
 	start_wave()
 
 func start_wave():
+	borrowed=MaskPass.new()
+	power=build_power(wave)
 	hare=MoonHare.new()
 	banner_won=false
 	free_swap=false
@@ -332,19 +336,27 @@ func start_wave():
 		var flank=[Vector2(-412,-135),Vector2(-320,198),Vector2(386,-174)]
 		if wave==1: flank=[Vector2(352,206),Vector2(-350,187),Vector2(-424,0),Vector2(-342,-186)]
 		for offset in flank: spawn(0,CENTER+offset)
+		# Leave a short steering window when walking into the initial pack.
+		for e in enemies: e.contact_after=hunter.opening_contact_delay
 	else:
 		for i in range(6 + wave):
 			spawn(0,CENTER + Vector2(395,218)*Vector2.from_angle(i*TAU/(6+wave)+0.5))
 	hunt.reset(self)
 	play_fx("ready")
 
+func build_power(stage,order=deck,cards=collection):
+	var value=1.0+mini(gems,hunter.gem_cap)*hunter.gem_power+stage*hunter.wave_power
+	for id in order:
+		if borrowed.enhanced(id,cards): value+=borrowed.rules.slot_power
+	return value
+
 func finish_wave():
 	reviewed_wave=true
 	hunt.claim(self)
 	gems += drops.size()
 	drops.clear()
-	power = 1.0 + gems * hunter.gem_power + (wave+1)*hunter.wave_power
-	healed = mini(8-hp,2)
+	power=build_power(wave+1)
+	healed = mini(8-hp,hunter.camp_heal)
 	hp += healed
 	wave += 1
 	# Drafts stay comparable even if the player changed the previous encounter.
@@ -631,6 +643,7 @@ func damage(e,amount,direct=true,owner=-1):
 
 func hit(e,base,mask,element=-1,plus=false):
 	if e.hp<=0: return
+	var trigger=borrowed.armed and borrowed.take(self,e)
 	if bonus_turn>=0: record_link(bonus_turn)
 	# Fire must see the frozen target before the fox blade breaks the ice.
 	if element==FIRE: ignite(e,2 if plus else 0,mask)
@@ -647,6 +660,7 @@ func hit(e,base,mask,element=-1,plus=false):
 				damage(other,17*power,false,mask)
 	if element==ICE: chill(e,1,mask)
 	damage(e,base*power,true,mask)
+	if trigger: borrowed.resolve(self,e)
 
 func auto_target(p,mask):
 	var t=nearest(p)
@@ -1052,6 +1066,7 @@ func switch_mask():
 	var id = deck[slot]
 	var card = collection[id]
 	var plus = id==awake
+	borrowed.begin(self,old,id)
 	# A free swap may cash out a live decoy. Never let the same shots pay for a dash too.
 	var rounds=saved_rounds()
 	if rounds>0: zones.erase(reserve_bait)
@@ -1213,6 +1228,7 @@ func deflect(origin,mult,move=null,dir=Vector2.RIGHT,beam_end=null):
 		if beam_end!=null:
 			if not on_surge(origin,beam_end,b.p): continue
 		elif not in_technique(move,origin,dir,b.p): continue
+		b.t=0
 		shots.erase(b)
 		if b.get("gold_tail",false): reward_banner("弹反齐射")
 		count+=1
@@ -1380,7 +1396,9 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 	if mask==FOX:
 		if not controlled and p.distance_to(target.p)>w.reach-2+target.r: return 0.04
 		if w.get("parry",false): deflect(p,1.0,{"radius":w.reach},dir)
+		borrowed.armed=mult==1.0 and current()==mask
 		slash(p,dir,w.reach,TAU if index%3==2 or forms[FOX]==1 else w.arc,w.damage*mult,element,plus,index%3==1)
+		borrowed.armed=false
 	elif mask==STAG:
 		var from = p
 		if controlled:
@@ -1390,6 +1408,7 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 		else:
 			from=auto_relay(p,target)
 		if target!=null and from.distance_to(target.p)<w.get("reach",ARC_REACH):
+			borrowed.armed=mult==1.0 and current()==mask
 			var feed=null
 			if from!=p:
 				fx("bolt",p,HUES[STAG],0.17,1,from)
@@ -1407,6 +1426,7 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 					staff_hit(victim,w.damage*mult,element,plus,feed)
 			elif w.beam: thunder_beam(from,target,w,mult,element,plus,feed)
 			else: chain(from,target,w.damage*mult,int(w.count),element,plus,feed)
+			borrowed.armed=false
 			if feed!=null: relay_feedback(feed,from)
 		elif controlled and not w.has("title"): fx("bolt",p,HUES[3],0.13,1,p+dir*365)
 		else: return 0.06
@@ -1414,7 +1434,7 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 		if mask==WOLF and not controlled and p.distance_to(target.p)>w.reach+target.r:
 			return 0.04
 		# Share only this volley's contacts and one opportunity to split.
-		var volley={"hits":[],"spent":false}
+		var volley={"hits":[],"spent":false,"swap":swaps if mult==1.0 and current()==mask else -1}
 		var half=int(w.count/2)
 		# When several arrows overlap at point-blank range, spend the central arrow first.
 		var lanes=range(-half,half+1)
@@ -1584,6 +1604,8 @@ func split_volley(b,victim):
 func update_shots(dt):
 	var bait=live_decoy() if not shots.is_empty() else null
 	for b in shots.duplicate():
+		# A borrowed fox blade can parry a later bullet during this same pass.
+		if b.t<=0: continue
 		var old=b.p
 		b.p+=b.v*minf(b.t,dt)
 		b.t-=dt
@@ -1606,6 +1628,7 @@ func update_shots(dt):
 				if b.mask==CROW and e in group: continue
 				if b.weapon.has("hit_cap") and group.count(e)>=b.weapon.hit_cap: continue
 				b.seen.append(e)
+				borrowed.armed=group.is_empty() and b.volley.get("swap",-1)==swaps
 				group.append(e)
 				var el = b.element
 				if b.heated: ignite(e,0,b.mask)
@@ -1635,6 +1658,7 @@ func update_shots(dt):
 					if b.seen.size()>=b.weapon.get("pierce",1):
 						b.t=0
 						break
+		borrowed.armed=false
 		if b.t<=0 or not Rect2(-50,-50,1380,820).has_point(b.p):
 			shots.erase(b)
 
@@ -1911,7 +1935,7 @@ func update_enemy(e,dt,lure):
 		e.p+=dir*speed*dt
 		if e.k!=0: e.p=bound(e.p)
 	if e.p.distance_to(hero)<e.r+PLAYER_RADIUS:
-		hurt("冲锋" if was_charging else "触碰敌人",e.p-hero)
+		if elapsed>=e.get("contact_after",0): hurt("冲锋" if was_charging else "触碰敌人",e.p-hero)
 		if e.k!=BOSS and not was_charging and e.windup<=0 and e.charge<=0: e.p+=hero.direction_to(e.p)*14
 
 func step(dt):

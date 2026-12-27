@@ -2,13 +2,14 @@
   "hunter": {
     "walk_speed": 230, "dash_speed": 930, "dash_duration": 0.145,
     "dash_cooldown": 1.65, "dash_invulnerability": 0.26, "hurt_invulnerability": 1.05,
-    "gem_power": 0.003, "wave_power": 0.14, "wave_haste": 0.065,
+    "gem_power": 0.001, "gem_cap":250, "wave_power": 0.05, "wave_haste": 0.025, "camp_heal":1,
+    "opening_contact_delay":1.35,
     "swap_cooldowns": [4.0, 3.6, 3.25]
   },
   "enemies": [
-    {"name":"追兵","hp":17,"radius":13,"speed":67},
-    {"name":"冲锋怪","hp":24,"radius":14,"speed":74},
-    {"name":"射手","hp":29,"radius":14,"speed":50},
+    {"name":"追兵","hp":32,"radius":13,"speed":67},
+    {"name":"冲锋怪","hp":41,"radius":14,"speed":74},
+    {"name":"射手","hp":38,"radius":14,"speed":50},
     {"name":"重甲","hp":64,"radius":22,"speed":44},
     {"name":"守钟者","hp":4600,"radius":36,"speed":52},
     {"name":"提灯祭司","hp":860,"radius":23,"speed":66},
@@ -37,7 +38,7 @@
     "limit": 3,
     "frost": 1,
     "notice_interval": 0.85,
-    "practice_spots": [[220,0],[248,110],[264,-121],[312,195],[375,-207]]
+    "practice_spots": [[220,0],[248,110],[260,-104],[312,195],[375,-207]]
   },
   "post_dash": {
     "trigger_radius": 38,

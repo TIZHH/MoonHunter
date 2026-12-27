@@ -1,21 +1,5 @@
 extends SceneTree
 
-class Poses extends "res://scripts/view.gd":
-	func _draw():
-		draw_texture_rect(FOREST,SCREEN,false)
-		for mask in 4:
-			pair=[mask,(mask+1)%4]
-			for i in 8:
-				elapsed=0.075*i
-				combo=1 if i<4 else 3
-				attacking=0.16*(1-(i%4)/3.0)
-				stride_distance=i*17.0
-				moving=i<4
-				look=Vector2.RIGHT
-				aim=Vector2.from_angle([0.0,0.0,0.0,0.0,-PI/2,PI/4,PI,3*PI/4][i])
-				swing_dir=aim
-				actor(mask,Vector2(162+i*136,158+mask*136),aim)
-
 var errors=0
 func check(valid,msg):
 	if not valid:
@@ -56,7 +40,8 @@ func run():
 	var edge=g.spawn(3,g.hero+Vector2(150,0))
 	g.attack(g.FOX,g.hero,Vector2.RIGHT,0,1.0,-1,false,false)
 	check(g.effects[0].stroke==1 and g.effects[0].r==137 and g.effects[0].life==g.SWING_TIME,"instant slash radius")
-	check(center.hp==39 and edge.hp==30.25,"blade tip multiplier unchanged")
+	var damage=g.weapon(g.FOX).damage
+	check(center.hp==center.maxhp-damage and is_equal_approx(edge.hp,edge.maxhp-damage*1.35),"blade tip multiplier unchanged")
 	check(g.effects[1].c==g.WHITE and g.effects[2].c==g.GOLD and g.effects[2].p==g.hero+Vector2(137,0),"contact glints")
 	for i in [1,2]:
 		g.effects.clear()
@@ -80,7 +65,7 @@ func run():
 	check(g.effects[0].k=="blade" and g.effects[0].stroke==1,"departed fox swing")
 	g.hide()
 	if DisplayServer.get_name()!="headless":
-		var poses=Poses.new()
+		var poses=load("res://tests/poses.gd").new()
 		root.add_child(poses)
 		poses.prepare_view()
 		poses.queue_redraw()

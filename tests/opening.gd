@@ -13,7 +13,6 @@ func sample(mask,stage,walking):
 	g.pair=[mask,(mask+1)%4]
 	g.begin_hunt()
 	g.wave=stage
-	if stage==1: g.power=1.2
 	g.hunt_seed=7385
 	g.start_wave()
 	var first=0
@@ -44,7 +43,6 @@ func first_volley(mask,stage):
 	g.begin_hunt()
 	g.wave=stage
 	g.hunt_seed=7385
-	g.power=1.2 if stage else 1.0
 	g.start_wave()
 	check(g.enemies.size()==6+stage,"original population")
 	for e in g.enemies:
@@ -53,7 +51,7 @@ func first_volley(mask,stage):
 		g.step(1.0/60)
 		if g.combo>=1: g.attack_cd=10
 		if g.combo>=1 and g.shots.is_empty(): break
-	return [g.kills,g.combo_hits[mask]]
+	return [g.kills,g.combo_hits[mask],g.enemies.filter(func(e):return e.hp<e.maxhp).size()]
 
 func contact_sweep(stage):
 	var hits=[0,0,0,0]
@@ -63,7 +61,6 @@ func contact_sweep(stage):
 			g.begin_hunt()
 			g.hunt_seed=7385
 			g.wave=stage
-			g.power=1.2 if stage else 1.0
 			g.start_wave()
 			g.walking=Vector2.from_angle(i*TAU/16)
 			for frame in 90:
@@ -90,7 +87,7 @@ func run():
 			check(still[2]==0 and moving[2]==0,"safe on both sample routes")
 			check(still[3]<60 and moving[3]<60,"no long empty field")
 			if m==g.STAG: check(volley[1]==2,"lightning chains twice")
-			else: check(volley[0]>=2,"first attack catches pack")
+			check(volley[0]==0 and volley[2]>=2,"first attack wounds the pack without clearing it")
 			if m==g.WOLF: check(volley[1]==1,"first blast triggers shockwave")
 		contact_sweep(stage)
 	print("opening checks failed: ",errors)

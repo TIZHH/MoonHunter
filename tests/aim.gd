@@ -29,6 +29,7 @@ func test_cards():
 	g.enemies.clear()
 	var first=g.spawn(g.BOSS,g.hero+Vector2(55,0))
 	var fragile=g.spawn(0,first.p+Vector2(30,0))
+	fragile.hp=20 # Pre-wounded so the 30-point detonation kills it before transfer.
 	var marked=g.spawn(3,first.p+Vector2(75,0))
 	var survivor=g.spawn(3,first.p+Vector2(155,0))
 	g.arm_fuse(first,g.FOX,true)

@@ -43,6 +43,7 @@ func equip(game):
 		if deck.size()==4: deck.remove_at(insert_at)
 		deck.insert(insert_at,collection.size())
 		collection.append(game.choices[choice])
+	power=game.build_power(game.wave,deck,collection)
 
 func training_spots():
 	return [Vector2(115,-45),Vector2(155,12),Vector2(217,63),Vector2(285,0),Vector2(-170,0),Vector2(-240,60),Vector2(0,175)]
