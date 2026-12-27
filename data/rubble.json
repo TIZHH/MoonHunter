@@ -1,0 +1,15 @@
+{
+  "length": 385,
+  "speed": 840,
+  "half_width": 47,
+  "damage": 64,
+  "gust_radius": 92,
+  "gust_damage": 42,
+  "assist": 0.92,
+  "wide_radius": 162,
+  "focus_length": 310,
+  "focus_width": 19,
+  "wide_damage": 29,
+  "focus_damage": 48,
+  "notice": 1.05
+}

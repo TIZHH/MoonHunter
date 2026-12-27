@@ -20,7 +20,7 @@ func play():
 			key(KEY_1)
 		finish_act()
 		if act==0: key(KEY_ENTER)
-	for i in 2: previous_road()
+	for i in 3: previous_road()
 	check(g.free_road_name()=="照影台" and g.imprint_selected,"reverse picker")
 	await snap("im_menu")
 	key(KEY_ESCAPE)

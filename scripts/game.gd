@@ -179,6 +179,7 @@ func update_roads():
 	cart_selected=selected_roads[2]=="cart"
 	imprint_selected=selected_roads[2]=="imprint"
 	roller_selected=selected_roads[2]=="roller"
+	alley_selected=selected_roads[2]=="alley"
 	pendulum_selected=selected_roads[3]=="pendulum"
 	guard_selected=selected_roads[3]=="guard"
 	lake_selected=selected_roads[3]=="lake"
@@ -244,6 +245,9 @@ func activate(action,v=0,_right=false):
 			if mist.active:
 				mist.begin(false)
 				bloom.clear()
+			if alley.active:
+				alley.begin(false)
+				rubble.clear()
 			if roller.active:
 				roller.begin(false)
 				bank.clear()

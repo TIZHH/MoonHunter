@@ -1,0 +1,19 @@
+{
+  "name": "破城兽",
+  "source": "破城兽 · 横冲",
+  "events": [2, 10, 18, 24],
+  "shifts": [0, -86, 112, -130],
+  "offset": 135,
+  "height": 108,
+  "half": 14,
+  "inset": 54,
+  "radius": 28,
+  "width": 40,
+  "hp": 530,
+  "track": 1.6,
+  "lock": 0.75,
+  "speed": 900,
+  "stun": 2.4,
+  "miss": 0.55,
+  "notice": 0.85
+}

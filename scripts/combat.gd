@@ -148,6 +148,9 @@ var lance=preload("res://scripts/lance.gd").new()
 var lance_selected=false
 var cart=preload("res://scripts/fire_cart.gd").new()
 var imprint_selected=false
+var alley_selected=false
+var alley=preload("res://scripts/breach_alley.gd").new()
+var rubble=preload("res://scripts/rubble.gd").new()
 var roller_selected=false
 var roller=preload("res://scripts/roller.gd").new()
 var bank=preload("res://scripts/rock_bank.gd").new()
@@ -423,6 +426,7 @@ func begin_hunt(repeat_seed=false,first_ferry=true,first_glade=false):
 		cart_selected=false
 		imprint_selected=false
 		roller_selected=false
+		alley_selected=false
 		star_selected=false
 		wire_selected=false
 		ferry_enabled=not trial_day and first_ferry
@@ -731,6 +735,8 @@ func start_wave():
 	lance.begin(free_build.active and wave==2 and lance_selected)
 	cart.begin(free_build.active and wave==2 and cart_selected)
 	imprint.begin(free_build.active and wave==2 and imprint_selected and not trial_day)
+	alley.begin(free_build.active and wave==2 and alley_selected and not trial_day)
+	rubble.clear()
 	roller.begin(free_build.active and wave==2 and roller_selected and not trial_day)
 	bank.clear()
 	wire.begin(road_id()==WIRE)
@@ -1099,6 +1105,7 @@ func damage(e,amount,direct=true,owner=-1,origin=null):
 	if e.has("pendulum"): pendulum.defeat(self,e)
 	if e.has("mirror_guard"): guard.defeat(self,e)
 	if e.has("ice_beast"): lake.defeat(self,e,owner)
+	if e.has("ram_beast"): alley.defeat(self,e)
 	if e.has("river_archer"): river.defeat(self,e)
 	if e.has("maw_beast") or e.has("maw_food"): maw.defeat(self,e)
 	if e.has("astrologer") or e.has("orbiting"): well.defeat(self,e)
@@ -1146,6 +1153,8 @@ func hit(e,base,mask,element=-1,plus=false,origin=null,weapon_shot=false):
 		honey_sting.contact(self,e,honey_sting.swing,pair[1-hand])
 	if weapon_swing and e.has("warded") and hunt.route==1:
 		hunt.lantern.contact(self,e,mask,pair[1-hand],hunt.swing)
+	if e.has("ram_beast") and weapon_swing and aimed_swing:
+		rubble.claim(self,origin,mask,pair[1-hand])
 	if e.has("drummer") and weapon_swing and aimed_swing:
 		drum.steal(self,pair[1-hand])
 	if e.has("ice_beast") and weapon_swing and aimed_swing:
@@ -1558,6 +1567,7 @@ func wind_on_imprint():
 	return hero.distance_to(s.origin)<=WIND_REACH and not s.contains(hero,PLAYER_RADIUS)
 
 func wind_center(snap_to_site=true):
+	if snap_to_site and alley.active and rubble.in_reach(self): return alley.gap
 	if snap_to_site and wind_on_star(): return star.p
 	if snap_to_site and wind_on_imprint(): return imprint.shape.origin
 	return bound(hero+aim*86)
@@ -1800,6 +1810,7 @@ func cast_card():
 			destination=center
 			if honey.active: honey.gust(self,hero,WIND_REACH,pair[1-hand])
 			pull(center,hero)
+			if alley.active and rubble.in_reach(self): rubble.gust(self)
 			if can_drag_burrow(): burrow.drag(self,center)
 			# Only the real card can return bullets. Pull pulses and repeat casts cannot.
 			wind_counter.resolve(self)
@@ -2380,6 +2391,9 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 			if gate!=null:
 				volley.forge_event=gate.serial
 				volley.forge_partner=pair[1-hand]
+			if controlled and alley.active and alley.phase=="stun":
+				volley.breach=alley.index
+				volley.breach_partner=pair[1-hand]
 			if controlled and mist.phase in ["grow","lock"]:
 				volley.mist_event=mist.index
 				volley.mist_partner=pair[1-hand]
@@ -2615,7 +2629,9 @@ func update_shots(dt):
 		b.p+=b.v*minf(b.t,dt)
 		b.t-=dt
 		if b.mask==-1:
-			if intercept_decoy(bait,old,b.p):
+			if alley.active and rubble.block(self,old,b.p):
+				b.t=0
+			elif intercept_decoy(bait,old,b.p):
 				if b.get("gold_tail",false): reward_banner("假身夺弹")
 				b.t=0
 			elif hunt.route==1 and hunt.lantern.count>0 and hunt.lantern.block(self,b,old,b.p):
@@ -2689,6 +2705,8 @@ func update_shots(dt):
 					honey_sting.contact(self,e,b.volley.pollen,b.volley.bee_partner)
 				if e.has("drummer") and b.volley.get("drum_event",-1)==drum.index:
 					drum.steal(self,b.volley.drum_partner)
+				if e.has("ram_beast") and b.volley.get("breach",-1)==alley.index:
+					rubble.claim(self,b.volley.origin,b.mask,b.volley.breach_partner)
 				if e.has("ice_beast") and b.volley.get("aimed",false): lake.contact(self,e,b.mask)
 				if e.has("loom_spider") and b.mult==1.0: spiders.contact(self,e,b.mask,b.volley)
 				var el = b.element
@@ -2839,6 +2857,7 @@ func trip_glade(e,patch_index):
 	grass.trigger(self,e,patch_index)
 
 func fixed_caster(e):
+	if alley.active and e.has("ram_beast"): return true
 	if river.active and e.has("river_archer"): return true
 	if maw.active and (e.has("maw_beast") or e.has("maw_food")): return true
 	if well.active and (e.has("astrologer") or e.has("orbiting") or e.has("well_fired")): return true
@@ -2865,6 +2884,10 @@ func direct_wave(dt):
 		bell_quarry.fade(dt)
 	# The keeper advances its own column in tick_bell. Only fade the result here.
 	if lance.echo and not lance.active and lance.notice_left>0: lance.tick(self,dt)
+	if alley.active:
+		alley.tick(self,dt)
+		rubble.tick(self,dt)
+		return
 	if cart.active:
 		cart.tick(self,dt)
 		return
@@ -3009,7 +3032,7 @@ func spawn_pack():
 	next_spawn = elapsed + (2.7 if boss!=null else rate)
 	if enemies.size()>=MOB_LIMIT: return
 	var n = 2 + int(wave>=2) + int(elapsed>17)
-	if stage.id or reed.active or cave.active or sail.active or twin.active or imprint.active or (roller.active and bell_kind!=ROLLER) or honey.active or shoal.active or river.active or star.active or wire.active or cart.active or lance.active or guard.active or quarry.active or lake.active or well.active or maw.active: n-=1
+	if stage.id or reed.active or cave.active or sail.active or twin.active or imprint.active or (roller.active and bell_kind!=ROLLER) or honey.active or shoal.active or river.active or star.active or wire.active or alley.active or cart.active or lance.active or guard.active or quarry.active or lake.active or well.active or maw.active: n-=1
 	if hunt.reserved>0:
 		var paid=mini(n,hunt.reserved)
 		hunt.reserved-=paid
@@ -3222,6 +3245,7 @@ func update_enemy(e,dt,lure):
 	if e.mark>0:
 		e.mark-=dt
 		if e.mark<=0: explode(e)
+	if alley.active and e.has("ram_beast"): return
 	if river.active and e.has("river_archer"): return
 	if maw.active and (e.has("maw_beast") or e.has("maw_food")): return
 	if well.active and (e.has("astrologer") or e.has("orbiting") or e.has("well_fired")): return
@@ -3242,6 +3266,7 @@ func update_enemy(e,dt,lure):
 	var d = target-e.p
 	var dir = d.normalized()
 	var dist = d.length()
+	if alley.active and e.k==0: dir=rubble.steer(self,e,target,dir)
 	if e.k<BOSS and thread_anchor!=null and thread_anchor.distance_squared_to(hero)>silk.width*silk.width and e.get("thread_id",-1)!=swaps and on_thread(e):
 		e.thread_id=swaps
 		e.bound_until=elapsed+Book.actions.snare
@@ -3379,6 +3404,7 @@ func step(dt):
 		if reed.active: reed.dash(self,old_pos,bound(hero))
 	else: hero+=walking.normalized()*dt*hunter.walk_speed*free_build.speed()
 	hero=bound(hero)
+	if alley.active: hero=rubble.move_hunter(self,old_pos,hero)
 	if dash<=0 and resonant_start!=null:
 		finish_resonance(resonant_start,hero)
 		resonant_start=null
@@ -3423,6 +3449,7 @@ func step(dt):
 	update_zones(dt)
 	elements_tool.tick(self,dt)
 	update_shots(dt)
+	if alley.active: rubble.respond(self)
 	if boss!=null and not boss_enraged and boss.hp<boss.maxhp*0.5:
 		boss_enraged=true
 		stage_notice=1.7
@@ -3437,7 +3464,9 @@ func step(dt):
 	for i in enemies.size():
 		var e=enemies[i]
 		if e.hp<=0: continue
+		var before=e.p
 		update_enemy(e,dt,lure)
+		if alley.active and e.hp>0 and not e.has("ram_beast"): e.p=rubble.slide(self,before,e.p,e.r)
 		if e.has("knot") or fixed_caster(e) or (e.has("crystal") and brute.phase!="chase"): continue
 		for j in i:
 			var other=enemies[j]
@@ -3448,6 +3477,10 @@ func step(dt):
 				var offset=diff.normalized()*(size-diff.length())*0.22
 				if e.k!=BOSS and e.windup<=0 and e.charge<=0 and e.get("crab_phase","chase")=="chase": e.p+=offset
 				if other.k!=BOSS and other.windup<=0 and other.charge<=0 and other.get("crab_phase","chase")=="chase": other.p-=offset
+	if alley.active and not alley.pieces.is_empty():
+		# Separation can push either member of a crowd back into a slab.
+		for e in enemies:
+			if e.hp>0 and not e.has("ram_beast"): e.p=rubble.slide(self,e.p,e.p,e.r)
 	if (bell_kind==ROLLER or bell_roller.notice_left>0 or bell_roller.broken) and (hp<=0 or boss==null or boss.hp<=0):
 		clear_roller_echo()
 		if bell_kind==ROLLER:

@@ -23,7 +23,7 @@ func camp():
 			key(KEY_1)
 		finish_act()
 		if act==1:
-			previous_road()
+			for i in 2: previous_road()
 			check(g.roller_selected and g.free_road_name()=="回岩峡","canyon route")
 		if act<3: key(KEY_ENTER)
 	var route=[g.ROLLER,g.WIRE]

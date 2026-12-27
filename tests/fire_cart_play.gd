@@ -26,7 +26,7 @@ func play():
 	g.hunt_seed=7504
 	g.growth.take(g.CROW,4)
 	g.growth.take(g.FOX,0)
-	for i in 3: previous_road()
+	for i in 4: previous_road()
 	check(g.free_road_name()=="烽火驿" and g.free_build.roads[2]==6,"reverse picker")
 	await snap("cart_menu")
 	key(KEY_ESCAPE)
@@ -118,7 +118,7 @@ func prow(sub):
 	g.pair=[g.FOX,sub]
 	for i in 2: g.free_build.advance()
 	g.wave=2
-	for i in 3: previous_road()
+	for i in 4: previous_road()
 	key(KEY_ENTER)
 	g.enemies.clear()
 	g.next_spawn=INF

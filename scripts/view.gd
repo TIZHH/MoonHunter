@@ -27,6 +27,7 @@ var relic_art=preload("res://scripts/star_relic_art.gd").new()
 var puppet_art=preload("res://scripts/puppeteer_art.gd").new()
 var twin_art=preload("res://scripts/twin_scythe_art.gd").new()
 var imprint_art=preload("res://scripts/imprint_art.gd").new()
+var alley_art=preload("res://scripts/breach_alley_art.gd").new()
 var roller_art=preload("res://scripts/roller_art.gd").new()
 var river_art=preload("res://scripts/lantern_river_art.gd").new()
 var shoal_art=preload("res://scripts/moon_shoal_art.gd").new()
@@ -298,6 +299,7 @@ func wave_info():
 func wave_name():
 	if wave==2 and hunt.route: return Hunt.NAMES[hunt.route]
 	if wave==2 and lance_selected: return "断锋隘"
+	if wave==2 and alley_selected: return "断垣巷"
 	if wave==2 and roller_selected: return "回岩峡"
 	if wave==2 and imprint_selected: return "照影台"
 	if wave==2 and cart_selected: return "烽火驿"
@@ -638,6 +640,7 @@ func draw_monster(e):
 	elif e.has("tide_archer"): sail_art.monster(self,e,p,tint)
 	elif e.has("twin_scythe"): twin_art.monster(self,e,p,tint)
 	elif e.has("scribe"): imprint_art.enemy(self,e,p,tint)
+	elif e.has("ram_beast"): alley_art.enemy(self,e,p,tint)
 	elif e.has("river_archer"): river_art.enemy(self,e,p,tint)
 	elif e.has("finfish"): shoal_art.enemy(self,e,p,tint)
 	elif e.has("beekeeper"): honey_art.enemy(self,e,p,tint)
@@ -1233,6 +1236,7 @@ func draw_fight():
 	elif cave.active: cave_art.floor_art(self)
 	elif sail.active: sail_art.floor_art(self)
 	elif twin.active: twin_art.floor_art(self)
+	elif alley.active: alley_art.floor_art(self)
 	elif roller.active: roller_art.floor_art(self)
 	elif river.active: river_art.floor_art(self)
 	elif shoal.active: shoal_art.floor_art(self)
@@ -1314,6 +1318,9 @@ func draw_fight():
 	if twin.active: twin_art.draw(self)
 	if bell_kind==ROLLER: bell_roller_art.world(self)
 	elif roller.active: roller_art.world(self)
+	if alley.active:
+		alley_art.world(self)
+		rubble.draw(self)
 	if river.active: river_art.world(self)
 	if shoal.active: shoal_art.draw(self)
 	if honey.active: honey_art.draw(self)
@@ -1428,6 +1435,7 @@ func draw_fight():
 	if twin.active: twin_art.overlay(self)
 	if bell_kind==ROLLER: bell_roller_art.overlay(self)
 	elif roller.phase=="stun": roller_art.overlay(self)
+	if alley.active: alley_art.overlay(self)
 	if river.active: river_art.overlay(self)
 	if shoal.active: shoal_art.overlay(self)
 	if honey.active:
@@ -1939,6 +1947,7 @@ func draw_hud(slam_left=0.0):
 	elif sail.active and (sail.phase!="idle" or sail.notice_left>0 or sail.index==0): sail_art.hud(self)
 	elif twin.active and (twin.phase!="idle" or twin.index==0): twin_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif imprint.active and not imprint.echo and (imprint.phase!="idle" or imprint.index==0 or imprint.notice_left>0): imprint_art.hud(self,raid.is_empty() and slam_left<=0)
+	elif alley.active and (alley.phase!="idle" or alley.index==0 or alley.notice_left>0 or rubble.notice_left>0): alley_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif roller.active and (roller.phase!="idle" or roller.index==0 or bank.notice_left>0): roller_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif river.active and (river.phase!="idle" or river.index==0 or river.notice_left>0 or lantern.notice_left>0): river_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif shoal.active and (shoal.phase!="idle" or shoal.index==0 or shoal.notice_left>0 or ripple.notice_left>0): shoal_art.hud(self,raid.is_empty() and slam_left<=0)

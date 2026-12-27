@@ -20,7 +20,7 @@ func keeper_camp():
 			key(KEY_1)
 		finish_act()
 		if act==1:
-			for i in 2: previous_road()
+			for i in 3: previous_road()
 			check(g.imprint_selected and g.free_road_name()=="照影台","third road")
 		if act==2:
 			key(KEY_F)
