@@ -87,6 +87,7 @@ var hare=MoonHare.new()
 var ferry=preload("res://scripts/ferry.gd").new()
 var ferry_enabled=false
 var glade_selected=false
+var spiders=preload("res://scripts/loom_spiders.gd").new()
 var mill=preload("res://scripts/windmill.gd").new()
 var mill_selected=false
 var glade=preload("res://scripts/glade.gd").new()
@@ -486,6 +487,9 @@ func reset_bells():
 func next_bell():
 	return bell_roads[bell_index%bell_roads.size()] if not bell_roads.is_empty() else 0
 
+func forest_route():
+	return free_build.active and wave==0 and not trial_day and free_build.rules.roads[0][free_build.roads[0]]=="forest"
+
 func start_wave():
 	growth.begin_wave()
 	partner_attack.reset()
@@ -518,6 +522,7 @@ func start_wave():
 	power=build_power(wave)
 	hare=MoonHare.new()
 	ferry.begin(ferry_enabled and not trial_day and wave==0)
+	spiders.begin(forest_route())
 	mill.begin(free_build.active and mill_selected and not trial_day and wave==0)
 	lamp.begin(ferry.active and lamp_enabled)
 	glade.begin(glade_selected and not ferry.active and not trial_day and wave==0)
@@ -988,6 +993,7 @@ func damage(e,amount,direct=true,owner=-1,origin=null):
 	if e.has("coil"): coil.defeat(self,e)
 	if e.has("lamp_moth"): lamp.defeat(self,e)
 	if e.has("panther"): glade.defeat(self,e)
+	if e.has("loom_spider"): spiders.defeat(self,e)
 	if e.has("kite"): mill.defeat(self,e)
 	if e.has("wisp"): wisp.defeat(self,e,owner)
 	if e.has("pendulum"): pendulum.defeat(self,e)
@@ -1030,6 +1036,8 @@ func damage(e,amount,direct=true,owner=-1,origin=null):
 func hit(e,base,mask,element=-1,plus=false,origin=null,weapon_shot=false):
 	if e.hp<=0: return
 	# E and echoes share hit(), but only weapon contacts count for interception.
+	if e.has("loom_spider") and weapon_swing:
+		spiders.contact(self,e,mask,spiders.swing)
 	if e.has("fire_cart") and (weapon_swing or weapon_shot):
 		cart.touch(self,e,mask)
 	if e.has("lancer") and (weapon_swing or weapon_shot):
@@ -2007,6 +2015,7 @@ func weapon(mask):
 
 func build_swing(mask,mult,origin,dir,w):
 	if not free_build.active or mult!=1.0 or mask!=current(): return
+	if spiders.active: spiders.swing.clear()
 	partner_attack.swing(self,mask,pair[1-hand],origin,dir,w)
 	growth.swing(self,mask,origin,dir,w)
 
@@ -2384,6 +2393,7 @@ func update_shots(dt):
 				b.seen.append(e)
 				borrowed.armed=group.is_empty() and b.mask==current() and b.volley.get("swap",-1)==swaps
 				group.append(e)
+				if e.has("loom_spider") and b.mult==1.0: spiders.contact(self,e,b.mask,b.volley)
 				var el = b.element
 				if b.heated: ignite(e,0,b.mask)
 				if b.mask==CROW:
@@ -2534,6 +2544,7 @@ func trip_glade(e,patch_index):
 func fixed_caster(e):
 	# Keep the pulled group on the announced knot through the incoming tide.
 	if reversal.active and e.get("towed_until",0.0)>elapsed and e.ice<=0: return true
+	if e.has("loom_spider"): return true
 	if e.has("kite") or e.has("twin_scythe") or e.has("quarry"): return true
 	if e.has("puppeteer") or e.has("paper_guard"): return true
 	if e.has("cart_escort") or e.has("fire_cart") or e.has("tide_archer") or e.has("wisp") or e.has("pendulum") or e.has("mirror_guard") or e.has("lancer"): return true
@@ -2595,6 +2606,9 @@ func direct_wave(dt):
 		stage.tick(self,dt)
 		return
 	if wave==0 and not trial_day and not free_build.active: hare.tick(self)
+	if spiders.active:
+		spiders.tick(self,dt)
+		return
 	if mill.active:
 		mill.tick(self,dt)
 		return
@@ -2808,7 +2822,7 @@ func update_enemy(e,dt,lure):
 	if e.mark>0:
 		e.mark-=dt
 		if e.mark<=0: explode(e)
-	if e.has("puppeteer") or e.has("paper_guard"): return
+	if e.has("loom_spider") or e.has("puppeteer") or e.has("paper_guard"): return
 	if e.hp<=0 or e.has("quarry") or e.has("knot") or e.has("kite") or e.has("twin_scythe") or e.has("cart_escort") or e.has("fire_cart") or e.has("tide_archer") or e.has("pendulum") or e.has("mirror_guard") or e.has("lancer"): return
 	if e.has("lamplighter"):
 		ferry.enemy(self,e,dt)

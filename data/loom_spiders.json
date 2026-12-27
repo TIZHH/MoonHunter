@@ -1,0 +1,22 @@
+{
+  "name": "牵网蛛",
+  "source": "牵网蛛 · 横扫",
+  "events": [10, 21],
+  "distance": 240,
+  "half": 58,
+  "wide_half": 116,
+  "radius": 18,
+  "hp": 85,
+  "charge": 3,
+  "preview": 1.0,
+  "speed": 395,
+  "width": 9,
+  "limit": 8,
+  "notice": 1.15,
+  "masks": [
+    {"tip":"扫过叠三霜","damage":30,"layers":3,"cue":"frost"},
+    {"tip":"横斩碎冰","damage":42,"shatter":24,"cue":"slash"},
+    {"tip":"沿途点火","damage":32,"cue":"ember"},
+    {"tip":"跳电追击旁敌","damage":30,"jump":162,"jump_damage":24,"cue":"zap"}
+  ]
+}

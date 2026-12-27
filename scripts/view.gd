@@ -9,6 +9,7 @@ var bell_art=preload("res://scripts/bell_art.gd").new()
 var ferry_art=preload("res://scripts/ferry_art.gd").new()
 var wisp_art=preload("res://scripts/wisp_art.gd").new()
 var glade_art=preload("res://scripts/glade_art.gd").new()
+var spider_art=preload("res://scripts/loom_spiders_art.gd").new()
 var mill_art=preload("res://scripts/windmill_art.gd").new()
 var lamp_art=preload("res://scripts/lamp_art.gd").new()
 var spark_warning=""
@@ -607,6 +608,7 @@ func draw_monster(e):
 	elif e.has("thief"): thief_art.monster(self,e,p,tint)
 	elif e.has("crab"): crab_art.monster(self,e,p,tint)
 	elif e.has("panther"): glade_art.monster(self,e,p,tint)
+	elif e.has("loom_spider"): spider_art.monster(self,e,p,tint)
 	elif e.has("kite"): mill_art.enemy(self,e,p,tint)
 	elif e.has("wisp"): wisp_art.monster(self,e)
 	elif e.has("lamp_moth"): lamp_art.monster(self,e,p,tint)
@@ -1283,6 +1285,7 @@ func draw_fight():
 	if relic.active: relic_art.draw(self)
 	if lance.active: lance_art.draw(self)
 	if cart.active: cart_art.draw(self)
+	if spiders.active and spiders.phase!="idle": spider_art.draw(self)
 	if mill.active: mill_art.draw(self)
 	# A lethal switch can freeze the frame before the next simulation cleanup.
 	for e in enemies:
@@ -1374,6 +1377,7 @@ func draw_fight():
 	if twin.active: twin_art.overlay(self)
 	if puppet.active: puppet_art.overlay(self)
 	if cart.active: cart_art.overlay(self)
+	if spiders.active and spiders.phase!="idle": spider_art.overlay(self)
 	if mill.active: mill_art.overlay(self)
 	if thief.active: thief_art.overlay(self)
 	if valve.foe!=null: valve_art.overlay(self)
@@ -1770,6 +1774,7 @@ func draw_hud(slam_left=0.0):
 		box(Rect2(x,74,177,37),PANEL,RED)
 		mid("−1    "+last_hit,x+88,99,17,WHITE,true)
 	if show_wisp: wisp_art.hud(self)
+	elif spiders.active and spider_art.visible(self): spider_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif mill.active: mill_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif glade.active and not glade.hint.is_empty():
 		var message=glade.hint

@@ -278,7 +278,10 @@ func menu(g):
 	var f=g.free_build
 	if f.stage==0:
 		var combo=g.bond.combo(g)
-		if g.mill_selected:
+		if g.forest_route():
+			var sub=g.pair[1-f.edit]
+			g.label("牵网蛛    普攻打中两只蛛，让"+g.MASKS[sub]+"接管蛛网扫敌。来不及时上下躲。",56,616,19,g.GOLD,true)
+		elif g.mill_selected:
 			var sub=g.pair[1-f.edit]
 			var tip="踏进亮圈让"+g.MASKS[sub]+g.mill.rules.masks[sub].tip+"。风到对岸后，在暗圈按 E 再吹一次。"
 			g.label(tip,56,616,19,g.GOLD,true)
