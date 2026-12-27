@@ -320,6 +320,7 @@ func activate(action,v=0,right=false):
 					shell_enabled=invite.get("shell",true)
 					thief_enabled=invite.get("thief",true)
 					valve_enabled=invite.get("valve",true)
+					cave_selected=invite.get("cave",false)
 					ferry_enabled=pending_ferry
 					weighted_draft=invite.get("weighted",true)
 					pool_size=CARDS.size()
@@ -372,7 +373,13 @@ func activate(action,v=0,right=false):
 		"card": edit_card(v,right)
 		"destination":
 			if mode=="deck" and road_option():
-				road_flags ^= road_option()
+				if wave==1:
+					if cave_selected:
+						cave_selected=false
+						road_flags|=1
+					elif road_flags&1: road_flags&=~1
+					else: cave_selected=true
+				else: road_flags ^= road_option()
 				play_fx("ready")
 				save_boundary()
 			elif mode=="deck" and wave==4 and trial_day==0:
@@ -439,7 +446,7 @@ func _input(event):
 		elif k==KEY_BACKSPACE and not code_text.is_empty(): code_text=code_text.left(-1)
 		elif k==KEY_DELETE: code_text=""
 		elif k>=KEY_0 and k<=KEY_Z and Ledger.LETTERS.contains(String.chr(k)):
-			if code_text=="?" or code_text.length()==11 or not Ledger.decode(code_text).is_empty(): code_text=""
+			if code_text=="?" or code_text.length()==12 or not Ledger.decode(code_text).is_empty(): code_text=""
 			code_text+=String.chr(k)
 		return
 	if mode in ["deck","awaken","reward"] and k==KEY_E:

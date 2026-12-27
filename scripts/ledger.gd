@@ -7,6 +7,7 @@ const EXTENDED=48
 const SHELL=1
 const THIEF=2
 const VALVE=4
+const CAVE_GROUP=21
 var records={}
 var elite=[]
 var duo=[]
@@ -73,7 +74,9 @@ static func encode(r):
 	if r.get("shell",false): encounters|=SHELL
 	if r.get("thief",false): encounters|=THIEF
 	if r.get("valve",false): encounters|=VALVE
-	var prefix_build=(EXTENDED | (build&15)) if encounters else build
+	var cave=r.get("cave",false)
+	if not cave is bool or (cave and (r.get("roads",0)&1)): return ""
+	var prefix_build=(EXTENDED | (build&15)) if encounters or cave else build
 	var value=(int(r.get("weighted",false))<<39)|(r.seed<<7)|(prefix_build<<1)|int(r.get("queen",false))
 	var raw=""
 	var check=1
@@ -85,12 +88,16 @@ static func encode(r):
 	var flags=r.get("roads",0)
 	if r.get("bells",false): flags|=8
 	if r.get("ferry",false): flags|=16
-	if encounters:
-		# Each group of three encodes all 48 ordered starts. Digits 0..8
-		# keep v0.41/42 encounters, 9..20 add the workshop valve.
-		var high=(encounters-1)*3+(build>>4)
+	if encounters or cave:
+		# Digits 0..20 retain the 11-character codes. Group 21..23 marks
+		# the cave and moves the original encounter bits into digit 11.
+		var high=(CAVE_GROUP if cave else (encounters-1)*3)+(build>>4)
 		check=((check*3+high)*3+flags)%32
-		return prefix+LETTERS[high]+LETTERS[flags]+LETTERS[check]
+		prefix+=LETTERS[high]+LETTERS[flags]
+		if cave:
+			prefix+=LETTERS[encounters]
+			check=(check*3+encounters)%32
+		return prefix+LETTERS[check]
 	# Preserve 9/10-character codes for older runs, including all five flags.
 	var suffix=LETTERS[(check+flags)%32] if flags else ""
 	return prefix+suffix+LETTERS[(check+3*flags)%32]
@@ -100,7 +107,7 @@ static func clean(text):
 
 static func decode(text):
 	var raw=clean(text)
-	if raw.length() not in [9,10,11]: return {}
+	if raw.length() not in [9,10,11,12]: return {}
 	var value=0
 	var check=1
 	for n in 8:
@@ -109,17 +116,24 @@ static func decode(text):
 		value=(value<<5)|digit
 		check=(check*3+digit)%32
 	var build=(value>>1)&63
-	var extended=raw.length()==11
+	var extended=raw.length()>=11
+	var cave=raw.length()==12
 	if extended!=(build>=EXTENDED): return {}
 	var flags=0
 	var encounters=0
 	if extended:
 		var high=LETTERS.find(raw[8])
 		flags=LETTERS.find(raw[9])
-		if high<0 or high>20 or flags<0: return {}
-		encounters=1+int(high/3)
+		if high<0 or high>=CAVE_GROUP+3 or flags<0: return {}
+		if cave!=(high>=CAVE_GROUP): return {}
 		build=((high%3)<<4)|(build&15)
 		check=((check*3+high)*3+flags)%32
+		if cave:
+			encounters=LETTERS.find(raw[10])
+			if (flags&1) or encounters<0 or encounters>7: return {}
+			check=(check*3+encounters)%32
+		else:
+			encounters=1+int(high/3)
 	elif raw.length()==10:
 		var branch=LETTERS.find(raw[8])
 		flags=posmod(branch-check,32)
@@ -129,6 +143,6 @@ static func decode(text):
 	var order=build-36 if build>=36 else int(build/3)
 	var p=PAIRS[int(order/2)].duplicate()
 	if order%2: p.reverse()
-	return {"roads":flags&7,"bells":bool(flags&8),"ferry":bool(flags&16),"weighted":bool(value>>39),
+	return {"roads":flags&7,"cave":cave,"bells":bool(flags&8),"ferry":bool(flags&16),"weighted":bool(value>>39),
 		"shell":bool(encounters&SHELL),"thief":bool(encounters&THIEF),"valve":bool(encounters&VALVE),
 		"seed":(value>>7)&0xffffffff,"pair":p,"variant":Book.BARE if build>=36 else build%3,"queen":bool(value&1)}

@@ -1,0 +1,23 @@
+{
+  "pillar": [152, 0],
+  "pillar_radius": 34,
+  "events": [
+    [1.2, 456, 0],
+    [8.2, 420, -199],
+    [15.2, 420, 199],
+    [22.2, -456, 0]
+  ],
+  "hp": 145,
+  "bat_radius": 19,
+  "track": 1.0,
+  "lock": 0.72,
+  "radius": 17,
+  "speed": 345,
+  "return_speed": 570,
+  "damage": 108,
+  "pierce_damage": 46,
+  "pierce_limit": 4,
+  "stun": 1.45,
+  "rest": 0.85,
+  "source": "鸣钟蝠 · 声波"
+}

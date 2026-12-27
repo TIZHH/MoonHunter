@@ -72,6 +72,8 @@ func run():
 	press(KEY_G)
 	check(Save.restore(g,choice) and g.road_flags==6,"restore forest")
 	press(KEY_G)
+	check(g.cave_selected and g.road_id()==g.CAVE,"optional cave")
+	press(KEY_G)
 	await snap("fork")
 	press(KEY_ENTER)
 	var checkpoint=Save.snapshot(g)
