@@ -1,0 +1,13 @@
+{
+  "shield": {
+    "duration": 2.4,
+    "radius": 110,
+    "limit": 4
+  },
+  "dragon": {
+    "duration": 0.50,
+    "radius": 100,
+    "reach": 300,
+    "pulses": 5
+  }
+}

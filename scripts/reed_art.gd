@@ -257,6 +257,13 @@ func hud(g,show_clock=true):
 	if g.reed_parry_ready:
 		message="赤狐 · 现在按 E 弹回镜箭"
 		color=g.GOLD
+	if not m.claimed and m.phase in ["lock","fly"] and not m.lured:
+		if g.wind_evo.kind==1:
+			message="风盾护身 · 靠近箭路反击"
+			color=g.MINT
+		elif g.free_build.active and g.next_card()==g.WIND and g.free_build.wind[g.hand]==1 and g.card_cd<=0:
+			message="按 E 展开风盾 · 让镜箭撞上风盾"
+			color=g.GOLD
 	if show_clock and m.phase!="rest":
 		g.mid(tag,896,25,17,color,true)
 		g.mid("%.1f 秒"%(ceilf(maxf(m.left,0)*10)/10),896,48,16,g.WHITE,true)

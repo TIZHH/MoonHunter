@@ -5,12 +5,15 @@ var selected=[]
 var excluded=[]
 
 # Borrowed buffer. Stable ties preserve firing order across preview and cast.
-func preview(game):
+func preview(game,custom_limit=-1,custom_radius=-1.0):
 	selected.clear()
-	var limit=int(rules.limit)
-	var radius_sq=game.WIND_REACH*game.WIND_REACH
+	var limit=int(rules.limit) if custom_limit<0 else int(custom_limit)
+	var radius=game.WIND_REACH if custom_radius<0 else custom_radius
+	var radius_sq=radius*radius
+	if limit==0: return selected
 	for b in game.shots:
 		if b.mask!=-1 or b.t<=0: continue
+		if custom_limit>=0 and (b.has("heavy_coil") or b.has("lamp_spark")): continue
 		var distance=game.hero.distance_squared_to(b.p)
 		if distance>=radius_sq: continue
 		var index=selected.size()
@@ -23,12 +26,12 @@ func preview(game):
 		selected.insert(index,b)
 	return selected
 
-func resolve(game):
-	var count=preview(game).size()
+func resolve(game,custom_limit=-1,custom_radius=-1.0,custom_mask=-1):
+	var count=preview(game,custom_limit,custom_radius).size()
 	if count==0: return 0
-	var mask=game.current()
+	var mask=game.current() if custom_mask<0 else custom_mask
 	var color=game.HUES[mask]
-	var center=game.wind_center()
+	var center=game.wind_center() if custom_mask<0 else game.hero
 	# Consume all selected rounds before any on-kill triggers or normal parries.
 	var gold=false
 	for b in selected:

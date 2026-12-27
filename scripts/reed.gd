@@ -215,6 +215,12 @@ func _move_arrow(g,dt):
 			_enter("rest",rules.rest,"假身截箭 · 冲刺引爆或留给下张牌")
 			return
 		var foot=p if old==p else Geometry2D.get_closest_point_to_segment(g.hero,old,p)
+		var shield=g.wind_evo
+		if shield.kind==1 and foot.distance_squared_to(g.hero)<=shield.radius*shield.radius:
+			owner=shield.owner
+			shield.consume(g,1)
+			_return(g,"风盾返箭")
+			return
 		if g.dash<=0 and g.invul<=0 and foot.distance_squared_to(g.hero)<=width*width:
 			hit=true
 			g.hurt(rules.source,-dir)

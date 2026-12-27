@@ -22,6 +22,7 @@ var burrow_art=preload("res://scripts/burrow_art.gd").new()
 var star_art=preload("res://scripts/star_art.gd").new()
 var coil_art=preload("res://scripts/coil_art.gd").new()
 var coil_warning=""
+var wind_evo_art=preload("res://scripts/wind_evolution_art.gd").new()
 var free_build_art=preload("res://scripts/free_build_art.gd").new()
 var wire_art=preload("res://scripts/wire_art.gd").new()
 const BELL_NAMES={32:"电索",16:"落星",8:"石窟",1:"涌潮",4:"月弩",2:"炉火"}
@@ -2070,6 +2071,9 @@ func draw_fight():
 	draw_hare_route()
 	for z in zones: draw_area(z)
 	elements_tool.draw(self)
+	if wind_evo.kind!=0: wind_evo_art.draw(self)
+	if free_build.active and free_build.stage>0 and card_cd<=0 and next_card()==WIND:
+		draw_wind_path()
 	var heading_dir=dash_heading()
 	var charged_post=dash_post(heading_dir)
 	draw_post_guide(charged_post,heading_dir)
@@ -2110,6 +2114,7 @@ func draw_fight():
 	if has_reaction:
 		for f in effects:
 			if f.k=="reaction": draw_effect(f)
+	if wind_evo.kind==wind_evo.DRAGON: wind_evo_art.head(self)
 	# Keep the player's volley beneath enemy warnings and incoming shots.
 	for b in shots:
 		if b.mask>=0:
@@ -2351,6 +2356,24 @@ func draw_fuse_lock(victim):
 			draw_polyline(bracket,INK,5)
 			draw_polyline(bracket,col,3)
 
+func draw_wind_path():
+	var form=free_build.wind[hand]
+	if form==1:
+		if manual: preview_radius(hero,wind_evo.rules.shield.radius,Color(MINT,0.75))
+		return
+	if form!=2: return
+	var origin=wind_center()
+	var end=wind_evo.landing(self,origin,aim)
+	var color=FLAME if free_build.links[hand]==FIRE else MINT
+	var axis=origin.direction_to(end)
+	if axis!=Vector2.ZERO:
+		draw_dashed_line(origin,end,Color(color,0.60 if manual else 0.31),2,10)
+		for s in [-1,1]:
+			draw_line(end-axis.rotated(s*0.52)*17,end,color,3)
+	diamond(end,8,INK)
+	diamond(end,5,color)
+	if manual: preview_radius(end,wind_evo.rules.dragon.radius,Color(color,0.45))
+
 func draw_preview():
 	var next=current()
 	var card=next_card()
@@ -2380,7 +2403,7 @@ func draw_preview():
 		draw_dashed_line(hero,point,color,3,9)
 	if card==THROW and deck[slot]==awake:
 		preview_at(next,hero,hero,Color(HUES[next],0.4),card)
-	if Book.instant(card) or hare.charges>0: preview_at(next,p,point,color,card)
+	if free_build.active or Book.instant(card) or hare.charges>0: preview_at(next,p,point,color,card)
 
 func preview_at(next,p,point,color,card,facing=aim):
 	var move=Book.technique(next,card)
@@ -2779,6 +2802,7 @@ func draw_star_hint():
 			msg="E 霜环封住破土 · "+("仍要躲红圈" if star.phase=="lock" else "或走出紫圈")
 	if wind_on_star() and next_card()==WIND and card_cd<=0:
 		if can_drag_burrow(): msg="E 卷沙入红圈 · 立即离圈"
+		elif free_build.active and free_build.wind[hand]==2: msg+="   /   E 游龙锁星"
 		else: msg+="   /   E 聚怪入圈"
 	draw_encounter_label(msg,color)
 

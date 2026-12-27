@@ -9,6 +9,8 @@ var fire_owner=-1
 var ice_owner=-1
 var generations=0
 var pulse=0.0
+var gust_active=false
+var gust_tip=Vector2.ZERO
 var anchor=Vector2.ZERO
 var feet=Vector2.ZERO
 var head=0
@@ -22,6 +24,7 @@ func _init():
 func cast(game,card,plus):
 	var duration=rules.duration*(game.Book.techniques.duplicate_multiplier if game.ranked(card) else 1.0)
 	if card==game.FIRE:
+		gust_active=false
 		fire_owner=game.current()
 		generations=int(rules.fire.plus_generations) if plus else 0
 		fire_time=duration
@@ -62,6 +65,30 @@ func _mark(pos:Vector2):
 	else:
 		trail_count+=1
 	anchor=pos
+
+# The flying branch shares the bounded trail buffer. Keep the hunter's
+# walking anchor independent so no diagonal shortcuts appear on turns.
+func start_gust(origin):
+	gust_active=true
+	gust_tip=origin
+	var saved=anchor
+	_mark(origin)
+	anchor=saved
+
+func extend_gust(point,finished):
+	if fire_time<=0:
+		gust_active=false
+		return
+	var saved=anchor
+	var stride=rules.fire.spacing
+	var step=gust_tip.direction_to(point)*stride
+	for i in mini(floori(gust_tip.distance_to(point)/stride),points.size()):
+		gust_tip+=step
+		_mark(gust_tip)
+	if finished:
+		if not gust_tip.is_equal_approx(point): _mark(point)
+		gust_active=false
+	anchor=saved
 
 func _move_trail(game,dt):
 	feet=game.hero

@@ -19,6 +19,7 @@ const ElementTools=preload("res://scripts/element_tools.gd")
 var elements_tool=ElementTools.new()
 # Armed only during the weapon’s own sword or staff attack, never its borrowed follow-up.
 var weapon_swing=false
+var wind_evo=preload("res://scripts/wind_evolution.gd").new()
 var wind_counter=preload("res://scripts/wind_counter.gd").new()
 var borrowed=MaskPass.new()
 var other_borrowed=MaskPass.new()
@@ -430,6 +431,7 @@ func next_bell():
 	return bell_roads[bell_index%bell_roads.size()] if not bell_roads.is_empty() else 0
 
 func start_wave():
+	wind_evo.reset()
 	reset_bells()
 	traits=MaskTraits.new()
 	bond=MaskBond.new()
@@ -1518,6 +1520,8 @@ func cast_card():
 			if can_drag_burrow(): burrow.drag(self,center)
 			# Only the real card can return bullets. Pull pulses and repeat casts cannot.
 			wind_counter.resolve(self)
+			if free_build.active and wind_evo.launch(self,center,dir):
+				elements_tool.gust_active=false
 			if plus: zone("wind",center,1.5).mask=current()
 		THROW:
 			origin = point
@@ -1566,7 +1570,9 @@ func cast_card():
 						if backblast(destination,throw_site,current())>0: record_link(previous_turn)
 					else: light_wire(victim)
 			else: fx("note",hero,Book.COLORS[FUSE],0.65,0,Vector2.ZERO,0,0,"没有标记目标")
-	if has_card and Book.actions.duration[card]>0:
+	# The moving gust replaces the stationary wind sprite, including during lock-on.
+	var moving_gust=card==WIND and wind_evo.kind==wind_evo.DRAGON and free_build.wind[hand]==2
+	if has_card and Book.actions.duration[card]>0 and not moving_gust:
 		fx("card_art",destination if card==BAIT else hero,Book.COLORS[card],Book.actions.duration[card],card,destination,dir.angle(),TAU,str(current()))
 	if not has_card: fx("ring",hero,HUES[current()],0.25,65)
 	var instant=free_build.active or Book.instant(card) or duet
@@ -2631,6 +2637,10 @@ func step(dt):
 			combo+=1
 			attacking=SWING_TIME
 			swing_dir=aim
+	if wind_evo.kind!=0:
+		var gust_fire=wind_evo.kind==2 and elements_tool.gust_active
+		wind_evo.tick(self,dt)
+		if gust_fire: elements_tool.extend_gust(wind_evo.p,wind_evo.kind==0)
 	update_zones(dt)
 	elements_tool.tick(self,dt)
 	update_shots(dt)

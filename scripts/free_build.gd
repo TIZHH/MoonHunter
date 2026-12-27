@@ -5,6 +5,7 @@ var active=false
 var stage=0
 var edit=0
 var stats=[0,0,0,0]
+var wind=[0,0]
 var mains=[]
 var links=[]
 var casts=0
@@ -23,6 +24,7 @@ func reset():
 	active=false
 	stage=0
 	edit=0
+	wind.fill(0)
 	stats.fill(0)
 	mains=[rules.mains[0],rules.mains[1]]
 	links=[rules.links[0],rules.links[1]]
@@ -102,24 +104,33 @@ func _shade(g,mask,dir):
 func cast(g,mask,card,origin,dir,point) -> bool:
 	if not active or mask!=g.current() or card!=mains[g.hand]: return false
 	var link=links[g.hand]
+	var form=wind[g.hand] if stage>0 and card==g.WIND else 0
 	# Dispatch only the linked effect. The main attack has already resolved;
 	# echo replays the stored technique without casting another card.
 	match link:
 		g.ECHO:
-			g.delayed.append([g.elapsed+rules.echo_delay,mask,origin,dir,point,card])
-			g.fx("ring",origin,g.Book.COLORS[link],rules.echo_delay,42)
+			var delay=rules.echo_delay
+			if form==2:
+				# Each echo keeps its own destination even if the next cast replaces the gust.
+				origin=g.wind_evo.dest
+				point=origin
+				delay=g.wind_evo.duration
+			g.delayed.append([g.elapsed+delay,mask,origin,dir,point,card])
+			g.fx("ring",origin,g.Book.COLORS[link],delay,42)
 		g.FIRE:
 			g.buff=g.FIRE
 			g.buff_plus=false
 			g.buff_end=g.elapsed+g.ElementTools.rules.duration
 			g.elements_tool.cast(g,g.FIRE,false)
+			if form==2: g.elements_tool.start_gust(g.wind_evo.start)
 			g.fx("ring",g.hero,g.FLAME,0.22,36)
 		g.SHADE:
 			_shade(g,mask,dir)
 			g.fx("ring",g.hero,g.HUES[g.pair[1-g.hand]],0.25,40)
 		_: return false
 	casts+=1
-	g.last_card=g.Book.technique(mask,card).name+" · "+g.CARDS[card]+"＋"+g.CARDS[link]
+	var name=g.CARDS[card] if form==0 else ("风盾" if form==1 else "游龙")
+	g.last_card=g.Book.technique(mask,card).name+" · "+name+"＋"+g.CARDS[link]
 	g.play_fx(g.Book.actions.sound[link])
 	# A one-card loadout has no next-card seam; never carry a previous
 	# throw, bait volley or hand index into the other mask's setup.
