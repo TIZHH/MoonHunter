@@ -34,6 +34,7 @@ var crow_art=preload("res://scripts/crow_link_art.gd").new()
 var guard_art=preload("res://scripts/mirror_guard_art.gd").new()
 var pendulum_art=preload("res://scripts/pendulum_art.gd").new()
 var lance_art=preload("res://scripts/lance_art.gd").new()
+var cart_art=preload("res://scripts/fire_cart_art.gd").new()
 var wire_art=preload("res://scripts/wire_art.gd").new()
 const BELL_NAMES={128:"潮帆",64:"铁骑",32:"电索",16:"落星",8:"石窟",1:"涌潮",4:"月弩",2:"炉火"}
 var post_art=preload("res://scripts/outpost_art.gd").new()
@@ -272,6 +273,7 @@ func wave_info():
 func wave_name():
 	if wave==2 and hunt.route: return Hunt.NAMES[hunt.route]
 	if wave==2 and lance_selected: return "断锋隘"
+	if wave==2 and cart_selected: return "烽火驿"
 	if wave==0 and glade_selected and not trial_day: return "萤火林"
 	if wave==0 and ferry_enabled and not trial_day: return "芦灯渡"
 	if wave==3 and guard_selected: return "藏锋庭"
@@ -582,6 +584,7 @@ func draw_monster(e):
 	elif e.has("mirror_guard"): guard_art.enemy(self,e,p,tint)
 	elif e.has("pendulum"): pendulum_art.enemy(self,e,p,tint)
 	elif e.has("lancer"): lance_art.enemy(self,e,p,tint)
+	elif e.has("fire_cart"): cart_art.enemy(self,e,p,tint)
 	elif e.has("dismounted"): lance_art.footman(self,e,p,tint)
 	elif e.has("coil"): coil_art.monster(self,e,p,tint)
 	elif e.has("wirer"): wire_art.monster(self,e,p,tint)
@@ -1192,6 +1195,7 @@ func draw_fight():
 	elif guard.active: guard_art.floor_art(self)
 	elif pendulum.active: pendulum_art.floor_art(self)
 	elif lance.active: lance_art.floor_art(self)
+	elif cart.active: cart_art.floor_art(self)
 	elif wire.active: wire_art.floor_art(self)
 	elif road_id()==STAR: star_art.floor_art(self)
 	elif reed.active:
@@ -1252,6 +1256,7 @@ func draw_fight():
 	if guard.active: guard_art.draw(self)
 	if sail.active: sail_art.draw(self)
 	if lance.active: lance_art.draw(self)
+	if cart.active: cart_art.draw(self)
 	# A lethal switch can freeze the frame before the next simulation cleanup.
 	for e in enemies:
 		if e.hp>0: draw_monster(e)
@@ -1336,6 +1341,7 @@ func draw_fight():
 	if cave.active: cave_art.overlay(self)
 	if bell_kind==SAIL or bell_sail.flash>0: sail_art.echo_overlay(self)
 	if sail.active: sail_art.overlay(self)
+	if cart.active: cart_art.overlay(self)
 	if thief.active: thief_art.overlay(self)
 	if valve.foe!=null: valve_art.overlay(self)
 	if traits.guard_time>0: pair_ui.fox_guard(self)
@@ -1782,6 +1788,8 @@ func draw_hud(slam_left=0.0):
 	elif bell_kind==SAIL or (bell_kind==0 and bell_sail.notice_left>0): sail_art.echo_hud(self)
 	elif sail.active and (sail.phase!="idle" or sail.notice_left>0 or sail.index==0): sail_art.hud(self)
 	elif lance.active or lance.notice_left>0: lance_art.hud(self)
+	elif cart.active and (cart.phase!="idle" or cart.notice_left>0 or cart.index==0):
+		cart_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif pendulum.active and (pendulum.phase!="idle" or pendulum.notice_left>0 or elapsed<2.0):
 		pendulum_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif coil.active and not coil_warning.is_empty():

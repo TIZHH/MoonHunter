@@ -28,7 +28,7 @@ func play():
 	back.keycode=KEY_G
 	back.shift_pressed=true
 	back.pressed=true
-	g._input(back)
+	for i in 2: g._input(back)
 	check(g.free_road_name()=="断锋隘" and build.roads[2]==5,"reverse road picker")
 	await snap("lance_menu")
 	key(KEY_ENTER)

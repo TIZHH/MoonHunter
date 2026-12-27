@@ -280,6 +280,8 @@ func menu(g):
 		if f.stage==1 and g.cave_selected: tip="引声撞柱储存回声    ·    Q 选择搭档，靠近亮柱按 E 一起出招。"
 		if f.stage==1 and g.sail_selected: tip="潮帆港    红带锁定后进青道避开三连射，按 E 撑帆反击。终幕留下潮帆回响。"
 		if f.stage==2: tip="解锁联动    W / S 选择，按 E 随主招或基础技一起释放。"
+		if f.stage==2 and g.cart_selected:
+			tip="烽火驿    普攻命中三次、聚风或站进车前金框，夺车交给"+g.MASKS[g.pair[1-f.edit]]+"反冲。"
 		if f.stage==2 and g.lance_selected: tip="断锋隘    打齐三骑、冻结或聚风破阵。守钟者会召回铁骑。"
 		if f.stage==3: tip="解锁进化    F 切换聚风或远投形态，蝉蜕与引信自动觉醒。"
 		if f.stage==3 and g.guard_selected: tip="藏锋庭    正面打盾蓄能，绕后或远投到盾后，借力扫敌。"

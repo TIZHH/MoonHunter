@@ -10,7 +10,7 @@ try {
     $env:APPDATA = Join-Path $PWD '.build\verify'
     if ((& $Engine --version) -notmatch '^4\.6\.1\.') { throw 'Expected Godot 4.6.1' }
     # Legacy menu, sharing, trial and rotating deck fixtures are tied to v0.58.0.
-    $suites = 'unified','partner_attack','crow_links','crow_links_play','fox_links','fox_links_play','wolf_links','wolf_links_play','stag_links','stag_links_play','mask_growth','focused_forms','focused_play','growth_trial','growth_trial_play','lance','lance_play','lance_echo','lance_echo_play','hook_reversal','hook_reversal_play','resonance','pendulum','pendulum_play','mirror_guard','mirror_guard_play','grass_reaction','grass_play','cave_partner','cave_partner_play','tide_sail','tide_sail_play','bell_sail','bell_sail_play'
+    $suites = 'unified','partner_attack','crow_links','crow_links_play','fox_links','fox_links_play','wolf_links','wolf_links_play','stag_links','stag_links_play','mask_growth','focused_forms','focused_play','growth_trial','growth_trial_play','lance','lance_play','lance_echo','lance_echo_play','hook_reversal','hook_reversal_play','resonance','pendulum','pendulum_play','mirror_guard','mirror_guard_play','grass_reaction','grass_play','cave_partner','cave_partner_play','tide_sail','tide_sail_play','bell_sail','bell_sail_play','fire_cart','fire_cart_play'
     if ($Full) { $suites += 'aim','wind_counter','mask_traits','bond_effects' }
     foreach ($suite in $suites) {
         $env:APPDATA = Join-Path $PWD ".build\verify-$suite"

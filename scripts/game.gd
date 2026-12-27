@@ -167,6 +167,7 @@ func update_roads():
 	sail_selected=selected_roads[1]=="sail"
 	star_selected=selected_roads[2]=="star"
 	lance_selected=selected_roads[2]=="lance"
+	cart_selected=selected_roads[2]=="cart"
 	pendulum_selected=selected_roads[3]=="pendulum"
 	guard_selected=selected_roads[3]=="guard"
 	wire_selected=selected_roads[3]=="wire"

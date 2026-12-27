@@ -1,0 +1,27 @@
+{
+  "name": "运火傀儡",
+  "events": [2, 11, 21],
+  "lanes": [0, -135, 135],
+  "inset": 48,
+  "hp": 210,
+  "radius": 26,
+  "duration": 5.0,
+  "turn": 0.16,
+  "speed": 720,
+  "front": 105,
+  "side": 40,
+  "hold": 0.5,
+  "marks": 3,
+  "width": 37,
+  "limit": 6,
+  "escort_gaps": [120, 240],
+  "escort_release": 64,
+  "reinforcements": [-40, 40],
+  "notice": 1.2,
+  "masks": [
+    {"tip":"碾过叠两霜","damage":42,"layers":2,"cue":"frost"},
+    {"tip":"沿轨宽斩","damage":58,"width":68,"cue":"slash"},
+    {"tip":"沿轨点燃","damage":46,"cue":"ember"},
+    {"tip":"命中再跳雷","damage":42,"jump":170,"cue":"zap"}
+  ]
+}
