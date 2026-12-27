@@ -15,6 +15,7 @@ static func snapshot(game):
 	state.queen=game.queen
 	state.roads=game.road_flags
 	state.bells=game.bell_enabled
+	state.ferry=game.ferry_enabled
 	state.pursuit_casts=game.pursuit_casts
 	state.thread_hits=game.thread_hits
 	state.ember_bursts=game.ember_bursts
@@ -51,6 +52,7 @@ static func valid(s):
 	var roads=s.get("roads",0)
 	if not roads is int or roads<0 or roads>7 or (day!=0 and roads!=0): return false
 	if not s.get("bells",false) is bool or (day!=0 and s.get("bells",false)): return false
+	if not s.get("ferry",false) is bool or (day!=0 and s.get("ferry",false)): return false
 	if not s.get("queen",false) is bool or (day!=0 and s.get("queen",false)): return false
 	var lit=s.get("lit",0)
 	if not day is int or not lit is int or lit<0 or lit>2*s.wave: return false
@@ -123,6 +125,7 @@ static func restore(game,data):
 	game.trial_day=copy.get("trial_day",0)
 	game.road_flags=copy.get("roads",0)
 	game.bell_enabled=copy.get("bells",false)
+	game.ferry_enabled=copy.get("ferry",false)
 	game.queen=copy.get("queen",false)
 	game.lit=copy.get("lit",0)
 	game.pool_size=copy.get("pool",Book.LEGACY)

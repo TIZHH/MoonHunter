@@ -6,6 +6,7 @@ const FOREST = preload("res://art/forest.png")
 const COURT = preload("res://art/cemetery.png")
 var card_art=preload("res://scripts/card_art.gd").new()
 var bell_art=preload("res://scripts/bell_art.gd").new()
+var ferry_art=preload("res://scripts/ferry_art.gd").new()
 var mirror_art=null
 const BELL_NAMES={1:"涌潮",4:"月弩",2:"炉火"}
 var post_art=preload("res://scripts/outpost_art.gd").new()
@@ -60,6 +61,7 @@ var library_from = "help"
 var library_first=-1
 var best_win = false
 var pending_day=0
+var pending_ferry=true
 var rematch=false
 var comparing=false
 var route_focus=1
@@ -263,11 +265,12 @@ func draw_code():
 		mid(MASKS[p[0]]+" → "+MASKS[p[1]]+"    /    "+("无牌开局" if info.variant==Book.BARE else BUILDS[p.min()*10+p.max()][info.variant][0])+"    /    "+("织夜女王" if info.queen else "守钟者"),640,381,23,GOLD,true)
 	if info.is_empty(): mid("旧版 9 位码仍可使用。起手、分路、候选牌和首领会一同带入。",640,451,18,PALE)
 	else:
+		var first="芦灯渡" if info.ferry else WAVE_NAMES[0]
 		var second=stage.title_for(1) if info.roads&1 else WAVE_NAMES[1]
 		var fourth=stage.title_for(2) if info.roads&2 else WAVE_NAMES[3]
 		var third=outpost.rules.name if info.roads&Outpost.FLAG else WAVE_NAMES[2]
 		var last="钟声回响" if info.bells and info.roads and not info.queen else "整牌按 G 改道"
-		mid(second+"   →   "+third+"   →   "+fourth+"      /      "+last,640,451,18,PALE)
+		mid(first+"   →   "+second+"   →   "+third+"   →   "+fourth+"      /      "+last,640,451,18,PALE)
 	button(Rect2(256,560,332,58),"粘贴同局码   Ctrl + V","paste")
 	if not info.is_empty(): button(Rect2(692,560,332,58),"选择面具   Enter","replay",0,true)
 	else: button(Rect2(692,560,332,58),"讨伐册   Esc","ledger")
@@ -399,6 +402,8 @@ func draw_picker():
 	var bare=variant_index==Book.BARE
 	if bare: hint="Q 交换主副面具，E 或右键放基础技。第一幕后选牌，改变 E 的用法。"
 	heading(title,hint)
+	if not pending_day:
+		button(Rect2(165,31,229,46),"首幕   "+("芦灯渡" if pending_ferry else WAVE_NAMES[0])+"   G","first_road")
 	if pair.size()==2:
 		pair_ui.picker_combo(self)
 	else:
@@ -442,7 +447,7 @@ func draw_picker():
 		button(Rect2(107,606,218,51),"换起手牌  Tab","variant")
 		button(Rect2(347,606,205,51),"交换顺序  Q","reverse")
 		button(Rect2(574,606,239,51),"试用面具  V" if bare else "练习连招  V","practice")
-		button(Rect2(835,601,338,61),"进入试炼      Enter" if pending_day else "进入夜林      Enter","go",0,true)
+		button(Rect2(835,601,338,61),"进入试炼      Enter" if pending_day else "进入"+("芦灯渡" if pending_ferry else "夜林")+"      Enter","go",0,true)
 	else:
 		var first=MASKS[pair[0]] if pair.size()==1 else "待选"
 		mid("首发    "+first+"        /        后备    待选",640,579,22,WHITE,true)
@@ -539,6 +544,7 @@ func wave_info():
 	return "第 "+str(wave+1)+" 幕   /   "+wave_name()
 
 func wave_name():
+	if wave==0 and ferry_enabled and not trial_day: return "芦灯渡"
 	if road_id()==Outpost.FLAG: return outpost.rules.name
 	if road_id(): return stage.title_for(road_id())
 	return "织夜女王" if queen and wave==4 else WAVE_NAMES[wave]
@@ -664,6 +670,7 @@ func bell_order():
 	return " → ".join(names)
 
 func scout_report():
+	if wave==0 and ferry_enabled and not trial_day: return "引漂灯穿过怪群，迎灯冲刺夺灯反击"
 	if wave==4 and not bell_itinerary().is_empty(): return "守钟者每第三招   "+bell_order()+"    /    整牌按 G 换首领"
 	if road_id(): return road_tip(road_id())+"    /    整牌按 G 换路"
 	if wave==4 and not trial_day: return "稍后整牌时按 G 可切换首领"
@@ -1009,7 +1016,10 @@ func draw_outcome():
 		if hunt.copy_id>=0: line="复制 "+CARDS[collection[hunt.copy_id]]
 		elif wave==2 and hunt.foe!=null and hunt.foe.hp<=0 and paused: line="存活至幕末领奖"
 		label(Hunt.NAMES[hunt.route]+"   /   "+line,55,125,16,MINT)
-	if paused and not bell_roads.is_empty():
+	if paused and ferry.active:
+		label("芦灯渡   ·   夺灯 %d 次"%ferry.captures,55,55,18,GOLD,true)
+		label("锁定时冲刺撞灯改向，飞行时迎灯夺取",55,84,16,MINT,true)
+	elif paused and not bell_roads.is_empty():
 		label("钟声   "+bell_order(),55,53,17,GOLD,true)
 		var hint="人或假身占金圈，夺弩反击" if (bell_kind if bell_kind else next_bell())==Outpost.FLAG else "钟响前与首领同道，锁定后离开"
 		label(hint,55,83,16,MINT,true)
@@ -1050,6 +1060,7 @@ func draw_stats(paused):
 	for id in deck: names.append(card_name(id))
 	mid("无牌 · 基础技" if names.is_empty() else "    →    ".join(names),640,389,22,GOLD)
 	var advice={"敌方弹幕":"迎着弹幕冲刺，利用短暂无敌穿过它。","冲锋":"看到红线后，向侧面移动或冲刺。","触碰敌人":"试着留住技能，等包围圈缩小时再反击。","重甲落锤":"离开橙红圆圈，或用聚风、冻结打断举锤。"}
+	if ferry.active: advice[ferry.rules.source]="灯路变红时侧移，或朝灯冲刺，撞回怪群。"
 	if not bell_roads.is_empty():
 		advice["月弩齐射"]="进入金圈可夺弩，红线出现后横移躲开。"
 		for i in [1,2]: advice[bell_lanes.rules.routes[i].name]="钟响前与首领同道，锁定后离开所有危险带即可反伤。"
@@ -1320,7 +1331,8 @@ func draw_monster(e):
 	if e.has("knot"):
 		draw_knot(e)
 		return
-	if e.get("breed","")=="warden": post_art.monster(self,e)
+	if e.has("lamplighter"): ferry_art.monster(self,e,p,tint)
+	elif e.get("breed","")=="warden": post_art.monster(self,e)
 	elif e.has("breed"): route_art.monster(self,e)
 	elif e.has("hare"):
 		var phase=0.0 if e.ice>0 else absf(sin(elapsed*12))
@@ -1873,6 +1885,7 @@ func draw_fire_guide():
 func draw_fight():
 	draw_texture_rect(COURT if queen and boss!=null else FOREST,SCREEN,false)
 	if mirror!=null: mirror_art.ground(self)
+	elif ferry.active: ferry_art.floor_art(self)
 	elif not bell_roads.is_empty(): bell_art.floor_art(self)
 	elif outpost.active: post_art.floor_art(self)
 	elif stage.id: route_art.floor_art(self)
@@ -1967,6 +1980,7 @@ func draw_fight():
 	if traits.guard_time>0: pair_ui.fox_guard(self)
 	if queen and boss!=null: draw_web()
 	if mirror!=null: mirror_art.overlay(self)
+	if ferry.active: ferry_art.overlay(self)
 	var guard=null
 	for e in enemies:
 		if e.hp<=0 or (e.windup<=0 and e.charge<=0): continue
@@ -2035,6 +2049,7 @@ func draw_fight():
 	if mode=="fight": draw_hud(guard.windup if guard!=null and in_slam(guard.slam) else 0.0)
 
 func draw_warning(e):
+	if e.has("lamplighter"): return
 	if e.k==BOSS and bell_kind:
 		bell_art.warning(self)
 		return
@@ -2229,6 +2244,7 @@ func draw_hud(slam_left=0.0):
 		draw_rect(Rect2(0,62,1280*elapsed/30,3),HUES[current()])
 	if mirror!=null: label("反照  "+str(mirror.reflections),970,41,19,MINT,true)
 	else: label("击杀  "+str(kills),970,41,19,WHITE,true)
+	if ferry.active and ferry.phase!="idle": ferry_art.clock(self)
 	if slam_left>0:
 		var y=39 if raid.is_empty() else 21
 		mid("落锤 %.1f 秒"%(ceilf(slam_left*10)/10),891,y,18,GOLD,true)
@@ -2355,7 +2371,9 @@ func draw_hud(slam_left=0.0):
 		var x=1065 if hero.x<275 and hero.y<166 else 38
 		box(Rect2(x,74,177,37),PANEL,RED)
 		mid("−1    "+last_hit,x+88,99,17,WHITE,true)
-	if bell_kind or preparing_lane():
+	if ferry.active and not ferry.hint.is_empty() and announcement<=0:
+		ferry_art.hud(self)
+	elif bell_kind or preparing_lane():
 		draw_bell_hint()
 	elif outpost.active and outpost.phase!="idle" and hunt.victory_time<=0 and (outpost.phase!="held" or outpost.fired==1 or announcement<=0):
 		draw_outpost_hint()

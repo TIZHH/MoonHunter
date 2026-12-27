@@ -72,6 +72,8 @@ const BOSS = 4
 const Hunt=preload("res://scripts/elite_hunt.gd")
 const MoonHare=preload("res://scripts/moon_hare.gd")
 var hare=MoonHare.new()
+var ferry=preload("res://scripts/ferry.gd").new()
+var ferry_enabled=false
 var hunt=Hunt.new()
 const PLAYER_RADIUS = 12.0
 const CHARGE_DISTANCE = 307.0
@@ -259,7 +261,7 @@ func starter():
 		build[2]=first
 	return build
 
-func begin_hunt(repeat_seed=false):
+func begin_hunt(repeat_seed=false,first_ferry=true):
 	masteries=[0,0,0,0]
 	hand=0
 	forms=[0,0,0,0]
@@ -268,6 +270,7 @@ func begin_hunt(repeat_seed=false):
 	elif not repeat_seed: road_flags=ALL_ROADS
 	if not repeat_seed: queen=false
 	if trial_day or not repeat_seed: bell_enabled=not trial_day
+	if trial_day or not repeat_seed: ferry_enabled=not trial_day and first_ferry
 	starting_pair=pair.duplicate()
 	starting_variant=variant_index
 	if not repeat_seed:
@@ -381,6 +384,7 @@ func start_wave():
 	borrowed=MaskPass.new()
 	power=build_power(wave)
 	hare=MoonHare.new()
+	ferry.begin(ferry_enabled and not trial_day and wave==0)
 	banner_won=false
 	free_card=false
 	banner_until=0.0
@@ -1400,7 +1404,7 @@ func cast_card():
 	play_fx(Book.actions.sound[card] if has_card else "swap")
 
 func pull(center,origin,radius=WIND_REACH):
-	var affected=false
+	var affected=ferry.active and ferry.pull(self,center,origin,radius)
 	fx("pull",origin,MINT,0.25,radius,center)
 	for e in enemies:
 		if e.hp>0 and e.p.distance_to(origin)<radius:
@@ -2033,6 +2037,9 @@ func direct_wave(dt):
 		stage.tick(self,dt)
 		return
 	if wave==0 and not trial_day: hare.tick(self)
+	if ferry.active:
+		ferry.tick(self,dt)
+		return
 	if wave==4: return
 	if raid.is_empty():
 		if raid_index>=RAID_TIMES[wave].size() or elapsed<RAID_TIMES[wave][raid_index]: return
@@ -2191,6 +2198,9 @@ func update_enemy(e,dt,lure):
 		e.mark-=dt
 		if e.mark<=0: explode(e)
 	if e.hp<=0 or e.has("knot"): return
+	if e.has("lamplighter"):
+		ferry.enemy(self,e,dt)
+		return
 	if mirror!=null and e.k==BOSS:
 		mirror.tick(self,dt,lure)
 		return
@@ -2267,6 +2277,7 @@ func update_enemy(e,dt,lure):
 		if e.k!=BOSS and not was_charging and e.windup<=0 and e.charge<=0: e.p+=hero.direction_to(e.p)*14
 
 func step(dt):
+	if ferry.active: ferry.dashing=dash>0
 	elapsed+=dt
 	survived+=dt
 	tick_effects(dt)

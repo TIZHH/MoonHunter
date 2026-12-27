@@ -220,6 +220,7 @@ func activate(action,v=0,right=false):
 			if action=="pick" and mode!="replace": variant_index=Book.BARE
 			if action=="title" or (action=="pick" and mode!="replace"):
 				pending_day=0
+				pending_ferry=true
 				rematch=false
 				invite={}
 			mode=action
@@ -252,6 +253,7 @@ func activate(action,v=0,right=false):
 					invite={"pair":Ledger.PAIRS[int(page/2)].duplicate(),"queen":bool(page%2),"variant":Book.BARE}
 			pair=invite.pair.duplicate()
 			variant_index=invite.variant
+			pending_ferry=invite.get("ferry",true)
 			pending_day=0
 			rematch=false
 			mode="pick"
@@ -265,6 +267,7 @@ func activate(action,v=0,right=false):
 			mode="pick"
 		"redraft":
 			pending_day=trial_day
+			pending_ferry=ferry_enabled
 			rematch=true
 			pair=starting_pair.duplicate()
 			variant_index=starting_variant
@@ -290,6 +293,8 @@ func activate(action,v=0,right=false):
 			preview_slot=3
 			save_boundary()
 		"variant": variant_index=(variant_index+1)%variant_count()
+		"first_road":
+			if mode=="pick" and not pending_day: pending_ferry=not pending_ferry
 		"mask":
 			if pair.has(v): pair.erase(v)
 			else:
@@ -312,11 +317,14 @@ func activate(action,v=0,right=false):
 					queen=invite.queen
 					road_flags=invite.get("roads",ALL_ROADS)
 					bell_enabled=invite.get("bells",true)
+					ferry_enabled=pending_ferry
 					weighted_draft=invite.get("weighted",true)
 					pool_size=CARDS.size()
 					begin_hunt(true)
 					invite={}
-				else: begin_hunt(action=="retry" or rematch)
+				else:
+					if rematch: ferry_enabled=pending_ferry
+					begin_hunt(action=="retry" or rematch,pending_ferry if mode in ["pick","replace"] else true)
 				rematch=false
 				save_boundary()
 		"resume": mode="fight"
@@ -491,6 +499,7 @@ func _input(event):
 			if k==KEY_ENTER: activate("title")
 		"pick":
 			if k==KEY_V: activate("practice")
+			if k==KEY_G and not pending_day: activate("first_road")
 			if k==KEY_TAB and pair.size()==2: activate("variant")
 			if k==KEY_Q and pair.size()==2: activate("reverse")
 			if k>=KEY_1 and k<=KEY_4: activate("mask",k-KEY_1)

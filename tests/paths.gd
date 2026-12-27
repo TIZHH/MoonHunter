@@ -155,6 +155,7 @@ func run():
 	check(not g.Checkpoint.valid(daily),"reject fork flags in a trial")
 	daily.roads=0
 	daily.bells=false
+	daily.ferry=false
 	check(g.Checkpoint.restore(g,daily),"daily camp")
 	g.activate("fork")
 	g.activate("choose_copy",3)

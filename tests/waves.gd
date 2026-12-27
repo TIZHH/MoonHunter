@@ -62,6 +62,7 @@ func run():
 	g.set_process(false)
 	g.begin_hunt()
 	g.road_flags=0 # Forest raid formations only. The other roads have their own timeline.
+	g.ferry_enabled=false
 	formations()
 	for wave in 4:
 		g.wave=wave

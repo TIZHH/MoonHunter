@@ -1,0 +1,15 @@
+{
+  "times": [3, 8, 22, 26],
+  "vertical_offsets": [0, 118, -110, 72],
+  "caster_distance": 350,
+  "caster_hp": 52,
+  "caster_radius": 17,
+  "lamp_distance": 195,
+  "radius": 16,
+  "track": 1.0,
+  "lock": 0.75,
+  "speed": 640,
+  "damage": 34,
+  "limit": 8,
+  "source": "芦灯渡 · 漂灯"
+}
