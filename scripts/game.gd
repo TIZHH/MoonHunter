@@ -9,6 +9,7 @@ const Checkpoint=preload("res://scripts/checkpoint.gd")
 var save_path=""
 var menu_press=false
 var practice=null
+var before_free={}
 
 func _ready():
 	prepare_view()
@@ -54,6 +55,7 @@ func save_config():
 	if config.save("user://moon.cfg")!=OK: save_failed=true
 
 func save_boundary():
+	if free_build.active: return
 	if save_path.is_empty(): return
 	var data={} if mode=="end" else Checkpoint.snapshot(self)
 	if not save_failed and data==checkpoint: return
@@ -61,7 +63,7 @@ func save_boundary():
 	if mode=="end" or not save_failed: checkpoint=data
 
 func title_actions():
-	return ([] if checkpoint.is_empty() else ["restore"])+["pick","help","daily","ledger","code","settings"]
+	return ([] if checkpoint.is_empty() else ["restore"])+["pick","help","daily","ledger","code","free_open","settings"]
 
 func make_audio():
 	for i in 12:
@@ -131,7 +133,8 @@ func _process(dt):
 		while accumulator>=1.0/60 and mode=="fight" and impact_time<=0:
 			step(1.0/60)
 			accumulator-=1.0/60
-		if not trained and guide and not trial_day and swaps>=2:
+		if free_build.active and mode!="fight": buttons.clear()
+		if not free_build.active and not trained and guide and not trial_day and swaps>=2:
 			trained=true
 			save_config()
 		if mode in ["reward","end"]: save_boundary()
@@ -161,7 +164,57 @@ func edit_card(id,right):
 		if b>=0: deck[b]=selected
 		selected=-1
 
+func free_action(action,v):
+	var f=free_build
+	if action in ["free_open","free_retry"]:
+		if mode=="title":
+			before_free={"pair":pair.duplicate(),"variant":variant_index,"day":trial_day}
+		elif mode!="free_result": return
+		pair=Ledger.PAIRS[0].duplicate()
+		variant_index=Book.BARE
+		trial_day=0
+		f.begin(self)
+		begin_hunt(false,false,true)
+		hunt_seed=int(f.rules.seed)
+		road_flags=0
+		reed_selected=true
+		star_selected=true
+		mode="free_menu"
+		return
+	if mode!="free_menu": return
+	match action:
+		"free_pair":
+			if f.stage==0:
+				pair=Ledger.PAIRS[(Ledger.PAIRS.find(pair)+1)%Ledger.PAIRS.size()].duplicate()
+		"free_edit": f.edit=v
+		"free_stat": f.adjust(absi(v)-1,signi(v))
+		"free_main","free_link":
+			var link=action=="free_link"
+			var options=f.rules.links if link else f.rules.mains
+			var id=f.links[f.edit] if link else f.mains[f.edit]
+			f.select(f.edit,link,options[posmod(options.find(id)+v,options.size())])
+		"free_start":
+			f.apply(self)
+			starting_pair=pair.duplicate()
+			accumulator=0.0
+			start_wave()
+			if f.edit==1: exchange_decks()
+
 func activate(action,v=0,right=false):
+	if action=="free_leave": action="title"
+	if action=="title" and free_build.active:
+		free_build.reset()
+		pair=before_free.pair
+		variant_index=before_free.variant
+		trial_day=before_free.day
+		before_free.clear()
+		hand=0
+	if action.begins_with("free_"):
+		play_fx("click")
+		buttons.clear()
+		free_action(action,v)
+		queue_redraw()
+		return
 	if action=="mirror_arena":
 		if practice!=null or not mirror_available(): return
 		practice=preload("res://scripts/mirror_arena.gd").new()
@@ -472,6 +525,19 @@ func _input(event):
 	var k=event.keycode
 	if k==KEY_KP_ENTER: k=KEY_ENTER
 	if k>=KEY_KP_0 and k<=KEY_KP_9: k=KEY_0+(k-KEY_KP_0)
+	if mode=="free_menu":
+		if k>=KEY_1 and k<=KEY_4: activate("free_stat",(k-KEY_1+1)*(-1 if event.shift_pressed else 1))
+		if k in [KEY_A,KEY_D]: activate("free_main",-1 if k==KEY_A else 1)
+		if k in [KEY_W,KEY_S]: activate("free_link",-1 if k==KEY_W else 1)
+		if k==KEY_TAB: activate("free_pair")
+		if k==KEY_Q: activate("free_edit",1-free_build.edit)
+		if k==KEY_ENTER: activate("free_start")
+		if k==KEY_ESCAPE: activate("title")
+		return
+	if mode=="free_result":
+		if k==KEY_R: activate("free_retry")
+		if k==KEY_ESCAPE: activate("title")
+		return
 	if mode=="code":
 		if k==KEY_ESCAPE: activate("ledger")
 		elif k==KEY_ENTER: activate("replay")
@@ -500,7 +566,7 @@ func _input(event):
 	if k==KEY_T and mode in ["pause","end"]:
 		activate("title")
 		return
-	if k==KEY_C and mode in ["help","pick","pause","reward","deck","awaken","library"]:
+	if k==KEY_C and not free_build.active and mode in ["help","pick","pause","reward","deck","awaken","library"]:
 		activate("library")
 		return
 	if k==KEY_ESCAPE:
@@ -518,6 +584,7 @@ func _input(event):
 			var actions=title_actions()
 			if k==KEY_DOWN or k==KEY_UP: title_index=posmod(title_index+(1 if k==KEY_DOWN else -1),actions.size())
 			if k==KEY_ENTER: activate(actions[title_index])
+			if k==KEY_P: activate("free_open")
 			if k==KEY_D: activate("daily")
 			if k==KEY_B: activate("ledger")
 			if k==KEY_J: activate("code")

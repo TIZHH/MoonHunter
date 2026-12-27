@@ -23,7 +23,7 @@ try {
     $suites += 'shell_play','shell_save'
     $suites += 'thief_play','thief_save'
     $suites += 'valve_play','valve_save'
-    $suites += 'cave_play','cave_save','reed_play','reed_save','glint_play','glint_save'
+    $suites += 'cave_play','cave_save','reed_play','reed_save','glint_play','glint_save','free_build','free_play'
     $suites += 'brute_play','brute_save','star_play','star_save'
     $suites += 'burrow_play','burrow_save'
     $suites += 'wire_play','wire_save'

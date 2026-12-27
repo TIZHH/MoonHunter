@@ -98,6 +98,7 @@ var burrow=preload("res://scripts/burrow.gd").new()
 var star=preload("res://scripts/starfall.gd").new()
 var bell_star=preload("res://scripts/bell_star.gd").new()
 const REED=64
+var free_build=preload("res://scripts/free_build.gd").new()
 var glint_enabled=false
 var glint=preload("res://scripts/glint.gd").new()
 var reed_selected=false
@@ -355,7 +356,7 @@ func begin_hunt(repeat_seed=false,first_ferry=true,first_glade=false):
 	gems = 0
 	power = 1.0
 	win = false
-	start_wave()
+	if not free_build.active: start_wave()
 
 # Both masks draw from the same collection, but keep their own order and cursor.
 func exchange_decks():
@@ -561,12 +562,24 @@ func start_wave():
 	play_fx("ready")
 
 func build_power(wave_index,order=deck,cards=collection):
+	if free_build.active: return free_build.power()
 	var value=1.0+mini(gems,hunter.gem_cap)*hunter.gem_power+wave_index*hunter.wave_power
 	for id in order:
 		if borrowed.enhanced(id,cards,bare_start()): value+=borrowed.rules.slot_power
 	return value
 
 func finish_wave():
+	if free_build.active:
+		win=hp>0 and wave+1==int(free_build.rules.stages)
+		if win or hp<=0:
+			mode="free_result"
+		else:
+			free_build.stage+=1
+			wave=free_build.stage
+			hp=mini(8,hp+hunter.camp_heal)
+			mode="free_menu"
+		play_fx("ready" if hp>0 else "boom")
+		return
 	if hand: exchange_decks()
 	reviewed_wave=true
 	hunt.claim(self)
@@ -901,7 +914,7 @@ func damage(e,amount,direct=true,owner=-1,origin=null):
 	final_hits[owner]+=1
 	if e.has("breed"): foes.on_death(self,e,owner)
 	burst(e.p,RED if e.k!=BOSS else GOLD,6)
-	drops.append(e.p)
+	if not free_build.active: drops.append(e.p)
 	if e.gen>0 and e.burn>0:
 		var targets = []
 		for j in 2:
@@ -1279,6 +1292,7 @@ func cooldown():
 	return cooldown_for(deck.size())
 
 func cooldown_for(slots):
+	if free_build.active: return hunter.cast_cooldowns[1]*free_build.cooldown()
 	return hunter.cast_cooldowns[slots]
 
 func cast_point(mask,card,mark):
@@ -1315,6 +1329,7 @@ func rank_scale(card):
 	return Book.techniques.duplicate_multiplier if ranked(card) else 1.0
 
 func ranked(card):
+	if free_build.active: return false
 	return collection.count(card)>=2
 
 func in_technique(move,origin,dir,p,extra=0):
@@ -1458,7 +1473,7 @@ func cast_card():
 	# A standalone skill leaves the other mask's queued card effects intact.
 	if has_card:
 		opener_pending[current()]=not opener_name(current(),card).is_empty()
-		borrowed.begin(self,old,id)
+		if not free_build.active: borrowed.begin(self,old,id)
 		rounds=saved_rounds()
 		if rounds>0: zones.erase(reserve_bait)
 		reserve_bait=null
@@ -1554,12 +1569,12 @@ func cast_card():
 	if has_card and Book.actions.duration[card]>0:
 		fx("card_art",destination if card==BAIT else hero,Book.COLORS[card],Book.actions.duration[card],card,destination,dir.angle(),TAU,str(current()))
 	if not has_card: fx("ring",hero,HUES[current()],0.25,65)
-	var instant=Book.instant(card) or duet
+	var instant=free_build.active or Book.instant(card) or duet
 	if instant and current()==FOX:
 		swing_dir=dir
 		attacking=SWING_TIME
 	if trial_day: trial.on_card(self)
-	if has_card: apply_link(card,point,wired,rounds)
+	if has_card and not free_build.active: apply_link(card,point,wired,rounds)
 	else: link_notice=""
 	if rounds>0:
 		# Preserve the shot count in the announcement, including a late wall/post hit.
@@ -1573,7 +1588,7 @@ func cast_card():
 	if duet and old!=CROW: entry(old,origin,dir,point,hare.config.entry_share,card,buff,plus)
 	# Reaping a thread can defeat the hare before this cast starts its cooldown.
 	if not duet and hare.charges>0: card_cd=0
-	if has_card:
+	if has_card and not free_build.active:
 		previous_card=card
 		previous_turn=turn
 		previous_site=destination if card==BAIT else hero
@@ -1582,6 +1597,7 @@ func cast_card():
 		impact_time = maxf(impact_time,0.045)
 		play_fx(["frost","slash","gun","zap"][current()])
 	play_fx(Book.actions.sound[card] if has_card else "swap")
+	if free_build.active: free_build.cast(self,current(),card,origin,dir,point)
 
 func pull(center,origin,radius=WIND_REACH,mask=-1):
 	var affected=ferry.active and ferry.pull(self,center,origin,radius)
@@ -1900,7 +1916,7 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 		fx("ring",p,GOLD,0.22,54)
 		play_fx("split")
 	if mult==1.0: play_fx(["arrow","slash","gun","zap"][mask])
-	return w.interval / (1.0+wave*hunter.wave_haste)
+	return w.interval / (free_build.haste() if free_build.active else 1.0+wave*hunter.wave_haste)
 
 func bound(p):
 	return p.clamp(FIELD.position,FIELD.end)
@@ -1926,6 +1942,8 @@ func update_zones(dt):
 	for a in delayed.duplicate():
 		if elapsed>=a[0]:
 			entry(a[1],a[2],a[3],a[4],0.6,a[5])
+			if free_build.active:
+				fx("note",a[2],Book.COLORS[ECHO],0.65,0,Vector2.ZERO,0,0,"回响 · "+Book.technique(a[1],a[5]).name)
 			delayed.erase(a)
 	for z in zones.duplicate():
 		z.t-=dt
@@ -2255,7 +2273,7 @@ func direct_wave(dt):
 	if stage.id:
 		stage.tick(self,dt)
 		return
-	if wave==0 and not trial_day: hare.tick(self)
+	if wave==0 and not trial_day and not free_build.active: hare.tick(self)
 	if glade.active:
 		grass.tick(self,dt)
 		glade.tick(self,dt)
@@ -2582,7 +2600,7 @@ func step(dt):
 		if brute.foe!=null: brute.dash(self,old_pos,bound(hero))
 		if wire.phase=="live": wire.dash(self,old_pos,bound(hero))
 		if reed.active: reed.dash(self,old_pos,bound(hero))
-	else: hero+=walking.normalized()*dt*hunter.walk_speed
+	else: hero+=walking.normalized()*dt*hunter.walk_speed*free_build.speed()
 	hero=bound(hero)
 	if dash<=0 and resonant_start!=null:
 		finish_resonance(resonant_start,hero)
@@ -2644,6 +2662,9 @@ func step(dt):
 	enemies=enemies.filter(func(e):return e.hp>0)
 	if hp<=0 or (boss!=null and boss.hp<=0):
 		win=hp>0
+		if free_build.active:
+			finish_wave()
+			return
 		mode="end"
 		record_run()
 		play_fx("ready" if win else "boom")

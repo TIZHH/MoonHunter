@@ -1,0 +1,131 @@
+extends RefCounted
+
+static var rules=_load_rules()
+var active=false
+var stage=0
+var edit=0
+var stats=[0,0,0,0]
+var mains=[]
+var links=[]
+var casts=0
+
+static func _load_rules():
+	var config=JSON.parse_string(FileAccess.get_file_as_string("res://data/free_build.json"))
+	# Card IDs must compare as integers when the editor cycles via Array.find.
+	for options in [config.mains,config.links]:
+		for i in options.size(): options[i]=int(options[i])
+	return config
+
+func _init():
+	reset()
+
+func reset():
+	active=false
+	stage=0
+	edit=0
+	stats.fill(0)
+	mains=[rules.mains[0],rules.mains[1]]
+	links=[rules.links[0],rules.links[1]]
+	casts=0
+
+func begin(g):
+	reset()
+	active=true
+	apply(g)
+
+func budget() -> int:
+	return int(rules.points_per_stage)*(clampi(stage,0,int(rules.stages)-1)+1)
+
+func remaining() -> int:
+	var points_left=budget()
+	for points in stats: points_left-=points
+	return points_left
+
+func adjust(i:int,delta:int) -> bool:
+	if not active or i<0 or i>=stats.size() or delta==0: return false
+	var value=stats[i]+delta
+	if value<0 or value>rules.stats[i].cap or delta>remaining(): return false
+	stats[i]=value
+	return true
+
+func refund():
+	stats.fill(0)
+
+func _factor(i:int) -> float:
+	return 1.0+stats[i]*rules.stats[i].step if active else 1.0
+
+func power() -> float:
+	return _factor(0)
+
+func haste() -> float:
+	return _factor(1)
+
+func speed() -> float:
+	return _factor(2)
+
+func cooldown() -> float:
+	return _factor(3)
+
+func select(slot:int,is_link:bool,card:int) -> bool:
+	if not active or slot<0 or slot>1: return false
+	var options=rules.links if is_link else rules.mains
+	if not options.has(card): return false
+	if is_link: links[slot]=card
+	else: mains[slot]=card
+	return true
+
+func tip(card:int) -> String:
+	return rules.tips.get(str(card),"")
+
+func apply(g):
+	if not active: return
+	# Pair order stays fixed during combat. The host switches to the chosen
+	# lead after start_wave, which resets the equipment to slot zero.
+	g.hand=0
+	g.slot=0
+	g.other_slot=0
+	g.collection=mains.duplicate()
+	g.deck=[0]
+	g.other_deck=[1]
+	g.awake=-1
+	casts=0
+
+func _shade(g,mask,dir):
+	var helper=g.zone("shade",g.hero,g.shade_rules.lifetime)
+	helper.mask=g.pair[1-g.hand]
+	helper.partner=mask
+	helper.anchor=g.hero
+	helper.armed=true
+	helper.facing=dir
+	helper.attack_at=-1.0
+
+func cast(g,mask,card,origin,dir,point) -> bool:
+	if not active or mask!=g.current() or card!=mains[g.hand]: return false
+	var link=links[g.hand]
+	# Dispatch only the linked effect. The main attack has already resolved;
+	# echo replays the stored technique without casting another card.
+	match link:
+		g.ECHO:
+			g.delayed.append([g.elapsed+rules.echo_delay,mask,origin,dir,point,card])
+			g.fx("ring",origin,g.Book.COLORS[link],rules.echo_delay,42)
+		g.FIRE:
+			g.buff=g.FIRE
+			g.buff_plus=false
+			g.buff_end=g.elapsed+g.ElementTools.rules.duration
+			g.elements_tool.cast(g,g.FIRE,false)
+			g.fx("ring",g.hero,g.FLAME,0.22,36)
+		g.SHADE:
+			_shade(g,mask,dir)
+			g.fx("ring",g.hero,g.HUES[g.pair[1-g.hand]],0.25,40)
+		_: return false
+	casts+=1
+	g.last_card=g.Book.technique(mask,card).name+" · "+g.CARDS[card]+"＋"+g.CARDS[link]
+	g.play_fx(g.Book.actions.sound[link])
+	# A one-card loadout has no next-card seam; never carry a previous
+	# throw, bait volley or hand index into the other mask's setup.
+	g.previous_card=-1
+	g.previous_turn=-1
+	g.shown_link=-1
+	g.link_notice=""
+	g.reserve_bait=null
+	return true

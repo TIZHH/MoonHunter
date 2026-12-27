@@ -111,7 +111,7 @@ func _guide(g,reach):
 	# The nearest direction inside a patch's interception cone is often only
 	# a few steps from the hunter. They need not walk all the way to the grass.
 	var remaining=left+(rules.track if phase=="flank" else 0.0)
-	var best=pow(remaining*g.hunter.walk_speed,2)
+	var best=pow(remaining*g.hunter.walk_speed*g.free_build.speed(),2)
 	for i in patches.size():
 		var offset=patches[i]-origin
 		var axis=offset.normalized()

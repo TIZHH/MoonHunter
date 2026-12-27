@@ -22,6 +22,7 @@ var burrow_art=preload("res://scripts/burrow_art.gd").new()
 var star_art=preload("res://scripts/star_art.gd").new()
 var coil_art=preload("res://scripts/coil_art.gd").new()
 var coil_warning=""
+var free_build_art=preload("res://scripts/free_build_art.gd").new()
 var wire_art=preload("res://scripts/wire_art.gd").new()
 const BELL_NAMES={32:"电索",16:"落星",8:"石窟",1:"涌潮",4:"月弩",2:"炉火"}
 var post_art=preload("res://scripts/outpost_art.gd").new()
@@ -186,7 +187,7 @@ func draw_title():
 	for i in 3:
 		var r=Rect2(163,442+i*63 if saved else 371+i*76,292,54 if saved else 57)
 		if i==2: draw_trial_button(title_index==start+2)
-		button(r,["新 的 狩 猎" if saved else "开 始 狩 猎","猎 人 手 册","游 戏 设 置"][i],["pick","help","settings"][i],0,start+[0,1,5][i]==title_index,i)
+		button(r,["新 的 狩 猎" if saved else "开 始 狩 猎","猎 人 手 册","游 戏 设 置"][i],["pick","help","settings"][i],0,start+[0,1,6][i]==title_index,i)
 	label("月影猎手    /    试玩版  "+str(ProjectSettings.get_setting("application/config/version")),36,690,15,PALE)
 	if best>0: label("最佳猎杀   "+str(best)+("    ·    已通关" if best_win else ""),36,664,17,GOLD)
 	for i in 2:
@@ -194,6 +195,7 @@ func draw_title():
 		var hot=click_area(trophy,"code" if i else "ledger") or title_index==start+3+i
 		box(trophy,Color("293654") if hot else PANEL,WHITE if hot else BLUE)
 		mid("好友同局   J" if i else "讨伐册  %d/12   B"%ledger.records.size(),954+i*182,692,17,GOLD,true)
+	button(Rect2(635,662,220,46),"自由构筑    P","free_open",0,title_index==start+5)
 	button(Rect2(1152,28,98,43),"退出","quit")
 
 func mirror_available():
@@ -2174,7 +2176,7 @@ func draw_fight():
 	if fox_ready and next_bonus_kind() in ["shadow","rear","crossfire"]:
 		aid=extra_cast(next_bonus_kind())
 	var protect=hero
-	var slash_ready=fox_ready and (Book.instant(next_card()) or hare.charges>0)
+	var slash_ready=fox_ready and (free_build.active or Book.instant(next_card()) or hare.charges>0)
 	var dual_guard=fox_ready and next_card()==THROW and deck[slot]==awake
 	if fox_ready and next_card()==THROW:
 		var near=auto_target(hero,current())
@@ -2496,6 +2498,136 @@ func draw_hud(slam_left=0.0):
 		draw_rect(Rect2(844,y+7,94*raid.time/TELEGRAPH,3),RED)
 	draw_score()
 	draw_rect(Rect2(0,646,1280,74),Color("080e20e6"))
+	if free_build.active: free_build_art.hud(self)
+	else: draw_deck_hud()
+	if hit_left>0:
+		var x=1065 if hero.x<275 and hero.y<166 else 38
+		box(Rect2(x,74,177,37),PANEL,RED)
+		mid("−1    "+last_hit,x+88,99,17,WHITE,true)
+	if show_wisp: wisp_art.hud(self)
+	elif glade.active and not glade.hint.is_empty():
+		var message=glade.hint
+		var color=MINT if glade.aligned or glade.phase=="stun" else GOLD
+		if glade.aligned and glade.phase in ["track","lock"] and grass_fire[glade.patch_index]>0:
+			message="萤草已点燃 · 等影豹撞草引爆"
+		if glade.phase in ["track","lock","rush"]:
+			var foot=Geometry2D.get_closest_point_to_segment(hero,glade.p,glade.end) if glade.p!=glade.end else glade.p
+			if foot.distance_to(hero)<=glade.width and not glade.hit:
+				if glade.phase=="track" and glade.aligned:
+					message="你在萤草前面 · 退到草后"
+					color=GOLD
+				if glade.phase!="track":
+					message="扑击锁定 · 侧移避开红线"
+					color=RED
+		draw_encounter_label(message,color)
+	elif glade.active and elapsed<2.6:
+		draw_encounter_label("让影豹扑进萤草 · 火墙能点燃草丛" if WOLF in pair else "让萤草挡在你和影豹之间",MINT)
+	elif lamp.active and lamp.phase=="rest" and lamp.stopped:
+		draw_encounter_label(lamp.hint,MINT)
+	elif lamp.active and not lamp.hint.is_empty() and lamp.phase in ["approach","guard","aim","stun"]:
+		draw_encounter_label(lamp.hint,MINT if lamp.aligned or lamp.broken else (RED if lamp.phase=="aim" else GOLD))
+	elif ferry.active and not ferry.hint.is_empty() and announcement<=0:
+		ferry_art.hud(self)
+	elif lamp.active and not spark_warning.is_empty():
+		draw_encounter_label(spark_warning,GOLD)
+	elif coil.active and not coil_warning.is_empty():
+		draw_encounter_label(coil_warning,GOLD)
+	elif coil.active and coil.phase in ["friendly","aim","rest"] and not coil.hint.is_empty():
+		draw_encounter_label(coil.hint,RED if coil.phase=="aim" else MINT)
+	elif wire.phase!="idle" and not wire.hint.is_empty():
+		draw_wire_hint()
+	elif star.active and (not star.hint.is_empty() or not burrow.hint.is_empty()):
+		draw_star_hint()
+	elif reed.active and not reed.hint.is_empty():
+		reed_art.hud(self,raid.is_empty() and slam_left<=0)
+	elif glint.active and not glint.hint.is_empty(): glint_art.hud(self)
+	elif cave.active and (not cave.hint.is_empty() or not brute.hint.is_empty()):
+		draw_cave_hint()
+	elif bell_kind or preparing_lane():
+		draw_bell_hint()
+	elif thief.active and not thief.hint.is_empty():
+		draw_outpost_hint()
+	elif outpost.active and outpost.phase!="idle" and hunt.victory_time<=0 and (outpost.phase!="held" or outpost.fired==1 or announcement<=0):
+		draw_outpost_hint()
+	elif stage.id and (stage.hint!="" or elapsed<2.75):
+		var msg=stage.hint if stage.hint!="" else road_tip(stage.id)
+		var color=MINT if stage.id==1 else GOLD
+		if valve.active and not valve.hint.is_empty():
+			msg=valve.hint
+			color=MINT if valve.safe else GOLD
+		if crab.active and not crab.hint.is_empty():
+			msg=crab.hint
+			if not crab.shelled:
+				color=GOLD
+			elif live_decoy()!=null:
+				msg="退潮时假身仍在，就能引开冲撞"
+			elif crab.protects(hero):
+				msg="冰壳只挡潮水    /    退潮后侧移躲开冲撞"
+			else:
+				msg="站进青框避潮，或离开亮起的水道"
+		var y=593 if hero.y<162 else 105
+		var width=heavy.get_string_size(msg,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x+44
+		draw_rect(Rect2(640-width/2,y-25,width,37),Color("080e20ef"))
+		mid(msg,640,y,18,color,true)
+	elif stage_notice>0 and mirror==null: mid("逆织   ·   下一轮改变收网顺序" if queen else "钟声再起   ·   守钟者狂暴",640,118,22,RED,true)
+	elif queen and boss!=null and elapsed<2.4: mid("月下墓园    /    击破发光丝锚，或走青色缺口",640,111,18,WHITE,true)
+	elif hunt.victory_time>0: mid("精英已击败   ·   活到幕末复制"+CARDS[collection[hunt.source]],640,118,21,GOLD,true)
+	elif trial_day and trial.notice_time>0: mid(trial.notice,640,118,23,GOLD,true)
+	elif (not raid.is_empty() and raid.style==BANNER) or elapsed<banner_until:
+		var text=banner_notice
+		if not raid.is_empty() and raid.style==BANNER:
+			text=("留在圈内" if hero.distance_to(raid.entries[0][0])<160 else "进入金圈并停留")+"   %.1f 秒后夺旗    /    刷新技能"%raid.time
+		var y=593 if hero.y<160 else 103
+		draw_rect(Rect2(380,y-25,520,37),Color("080e20ef"))
+		mid(text,640,y,18,MINT if banner_won else GOLD,true)
+	elif elapsed<hare.until or (hare.announced and not hare.dispatched and elapsed<hare.config.end):
+		var y=598 if hero.y<164 else 103
+		var msg=hare.notice if elapsed<hare.until else "站上金线迎击月兔    /    击败它可让两副面具一起出招"
+		draw_rect(Rect2(356,y-26,568,38),Color("080e20ea"))
+		mid(msg,640,y,18,GOLD,true)
+	elif announcement>0 and free_build.active:
+		var y=597 if hero.y<168 else 109
+		draw_rect(Rect2(415,y-27,450,39),Color("080e20ef"))
+		mid(last_card,640,y,21,GOLD,true)
+	elif announcement>0 and deck.is_empty():
+		var y=597 if hero.y<168 else 109
+		mid(last_card+"    /    "+Book.techniques.base_tips[current()],640,y,20,HUES[current()],true)
+	elif announcement>0:
+		var id=deck[posmod(slot-1,deck.size())]
+		var card=collection[id]
+		var beat=AWAKE_BEATS[card] if id==awake else CARD_BEATS[card]
+		if card==WIND and boss!=null: beat="首领易伤"
+		if card==FUSE: beat="普攻 %d 次早爆"%int(Book.actions.ranked_fuse_hits if ranked(FUSE) else Book.actions.fuse_hits)
+		if card==SHADE: beat="走出蓝圈夹击" if pending_pincer()!=null else "已夹击"
+		var y=597 if hero.y<168 else 109
+		draw_rect(Rect2(429,y-28,422,40 if link_notice.is_empty() else 64),Color("080e20df"))
+		if not link_notice.is_empty():
+			if fresh_link>=0:
+				var origin=deck if int(fresh_link/4)==hand else other_deck
+				var first=collection[origin[fresh_link%4]]
+				var second=card
+				var label_text=Book.links[drill_kind(first,second)].label
+				mid(CARDS[first]+" → "+CARDS[second]+"    "+label_text+"命中！",640,y+25,17,MINT,true)
+			else: mid(link_notice,640,y+25,17,GOLD,true)
+		sprite(icons[card],Vector2(458,y-8),3,PIGMENT[card])
+		mid(last_card+"    /    "+beat,655,y,18 if hare.joint_cast else 21,GOLD if id==awake or hare.joint_cast else HUES[current()],true)
+	elif hare.foe!=null:
+		var y=598 if hero.y<164 else 103
+		draw_rect(Rect2(373,y-26,534,38),Color("080e20e6"))
+		mid("站上金线，攻击或冻结月兔    /    双面齐发 × %d"%int(hare.config.charges),640,y,17,GOLD,true)
+	elif hunt.active() and elapsed<2.6:
+		mid("金线分担伤害   /   冻结祭司或用聚风断线" if hunt.route==1 else "虚线预警   /   避开荆棘或冲刺穿越",640,118,18,GOLD,true)
+	elif trial_day and elapsed<3:
+		var tip="靠近金灯，累计停留 0.8 秒或施法点亮" if wave==0 else "抢在窃灯蛾之前点灯，或用假身引开它"
+		mid("每次施法消耗一盏灯，雷击守钟者" if boss else tip,640,118,19,GOLD,true)
+	elif not free_build.active and not opening_tip().is_empty():
+		var msg=opening_tip()
+		var w=heavy.get_string_size(msg,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x+44
+		var y=601 if hero.y<165 else 74
+		draw_rect(Rect2(640-w/2,y,w,38),Color("080e20db"))
+		mid(msg,640,y+26,18,HUES[current()],true)
+
+func draw_deck_hud():
 	if bond.enabled: pair_ui.hud(self)
 	else:
 		sprite(players[current()],Vector2(55,682),3)
@@ -2606,128 +2738,6 @@ func draw_hud(slam_left=0.0):
 	if bond.enabled: pair_ui.dash_label(self,bait!=null and not deck.is_empty() and saved_rounds()>0)
 	draw_rect(Rect2(290,696,110*(1-clampf(card_cd/cooldown(),0,1)),3),MINT)
 	draw_rect(Rect2(975,701,148*(1-clampf(dash_cd/hunter.dash_cooldown,0,1)),3),MINT)
-	if hit_left>0:
-		var x=1065 if hero.x<275 and hero.y<166 else 38
-		box(Rect2(x,74,177,37),PANEL,RED)
-		mid("−1    "+last_hit,x+88,99,17,WHITE,true)
-	if show_wisp: wisp_art.hud(self)
-	elif glade.active and not glade.hint.is_empty():
-		var message=glade.hint
-		var color=MINT if glade.aligned or glade.phase=="stun" else GOLD
-		if glade.aligned and glade.phase in ["track","lock"] and grass_fire[glade.patch_index]>0:
-			message="萤草已点燃 · 等影豹撞草引爆"
-		if glade.phase in ["track","lock","rush"]:
-			var foot=Geometry2D.get_closest_point_to_segment(hero,glade.p,glade.end) if glade.p!=glade.end else glade.p
-			if foot.distance_to(hero)<=glade.width and not glade.hit:
-				if glade.phase=="track" and glade.aligned:
-					message="你在萤草前面 · 退到草后"
-					color=GOLD
-				if glade.phase!="track":
-					message="扑击锁定 · 侧移避开红线"
-					color=RED
-		draw_encounter_label(message,color)
-	elif glade.active and elapsed<2.6:
-		draw_encounter_label("让影豹扑进萤草 · 火墙能点燃草丛" if WOLF in pair else "让萤草挡在你和影豹之间",MINT)
-	elif lamp.active and lamp.phase=="rest" and lamp.stopped:
-		draw_encounter_label(lamp.hint,MINT)
-	elif lamp.active and not lamp.hint.is_empty() and lamp.phase in ["approach","guard","aim","stun"]:
-		draw_encounter_label(lamp.hint,MINT if lamp.aligned or lamp.broken else (RED if lamp.phase=="aim" else GOLD))
-	elif ferry.active and not ferry.hint.is_empty() and announcement<=0:
-		ferry_art.hud(self)
-	elif lamp.active and not spark_warning.is_empty():
-		draw_encounter_label(spark_warning,GOLD)
-	elif coil.active and not coil_warning.is_empty():
-		draw_encounter_label(coil_warning,GOLD)
-	elif coil.active and coil.phase in ["friendly","aim","rest"] and not coil.hint.is_empty():
-		draw_encounter_label(coil.hint,RED if coil.phase=="aim" else MINT)
-	elif wire.phase!="idle" and not wire.hint.is_empty():
-		draw_wire_hint()
-	elif star.active and (not star.hint.is_empty() or not burrow.hint.is_empty()):
-		draw_star_hint()
-	elif reed.active and not reed.hint.is_empty():
-		reed_art.hud(self,raid.is_empty() and slam_left<=0)
-	elif glint.active and not glint.hint.is_empty(): glint_art.hud(self)
-	elif cave.active and (not cave.hint.is_empty() or not brute.hint.is_empty()):
-		draw_cave_hint()
-	elif bell_kind or preparing_lane():
-		draw_bell_hint()
-	elif thief.active and not thief.hint.is_empty():
-		draw_outpost_hint()
-	elif outpost.active and outpost.phase!="idle" and hunt.victory_time<=0 and (outpost.phase!="held" or outpost.fired==1 or announcement<=0):
-		draw_outpost_hint()
-	elif stage.id and (stage.hint!="" or elapsed<2.75):
-		var msg=stage.hint if stage.hint!="" else road_tip(stage.id)
-		var color=MINT if stage.id==1 else GOLD
-		if valve.active and not valve.hint.is_empty():
-			msg=valve.hint
-			color=MINT if valve.safe else GOLD
-		if crab.active and not crab.hint.is_empty():
-			msg=crab.hint
-			if not crab.shelled:
-				color=GOLD
-			elif live_decoy()!=null:
-				msg="退潮时假身仍在，就能引开冲撞"
-			elif crab.protects(hero):
-				msg="冰壳只挡潮水    /    退潮后侧移躲开冲撞"
-			else:
-				msg="站进青框避潮，或离开亮起的水道"
-		var y=593 if hero.y<162 else 105
-		var width=heavy.get_string_size(msg,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x+44
-		draw_rect(Rect2(640-width/2,y-25,width,37),Color("080e20ef"))
-		mid(msg,640,y,18,color,true)
-	elif stage_notice>0 and mirror==null: mid("逆织   ·   下一轮改变收网顺序" if queen else "钟声再起   ·   守钟者狂暴",640,118,22,RED,true)
-	elif queen and boss!=null and elapsed<2.4: mid("月下墓园    /    击破发光丝锚，或走青色缺口",640,111,18,WHITE,true)
-	elif hunt.victory_time>0: mid("精英已击败   ·   活到幕末复制"+CARDS[collection[hunt.source]],640,118,21,GOLD,true)
-	elif trial_day and trial.notice_time>0: mid(trial.notice,640,118,23,GOLD,true)
-	elif (not raid.is_empty() and raid.style==BANNER) or elapsed<banner_until:
-		var text=banner_notice
-		if not raid.is_empty() and raid.style==BANNER:
-			text=("留在圈内" if hero.distance_to(raid.entries[0][0])<160 else "进入金圈并停留")+"   %.1f 秒后夺旗    /    刷新技能"%raid.time
-		var y=593 if hero.y<160 else 103
-		draw_rect(Rect2(380,y-25,520,37),Color("080e20ef"))
-		mid(text,640,y,18,MINT if banner_won else GOLD,true)
-	elif elapsed<hare.until or (hare.announced and not hare.dispatched and elapsed<hare.config.end):
-		var y=598 if hero.y<164 else 103
-		var msg=hare.notice if elapsed<hare.until else "站上金线迎击月兔    /    击败它可让两副面具一起出招"
-		draw_rect(Rect2(356,y-26,568,38),Color("080e20ea"))
-		mid(msg,640,y,18,GOLD,true)
-	elif announcement>0 and deck.is_empty():
-		var y=597 if hero.y<168 else 109
-		mid(last_card+"    /    "+Book.techniques.base_tips[current()],640,y,20,HUES[current()],true)
-	elif announcement>0:
-		var id=deck[posmod(slot-1,deck.size())]
-		var card=collection[id]
-		var beat=AWAKE_BEATS[card] if id==awake else CARD_BEATS[card]
-		if card==WIND and boss!=null: beat="首领易伤"
-		if card==FUSE: beat="普攻 %d 次早爆"%int(Book.actions.ranked_fuse_hits if ranked(FUSE) else Book.actions.fuse_hits)
-		if card==SHADE: beat="走出蓝圈夹击" if shadow!=null else "已夹击"
-		var y=597 if hero.y<168 else 109
-		draw_rect(Rect2(429,y-28,422,40 if link_notice.is_empty() else 64),Color("080e20df"))
-		if not link_notice.is_empty():
-			if fresh_link>=0:
-				var origin=deck if int(fresh_link/4)==hand else other_deck
-				var first=collection[origin[fresh_link%4]]
-				var second=card
-				var label_text=Book.links[drill_kind(first,second)].label
-				mid(CARDS[first]+" → "+CARDS[second]+"    "+label_text+"命中！",640,y+25,17,MINT,true)
-			else: mid(link_notice,640,y+25,17,GOLD,true)
-		sprite(icons[card],Vector2(458,y-8),3,PIGMENT[card])
-		mid(last_card+"    /    "+beat,655,y,18 if hare.joint_cast else 21,GOLD if id==awake or hare.joint_cast else HUES[current()],true)
-	elif hare.foe!=null:
-		var y=598 if hero.y<164 else 103
-		draw_rect(Rect2(373,y-26,534,38),Color("080e20e6"))
-		mid("站上金线，攻击或冻结月兔    /    双面齐发 × %d"%int(hare.config.charges),640,y,17,GOLD,true)
-	elif hunt.active() and elapsed<2.6:
-		mid("金线分担伤害   /   冻结祭司或用聚风断线" if hunt.route==1 else "虚线预警   /   避开荆棘或冲刺穿越",640,118,18,GOLD,true)
-	elif trial_day and elapsed<3:
-		var tip="靠近金灯，累计停留 0.8 秒或施法点亮" if wave==0 else "抢在窃灯蛾之前点灯，或用假身引开它"
-		mid("每次施法消耗一盏灯，雷击守钟者" if boss else tip,640,118,19,GOLD,true)
-	elif not opening_tip().is_empty():
-		var msg=opening_tip()
-		var w=heavy.get_string_size(msg,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x+44
-		var y=601 if hero.y<165 else 74
-		draw_rect(Rect2(640-w/2,y,w,38),Color("080e20db"))
-		mid(msg,640,y+26,18,HUES[current()],true)
 
 func preparing_lane():
 	return bell_kind==0 and next_bell() in [1,2] and boss!=null and boss.pattern%3==2 and boss.windup<=0
@@ -2855,10 +2865,13 @@ func _draw():
 		draw_fight()
 		if mode!="fight":
 			buttons.clear()
-			draw_outcome()
+			if free_build.active: free_build_art.pause(self)
+			else: draw_outcome()
 	else:
 		menu_back()
 		match mode:
+			"free_menu": free_build_art.menu(self)
+			"free_result": free_build_art.result(self)
 			"title": draw_title()
 			"ledger": draw_ledger()
 			"code": draw_code()
