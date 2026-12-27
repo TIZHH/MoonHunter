@@ -1,0 +1,16 @@
+{
+  "name": "雷鳗",
+  "source": "雷鳗 · 水洼放电",
+  "events": [2, 9, 16, 23],
+  "offset": 110,
+  "inset": 176,
+  "radius": 145,
+  "hp": 210,
+  "eel_radius": 22,
+  "rise": 0.65,
+  "charge": 3.8,
+  "extension": 1,
+  "fly": 0.35,
+  "shock": 0.45,
+  "rest": 0.5
+}

@@ -31,7 +31,7 @@ func natural():
 			key(KEY_1)
 		finish_act()
 		if act==0:
-			for i in 2: previous_road()
+			for i in range(g.free_build.rules.roads[1].size()-8): previous_road()
 			check(g.river_selected and g.free_road_name()=="浮灯河","second act")
 		if act<3: key(KEY_ENTER)
 	var route=[g.RIVER,g.STAR,g.WIRE]

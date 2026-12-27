@@ -13,7 +13,7 @@ func play():
 	g.wave=1
 	g.hunt_seed=7401
 	g.growth.take(g.CROW,4)
-	for i in 6: previous_road()
+	for i in range(g.free_build.rules.roads[1].size()-4): previous_road()
 	check(g.sail_selected,"port")
 	key(KEY_ENTER)
 	finish_act()

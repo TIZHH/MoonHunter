@@ -5,8 +5,8 @@ func setup():
 	g.pair=[g.CROW,g.FOX]
 	g.free_build.advance()
 	g.wave=1
-	g.camp_action("free_road",-2)
-	check(g.free_build.roads[1]==8 and g.river_selected,"two reverse steps from reed reaches the river")
+	g.camp_action("free_road",8-g.free_build.rules.roads[1].size())
+	check(g.free_build.roads[1]==8 and g.river_selected,"reverse from reed reaches the river")
 	g.launch_wave()
 	g.free_build.picks=g.free_build.rules.rewards[1].size()
 	g.next_spawn=INF

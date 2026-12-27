@@ -194,6 +194,9 @@ var cave_selected=false
 var puppet_selected=false
 var puppet=preload("res://scripts/puppeteer.gd").new()
 var honey_selected=false
+var marsh_selected=false
+var marsh=preload("res://scripts/storm_marsh.gd").new()
+var marsh_surge=preload("res://scripts/marsh_surge.gd").new()
 var gale_selected=false
 var gale=preload("res://scripts/gale_pass.gd").new()
 var drift=preload("res://scripts/gale_drift.gd").new()
@@ -435,6 +438,7 @@ func begin_hunt(repeat_seed=false,first_ferry=true,first_glade=false):
 		twin_selected=false
 		honey_selected=false
 		shoal_selected=false
+		marsh_selected=false
 		gale_selected=false
 		river_selected=false
 		puppet_selected=false
@@ -770,6 +774,8 @@ func start_wave():
 	sail.begin(free_build.active and wave==1 and sail_selected)
 	twin.begin(free_build.active and wave==1 and twin_selected)
 	honey.begin(free_build.active and wave==1 and honey_selected and not trial_day)
+	marsh.begin(free_build.active and wave==1 and marsh_selected and not trial_day)
+	marsh_surge.clear()
 	gale.begin(free_build.active and wave==1 and gale_selected and not trial_day)
 	drift.clear()
 	river.begin(free_build.active and wave==1 and river_selected and not trial_day)
@@ -817,6 +823,9 @@ func build_power(wave_index,order=deck,cards=collection):
 	return value
 
 func finish_wave():
+	if marsh.active:
+		marsh.begin(false)
+		marsh_surge.clear()
 	bell_tomb.clear(self)
 	clear_dock_echo()
 	if tomb.active:
@@ -983,6 +992,7 @@ func chill(e,layers,owner=CROW,react=true):
 		e.frost = 0
 		e.ice = 1.5
 		if e.has("river_archer"): river.seal(self)
+		if e.has("eel"): marsh.freeze(self)
 		if e.has("ice_beast"): lake.freeze(self,e,owner)
 		if e.has("quarry"): quarry.freeze(self,e,owner)
 		if e.has("puppeteer"): puppet.freeze(self,e,owner)
@@ -1138,6 +1148,7 @@ func explode(e):
 
 func damage(e,amount,direct=true,owner=-1,origin=null):
 	if e.hp<=0 or amount<=0: return
+	if e.has("eel") and marsh.phase=="fly": return
 	if mirror!=null and e.k==BOSS: amount=mirror.absorb(amount)
 	if e.k==BOSS and bell_kind==TOMB and bell_tomb.protected_by_pair(self):
 		amount*=bell_tomb.rules.guard_factor
@@ -1162,6 +1173,7 @@ func damage(e,amount,direct=true,owner=-1,origin=null):
 	e.hp -= amount
 	e.hurt = 0.075
 	if e.hp>0: return
+	if e.has("eel"): marsh.defeat(self,e)
 	if e.has("tomb_slot"):
 		tomb.defeat(self,e,owner)
 		if e.get("tomb_copy",false):
@@ -1232,6 +1244,8 @@ func hit(e,base,mask,element=-1,plus=false,origin=null,weapon_shot=false):
 		hunt.lantern.contact(self,e,mask,pair[1-hand],hunt.swing)
 	if alley.active and is_same(e,alley.foe) and weapon_swing and aimed_swing:
 		rubble.claim(self,origin,mask,pair[1-hand])
+	if e.has("eel") and weapon_swing and aimed_swing:
+		marsh_surge.strike(self,mask,hero)
 	if e.has("drummer") and weapon_swing and aimed_swing:
 		drum.steal(self,pair[1-hand])
 	if e.has("ice_beast") and weapon_swing and aimed_swing:
@@ -1865,6 +1879,7 @@ func cast_card():
 		reed.route(self,card,wind_center() if card==WIND else point,current())
 	if bell_kind==TOMB and card==THROW: soul.reel(self,point)
 	if dock.active: chimes.cast(self,card,point)
+	if marsh.active: marsh_surge.cast(self,card,point)
 	if gale.active: drift.cast(self,card,point)
 	if river.active or bell_kind==RIVER: lantern.cast(self)
 	if shoal.active and card in [WIND,THROW]: ripple.cast(self,card,point)
@@ -2501,6 +2516,7 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 			if controlled and dock.active and chimes.ready(self):
 				volley.dock_index=dock.index
 				volley.dock_partner=pair[1-hand]
+			if controlled and marsh.phase=="charge": volley.marsh_index=marsh.index
 			if controlled and gale.active and gale.phase in ["warn","blow"]:
 				volley.gale_index=gale.index
 				volley.gale_partner=pair[1-hand]
@@ -2826,6 +2842,8 @@ func update_shots(dt):
 					hunt.lantern.contact(self,e,b.mask,b.volley.ward_partner,b.volley)
 				if honey.active and b.volley.has("pollen"):
 					honey_sting.contact(self,e,b.volley.pollen,b.volley.bee_partner)
+				if e.has("eel") and b.volley.get("marsh_index",-1)==marsh.index:
+					marsh_surge.strike(self,b.mask,b.volley.origin)
 				if e.has("drummer") and b.volley.get("drum_event",-1)==drum.index:
 					drum.steal(self,b.volley.drum_partner)
 				if alley.active and is_same(e,alley.foe) and b.volley.get("breach",-1)==alley.index:
@@ -2980,6 +2998,7 @@ func trip_glade(e,patch_index):
 	grass.trigger(self,e,patch_index)
 
 func fixed_caster(e):
+	if e.has("eel"): return true
 	if alley.active and e.has("ram_beast"): return true
 	if river.active and e.has("river_archer"): return true
 	if dock.active and e.has("bell_striker"): return true
@@ -3072,6 +3091,10 @@ func direct_wave(dt):
 		var entering=roller.phase=="charge"
 		roller.tick(self,dt)
 		if entering and roller.phase=="stun": bank.reinforce(self)
+		return
+	if marsh.active:
+		marsh_surge.tick(dt)
+		marsh.tick(self,dt)
 		return
 	if gale.active:
 		gale.tick(self,dt)
@@ -3180,7 +3203,7 @@ func spawn_pack():
 	next_spawn = elapsed + (2.7 if boss!=null else rate)
 	if enemies.size()>=MOB_LIMIT: return
 	var n = 2 + int(wave>=2) + int(elapsed>17)
-	if stage.id or reed.active or cave.active or sail.active or twin.active or imprint.active or (roller.active and bell_kind!=ROLLER) or honey.active or shoal.active or river.active or (gale.active and bell_kind!=GALE) or star.active or wire.active or (alley.active and bell_kind!=ALLEY) or cart.active or lance.active or guard.active or quarry.active or lake.active or well.active or maw.active or (tomb.active and tomb.phase!="idle") or (dock.active and bell_kind!=DOCK): n-=1
+	if stage.id or reed.active or cave.active or sail.active or twin.active or imprint.active or (roller.active and bell_kind!=ROLLER) or honey.active or shoal.active or river.active or marsh.active or (gale.active and bell_kind!=GALE) or star.active or wire.active or (alley.active and bell_kind!=ALLEY) or cart.active or lance.active or guard.active or quarry.active or lake.active or well.active or maw.active or (tomb.active and tomb.phase!="idle") or (dock.active and bell_kind!=DOCK): n-=1
 	if hunt.reserved>0:
 		var paid=mini(n,hunt.reserved)
 		hunt.reserved-=paid
@@ -3422,6 +3445,7 @@ func update_enemy(e,dt,lure):
 	if e.mark>0:
 		e.mark-=dt
 		if e.mark<=0: explode(e)
+	if e.has("eel"): return
 	if alley.active and e.has("ram_beast"): return
 	if river.active and e.has("river_archer"): return
 	if dock.active and e.has("bell_striker"): return

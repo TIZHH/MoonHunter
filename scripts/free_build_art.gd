@@ -252,6 +252,9 @@ func _skills(g):
 			if g.gale_selected:
 				var sub=g.pair[1-f.edit]
 				hint="借风反射    ·    后备"+g.MASKS[sub]+g.drift.rules.tips[sub]
+			if g.marsh_selected:
+				var sub=g.pair[1-f.edit]
+				hint="击飞雷鳗    ·    后备"+g.MASKS[sub]+g.marsh_surge.rules.tips[sub]+"，覆盖水洼和飞行沿途"
 			if g.river_selected:
 				var sub=g.pair[1-f.edit]
 				hint="E 或攒满三箭    ·    后备"+g.MASKS[sub]+g.lantern.rules.tips[sub]
@@ -344,6 +347,12 @@ func menu(g):
 			if f.mains[f.edit]==g.WIND: tip+="靠近风带按 E 聚风。"
 			elif g.pair[f.edit]==g.STAG: tip+="雷柱落进风带可以导风。"
 			elif f.mains[f.edit]==g.THROW: tip+="瞄准风隼按 E 远投。"
+		if f.stage==1 and g.marsh_selected:
+			tip="雷雨泽    按住左键打飞雷鳗，电晕追兵。"
+			if f.mains[f.edit]==g.WIND: tip+="靠近按 E 聚风，拉向自己。"
+			elif f.mains[f.edit]==g.THROW: tip+="瞄准鳗按 E 远投，把它推远。"
+			elif g.CROW in g.pair: tip+="霜鸦冻住鳗可推迟放电。"
+			else: tip+="来不及时，冲出红圈。"
 		if f.stage==1 and g.river_selected:
 			tip="浮灯河    跟船站进青带挡箭。手瞄船放箭，或攒满三箭和后备一起反击。"
 		if f.stage==1 and g.shoal_selected:

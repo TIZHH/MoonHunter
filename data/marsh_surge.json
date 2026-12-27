@@ -1,0 +1,19 @@
+{
+  "shore": 170,
+  "width": 44,
+  "wide": 85,
+  "extend": 140,
+  "throw_radius": 67,
+  "flank": 0.65,
+  "distance": 162,
+  "safe": 145,
+  "limit": 12,
+  "shock": 33,
+  "stun": 1.05,
+  "slash": 21,
+  "frost": 3,
+  "arc": 23,
+  "chain": 162,
+  "notice": 1.35,
+  "tips": ["冻结","追斩","点燃","引雷"]
+}

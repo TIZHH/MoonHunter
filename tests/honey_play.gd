@@ -19,7 +19,7 @@ func camp_valley():
 		check(g.mode=="growth","growth before valley")
 		key(KEY_1)
 	finish_act()
-	for i in 4: previous_road()
+	for i in range(g.free_build.rules.roads[1].size()-6): previous_road()
 	check(g.honey_selected and g.free_road_name()=="夜蜜花谷" and g.free_build.roads[1]==6,"honey road")
 	await snap("hv_menu")
 	key(KEY_ESCAPE)

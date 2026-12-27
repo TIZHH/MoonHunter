@@ -24,7 +24,7 @@ func natural():
 			key(KEY_2 if act==0 and t==9 else KEY_1)
 		finish_act()
 		if act==0:
-			previous_road()
+			for i in range(g.free_build.rules.roads[1].size()-9): previous_road()
 			check(g.gale_selected and g.free_road_name()=="逆风峡","pass")
 		if act<3: key(KEY_ENTER)
 	var route=[g.GALE,g.STAR,g.WIRE]

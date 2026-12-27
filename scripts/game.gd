@@ -176,6 +176,7 @@ func update_roads():
 	shoal_selected=selected_roads[1]=="shoal"
 	river_selected=selected_roads[1]=="river"
 	gale_selected=selected_roads[1]=="gale"
+	marsh_selected=selected_roads[1]=="marsh"
 	puppet_selected=selected_roads[1]=="plain"
 	star_selected=selected_roads[2]=="star"
 	lance_selected=selected_roads[2]=="lance"
@@ -261,6 +262,9 @@ func activate(action,v=0,_right=false):
 			if roller.active:
 				roller.begin(false)
 				bank.clear()
+			if marsh.active:
+				marsh.begin(false)
+				marsh_surge.clear()
 			if gale.active:
 				gale.begin(false)
 				drift.clear()

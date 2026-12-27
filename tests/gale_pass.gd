@@ -5,8 +5,8 @@ func setup(mask):
 	g.pair=[mask,g.FOX]
 	g.free_build.advance()
 	g.wave=1
-	g.camp_action("free_road",-1)
-	check(g.free_build.roads[1]==9 and g.gale_selected,"one reverse step from reed reaches the pass")
+	g.camp_action("free_road",9-g.free_build.rules.roads[1].size())
+	check(g.free_build.roads[1]==9 and g.gale_selected,"reverse from reed reaches the pass")
 	g.launch_wave()
 	g.attack_cd=INF
 	g.next_spawn=INF
