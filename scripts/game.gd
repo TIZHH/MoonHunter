@@ -162,6 +162,11 @@ func edit_card(id,right):
 		selected=-1
 
 func activate(action,v=0,right=false):
+	if action=="boss_practice":
+		if mode!="ledger" or practice!=null: return
+		practice=preload("res://scripts/boss_practice.gd").new()
+		add_child(practice)
+		return
 	var solo_catalog=mode=="library" and action=="demo" and library_first>=0
 	if solo_catalog: action="practice"
 	if mode=="library" and action in ["sample","demo"] and practice==null:
@@ -460,6 +465,7 @@ func _input(event):
 		"ledger":
 			if k in [KEY_LEFT,KEY_RIGHT]: activate("page",page^1)
 			if k in [KEY_UP,KEY_DOWN]: activate("page",posmod(page+(2 if k==KEY_DOWN else -2),12))
+			if k==KEY_V: activate("boss_practice")
 			if k==KEY_J: activate("code")
 			if k==KEY_ENTER: activate("replay")
 			if k==KEY_C: activate("copy_code")

@@ -1,0 +1,31 @@
+{
+  "seed": 38001,
+  "duration": 25.0,
+  "feedback_seconds": 1.65,
+  "first_bell": 1.5,
+  "first_weave": 0.35,
+  "first_volley": 2.0,
+  "enraged_speed": 1.35,
+  "lessons": [
+    {
+      "title": "涌潮反噬", "tip": "与守钟者同排，钟响后上下躲开",
+      "goal": 2, "success": "反噬成功",
+      "hero": [470,405], "boss": [810,405]
+    },
+    {
+      "title": "月弩反击", "tip": "进入金圈夺弩，假身也能占领",
+      "goal": 2, "success": "夺弩成功",
+      "hero": [640,418], "boss": [640,156]
+    },
+    {
+      "title": "炉火反噬", "tip": "与守钟者同列，钟响后左右躲开",
+      "goal": 2, "success": "反噬成功",
+      "hero": [734,490], "boss": [734,167]
+    },
+    {
+      "title": "击破丝锚", "tip": "瞄准发光丝锚，击碎可打断收网",
+      "goal": 3, "success": "丝锚击破",
+      "hero": [832,280], "hard_hero": [1002,444], "boss": [640,156]
+    }
+  ]
+}

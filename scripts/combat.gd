@@ -2116,13 +2116,17 @@ func start_bell(e,target):
 		bell_windup=bell_lanes.windup
 	e.windup=bell_windup
 
+func on_bell_capture():
+	# A drill can count the capture even when its first arrow kills the keeper.
+	pass
+
 func tick_bell(e,dt):
 	# Each effect owns its lock and release. Never fall through to the charge
 	# branch when a bell has an empty ray list, including on early capture.
 	var done=false
 	var resolved=false
 	if bell_kind==Outpost.FLAG:
-		bell_post.tick(self,dt)
+		if bell_post.tick(self,dt): on_bell_capture()
 		done=bell_post.phase=="idle"
 		resolved=done or bell_post.phase=="held"
 	else:

@@ -234,8 +234,9 @@ func draw_ledger():
 	label("斩将    同一局获得精英复制奖励并通关",726,566,18,RED if page in ledger.elite else PALE)
 	mid(ledger.rank_name()+"      /      "+"八灯破晓"+("   已达成" if ledger.lanterns else "   未达成"),355,649,19,GOLD,true)
 	mid("双牌  %d / 12      ·      斩将  %d / 12      ·      八灯需逐灯试炼满灯通关"%[ledger.duo.size(),ledger.elite.size()],355,687,16,PALE)
-	button(Rect2(732,614,400,56),"再战原局    Enter" if code else "发起讨伐    Enter","replay",0,true)
-	mid("带回起手，从第一幕重新选牌。" if code else "带入面具与目标，仍可更换。",932,699,16,PALE)
+	button(Rect2(663,614,232,56),"首领练习   V","boss_practice")
+	button(Rect2(909,614,293,56),"再战原局    Enter" if code else "发起讨伐    Enter","replay",0,true)
+	mid("练习直达首领，不计战绩。正式讨伐从第一幕开始。",932,699,16,PALE)
 
 func copy_caption(code):
 	return ("已复制   " if Time.get_ticks_msec()<copied_until else "同局码  C   ")+code
