@@ -162,6 +162,11 @@ func edit_card(id,right):
 		selected=-1
 
 func activate(action,v=0,right=false):
+	if action=="review" and mode=="reward" and practice==null:
+		practice=preload("res://scripts/review_practice.gd").new()
+		practice.turn=v
+		add_child(practice)
+		return
 	if action=="practice" and practice==null:
 		if mode=="pick" and pair.size()==2:
 			practice=preload("res://scripts/opening_practice.gd").new()
@@ -440,6 +445,7 @@ func _input(event):
 				request_swap()
 		"reward":
 			if k==KEY_V: activate("practice")
+			if k==KEY_R: activate("review",review_turn())
 			var choice=focused_choice()
 			if k in [KEY_LEFT,KEY_RIGHT]:
 				var direction=1 if k==KEY_RIGHT else -1

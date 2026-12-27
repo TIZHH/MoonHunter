@@ -178,6 +178,15 @@ var previous_card=-1
 var previous_site=Vector2.ZERO
 var throw_site=Vector2.ZERO
 var link_notice=""
+var fresh_link=-1
+var shown_link=-1
+# Per starting turn, including the opposite masks on a three-card loop.
+enum { UNPLAYED, ATTEMPTED, LANDED }
+var link_results=PackedByteArray([0,0,0,0,0,0])
+var previous_turn=-1
+var bonus_turn=-1
+var net_turn=-1
+var reviewed_wave=false
 var impact_time = 0.0
 var attacking = 0.0
 var swing_dir=Vector2.RIGHT
@@ -246,6 +255,13 @@ func start_wave():
 	relay_sample.source=null
 	element_notice_at=0.0
 	previous_card=-1
+	link_results.fill(UNPLAYED)
+	fresh_link=-1
+	shown_link=-1
+	previous_turn=-1
+	bonus_turn=-1
+	net_turn=-1
+	reviewed_wave=false
 	throw_site=Vector2.ZERO
 	link_notice=""
 	loom=Loom.new()
@@ -319,6 +335,7 @@ func start_wave():
 	play_fx("ready")
 
 func finish_wave():
+	reviewed_wave=true
 	hunt.claim(self)
 	gems += drops.size()
 	drops.clear()
@@ -481,6 +498,7 @@ func on_wire(e,start,finish):
 func light_wire(victim):
 	# Save the actual landing point, even if a later throw moves the next preview.
 	victim.wire=throw_site
+	victim.wire_turn=previous_turn
 	for target in enemies:
 		if target.hp>0 and on_wire(target,throw_site,victim.p):
 			ignite(target,0,victim.fuse_owner)
@@ -545,6 +563,8 @@ func scatter_embers(center,amount,owner):
 
 func explode(e):
 	var landing=e.get("wire")
+	var wire_turn=e.get("wire_turn",-1)
+	e.erase("wire_turn")
 	e.erase("wire")
 	var amount = e.stored*fuse.damage_share
 	var extra = e.mark_plus
@@ -561,7 +581,7 @@ func explode(e):
 		if other.p.distance_to(e.p)<fuse.radius+other.r:
 			damage(other,amount,false,owner)
 	if burning and amount>0: scatter_embers(e.p,amount,owner)
-	if landing!=null: backblast(e.p,landing,owner)
+	if landing!=null and backblast(e.p,landing,owner)>0: record_link(wire_turn)
 	if extra:
 		var survivor=nearest(e.p,fuse.transfer_range,[e],true)
 		if survivor!=null:
@@ -601,6 +621,7 @@ func damage(e,amount,direct=true,owner=-1):
 
 func hit(e,base,mask,element=-1,plus=false):
 	if e.hp<=0: return
+	if bonus_turn>=0: record_link(bonus_turn)
 	# Fire must see the frozen target before the fox blade breaks the ice.
 	if element==FIRE: ignite(e,2 if plus else 0,mask)
 	if e.ice>0 and (mask==FOX or (element==ICE and plus)):
@@ -805,10 +826,12 @@ func reap_thread():
 			e.push=Vector2.ZERO
 			e.p=middle+(e.p-middle).limit_length(34)
 	if thread_hits>before:
+		if thread_corner!=null: record_link(net_turn)
 		var title="收网" if thread_corner!=null else "牵丝"
 		fx("note",middle,hue,0.62,0,Vector2.ZERO,0,0,title+" × %d"%(thread_hits-before))
 	thread_anchor=null
 	thread_corner=null
+	net_turn=-1
 
 func cooldown():
 	return cooldown_for(deck.size())
@@ -854,9 +877,16 @@ func extra_cast(kind):
 	var facing=previous_site.direction_to(t.p) if t!=null and t.p!=previous_site else aim
 	return [previous_site,facing]
 
+func record_link(turn):
+	if turn<0 or link_results[turn]==LANDED: return
+	link_results[turn]=LANDED
+	if shown_link==turn: fresh_link=turn
+
 func apply_link(card,point,wired=false):
 	link_notice=""
 	if previous_card<0: return
+	if previous_turn>=0 and link_results[previous_turn]==UNPLAYED:
+		link_results[previous_turn]=ATTEMPTED
 	var kind=Book.links.by_card[previous_card]
 	var effect=Book.link(previous_card)
 	var site=link_site(current(),card,point)
@@ -864,19 +894,23 @@ func apply_link(card,point,wired=false):
 	if previous_card==THROW and card==FUSE and not wired:
 		link_notice="远投 → 引信    无目标，仅身后补招"
 	if previous_card==PURSUIT and card==SILK:
+		net_turn=previous_turn
 		link_notice="逐影 → 牵丝    侧移围怪，再换面收网" if thread_corner!=null else "未冲刺，保留直线牵丝与原地补招"
 	match kind:
 		"pull":
-			pull(site,site,effect.radius)
+			if pull(site,site,effect.radius): record_link(previous_turn)
 			play_fx("weave")
 		"freeze":
 			fx("frost_ring",site,HUES[CROW],0.36,effect.radius)
 			for e in enemies:
-				if e.hp>0 and site.distance_to(e.p)<effect.radius: chill(e,3,current())
+				if e.hp>0 and site.distance_to(e.p)<effect.radius and e.ice<=0 and e.immune<=0:
+					chill(e,3,current())
+					record_link(previous_turn)
 			play_fx("frost")
 		"blast":
 			var bomb=zone("blast",site,effect.delay+1.0)
 			bomb.mask=current()
+			bomb.link_turn=previous_turn
 			bomb.cd=effect.delay
 			for e in enemies:
 				if e.hp>0 and site.distance_to(e.p)<effect.radius: ignite(e,0,current())
@@ -885,11 +919,17 @@ func apply_link(card,point,wired=false):
 			var source=cast[0]
 			fx("bolt",hero,GOLD,0.23,0,source)
 			fx("note",source,GOLD,0.68,0,Vector2.ZERO,0,0,effect.label)
+			# A special pair must land its own return blast or net, not the fallback strike.
+			if not ((previous_card==THROW and card==FUSE) or (previous_card==PURSUIT and card==SILK)):
+				bonus_turn=previous_turn
 			entry(current(),source,cast[1],source,effect.power,card,buff,buff_plus)
+			bonus_turn=-1
 			play_fx("pursuit")
 
 func switch_mask():
 	if swap_cd>0: return
+	fresh_link=-1
+	shown_link=previous_turn
 	# A kill by this very swap awards the NEXT two swaps, including a thread kill.
 	var duet=hare.charges>0
 	hare.joint_cast=duet
@@ -900,6 +940,7 @@ func switch_mask():
 	if thread_anchor!=null: reap_thread()
 	var target = choose_aim()
 	var old = current()
+	var turn=slot+3 if deck.size()==3 and slot%2!=hand else slot
 	hand = 1-hand
 	var id = deck[slot]
 	var card = collection[id]
@@ -983,6 +1024,7 @@ func switch_mask():
 	# Reaping a thread can defeat the hare before this swap starts its cooldown.
 	if not duet and hare.charges>0: swap_cd=0
 	previous_card=card
+	previous_turn=turn
 	previous_site=hero
 	shaken = 0.11
 	impact_time = maxf(impact_time,0.045)
@@ -990,14 +1032,17 @@ func switch_mask():
 	play_fx(["frost","slash","gun","zap"][current()])
 
 func pull(center,origin,radius=WIND_REACH):
+	var affected=false
 	fx("pull",origin,MINT,0.25,radius,center)
 	for e in enemies:
 		if e.hp>0 and e.p.distance_to(origin)<radius:
+			affected=true
 			if e.k==BOSS or e.has("knot"): e.weak = 1.0
 			else:
 				interrupt_attack(e,MINT)
 				fx("bolt",e.p,MINT,0.16,0,center)
 				e.p = center + (e.p-center).limit_length(26)
+	return affected
 
 func zone(kind,p,time):
 	var z = {"k":kind,"p":p,"t":time,"cd":0.0,"mask":0,"follow":false,"combo":0,"axis":Vector2.ZERO,
@@ -1037,6 +1082,7 @@ func entry(mask,origin,dir,point,mult,card=WIND,element=-1,plus=false):
 				z.charged=true
 				fx("bolt",z.p-Vector2(0,200),HUES[3],0.28,0,z.p)
 			z.technique=move
+			if bonus_turn>=0: z.link_turn=bonus_turn
 			z.pulse=wide and mask==STAG
 			z.mult = mult
 			z.element = element
@@ -1305,6 +1351,7 @@ func update_zones(dt):
 			pincer(z)
 		if z.cd>0: continue
 		var element = z.element if elapsed<z.until else -1
+		bonus_turn=z.get("link_turn",-1)
 		match z.k:
 			"blast":
 				zones.erase(z)
@@ -1314,6 +1361,7 @@ func update_zones(dt):
 				play_fx("ember")
 				for e in enemies:
 					if e.hp>0 and z.p.distance_to(e.p)<blast.radius:
+						record_link(bonus_turn)
 						damage(e,blast.damage*power,false,z.mask)
 			"post":
 				var move=z.get("technique",Book.technique(STAG,ECHO))
@@ -1351,6 +1399,7 @@ func update_zones(dt):
 					if z.cd>0.1:
 						z.combo+=1
 						z.attack_at=elapsed
+		bonus_turn=-1
 
 func hurt(source,towards=Vector2.ZERO):
 	if invul>0: return

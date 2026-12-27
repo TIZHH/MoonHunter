@@ -1,5 +1,14 @@
 {
   "by_card": ["pull", "rear", "rear", "shadow", "blast", "freeze", "shadow", "blast", "shadow", "pull"],
+  "drills": {
+    "pull":"靠近一群敌人再换面，让第二招把它们聚到一起",
+    "rear":"按住左键瞄向右边再换面，让身后的补招打中左边木桩",
+    "shadow":"在敌人身边出第一招，走开再换面，原地会补一招",
+    "blast":"让敌人留在第二招的金圈内，等半秒看爆炸",
+    "freeze":"等没有冰封的敌人靠近再换面，先冻住再打",
+    "wire":"按住左键先投向一侧，再指向另一侧换面，等引信炸回金环",
+    "net":"逐影后空格冲刺，走远按 Q 定点，再侧移按 Q 收网"
+  },
   "pull":   {"hint":"先把敌人拉到一处", "label":"聚怪", "radius":186},
   "rear":   {"hint":"身后也放一招", "label":"身后补招", "offset":124, "power":0.55},
   "wire":   {"hint":"连线点火，沿线回爆", "label":"连线回爆", "width":23, "radius":104, "damage":18},

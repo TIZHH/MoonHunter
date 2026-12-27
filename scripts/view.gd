@@ -587,15 +587,45 @@ func scout_report():
 	for pattern in raid_order(): names.append(RAID_LABELS[pattern])
 	return "  →  ".join(names)
 
+func drill_kind(first,second):
+	if first==THROW and second==FUSE: return "wire"
+	if first==PURSUIT and second==SILK: return "net"
+	return Book.links.by_card[first]
+
+func review_turn():
+	var count=6 if deck.size()==3 else deck.size()
+	for state in [ATTEMPTED,UNPLAYED]:
+		for i in count:
+			if link_results[i]==state: return i
+	return 0
+
+func review_line(turn):
+	var turns=preview_chain()
+	var a=turns[turn]
+	var b=turns[(turn+1)%turns.size()]
+	var kind=drill_kind(a[1],b[1])
+	var result=["未连用","未命中","已命中"][link_results[turn]] if reviewed_wave else "可练习"
+	return MASKS[a[0]]+"·"+CARDS[a[1]]+" → "+MASKS[b[0]]+"·"+CARDS[b[1]]+"    "+Book.links[kind].label+result
+
 func draw_reward():
 	if trial_day: label("灯火  %d / 8"%lit,100,94,18,GOLD,true)
 	if wave==3 and hunt.route:
 		var bounty=CARDS[collection[hunt.source]]+"  已复制至备用" if hunt.copy_id>=0 else "精英逃脱  ·  未获得复制牌"
-		mid(bounty+"    /    继续选牌",640,62,29,MINT if hunt.copy_id>=0 else GOLD,true)
-	else: mid("挑选一张新牌",640,62,35,WHITE,true)
+		mid(bounty+"    /    继续选牌",640,39,26,MINT if hunt.copy_id>=0 else GOLD,true)
+	else: mid("挑选一张新牌",640,39,30,WHITE,true)
 	label("生命 "+str(hp)+"/8  (+"+str(healed)+")",100,58,18,MINT,true)
 	label("攻击力 "+str(roundi(power*100))+"%",1045,58,18,GOLD,true)
-	mid("下一战   "+wave_name()+"    /    "+scout_report(),640,109,19,GOLD)
+	mid("下一战   "+wave_name()+"    /    "+scout_report(),640,71,18,GOLD)
+	var recap=review_turn()
+	var tint=MINT if link_results[recap]==LANDED else GOLD
+	var r_review=Rect2(260,82,760,41)
+	var hover_review=click_area(r_review,"review",recap)
+	box(r_review,Color("22305a") if hover_review else PANEL,WHITE if hover_review else BLUE)
+	var total=6 if deck.size()==3 else deck.size()
+	var score="上幕命中 %d/%d"%[link_results.count(LANDED),total] if reviewed_wave else "连招练习"
+	label(score,281,109,17,PALE,true)
+	mid(review_line(recap),649,109,18,tint,true)
+	label("复练   R",905,109,18,WHITE,true)
 	var focus=focused_choice()
 	var candidate=choices[focus] if focus>=0 else -1
 	for i in 3:
@@ -2043,7 +2073,13 @@ func draw_hud(slam_left=0.0):
 		if card==SHADE: beat="走出蓝圈夹击" if shadow!=null else "已夹击"
 		var y=597 if hero.y<168 else 109
 		draw_rect(Rect2(429,y-28,422,40 if link_notice.is_empty() else 64),Color("080e20df"))
-		if not link_notice.is_empty(): mid(link_notice,640,y+25,17,GOLD,true)
+		if not link_notice.is_empty():
+			if fresh_link>=0:
+				var first=collection[deck[fresh_link%deck.size()]]
+				var second=collection[deck[(fresh_link+1)%deck.size()]]
+				var label_text=Book.links[drill_kind(first,second)].label
+				mid(CARDS[first]+" → "+CARDS[second]+"    "+label_text+"命中！",640,y+25,17,MINT,true)
+			else: mid(link_notice,640,y+25,17,GOLD,true)
 		sprite(icons[card],Vector2(458,y-8),3,PIGMENT[card])
 		mid(last_card+"    /    "+beat,655,y,18 if hare.joint_cast else 21,GOLD if id==awake or hare.joint_cast else HUES[current()],true)
 	elif hare.foe!=null:

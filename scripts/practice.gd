@@ -130,11 +130,14 @@ func cast_next():
 	manual=Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 	request_swap()
 
-func leave():
-	var game=get_parent()
+func save_preview(game):
 	if game.mode=="reward":
 		game.preview_choice=choice
 		game.preview_slot=insert_at
+
+func leave():
+	var game=get_parent()
+	save_preview(game)
 	game.practice=null
 	game.buttons.clear()
 	game.queue_redraw()

@@ -17,6 +17,8 @@ static func snapshot(game):
 	state.thread_hits=game.thread_hits
 	state.ember_bursts=game.ember_bursts
 	state.forms=game.forms
+	if game.mode=="reward" and game.reviewed_wave:
+		state.review=Array(game.link_results)
 	for field in FIELDS: state[field]=game.get(field)
 	return state.duplicate(true)
 
@@ -30,6 +32,7 @@ static func valid_ids(values,minimum,maximum,limit,unique=true):
 static func valid(s):
 	if not s is Dictionary or s.get("version")!=1 or not s.has_all(FIELDS): return false
 	if not s.mode is String or not s.mode in ["fight","reward","awaken","deck"]: return false
+	if s.has("review") and (s.mode!="reward" or not valid_ids(s.review,6,6,3,false)): return false
 	for k in ["wave","hunt_seed","starting_variant","hp","healed","gems","kills","swaps","parries"]:
 		if not s[k] is int or s[k]<0 or s[k]>4294967295: return false
 	var pool=s.get("pool",Book.LEGACY)
@@ -121,4 +124,7 @@ static func restore(game,data):
 	game.last_hit=""
 	game.start_wave()
 	game.mode=copy.mode
+	if copy.has("review"):
+		game.link_results=PackedByteArray(copy.review)
+		game.reviewed_wave=true
 	return true
