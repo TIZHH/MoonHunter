@@ -132,6 +132,8 @@ const CAVE=8
 var brute_enabled=false
 var brute=preload("res://scripts/crystal_brute.gd").new()
 var cave_selected=false
+var puppet_selected=false
+var puppet=preload("res://scripts/puppeteer.gd").new()
 var twin_selected=false
 var twin=preload("res://scripts/twin_scythe.gd").new()
 var sail_selected=false
@@ -355,6 +357,7 @@ func begin_hunt(repeat_seed=false,first_ferry=true,first_glade=false):
 		cave_selected=false
 		sail_selected=false
 		twin_selected=false
+		puppet_selected=false
 		reed_selected=false
 		pendulum_selected=false
 		guard_selected=false
@@ -613,6 +616,7 @@ func start_wave():
 	cave.begin(self,road_id()==CAVE)
 	sail.begin(free_build.active and wave==1 and sail_selected)
 	twin.begin(free_build.active and wave==1 and twin_selected)
+	puppet.begin(free_build.active and wave==1 and puppet_selected)
 	brute.begin(cave.active and brute_enabled)
 	star.begin(self,road_id()==STAR and not hunt.route)
 	burrow.begin(star.active and burrow_enabled)
@@ -793,6 +797,7 @@ func chill(e,layers,owner=CROW,react=true):
 		if owner==CROW: combo_hits[CROW]+=1
 		e.frost = 0
 		e.ice = 1.5
+		if e.has("puppeteer"): puppet.freeze(self,e,owner)
 		if e.has("lancer"): lance.break_rank(self,"冻结",owner)
 		e.immune = 2.1
 		interrupt_attack(e,HUES[CROW])
@@ -957,6 +962,9 @@ func damage(e,amount,direct=true,owner=-1,origin=null):
 		if e.hp<=0 or amount<=0: return
 	if e.weak>0: amount*=1.25
 	if e.has("warded"): amount=hunt.intercept(self,e,amount)
+	if e.has("paper_guard"):
+		amount=puppet.protect(self,e,amount)
+		if amount<=0: return
 	# Credit the casting mask, even if it has left play. Do not count overkill.
 	if owner<0: owner=current()
 	dealt[owner]+=minf(amount,e.hp)
@@ -981,6 +989,8 @@ func damage(e,amount,direct=true,owner=-1,origin=null):
 	if e.has("chime"): cave.defeat(self,e)
 	if e.has("tide_archer"): sail.defeat(self,e)
 	if e.has("twin_scythe"): twin.defeat(self,e)
+	# Break the tether before a frozen death can trigger an ice blast.
+	if e.has("puppeteer") or e.has("paper_guard"): puppet.defeat(self,e,owner)
 	if e.has("valve"): valve.defeat(self,e,owner)
 	if e.has("thief"): thief.defeat(self,e)
 	if e.has("hare"): hare.catch_hare(self)
@@ -1717,6 +1727,7 @@ func cast_card():
 
 func pull(center,origin,radius=WIND_REACH,mask=-1):
 	var affected=ferry.active and ferry.pull(self,center,origin,radius)
+	if puppet.active and puppet.gust(self,origin,radius,mask): affected=true
 	if crab.active and crab.pull(self,center,origin,radius): affected=true
 	if wisp.foe!=null and wisp.pull(self,center,origin,radius,current() if mask<0 else mask): affected=true
 	fx("pull",origin,MINT,0.25,radius,center)
@@ -1996,10 +2007,22 @@ func next_weapon():
 		return Armory.boosted(m,forms[m])
 	return weapon(m)
 
+# Only contacts from one projectile or one sword pass may share a tether.
+# Beam hits include a preferred target, so use depth along its real axis.
+func sever_puppet(seen,mask,axis=null):
+	if puppet.phase!="bind": return
+	for prior in seen:
+		if not prior.has("paper_guard"): continue
+		if axis!=null and (puppet.foe.p-prior.p).dot(axis)<=0: continue
+		puppet.pierce(self,mask)
+		return
+
 func thunder_beam(origin,target,w,mult,element,plus,feed=null):
 	var path=Armory.beam_path(enemies,origin,target,w.get("reach",ARC_REACH),w)
 	fx("beam",origin,HUES[STAG],0.19,w.width,path.end)
 	for e in path.hits:
+		if e.has("puppeteer") and mult==1.0:
+			sever_puppet(path.hits,STAG,path.end-origin)
 		burst(e.p,HUES[STAG],3)
 		staff_hit(e,w.damage*mult,element,plus,feed,origin)
 
@@ -2329,6 +2352,7 @@ func update_shots(dt):
 				if e.hp<=0 or e.p.distance_to(b.p)>e.r+SHOT_RADIUS or e in b.seen: continue
 				if b.mask==CROW and e in group: continue
 				if b.weapon.has("hit_cap") and group.count(e)>=b.weapon.hit_cap: continue
+				if e.has("puppeteer") and b.mult==1.0: sever_puppet(b.seen,b.mask)
 				b.seen.append(e)
 				borrowed.armed=group.is_empty() and b.mask==current() and b.volley.get("swap",-1)==swaps
 				group.append(e)
@@ -2483,11 +2507,14 @@ func fixed_caster(e):
 	# Keep the pulled group on the announced knot through the incoming tide.
 	if reversal.active and e.get("towed_until",0.0)>elapsed and e.ice<=0: return true
 	if e.has("kite") or e.has("twin_scythe"): return true
+	if e.has("puppeteer") or e.has("paper_guard"): return true
 	if e.has("cart_escort") or e.has("fire_cart") or e.has("tide_archer") or e.has("wisp") or e.has("pendulum") or e.has("mirror_guard") or e.has("lancer"): return true
 	if e.has("panther"): return glade.anchored(e)
 	return e.has("reed_archer") or e.has("chime") or e.has("oracle") or e.has("wirer") or (e.has("coil") and coil.anchored(e)) or (e.has("lamp_moth") and lamp.anchored(e))
 
 func direct_wave(dt):
+	# Keep the ordinary raid clock running between puppet formations.
+	if puppet.active: puppet.tick(self,dt)
 	if bell_kind!=SAIL and (bell_sail.notice_left>0 or bell_sail.flash>0): bell_sail.fade(dt)
 	# The keeper advances its own column in tick_bell. Only fade the result here.
 	if lance.echo and not lance.active and lance.notice_left>0: lance.tick(self,dt)
@@ -2742,6 +2769,7 @@ func update_enemy(e,dt,lure):
 	if e.mark>0:
 		e.mark-=dt
 		if e.mark<=0: explode(e)
+	if e.has("puppeteer") or e.has("paper_guard"): return
 	if e.hp<=0 or e.has("knot") or e.has("kite") or e.has("twin_scythe") or e.has("cart_escort") or e.has("fire_cart") or e.has("tide_archer") or e.has("pendulum") or e.has("mirror_guard") or e.has("lancer"): return
 	if e.has("lamplighter"):
 		ferry.enemy(self,e,dt)

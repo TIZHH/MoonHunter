@@ -219,6 +219,7 @@ func _sword(g,a,dt) -> bool:
 		if e.hp<=0 or e in a.seen: continue
 		var foot=old if old==a.p else Geometry2D.get_closest_point_to_segment(e.p,old,a.p)
 		if foot.distance_to(e.p)>rule.width+e.r: continue
+		if e.has("puppeteer"): g.sever_puppet(a.seen,g.FOX)
 		a.seen.append(e)
 		g.fx("cut",e.p,g.HUES[g.FOX],0.18,19,Vector2.ZERO,(a.dest-old).angle())
 		g.damage(e,rule.damage*g.power,false,g.FOX,old)

@@ -18,6 +18,7 @@ var reed_art=preload("res://scripts/reed_art.gd").new()
 var reed_parry_ready=false
 var cave_parry_ready=false
 var brute_art=preload("res://scripts/brute_art.gd").new()
+var puppet_art=preload("res://scripts/puppeteer_art.gd").new()
 var twin_art=preload("res://scripts/twin_scythe_art.gd").new()
 var sail_art=preload("res://scripts/tide_sail_art.gd").new()
 var cave_art=preload("res://scripts/cave_art.gd").new()
@@ -597,6 +598,7 @@ func draw_monster(e):
 	elif e.has("chime"): cave_art.monster(self,e,p,tint)
 	elif e.has("tide_archer"): sail_art.monster(self,e,p,tint)
 	elif e.has("twin_scythe"): twin_art.monster(self,e,p,tint)
+	elif e.has("paper_actor"): puppet_art.monster(self,e,p,tint)
 	elif e.has("valve"): valve_art.monster(self,e,p,tint)
 	elif e.has("thief"): thief_art.monster(self,e,p,tint)
 	elif e.has("crab"): crab_art.monster(self,e,p,tint)
@@ -1264,6 +1266,7 @@ func draw_fight():
 	if guard.active: guard_art.draw(self)
 	if sail.active: sail_art.draw(self)
 	if twin.active: twin_art.draw(self)
+	if puppet.active: puppet_art.draw(self)
 	if lance.active: lance_art.draw(self)
 	if cart.active: cart_art.draw(self)
 	if mill.active: mill_art.draw(self)
@@ -1352,6 +1355,7 @@ func draw_fight():
 	if bell_kind==SAIL or bell_sail.flash>0: sail_art.echo_overlay(self)
 	if sail.active: sail_art.overlay(self)
 	if twin.active: twin_art.overlay(self)
+	if puppet.active: puppet_art.overlay(self)
 	if cart.active: cart_art.overlay(self)
 	if mill.active: mill_art.overlay(self)
 	if thief.active: thief_art.overlay(self)
@@ -1860,6 +1864,8 @@ func draw_hud(slam_left=0.0):
 		var y=593 if hero.y<160 else 103
 		draw_rect(Rect2(380,y-25,520,37),Color("080e20ef"))
 		mid(text,640,y,18,MINT if banner_won else GOLD,true)
+	elif puppet.active and (puppet.phase!="idle" or puppet.index==0 or puppet.notice_left>0):
+		puppet_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif elapsed<hare.until or (hare.announced and not hare.dispatched and elapsed<hare.config.end):
 		var y=598 if hero.y<164 else 103
 		var msg=hare.notice if elapsed<hare.until else "站上金线迎击月兔    /    击败它可让两副面具一起出招"
