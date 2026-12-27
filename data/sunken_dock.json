@@ -1,0 +1,16 @@
+{
+  "name": "击钟人",
+  "source": "击钟人 · 沉钟声环",
+  "events": [2, 9, 16, 23],
+  "center": [640, 354],
+  "offset": 355,
+  "bell_offset": 112,
+  "hp": 760,
+  "foe_radius": 26,
+  "warn": 1.7,
+  "ring": 2.5,
+  "rest": 1.7,
+  "radius": 630,
+  "width": 14,
+  "notice": 0.9
+}

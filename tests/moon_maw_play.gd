@@ -13,7 +13,7 @@ func natural():
 			key(KEY_2 if act==0 and t==9 else KEY_1)
 		finish_act()
 		if act<2: key(KEY_ENTER)
-	previous_road()
+	for i in range(g.free_build.rules.roads[3].size()-8): previous_road()
 	check(g.maw_selected and g.free_road_name()=="吞月兽巢","fourth road")
 	await snap("mm104_menu")
 	key(KEY_ESCAPE)

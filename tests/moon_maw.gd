@@ -5,8 +5,8 @@ func setup():
 	g.pair=[g.CROW,g.FOX]
 	for i in 3: g.free_build.advance()
 	g.wave=3
-	g.camp_action("free_road",-1)
-	check(g.free_build.roads[3]==8 and g.maw_selected,"one reverse step from wire reaches the den")
+	g.camp_action("free_road",8-g.free_build.rules.roads[3].size())
+	check(g.free_build.roads[3]==8 and g.maw_selected,"reverse from wire reaches the den")
 	g.launch_wave()
 	g.free_build.picks=g.free_build.rules.rewards[3].size()
 	g.enemies.clear()

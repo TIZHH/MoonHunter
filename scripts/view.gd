@@ -12,6 +12,7 @@ var glade_art=preload("res://scripts/glade_art.gd").new()
 var spider_art=preload("res://scripts/loom_spiders_art.gd").new()
 var resin_art=preload("res://scripts/resin_slope_art.gd").new()
 var mist_art=preload("res://scripts/mist_grove_art.gd").new()
+var dock_art=preload("res://scripts/sunken_dock_art.gd").new()
 var maw_art=preload("res://scripts/moon_maw_art.gd").new()
 var drum_art=preload("res://scripts/drum_art.gd").new()
 var bamboo_art=preload("res://scripts/bamboo_art.gd").new()
@@ -314,6 +315,7 @@ func wave_name():
 	if wave==0 and bamboo_selected and not trial_day: return "听风竹林"
 	if wave==0 and mill_selected and not trial_day: return "风车岭"
 	if wave==0 and ferry_enabled and not trial_day: return "芦灯渡"
+	if wave==3 and dock_selected and not trial_day: return "沉钟渡"
 	if wave==3 and maw_selected: return "吞月兽巢"
 	if wave==3 and well_selected: return "引星井"
 	if wave==3 and lake_selected: return "薄冰湖"
@@ -628,6 +630,7 @@ func draw_monster(e):
 		return
 	if e.has("crystal"): brute_art.monster(self,e,p,tint)
 	elif e.has("burrow"): burrow_art.monster(self,e,p,tint)
+	elif e.has("bell_striker"): dock_art.enemy(self,e,p,tint)
 	elif e.has("maw_beast"): maw_art.enemy(self,e,p,tint)
 	elif e.has("astrologer"): well_art.enemy(self,e,p,tint)
 	elif e.has("ice_beast"): lake_art.enemy(self,e,p,tint)
@@ -696,7 +699,7 @@ func draw_monster(e):
 		draw_arc(p,e.r+12,-PI/2,TAU*e.mark/fuse.duration-PI/2,32,GOLD,3)
 		if e.burn>0:
 			for dx in [-12,12]: diamond(p+Vector2(dx,-e.r-17),4,HUES[WOLF])
-	if e.k!=BOSS and e.hp<e.maxhp and not e.has("hare") and not e.has("astrologer") and not e.has("maw_beast"):
+	if e.k!=BOSS and e.hp<e.maxhp and not e.has("hare") and not e.has("astrologer") and not e.has("bell_striker") and not e.has("maw_beast"):
 		draw_rect(Rect2(p.x-15,p.y-e.r-14,30,4),INK)
 		draw_rect(Rect2(p.x-15,p.y-e.r-14,30*e.hp/e.maxhp,3),HUES[0] if e.frost else RED)
 	if e.frost>0:
@@ -1227,6 +1230,7 @@ func draw_fight():
 	elif bamboo.active: bamboo_art.floor_art(self)
 	elif not bell_roads.is_empty(): bell_art.floor_art(self)
 	elif outpost.active: post_art.floor_art(self)
+	elif dock.active: dock_art.floor_art(self)
 	elif maw.active: maw_art.floor_art(self)
 	elif well.active: well_art.floor_art(self)
 	elif lake.active: lake_art.floor_art(self)
@@ -1315,6 +1319,7 @@ func draw_fight():
 		bell_well_art.draw(self)
 		return_stars.draw(self)
 	if bell_kind==SAIL or bell_sail.flash>0: sail_art.echo_draw(self)
+	if dock.active: dock_art.world(self)
 	if maw.active: maw_art.world(self)
 	if well.active:
 		well_art.draw(self)
@@ -1428,6 +1433,7 @@ func draw_fight():
 	if bell_kind==WELL:
 		bell_well_art.overlay(self)
 	if return_stars.flash>0: return_stars.overlay(self)
+	if dock.active: dock_art.overlay(self)
 	if maw.active: maw_art.overlay(self)
 	if well.active:
 		well_art.overlay(self)
@@ -1950,6 +1956,7 @@ func draw_hud(slam_left=0.0):
 		ferry_art.hud(self)
 	elif lamp.active and not spark_warning.is_empty():
 		draw_encounter_label(spark_warning,GOLD)
+	elif dock.active: dock_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif maw.active and (maw.phase!="idle" or maw.index==0 or maw.notice_left>0 or feast.notice_left>0):
 		maw_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif well.active and (well.phase!="idle" or well.index==0 or well.notice_left>0 or sling.notice_left>0):

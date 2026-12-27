@@ -388,6 +388,14 @@ func menu(g):
 		if f.stage==3 and g.road_id()==g.stage.FORGE:
 			var reserve=g.pair[1-f.edit]
 			tip="左键打铜闸，"+g.MASKS[reserve]+g.kiln.rules.masks[reserve].tip+"。站进青道按 E 再攻对侧。"
+		if f.stage==3 and g.dock_selected:
+			tip="沉钟渡    左键瞄两口副钟，借声浪反击。先避开主环。"
+			if g.pair[f.edit]==g.FOX: tip="沉钟渡    贴近副钟挥刀转向，冲刺穿过主环。"
+			elif g.pair[f.edit]==g.STAG: tip="沉钟渡    引雷打副钟或钟旁雷柱，冲刺穿环。"
+			if g.pair[f.edit]==g.FOX and g.imprint_form(g.FOX)==g.growth.WIDE:
+				tip="沉钟渡    双钟之间左键满月斩，一刀转两钟。退到钟后。"
+			if f.mains[f.edit]==g.WIND: tip+="聚风转近钟。"
+			elif f.mains[f.edit]==g.THROW: tip+="远投转落点的钟。"
 		if f.stage==3 and g.maw_selected:
 			var sub=g.pair[1-f.edit]
 			tip="吞月兽巢    击杀、冻住或用聚风抢走追兵。空腹时"+g.MASKS[sub]+"会追击，吞火会反噬。"

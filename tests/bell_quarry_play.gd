@@ -24,7 +24,7 @@ func camp_mine():
 			key(KEY_G)
 			check(g.free_road_name()=="荆棘围城","no earlier imprint")
 		if act==2:
-			for i in 4: previous_road()
+			for i in range(g.free_build.rules.roads[3].size()-5): previous_road()
 		if act<3: key(KEY_ENTER)
 	check(g.quarry_selected and g.bell_itinerary()==[g.QUARRY],"mine as first echo")
 	key(KEY_G)

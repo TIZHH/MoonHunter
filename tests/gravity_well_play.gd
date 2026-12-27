@@ -23,7 +23,7 @@ func natural():
 			key(KEY_1)
 		finish_act()
 		if act<2: key(KEY_ENTER)
-	for i in 2: previous_road()
+	for i in range(g.free_build.rules.roads[3].size()-7): previous_road()
 	check(g.well_selected and g.free_build.roads[3]==7 and g.free_road_name()=="引星井","new fourth road")
 	await snap("gw_menu")
 	key(KEY_ESCAPE)
