@@ -12,6 +12,7 @@ func path(g,p,v,seconds,changed=false):
 
 func sight(g,p,v,seconds):
 	var f=g.gale
+	if f.phase=="step": return PackedVector2Array([p,p+v*seconds])
 	if f.phase!="warn": return path(g,p,v,seconds)
 	if seconds<=f.left: return PackedVector2Array([p,p+v*seconds])
 	var q=p+v*f.left
@@ -19,9 +20,12 @@ func sight(g,p,v,seconds):
 	route[0]=p
 	return route
 
+func target_radius(g):
+	return g.boss.r if g.bell_kind==g.GALE and g.boss!=null else g.gale.rules.radius
+
 func _contact(g,start,end):
 	var q=start if start==end else Geometry2D.get_closest_point_to_segment(g.gale.source,start,end)
-	return g.gale.source.distance_to(q)<=g.gale.rules.radius+g.SHOT_RADIUS
+	return g.gale.source.distance_to(q)<=target_radius(g)+g.SHOT_RADIUS
 
 func advance(g,b,dt):
 	var f=g.gale
@@ -70,7 +74,7 @@ func _aim(g,mask,p,dir,w,combo):
 			if f.entry(p,p+dir.rotated(angle)*w.reach)<=1: return true
 		return false
 	if mask==g.STAG:
-		return _relay(g,p,dir,w)!=null or g.sling.aim_at(g,f.source,f.rules.radius,mask,p,dir,w,combo)
+		return _relay(g,p,dir,w)!=null or g.sling.aim_at(g,f.source,target_radius(g),mask,p,dir,w,combo)
 	var half_count=int(w.count/2)
 	for i in range(-half_count,half_count+1):
 		var line=sight(g,p,dir.rotated(i*w.spread)*w.speed,minf(w.reach/w.speed,f.left))

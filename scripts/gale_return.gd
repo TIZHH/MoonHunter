@@ -26,15 +26,8 @@ func clear():
 	hits=0
 	relay=null
 
-func _take(g,i):
-	if reflected>=rules.limit: return false
-	# Retain the real shot object, but remove it from the hostile pool.
-	# t=0 also prevents the current update_shots snapshot moving it again.
-	var b=g.shots[i]
-	g.shots.remove_at(i)
-	b.t=0
-	b.back_left=rules.reach
-	b.back_hits=[]
+func _destination(g):
+	if g.bell_kind==g.GALE and g.boss!=null: return g.boss.p
 	var dest=relay if relay!=null else g.gale.source
 	var best=rules.reach
 	var target=null
@@ -44,10 +37,20 @@ func _take(g,i):
 		if d<best:
 			best=d
 			target=e
-	if target!=null:
-		dest=target.p
-		target.gale_priority=target.get("gale_priority",0)+1
-	b.v=b.p.direction_to(dest)*rules.speed
+	if target==null: return dest
+	target.gale_priority=target.get("gale_priority",0)+1
+	return target.p
+
+func _take(g,i):
+	if reflected>=rules.limit: return false
+	# Retain the real shot object, but remove it from the hostile pool.
+	# t=0 also prevents the current update_shots snapshot moving it again.
+	var b=g.shots[i]
+	g.shots.remove_at(i)
+	b.t=0
+	b.back_left=rules.reach
+	b.back_hits=[]
+	b.v=b.p.direction_to(_destination(g))*rules.speed
 	if b.v==Vector2.ZERO: b.v=(g.gale.source-g.gale.target).normalized()*rules.speed
 	arrows.append(b)
 	reflected+=1
@@ -75,11 +78,12 @@ func counter(g,mask,sub,point=null):
 	g.play_fx("crack")
 	g.impact_time=maxf(g.impact_time,0.045)
 
-func _hit(g,e):
+func _hit(g,e,b):
 	if e.get("gale_turn",-1)!=index:
 		e.gale_turn=index
 		e.gale_hits=0
-	if e.gale_hits>=rules.hits_per_target: return
+	var keeper=g.bell_kind==g.GALE and is_same(e,g.boss)
+	if not keeper and e.gale_hits>=rules.hits_per_target: return
 	var first=e.gale_hits==0
 	e.gale_hits+=1
 	hits+=1
@@ -101,6 +105,8 @@ func _hit(g,e):
 	elif partner==g.CROW: g.chill(e,1,partner)
 	g.burst(e.p,hue,4)
 	g.damage(e,rules.damage*power,false,owner)
+	if keeper and e.hp>0 and b.get("bell_gale",false) and b.get("gale_event",-1)==index:
+		g.gale_echo.contact(g,owner,power)
 
 func tick(g,dt):
 	notice_left=maxf(0,notice_left-dt)
@@ -117,7 +123,7 @@ func tick(g,dt):
 		for e in g.enemies:
 			if e.hp<=0 or e in b.back_hits or not g.sling.crosses(e.p,e.r,start,b.p,radius): continue
 			b.back_hits.append(e)
-			_hit(g,e)
+			_hit(g,e,b)
 			if b.back_hits.size()>=cap: break
 		if b.back_left<=0 or b.back_hits.size()>=cap or not g.SCREEN.has_point(b.p):
 			arrows.remove_at(i)

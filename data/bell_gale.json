@@ -1,0 +1,19 @@
+{
+  "name": "逆风回响",
+  "source": "守钟者 · 逆风扇射",
+  "threshold": 4,
+  "late_threshold": 8,
+  "weak": 2.2,
+  "long_weak": 3.2,
+  "damage": 84,
+  "notice": 1.2,
+  "step": 0.55,
+  "warn": 1.0,
+  "blow": 3.6,
+  "second": 1.5,
+  "distance": 285,
+  "rise": 96,
+  "shift": 28,
+  "speed": 215,
+  "angles": [-0.34, -0.17, 0, 0.17, 0.34]
+}

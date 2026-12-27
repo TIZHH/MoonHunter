@@ -164,7 +164,7 @@ func _incoming(g,f):
 			if g.hero.distance_to(q)<=g.SHOT_HIT_RADIUS: return true
 	return false
 
-func world(g):
+func world(g,show_bird=true):
 	var f=g.gale
 	if f.phase=="idle": return
 	_band(g,f)
@@ -185,7 +185,7 @@ func world(g):
 			if b.mask!=-1 or b.get("gale_event",-1)!=f.index or b.t<=0: continue
 			var changed=b.get("gale_bent",-1)==f.index
 			_enemy_path(g,g.drift.path(g,b.p,b.v,minf(b.t,0.75),changed),false)
-	_bird(g,f)
+	if show_bird: _bird(g,f)
 
 func _lane(g,path,hue,main):
 	for i in range(1,path.size()):
@@ -217,7 +217,7 @@ func _sight(g,aligned):
 			var edge=g.cursor+Vector2.RIGHT*side*16
 			g.draw_line(edge,edge+Vector2.RIGHT*side*6,hue,2)
 
-func overlay(g):
+func overlay(g,target_radius=0):
 	var f=g.gale
 	if f.phase=="idle": return
 	var live=f.phase!="reverse"
@@ -241,12 +241,13 @@ func overlay(g):
 			for side in [-1,1]:
 				_arrow(g,p+Vector2.RIGHT*side*(f.band.size.x*0.5+5),Vector2.LEFT*side,g.GOLD)
 	else:
+		var radius=(target_radius if target_radius>0 else f.rules.radius)+6
 		for i in 4:
 			var a=i*PI/2+PI/4
-			var q=f.source+Vector2.from_angle(a)*(f.rules.radius+6)
+			var q=f.source+Vector2.from_angle(a)*radius
 			if q.distance_to(g.hero)<22: continue
-			g.draw_arc(f.source,f.rules.radius+6,a-0.29,a+0.29,8,g.INK,5)
-			g.draw_arc(f.source,f.rules.radius+6,a-0.29,a+0.29,8,hue,3)
+			g.draw_arc(f.source,radius,a-0.29,a+0.29,8,g.INK,5)
+			g.draw_arc(f.source,radius,a-0.29,a+0.29,8,hue,3)
 			if aimed: g.diamond(q,5,g.WHITE)
 
 func _aim_tip(g):

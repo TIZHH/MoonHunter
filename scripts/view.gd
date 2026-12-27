@@ -62,7 +62,8 @@ var bell_river_art=preload("res://scripts/bell_river_art.gd").new()
 var bell_well_art=preload("res://scripts/bell_well_art.gd").new()
 var bell_roller_art=preload("res://scripts/bell_roller_art.gd").new()
 var bell_alley_art=preload("res://scripts/bell_alley_art.gd").new()
-const BELL_NAMES={8192:"断垣",4096:"浮灯",2048:"回岩",1024:"引星",512:"照影",256:"矿场",128:"潮帆",64:"铁骑",32:"电索",16:"落星",8:"石窟",1:"涌潮",4:"月弩",2:"炉火"}
+var bell_gale_art=preload("res://scripts/bell_gale_art.gd").new()
+const BELL_NAMES={16384:"逆风",8192:"断垣",4096:"浮灯",2048:"回岩",1024:"引星",512:"照影",256:"矿场",128:"潮帆",64:"铁骑",32:"电索",16:"落星",8:"石窟",1:"涌潮",4:"月弩",2:"炉火"}
 var post_art=preload("res://scripts/outpost_art.gd").new()
 var tow_art=preload("res://scripts/tide_tow_art.gd").new()
 var route_art=preload("res://scripts/route_art.gd").new()
@@ -1245,7 +1246,7 @@ func draw_fight():
 	elif twin.active: twin_art.floor_art(self)
 	elif alley.active and bell_kind!=ALLEY: alley_art.floor_art(self)
 	elif roller.active: roller_art.floor_art(self)
-	elif gale.active: gale_art.floor_art(self)
+	elif gale.active and bell_kind!=GALE: gale_art.floor_art(self)
 	elif river.active: river_art.floor_art(self)
 	elif shoal.active: shoal_art.floor_art(self)
 	elif honey.active: honey_art.floor_art(self)
@@ -1330,7 +1331,8 @@ func draw_fight():
 		if bell_kind==ALLEY: bell_alley_art.world(self)
 		else: alley_art.world(self)
 		rubble.draw(self)
-	if gale.active: gale_art.world(self)
+	if bell_kind==GALE: bell_gale_art.world(self)
+	elif gale.active: gale_art.world(self)
 	if river.active: river_art.world(self)
 	if shoal.active: shoal_art.draw(self)
 	if honey.active: honey_art.draw(self)
@@ -1386,7 +1388,7 @@ func draw_fight():
 		var victim=fuse_target()
 		if victim!=null: draw_fuse_lock(victim)
 	if manual:
-		var bent=gale.active and gale.phase!="idle" and current() in [WOLF,CROW]
+		var bent=gale.active and gale.phase not in ["idle","step"] and current() in [WOLF,CROW]
 		if not bent and hero.distance_to(cursor)>40 and route[0]==hero:
 			draw_dashed_line(hero+aim*40,cursor,Color("fff7d988"),1,7)
 		var w=next_weapon()
@@ -1450,7 +1452,8 @@ func draw_fight():
 	if bell_kind==ALLEY: bell_alley_art.overlay(self)
 	elif alley.active: alley_art.overlay(self)
 	if gale.active:
-		gale_art.overlay(self)
+		if bell_kind==GALE: bell_gale_art.overlay(self)
+		else: gale_art.overlay(self)
 		drift.draw(self)
 	if river.active: river_art.overlay(self)
 	if shoal.active: shoal_art.overlay(self)
@@ -1825,7 +1828,7 @@ func draw_hud(slam_left=0.0):
 		elif bell_forge.active: bell_forge_art.clock(self)
 		elif bell_kind:
 			# The shared imprint HUD owns both the form clock and its warning.
-			if bell_kind not in [IMPRINT,WELL,ROLLER,RIVER,ALLEY]:
+			if bell_kind not in [IMPRINT,WELL,ROLLER,RIVER,ALLEY,GALE]:
 				var hue=bell_art.TINT[bell_kind]
 				mid(BELL_NAMES[bell_kind]+"回响",892,39,18,hue,true)
 				draw_rect(Rect2(844,48,94*boss.windup/bell_windup,3),hue)
@@ -1956,6 +1959,7 @@ func draw_hud(slam_left=0.0):
 	elif quarry.active and (quarry.phase!="idle" or quarry.index==0 or quarry.notice_left>0):
 		quarry_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif guard.active and (guard.phase!="idle" or guard.notice_left>0 or guard.index==0): guard_art.hud(self)
+	elif bell_kind==GALE: bell_gale_art.hud(self)
 	elif bell_kind==ALLEY: bell_alley_art.hud(self)
 	elif bell_kind==ROLLER or (bell_kind==0 and bell_roller.notice_left>0): bell_roller_art.hud(self)
 	elif bell_kind==RIVER or (bell_kind==0 and bell_river.notice_left>0): bell_river_art.hud(self)
