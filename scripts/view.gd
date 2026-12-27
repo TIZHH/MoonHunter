@@ -35,7 +35,7 @@ var guard_art=preload("res://scripts/mirror_guard_art.gd").new()
 var pendulum_art=preload("res://scripts/pendulum_art.gd").new()
 var lance_art=preload("res://scripts/lance_art.gd").new()
 var wire_art=preload("res://scripts/wire_art.gd").new()
-const BELL_NAMES={64:"铁骑",32:"电索",16:"落星",8:"石窟",1:"涌潮",4:"月弩",2:"炉火"}
+const BELL_NAMES={128:"潮帆",64:"铁骑",32:"电索",16:"落星",8:"石窟",1:"涌潮",4:"月弩",2:"炉火"}
 var post_art=preload("res://scripts/outpost_art.gd").new()
 var route_art=preload("res://scripts/route_art.gd").new()
 var valve_art=preload("res://scripts/valve_art.gd").new()
@@ -1248,6 +1248,7 @@ func draw_fight():
 		if route[0]!=hero: draw_relay(route[0])
 	if glint.active: glint_art.fire_guide(self,route[1])
 	if not raid.is_empty(): draw_raid()
+	if bell_kind==SAIL or bell_sail.flash>0: sail_art.echo_draw(self)
 	if guard.active: guard_art.draw(self)
 	if sail.active: sail_art.draw(self)
 	if lance.active: lance_art.draw(self)
@@ -1333,6 +1334,7 @@ func draw_fight():
 	if glint.active: glint_art.overlay(self)
 	if reed.active: reed_art.overlay(self)
 	if cave.active: cave_art.overlay(self)
+	if bell_kind==SAIL or bell_sail.flash>0: sail_art.echo_overlay(self)
 	if sail.active: sail_art.overlay(self)
 	if thief.active: thief_art.overlay(self)
 	if valve.foe!=null: valve_art.overlay(self)
@@ -1667,6 +1669,7 @@ func draw_hud(slam_left=0.0):
 		elif queen: draw_web_clock()
 		elif bell_kind==WIRE: wire_art.clock(self)
 		elif bell_kind==LANCE: lance_art.clock(self)
+		elif bell_kind==SAIL: sail_art.echo_clock(self)
 		elif bell_kind:
 			var hue=bell_art.TINT[bell_kind]
 			mid(BELL_NAMES[bell_kind]+"回响",892,39,18,hue,true)
@@ -1776,6 +1779,7 @@ func draw_hud(slam_left=0.0):
 	elif lamp.active and not spark_warning.is_empty():
 		draw_encounter_label(spark_warning,GOLD)
 	elif guard.active and (guard.phase!="idle" or guard.notice_left>0 or guard.index==0): guard_art.hud(self)
+	elif bell_kind==SAIL or (bell_kind==0 and bell_sail.notice_left>0): sail_art.echo_hud(self)
 	elif sail.active and (sail.phase!="idle" or sail.notice_left>0 or sail.index==0): sail_art.hud(self)
 	elif lance.active or lance.notice_left>0: lance_art.hud(self)
 	elif pendulum.active and (pendulum.phase!="idle" or pendulum.notice_left>0 or elapsed<2.0):

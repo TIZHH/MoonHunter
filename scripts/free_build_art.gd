@@ -278,14 +278,16 @@ func menu(g):
 		var tip="解锁主招    A / D 选择，也能保留基础技。"
 		if f.stage==1 and g.road_id()==g.stage.BRIDGE: tip="雾潮栈桥    按住左键打金结或冲刺穿结，把潮钩手反拉入水。"
 		if f.stage==1 and g.cave_selected: tip="引声撞柱储存回声    ·    Q 选择搭档，靠近亮柱按 E 一起出招。"
-		if f.stage==1 and g.sail_selected: tip="潮帆港    红带锁定后进青道避开三连射，按 E 撑帆反击。"
+		if f.stage==1 and g.sail_selected: tip="潮帆港    红带锁定后进青道避开三连射，按 E 撑帆反击。终幕留下潮帆回响。"
 		if f.stage==2: tip="解锁联动    W / S 选择，按 E 随主招或基础技一起释放。"
 		if f.stage==2 and g.lance_selected: tip="断锋隘    打齐三骑、冻结或聚风破阵。守钟者会召回铁骑。"
 		if f.stage==3: tip="解锁进化    F 切换聚风或远投形态，蝉蜕与引信自动觉醒。"
 		if f.stage==3 and g.guard_selected: tip="藏锋庭    正面打盾蓄能，绕后或远投到盾后，借力扫敌。"
 		if f.stage==3 and g.pendulum_selected: tip="悬灯锁定后，冲刺穿过金芯反击。远投、回刃、剑气或雷索也能截灯。"
 		if f.stage==4: tip="联动强化    回响追加两次，余火传火，留身随行。"
-		if f.stage==4 and g.lance_selected and not g.queen:
+		if f.stage==4 and g.sail_selected and not g.queen:
+			tip="潮帆回响    首发前进青带按 E 钉帆，连反两次让守钟者易伤。"
+		elif f.stage==4 and g.lance_selected and not g.queen:
 			tip="铁骑回响    破阵反伤守钟者，空格追击。红道锁定后上下躲。"
 		g.label(tip,56,616,19,g.GOLD,true)
 		g.label("剩余生命 %d / 8    ·    Q 切换首发，分别编辑两副面具的招式"%g.hp,56,652,18,g.WHITE,true)

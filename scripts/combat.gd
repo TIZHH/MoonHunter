@@ -109,6 +109,7 @@ var pendulum_selected=false
 var guard=preload("res://scripts/mirror_guard.gd").new()
 var guard_selected=false
 const LANCE=64
+const SAIL=128
 var lance=preload("res://scripts/lance.gd").new()
 var lance_selected=false
 var star_selected=false
@@ -128,6 +129,7 @@ var brute=preload("res://scripts/crystal_brute.gd").new()
 var cave_selected=false
 var sail_selected=false
 var sail=preload("res://scripts/tide_sail.gd").new()
+var bell_sail=preload("res://scripts/bell_sail.gd").new()
 var cave=preload("res://scripts/echo_cave.gd").new()
 var bell_echo=preload("res://scripts/bell_echo.gd").new()
 var valve_enabled=false
@@ -440,7 +442,8 @@ func road_id():
 func bell_itinerary():
 	var result=[]
 	if bell_enabled and not trial_day and not queen:
-		if cave_selected: result.append(CAVE)
+		if free_build.active and sail_selected: result.append(SAIL)
+		elif cave_selected: result.append(CAVE)
 		for flag in [1,Outpost.FLAG,2]:
 			if flag==Outpost.FLAG and lance_selected: result.append(LANCE)
 			elif flag==Outpost.FLAG and star_selected: result.append(STAR)
@@ -449,6 +452,7 @@ func bell_itinerary():
 	return result
 
 func reset_bells():
+	bell_sail.clear()
 	bell_star.clear()
 	bell_echo.clear()
 	bell_lanes.clear()
@@ -1517,6 +1521,7 @@ func cast_card():
 	if card_cd>0: return
 	# Capture the reserve on the committed E, before the main skill hits.
 	if sail.active: sail.brace(self,pair[1-hand])
+	if bell_kind==SAIL: bell_sail.brace(self,pair[1-hand])
 	fresh_link=-1
 	var card=next_card()
 	var has_card=card>=0
@@ -2423,6 +2428,7 @@ func fixed_caster(e):
 	return e.has("reed_archer") or e.has("chime") or e.has("oracle") or e.has("wirer") or (e.has("coil") and coil.anchored(e)) or (e.has("lamp_moth") and lamp.anchored(e))
 
 func direct_wave(dt):
+	if bell_kind!=SAIL and (bell_sail.notice_left>0 or bell_sail.flash>0): bell_sail.fade(dt)
 	# The keeper advances its own column in tick_bell. Only fade the result here.
 	if lance.echo and not lance.active and lance.notice_left>0: lance.tick(self,dt)
 	if lance.active and not lance.echo:
@@ -2548,7 +2554,9 @@ func strike_ground(point):
 func start_bell(e,target):
 	bell_kind=next_bell()
 	bell_index+=1
-	if bell_kind==LANCE:
+	if bell_kind==SAIL:
+		bell_windup=bell_sail.begin(self,target)
+	elif bell_kind==LANCE:
 		bell_windup=lance.begin_bell(self)
 	elif bell_kind==WIRE:
 		bell_windup=wire.begin_bell(self,target)
@@ -2574,7 +2582,10 @@ func tick_bell(e,dt):
 	# branch when a bell has an empty ray list, including on early capture.
 	var done=false
 	var resolved=false
-	if bell_kind==LANCE:
+	if bell_kind==SAIL:
+		done=bell_sail.tick(self,dt)
+		resolved=done
+	elif bell_kind==LANCE:
 		lance.tick(self,dt)
 		done=lance.phase=="idle"
 		resolved=done
@@ -2879,6 +2890,12 @@ func step(dt):
 				var offset=diff.normalized()*(size-diff.length())*0.22
 				if e.k!=BOSS and e.windup<=0 and e.charge<=0 and e.get("crab_phase","chase")=="chase": e.p+=offset
 				if other.k!=BOSS and other.windup<=0 and other.charge<=0 and other.get("crab_phase","chase")=="chase": other.p-=offset
+	if boss!=null and (hp<=0 or boss.hp<=0) and (bell_kind==SAIL or bell_sail.notice_left>0 or bell_sail.flash>0):
+		bell_sail.clear()
+		if bell_kind==SAIL:
+			bell_kind=0
+			boss.windup=0
+			boss.lured=false
 	if bell_kind==LANCE and (hp<=0 or boss.hp<=0):
 		lance.begin(false)
 		bell_kind=0

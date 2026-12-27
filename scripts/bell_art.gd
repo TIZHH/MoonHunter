@@ -1,9 +1,16 @@
 extends RefCounted
 
 # Only visited roads leave an imprint. Alternatives share their chapter's slot.
-const TINT={64:Color("ff937c"),32:Color("7aeaff"),16:Color("ffcd77"),8:Color("ac9aff"),1:Color("51dcec"),4:Color("ffc962"),2:Color("ff7744")}
-const ANGLES={64:PI/2,32:PI/12,16:PI/2,8:PI*11/12,1:PI*11/12,4:PI/2,2:PI/12}
+const TINT={128:Color("60f6cd"),64:Color("ff937c"),32:Color("7aeaff"),16:Color("ffcd77"),8:Color("ac9aff"),1:Color("51dcec"),4:Color("ffc962"),2:Color("ff7744")}
+const ANGLES={128:PI*11/12,64:PI/2,32:PI/12,16:PI/2,8:PI*11/12,1:PI*11/12,4:PI/2,2:PI/12}
 const GLYPHS={
+	128:[
+		"......w......","......www....",".....cw......",
+		"....ccw.c....","...cwcw.cc...","..cwccw.ccw..",
+		".cwcccw.cccw.",".dddddw.dddd.","......w......",
+		"wwwwcccccccww",".dcccccccccd.","..ddddddddd..",
+		".ccc..ccc..cc"
+	],
 	64:[
 		"......w......",".....wcw.....","..w..wcw..w..",
 		".wcw.wcw.wcw.",".wcw..c..wcw.","..c..dcd..c..",
@@ -119,6 +126,7 @@ func floor_art(g):
 	if g.bell_roads.is_empty(): return
 	_dial(g)
 	_chimes(g)
+	if g.bell_kind==g.SAIL: return
 	var lanes=g.bell_lanes
 	if lanes.id==0 or lanes.rects.is_empty(): return
 	# Reuse the exact outlying road telegraphs, then mark the primary lane.

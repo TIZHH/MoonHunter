@@ -34,7 +34,10 @@ func counter():
 		g.step(DT)
 		if g.bell_kind==0: break
 	check(g.boss.hp==hp-f.rules.echo_damage and g.boss.weak>=f.rules.echo_weak-2*DT,"single backlash and weakness")
-	check(g.current()==g.FOX and g.dealt[g.FOX]==0 and g.dealt[g.CROW]>=f.rules.echo_damage,"in-flight arrow keeps original owner")
+	# The second pierced rider also receives the partner's transverse cut.
+	var cut=g.crow_links.rule(g.FOX,g.crow_links.FOCUSED)
+	check(g.current()==g.FOX and f.owner==g.CROW and g.dealt[g.CROW]>f.rules.echo_damage,"arrow and backlash keep original owner")
+	check(g.crow_links.counters==1 and is_equal_approx(g.dealt[g.FOX],cut.damage*g.power),"only one partner cut belongs to fox")
 	check(f.members.is_empty() and g.kills==0,"echo riders retire without free kills")
 	check(g.bell_kind==0 and g.boss.windup==0 and g.boss.pattern==3 and g.boss.cd>0,"break finishes third attack once")
 	frames(30)

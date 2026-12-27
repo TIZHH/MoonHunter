@@ -139,7 +139,7 @@ func _arrow(g,tip,d,hue):
 
 # One strip per exposed interval. The middle one ends at the mast, so even
 # the flash and the moving arrowheads never pass through the safe rectangle.
-func _strip(g,s,end,top,bottom,hue):
+func _strip(g,s,end,top,bottom,hue,previous_gate):
 	var lo=maxf(top,g.FIELD.position.y)
 	var hi=minf(bottom,g.FIELD.end.y)
 	var length=absf(end-s.source.x)
@@ -155,6 +155,9 @@ func _strip(g,s,end,top,bottom,hue):
 		var from=Vector2(s.source.x,y)
 		var to=Vector2(end,y)
 		if flash>0:
+			# The first salvo was resolved at the old cover. Never show its
+			# arrowheads crossing that lane as the new cover opens.
+			if absf(y-previous_gate.y)<=s.rules.cover: to.x=previous_gate.x
 			g.draw_line(from,to,Color(hue,flash*0.74),3)
 			var tip=from.lerp(to,1-flash)
 			if g.subtle: tip=from.lerp(to,0.74)
@@ -167,7 +170,9 @@ func _strip(g,s,end,top,bottom,hue):
 				if tip.distance_to(g.hero)>29: _arrow(g,tip,s.dir,hue)
 
 func draw(g):
-	var s=g.sail
+	_lane(g,g.sail,g.sail.gate)
+
+func _lane(g,s,previous_gate):
 	if s.phase=="idle" and s.flash<=0: return
 	var tracking=s.phase=="track"
 	var hue=g.GOLD if tracking else g.RED
@@ -176,9 +181,9 @@ func draw(g):
 	var bottom=s.lane_y+s.rules.width
 	var upper=s.gate.y-s.rules.cover
 	var lower=s.gate.y+s.rules.cover
-	_strip(g,s,edge,top,upper,hue)
-	_strip(g,s,s.gate.x,upper,lower,hue)
-	_strip(g,s,edge,lower,bottom,hue)
+	_strip(g,s,edge,top,upper,hue,previous_gate)
+	_strip(g,s,s.gate.x,upper,lower,hue,previous_gate)
+	_strip(g,s,edge,lower,bottom,hue,previous_gate)
 	var a=Vector2(s.source.x,maxf(g.FIELD.position.y,top))
 	var b=Vector2(s.source.x,minf(g.FIELD.end.y,bottom))
 	g.draw_line(a,b,g.INK,6)
@@ -205,7 +210,9 @@ func draw(g):
 		if spot.distance_to(g.hero)>38: _arrow(g,spot,d,g.MINT)
 
 func overlay(g):
-	var s=g.sail
+	_sail(g,g.sail)
+
+func _sail(g,s):
 	if s.phase=="idle" and s.flash<=0: return
 	var hue=g.MINT if s.owner<0 else g.HUES[s.owner]
 	var p=s.gate
@@ -275,3 +282,130 @@ func hud(g):
 	else:
 		msg="留在青带挡箭 · E 就绪后可撑帆"
 	g.draw_encounter_label(msg,hue,s.gate.y<176 and g.hero.y<531)
+
+# The keeper conjures a spectral crossbow instead of an attackable crewman.
+func _ghost_bow(g,s):
+	var d=s.dir
+	var p=s.source
+	var hue=Color("69cdec")
+	var glare=g.GOLD if s.phase=="track" else g.RED
+	var recoil=0.0 if g.subtle else s.flash/s.rules.flash*8
+	var hub=p+d*(12-recoil)
+	var tail=p-d*(14+12*s.progress)
+	for side in [-1,1]:
+		var v=Vector2.DOWN*side
+		var tip=hub+v*55-d*11
+		var arm=PackedVector2Array([hub,hub+d*10+v*16,hub+d*10+v*30,tip,tip+d*8+v*8])
+		g.draw_line(tail,tip,g.INK,5)
+		g.draw_line(tail,tip,Color("d5f5ff"),2)
+		g.draw_polyline(arm,g.INK,12)
+		g.draw_polyline(arm,Color("4267aa"),8)
+		g.draw_polyline(arm,hue,3)
+		g.diamond(tip,7,g.INK)
+		g.diamond(tip,5,glare)
+	for i in 3:
+		var row=hub+Vector2.DOWN*(i-1)*12
+		var head=row+d*(43-abs(i-1)*12)
+		g.draw_line(row-d*27,head,g.INK,7)
+		g.draw_line(row-d*27,head,hue,3)
+		_arrow(g,head,d,glare)
+	g.diamond(hub,16,g.INK)
+	g.diamond(hub,13,hue)
+	g.diamond(hub,10,Color("244582"))
+	g.sprite(g.bell,hub,1)
+
+func _next_sail(g,s):
+	# A short white outline beside the mast previews where it will move.
+	# The dangerous floor beneath stays red until the first shot resolves.
+	var p=s.second_gate
+	var d=s.dir
+	var height=s.rules.cover
+	var edge=Color("ffe2ab")
+	var shift=s.gate.direction_to(p)
+	var path=p-shift*(height+4)
+	g.draw_line(path-shift*16,path,g.INK,5)
+	g.draw_line(path-shift*16,path,edge,2)
+	_arrow(g,path,shift,edge)
+	var a=p-Vector2.DOWN*(height-3)
+	var b=p+Vector2.DOWN*(height-3)
+	g.draw_dashed_line(a,b,g.INK,6,8)
+	g.draw_dashed_line(a,b,edge,3,8)
+	for tip in [a,b]:
+		g.draw_dashed_line(tip,p-d*27,edge,2,7)
+		g.draw_dashed_line(tip,tip+d*66,edge,2,7)
+	# Show the next row near the hunter too. Keep it red until the shot.
+	var far_x=g.FIELD.end.x if d.x>0 else g.FIELD.position.x
+	var x=clampf(g.hero.x,minf(far_x,p.x)+96,maxf(far_x,p.x)-96)
+	var next=Vector2(x,p.y)
+	if g.hero.distance_to(next)>65:
+		for side in [-1,1]:
+			var from=next+Vector2.DOWN*side*(height-4)
+			g.draw_dashed_line(from-Vector2.RIGHT*60,from+Vector2.RIGHT*60,g.INK,5,9)
+			g.draw_dashed_line(from-Vector2.RIGHT*60,from+Vector2.RIGHT*60,edge,2,9)
+		for i in 2:
+			_arrow(g,next-shift*(i*13-6),shift,edge)
+	var mark=p-d*13
+	if mark.distance_to(g.hero)>32:
+		g.diamond(mark,16,g.INK)
+		g.mid("2",mark.x,mark.y+6,16,edge,true)
+
+func echo_draw(g):
+	var s=g.bell_sail
+	if s.phase=="idle" and s.flash<=0: return
+	_lane(g,s,s.first_gate if s.shots==1 else s.gate)
+	_ghost_bow(g,s)
+	if s.phase=="lock" and not s.pinned: _next_sail(g,s)
+
+func echo_overlay(g):
+	var s=g.bell_sail
+	_sail(g,s)
+	if not s.pinned or (s.phase=="idle" and s.flash<=0): return
+	for signum in [-1,1]:
+		var at=s.gate+Vector2.DOWN*signum*(s.rules.cover-10)-s.dir*11
+		g.diamond(at,8,g.INK)
+		g.diamond(at,6,g.GOLD)
+		g.diamond(at,3,g.WHITE)
+
+func echo_clock(g):
+	var s=g.bell_sail
+	if s.phase=="idle": return
+	var title="潮帆回响"
+	var color=g.GOLD
+	if s.phase!="track":
+		title="齐射 %d / %d"%[s.shots+1,int(s.rules.salvos)]
+		color=g.MINT if s.pinned else g.RED
+	g.mid(title,896,25,17,color,true)
+	g.mid("%.1f 秒"%(ceilf(s.left*10)/10),896,48,16,g.WHITE,true)
+
+func echo_hud(g):
+	var s=g.bell_sail
+	if s.phase=="idle":
+		if s.notice_left>0: g.draw_encounter_label(s.notice,g.MINT,g.boss!=null and g.boss.p.y<200 and g.hero.y<531)
+		return
+	var msg=""
+	var hue=g.MINT
+	var first=s.shots==0
+	var flip="首发后帆下移" if s.second_gate.y>s.first_gate.y else "首发后帆上移"
+	var key="E" if g.card_cd<=0 else ("Q 再 E" if g.other_card_cd<=0 and g.mask_cd<=0 else "")
+	var sub=g.pair[1-g.hand] if g.card_cd<=0 else g.current()
+	if s.phase=="track":
+		msg=("假身引弩" if s.lured else "虚弩追踪")+" · 等锁定后进青带按 E 钉帆"
+		hue=g.GOLD
+	elif s.danger(g.hero):
+		if not first and not s.pinned: msg="帆已换边 · 快进新青带或离开红带"
+		elif s.pinned: msg="帆已钉住 · 回青带或离开红带"
+		else: msg="快进青带按 E 钉帆，或离开红带" if g.card_cd<=0 else "快进青带或离开红带"
+		hue=g.RED
+	elif s.pinned:
+		msg=g.MASKS[s.owner]+"钉帆 · 留在原青带，连反两次令首领易伤"
+	elif s.owner>=0:
+		msg=g.MASKS[s.owner]+"撑帆 · 末发反击一次"
+	elif not s.covered(g.hero):
+		msg="已在红带外 · 进青带可钉帆连反两次" if first else "已在红带外 · 进新青带可反击末发"
+	elif first:
+		if key!="": msg=flip+" · "+key+" 钉住，"+g.MASKS[sub]+"连反两次令首领易伤"
+		else: msg=flip+" · 跟帆换位或离开红带"
+	elif key!="": msg=key+" 撑帆 · "+g.MASKS[sub]+"反击末发"
+	else: msg="留在新青带躲开末发"
+	var high=s.gate.y<176 or (first and not s.pinned and s.second_gate.y<176) or g.boss.p.y<200
+	g.draw_encounter_label(msg,hue,high and g.hero.y<531)
