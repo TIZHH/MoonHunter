@@ -123,6 +123,7 @@ var quarry_selected=false
 const LANCE=64
 const SAIL=128
 const QUARRY=256
+const IMPRINT=512
 var lance=preload("res://scripts/lance.gd").new()
 var lance_selected=false
 var cart=preload("res://scripts/fire_cart.gd").new()
@@ -482,7 +483,8 @@ func bell_itinerary():
 		if free_build.active and sail_selected: result.append(SAIL)
 		elif cave_selected: result.append(CAVE)
 		for flag in [1,Outpost.FLAG,2]:
-			if flag==Outpost.FLAG and lance_selected: result.append(LANCE)
+			if flag==Outpost.FLAG and free_build.active and imprint_selected: result.append(IMPRINT)
+			elif flag==Outpost.FLAG and lance_selected: result.append(LANCE)
 			elif flag==Outpost.FLAG and star_selected: result.append(STAR)
 			elif flag==2 and free_build.active and quarry_selected: result.append(QUARRY)
 			elif flag==2 and wire_selected: result.append(WIRE)
@@ -490,6 +492,7 @@ func bell_itinerary():
 	return result
 
 func reset_bells():
+	if imprint.echo: imprint.begin(false)
 	bell_sail.clear()
 	bell_quarry.clear()
 	bell_star.clear()
@@ -2744,7 +2747,8 @@ func direct_wave(dt):
 		star.tick(self,dt)
 		if burrow.active: burrow.tick(self,dt)
 		return
-	if imprint.active:
+	if imprint.echo and not imprint.active and imprint.notice_left>0: imprint.fade(dt)
+	if imprint.active and not imprint.echo:
 		imprint.tick(self,dt)
 		return
 	if honey.active:
@@ -2857,7 +2861,7 @@ func charge_length(p,dir):
 	return maxf(0,distance)
 
 func can_lure(e):
-	return e.k!=BOSS or mirror!=null or queen or e.pattern%3!=2 or next_bell()!=0
+	return e.k!=BOSS or mirror!=null or queen or e.pattern%3!=2 or next_bell() not in [0,IMPRINT]
 
 func slam_available():
 	for foe in enemies:
@@ -2875,7 +2879,9 @@ func strike_ground(point):
 func start_bell(e,target):
 	bell_kind=next_bell()
 	bell_index+=1
-	if bell_kind==QUARRY:
+	if bell_kind==IMPRINT:
+		bell_windup=imprint.begin_bell(self)
+	elif bell_kind==QUARRY:
 		bell_windup=bell_quarry.begin(self,target)
 	elif bell_kind==SAIL:
 		bell_windup=bell_sail.begin(self,target)
@@ -2905,7 +2911,11 @@ func tick_bell(e,dt):
 	# branch when a bell has an empty ray list, including on early capture.
 	var done=false
 	var resolved=false
-	if bell_kind==QUARRY:
+	if bell_kind==IMPRINT:
+		imprint.tick(self,dt)
+		done=imprint.phase=="idle"
+		resolved=done or imprint.phase=="flash"
+	elif bell_kind==QUARRY:
 		done=bell_quarry.tick(self,dt)
 		resolved=done
 	elif bell_kind==SAIL:
@@ -3060,8 +3070,10 @@ func update_enemy(e,dt,lure):
 		return
 	var was_charging=e.charge>0
 	if e.k==BOSS and bell_kind:
+		# The approach is a positioning cue, not another body charge.
+		var stepping=bell_kind==IMPRINT and imprint.phase=="step"
 		tick_bell(e,dt)
-		if e.hp<=0: return
+		if stepping or e.hp<=0: return
 	elif e.has("moth") and trial.seeking(e,elapsed):
 		trial.fly(self,e,dt,lure)
 	elif e.charge>0:
@@ -3219,6 +3231,13 @@ func step(dt):
 				var offset=diff.normalized()*(size-diff.length())*0.22
 				if e.k!=BOSS and e.windup<=0 and e.charge<=0 and e.get("crab_phase","chase")=="chase": e.p+=offset
 				if other.k!=BOSS and other.windup<=0 and other.charge<=0 and other.get("crab_phase","chase")=="chase": other.p-=offset
+	if imprint.echo and (hp<=0 or boss==null or boss.hp<=0):
+		imprint.begin(false)
+		if bell_kind==IMPRINT:
+			bell_kind=0
+			if boss!=null:
+				boss.windup=0
+				boss.lured=false
 	if bell_forge.active and (hp<=0 or boss==null or boss.hp<=0):
 		bell_lanes.clear()
 		bell_kind=0

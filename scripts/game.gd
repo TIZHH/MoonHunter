@@ -233,6 +233,7 @@ func activate(action,v=0,_right=false):
 	match action:
 		"quit": get_tree().quit()
 		"title":
+			if imprint.echo: reset_bells()
 			blade.reset()
 			wind_evo.reset()
 			free_build.reset()

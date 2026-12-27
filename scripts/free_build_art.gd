@@ -360,7 +360,9 @@ func menu(g):
 		if f.stage==3 and g.guard_selected: tip="藏锋庭    正面打盾蓄能，绕后或远投到盾后，借力扫敌。"
 		if f.stage==3 and g.pendulum_selected: tip="悬灯锁定后，冲刺穿过金芯反击。远投、回刃、剑气或雷索也能截灯。"
 		if f.stage==4: tip="联动强化    回响追加两次，余火传火，留身随行。"
-		if f.stage==4 and not g.queen and g.stage.FORGE in g.bell_itinerary():
+		if f.stage==4 and not g.queen and g.IMPRINT in g.bell_itinerary():
+			tip="照影回响    守钟者停下后按住左键瞄准它，走出红影让"+g.MASKS[g.pair[1-f.edit]]+"反击，趁易伤追打。"
+		elif f.stage==4 and not g.queen and g.stage.FORGE in g.bell_itinerary():
 			var sub=g.pair[1-f.edit]
 			tip="炉火回响    左键打铜闸，青道按 E。钟响时"+g.MASKS[sub]+"反击，追加"+g.post_shot.rules[sub].name+"。"
 		elif f.stage==4 and g.quarry_selected and not g.queen:

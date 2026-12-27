@@ -41,6 +41,7 @@ func landing(g,center,heading) -> Vector2:
 	# A locked meteor already moves the initial pull to its impact point.
 	# Keep enemies there for the impact instead of sweeping them out of it.
 	if g.wind_on_star(): return g.star.p
+	if g.wind_on_imprint(): return g.imprint.shape.origin
 	var origin=g.bound(center)
 	if heading.is_zero_approx(): return origin
 	var axis=heading.normalized()
@@ -73,6 +74,8 @@ func launch(g,center,heading) -> bool:
 		dir=start.direction_to(dest) if not start.is_equal_approx(dest) else heading.normalized()
 		if g.wind_on_star():
 			g.fx("note",start,g.GOLD,0.62,0,Vector2.ZERO,0,0,"游龙锁星")
+		elif g.wind_on_imprint():
+			g.fx("note",start,g.MINT,0.62,0,Vector2.ZERO,0,0,"游龙锁影")
 		pulse_center=start
 	p=start
 	return true

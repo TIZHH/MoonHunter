@@ -1,9 +1,16 @@
 extends RefCounted
 
 # Only visited roads leave an imprint. Alternatives share their chapter's slot.
-const TINT={256:Color("95baff"),128:Color("60f6cd"),64:Color("ff937c"),32:Color("7aeaff"),16:Color("ffcd77"),8:Color("ac9aff"),1:Color("51dcec"),4:Color("ffc962"),2:Color("ff7744")}
-const ANGLES={256:PI/12,128:PI*11/12,64:PI/2,32:PI/12,16:PI/2,8:PI*11/12,1:PI*11/12,4:PI/2,2:PI/12}
+const TINT={512:Color("90edff"),256:Color("95baff"),128:Color("60f6cd"),64:Color("ff937c"),32:Color("7aeaff"),16:Color("ffcd77"),8:Color("ac9aff"),1:Color("51dcec"),4:Color("ffc962"),2:Color("ff7744")}
+const ANGLES={512:PI/2,256:PI/12,128:PI*11/12,64:PI/2,32:PI/12,16:PI/2,8:PI*11/12,1:PI*11/12,4:PI/2,2:PI/12}
 const GLYPHS={
+	512:[
+		"....wwwoo....","...wccdddo...","..wccwwdddo..",
+		"..wcwwddcdo..","..ocwdddcdo..","..odddccddo..",
+		"...odddddo...","....oowoo....",".....owo.....",
+		"......w......","......o......",".....owo.....",
+		"......o......"
+	],
 	256:[
 		".....wwwww...","....wwccwcd..","...wwccwcccd.",
 		"..wwccwcccccd","..wccwccccccd","c.wccwwwwcccd",
@@ -73,13 +80,16 @@ var glyphs={}
 func _glyph(id):
 	if not glyphs.has(id):
 		var img=Image.create(13,13,false,Image.FORMAT_RGBA8)
-		var colors={"w":Color("fff5d7"),"c":TINT[id],"d":TINT[id].darkened(0.42)}
+		var colors={"w":Color("fff5d7"),"c":TINT[id],"d":TINT[id].darkened(0.42),"o":Color("ed9955")}
 		for y in 13:
 			var line=GLYPHS[id][y]
 			for x in 13:
 				if line[x]!=".": img.set_pixel(x,y,colors[line[x]])
 		glyphs[id]=ImageTexture.create_from_image(img)
 	return glyphs[id]
+
+func mirror(g,at):
+	g.sprite(_glyph(g.IMPRINT),at,2)
 
 func _seal(g,p,id,lit,next_up):
 	var color=TINT[id]
@@ -133,7 +143,7 @@ func floor_art(g):
 	if g.bell_roads.is_empty(): return
 	_dial(g)
 	_chimes(g)
-	if g.bell_kind in [g.SAIL,g.QUARRY]: return
+	if g.bell_kind in [g.SAIL,g.QUARRY,g.IMPRINT]: return
 	var lanes=g.bell_lanes
 	if lanes.id==0 or lanes.rects.is_empty(): return
 	# Reuse the exact outlying road telegraphs, then mark the primary lane.
@@ -159,6 +169,9 @@ func floor_art(g):
 func warning(g):
 	if g.boss==null or g.bell_kind==0: return
 	var kind=g.bell_kind
+	# The mirror landing and the hunter's imprint each have their own
+	# bearing. The generic clock would cover the keeper's target brackets.
+	if kind==g.IMPRINT: return
 	if kind==g.QUARRY:
 		# The rock has its own countdown and five rays. Place the quarry
 		# glyph behind the boss during aim, clear of the stone and the hunter.

@@ -191,9 +191,47 @@ func _shade(g,f,hue):
 		g.diamond(p+s.dir*32,6,g.INK)
 		g.diamond(p+s.dir*32,4,g.WHITE)
 
+func _landing(g,f):
+	# A mirror step cannot hurt the hunter. Show the remaining travel on
+	# glass and leave all red telegraphs to the later locked attack.
+	var p=f.landing
+	var now=f.source
+	var hue=g.bell_art.TINT[g.IMPRINT]
+	if not g.subtle and now.distance_to(f.start)>12:
+		for i in 4:
+			var at=f.start.lerp(now,(i+0.5)/4.0)
+			g.diamond(at,5+i,Color(hue,0.15+0.1*i))
+	if now.distance_to(p)>65:
+		var d=now.direction_to(p)
+		g.draw_dashed_line(now,p,Color(hue,0.78),3,9)
+		var at=p-d*46
+		for side in [-1,1]:
+			g.draw_line(at,at-d.rotated(side*0.64)*13,hue,4)
+	g.draw_circle(p,39,Color(g.INK,0.76))
+	g.draw_arc(p,39,0,TAU,8,hue,3)
+	g.draw_arc(p,30,0,TAU,8,g.GOLD,2)
+	g.bell_art.mirror(g,p)
+	for i in 4:
+		var d=Vector2.from_angle(i*PI/2)
+		var r=48 if g.subtle else 48+roundf(13*(1-f.progress))
+		g.diamond(p+d*r,6,g.INK)
+		g.diamond(p+d*r,4,hue)
+
+func _lock_tip(g,s):
+	# Even with many overlapping pellets, mark the captured aim once.
+	var tip=s.origin+s.dir*58
+	if tip.distance_to(g.hero)<34 or not g.FIELD.has_point(tip): return
+	for side in [-1,1]:
+		var tail=tip-s.dir.rotated(0.68*side)*14
+		g.draw_line(tip,tail,g.INK,7)
+		g.draw_line(tip,tail,g.WHITE,3)
+
 func draw(g):
 	var f=g.imprint
 	if f.phase=="idle": return
+	if f.phase=="step":
+		_landing(g,f)
+		return
 	var s=f.shape
 	if s.mask<0: return
 	var hue=g.GOLD if f.phase=="record" else g.RED
@@ -205,6 +243,7 @@ func draw(g):
 	for p in s.circles: _disk(g,p,s.radius,hue,wash)
 	if s.arc>0 and s.reach>0: _fan(g,s,hue,wash)
 	_shade(g,f,hue)
+	if f.echo and f.phase=="lock" and s.arc<TAU-0.001: _lock_tip(g,s)
 
 func _matches(f):
 	return f.foe!=null and f.foe.hp>0 and f.shape.contains(f.foe.p,f.foe.r)
@@ -220,7 +259,10 @@ func _escape(g,s):
 			if not field.has_point(at) or s.contains(at,g.PLAYER_RADIUS+6): continue
 			var open=true
 			for e in g.enemies:
-				if e.hp>0 and at.distance_to(e.p)<e.r+g.PLAYER_RADIUS+8:
+				if e.hp<=0: continue
+				# A full-circle dodge can end beyond the Keeper while crossing his body.
+				var closest=Geometry2D.get_closest_point_to_segment(e.p,g.hero,at) if e.k==g.BOSS else at
+				if closest.distance_to(e.p)<e.r+g.PLAYER_RADIUS+8:
 					open=false
 					break
 			if open: return at
@@ -248,24 +290,37 @@ func overlay(g):
 		for i in 4:
 			var d=Vector2.from_angle(i*PI/2+PI/4)
 			var at=f.foe.p+d*(f.foe.r+9)
+			if f.echo: at=f.foe.p+Vector2.UP*10+d*maxf(69,f.foe.r+18)
 			if at.distance_to(g.hero)<35: continue
 			for side in [-1,1]:
-				var tail=at-d.rotated(side*PI/4)*12
-				g.draw_line(tail,at,g.INK,7)
-				g.draw_line(tail,at,g.MINT,3)
-			g.diamond(at,4,g.WHITE)
+				var tail=at-d.rotated(side*PI/4)*(21 if f.echo else 12)
+				g.draw_line(tail,at,g.INK,9 if f.echo else 7)
+				g.draw_line(tail,at,g.MINT,5 if f.echo else 3)
+			g.diamond(at,6 if f.echo else 4,g.WHITE)
 	if f.phase=="lock" and f.shape.contains(g.hero,g.PLAYER_RADIUS):
 		_arrow(g,f.shape)
 
 func hud(g,top_free=true):
 	var f=g.imprint
 	if f.phase in ["idle","flash"]:
-		if f.notice_left>0: g.draw_encounter_label(f.notice,g.MINT if f.counter else g.GOLD)
-		elif f.phase=="idle" and f.index==0: g.draw_encounter_label("金影记录普攻 · 对准照影师，变红后躲开",g.GOLD)
+		if f.notice_left>0:
+			g.draw_encounter_label(f.notice,g.MINT if f.counter else g.GOLD)
+			if top_free and f.echo and f.counter and g.boss!=null and g.boss.hp>0:
+				g.sprite(g.players[f.partner],Vector2(862,31),2)
+				g.mid(g.post_shot.rules[f.partner].name,916,37,17,g.HUES[f.partner],true)
+		elif not f.echo and f.phase=="idle" and f.index==0: g.draw_encounter_label("金影记录普攻 · 对准照影师，变红后躲开",g.GOLD)
+		return
+	if f.phase=="step":
+		var glass=g.bell_art.TINT[g.IMPRINT]
+		if top_free:
+			g.mid("踏镜",896,25,17,glass,true)
+			g.mid("%.1f 秒"%(ceilf(f.left*10)/10),896,48,16,g.WHITE,true)
+		g.draw_encounter_label("踏镜 · 瞄准铜镜，按住左键",glass,f.landing.y<170 and g.hero.y<520)
 		return
 	var title="录招"
 	var hue=g.GOLD
 	var msg=f.hint
+	var caster="守钟者" if f.echo else "照影师"
 	var s=f.shape
 	if s.mask>=0:
 		title=g.MASKS[s.mask]+title
@@ -273,21 +328,23 @@ func hud(g,top_free=true):
 			title=g.MASKS[s.mask]+"锁招"
 			if s.contains(g.hero,g.PLAYER_RADIUS):
 				hue=g.RED
-				msg="已对准照影师 · 马上离开红影" if _matches(f) else "马上离开红影 · 锁招后方向固定"
+				msg="已对准"+caster+" · 马上离开红影" if _matches(f) else "马上离开红影 · 锁招后方向固定"
 			elif _matches(f):
 				hue=g.MINT
 				msg="保持在红影外 · "+g.MASKS[f.partner]+"即将反击"
-			else: msg="已避开 · 下次录招瞄准照影师"
+			else: msg="已避开 · 下次录招瞄准"+caster
 			if g.next_card()==g.WIND and g.card_cd<=0 and g.wind_on_imprint():
 				hue=g.MINT
-				msg="E 聚风拉敌入影 · "+(g.MASKS[f.partner]+"待援" if _matches(f) else "保持在红影外")
+				var name=g.free_build_art.WINDS[g.free_build.wind[g.hand]]
+				msg="E "+name+"拉敌入影 · "+(g.MASKS[f.partner]+"待援" if _matches(f) else "保持在红影外")
 		elif f.sampled and _matches(f):
-			msg="已对准照影师 · 变红后离开攻击范围"
+			msg="已对准"+caster+" · 变红后离开攻击范围"
 			if f.manual: msg="已录手瞄 · 红影锁定后走开"
 		if s.form in [g.growth.FOCUSED,g.growth.WIDE]:
 			title=g.growth.card(s.mask,s.form).name
+			if f.echo: title=("锁招" if f.phase=="lock" else "录招")+"·"+title
 	if top_free:
-		g.mid(title,896,25,17,hue,true)
+		g.mid(title,896,25,15 if f.echo and title.length()>5 else 17,hue,true)
 		g.mid("%.1f 秒"%(ceilf(f.left*10)/10),896,48,16,g.WHITE,true)
 	if not msg.is_empty():
 		var low=(s.origin.y<158 or (f.foe!=null and f.foe.p.y<158)) and g.hero.y<520

@@ -48,7 +48,7 @@ var pendulum_art=preload("res://scripts/pendulum_art.gd").new()
 var lance_art=preload("res://scripts/lance_art.gd").new()
 var cart_art=preload("res://scripts/fire_cart_art.gd").new()
 var wire_art=preload("res://scripts/wire_art.gd").new()
-const BELL_NAMES={256:"矿场",128:"潮帆",64:"铁骑",32:"电索",16:"落星",8:"石窟",1:"涌潮",4:"月弩",2:"炉火"}
+const BELL_NAMES={512:"照影",256:"矿场",128:"潮帆",64:"铁骑",32:"电索",16:"落星",8:"石窟",1:"涌潮",4:"月弩",2:"炉火"}
 var post_art=preload("res://scripts/outpost_art.gd").new()
 var route_art=preload("res://scripts/route_art.gd").new()
 var valve_art=preload("res://scripts/valve_art.gd").new()
@@ -1720,9 +1720,11 @@ func draw_hud(slam_left=0.0):
 		elif bell_kind==SAIL: sail_art.echo_clock(self)
 		elif bell_forge.active: bell_forge_art.clock(self)
 		elif bell_kind:
-			var hue=bell_art.TINT[bell_kind]
-			mid(BELL_NAMES[bell_kind]+"回响",892,39,18,hue,true)
-			draw_rect(Rect2(844,48,94*boss.windup/bell_windup,3),hue)
+			# The shared imprint HUD owns both the form clock and its warning.
+			if bell_kind!=IMPRINT:
+				var hue=bell_art.TINT[bell_kind]
+				mid(BELL_NAMES[bell_kind]+"回响",892,39,18,hue,true)
+				draw_rect(Rect2(844,48,94*boss.windup/bell_windup,3),hue)
 		elif boss.windup>0:
 			var move=["冲锋","扇形齐射","环形弹幕"][boss.pattern%3]
 			if boss.lured: move="诱导冲锋" if boss.pattern%3==0 else "诱导齐射"
@@ -1839,11 +1841,13 @@ func draw_hud(slam_left=0.0):
 	elif quarry.active and (quarry.phase!="idle" or quarry.index==0 or quarry.notice_left>0):
 		quarry_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif guard.active and (guard.phase!="idle" or guard.notice_left>0 or guard.index==0): guard_art.hud(self)
+	elif bell_kind==IMPRINT or (bell_kind==0 and imprint.echo and imprint.notice_left>0):
+		imprint_art.hud(self,bell_kind==IMPRINT or (boss.cd>0 and next_card()!=BAIT))
 	elif bell_kind==QUARRY or (bell_kind==0 and bell_quarry.notice_left>0): quarry_art.echo_hud(self)
 	elif bell_kind==SAIL or (bell_kind==0 and bell_sail.notice_left>0): sail_art.echo_hud(self)
 	elif sail.active and (sail.phase!="idle" or sail.notice_left>0 or sail.index==0): sail_art.hud(self)
 	elif twin.active and (twin.phase!="idle" or twin.index==0): twin_art.hud(self,raid.is_empty() and slam_left<=0)
-	elif imprint.active and (imprint.phase!="idle" or imprint.index==0 or imprint.notice_left>0): imprint_art.hud(self,raid.is_empty() and slam_left<=0)
+	elif imprint.active and not imprint.echo and (imprint.phase!="idle" or imprint.index==0 or imprint.notice_left>0): imprint_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif honey.active and (honey.phase!="idle" or honey.index==0 or honey.notice_left>0): honey_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif lance.active or lance.notice_left>0: lance_art.hud(self)
 	elif cart.active and (cart.phase!="idle" or cart.notice_left>0 or cart.index==0):
