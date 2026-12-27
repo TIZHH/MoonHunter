@@ -27,6 +27,7 @@ var wind_evo_art=preload("res://scripts/wind_evolution_art.gd").new()
 var growth_art=preload("res://scripts/growth_art.gd").new()
 var free_build_art=preload("res://scripts/free_build_art.gd").new()
 var pendulum_art=preload("res://scripts/pendulum_art.gd").new()
+var lance_art=preload("res://scripts/lance_art.gd").new()
 var wire_art=preload("res://scripts/wire_art.gd").new()
 const BELL_NAMES={32:"电索",16:"落星",8:"石窟",1:"涌潮",4:"月弩",2:"炉火"}
 var post_art=preload("res://scripts/outpost_art.gd").new()
@@ -264,6 +265,7 @@ func wave_info():
 
 func wave_name():
 	if wave==2 and hunt.route: return Hunt.NAMES[hunt.route]
+	if wave==2 and lance_selected: return "断锋隘"
 	if wave==0 and glade_selected and not trial_day: return "萤火林"
 	if wave==0 and ferry_enabled and not trial_day: return "芦灯渡"
 	if wave==3 and pendulum_selected: return "悬灯长廊"
@@ -569,6 +571,8 @@ func draw_monster(e):
 	if e.has("crystal"): brute_art.monster(self,e,p,tint)
 	elif e.has("burrow"): burrow_art.monster(self,e,p,tint)
 	elif e.has("pendulum"): pendulum_art.enemy(self,e,p,tint)
+	elif e.has("lancer"): lance_art.enemy(self,e,p,tint)
+	elif e.has("dismounted"): lance_art.footman(self,e,p,tint)
 	elif e.has("coil"): coil_art.monster(self,e,p,tint)
 	elif e.has("wirer"): wire_art.monster(self,e,p,tint)
 	elif e.has("oracle"): star_art.monster(self,e,p,tint)
@@ -828,10 +832,15 @@ func draw_effect(f):
 			draw_line(p-axis.orthogonal()*0.7,p+axis.orthogonal()*0.7,c,3)
 			diamond(p,5*(1-t),Color(WHITE,1-t))
 		"fan":
-			var points=PackedVector2Array([p])
-			for i in 41:
-				points.append(p+Vector2.from_angle(f.a-f.arc/2+i*f.arc/40)*f.r)
-			draw_colored_polygon(points,Color(c,0.13*(1-t)))
+			var fill=Color(c,0.13*(1-t))
+			if is_equal_approx(f.arc,TAU):
+				# The full moon has no radial seam. Do not triangulate two coincident edges.
+				draw_circle(p,f.r,fill)
+			else:
+				var points=PackedVector2Array([p])
+				for i in 41:
+					points.append(p+Vector2.from_angle(f.a-f.arc/2+i*f.arc/40)*f.r)
+				draw_colored_polygon(points,fill)
 			draw_arc(p,f.r-3,f.a-f.arc/2,f.a+f.arc/2,40,c,6)
 			draw_arc(p,f.r,f.a-f.arc/2,f.a+f.arc/2,40,Color(WHITE,1-t),2)
 
@@ -1163,6 +1172,7 @@ func draw_fight():
 	elif not bell_roads.is_empty(): bell_art.floor_art(self)
 	elif outpost.active: post_art.floor_art(self)
 	elif pendulum.active: pendulum_art.floor_art(self)
+	elif lance.active: lance_art.floor_art(self)
 	elif wire.active: wire_art.floor_art(self)
 	elif road_id()==STAR: star_art.floor_art(self)
 	elif reed.active:
@@ -1215,6 +1225,7 @@ func draw_fight():
 		if route[0]!=hero: draw_relay(route[0])
 	if glint.active: glint_art.fire_guide(self,route[1])
 	if not raid.is_empty(): draw_raid()
+	if lance.active: lance_art.draw(self)
 	# A lethal switch can freeze the frame before the next simulation cleanup.
 	for e in enemies:
 		if e.hp>0: draw_monster(e)
@@ -1724,6 +1735,7 @@ func draw_hud(slam_left=0.0):
 		ferry_art.hud(self)
 	elif lamp.active and not spark_warning.is_empty():
 		draw_encounter_label(spark_warning,GOLD)
+	elif lance.active: lance_art.hud(self)
 	elif pendulum.active and (pendulum.phase!="idle" or pendulum.notice_left>0 or elapsed<2.0):
 		pendulum_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif coil.active and not coil_warning.is_empty():

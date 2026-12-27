@@ -1,0 +1,15 @@
+{
+  "name": "铁骑",
+  "source": "铁骑 · 纵队冲锋",
+  "events": [3, 12, 22],
+  "hp": 144,
+  "head_gap": 282,
+  "spacing": 70,
+  "width": 38,
+  "track": 1.10,
+  "lock": 1.25,
+  "speed": 700,
+  "stun": 1.30,
+  "weak": 1.60,
+  "notice": 1.45
+}

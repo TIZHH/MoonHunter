@@ -99,6 +99,8 @@ var dash_owner=-1
 const STAR=16
 var pendulum=preload("res://scripts/pendulum.gd").new()
 var pendulum_selected=false
+var lance=preload("res://scripts/lance.gd").new()
+var lance_selected=false
 var star_selected=false
 var burrow_enabled=false
 var burrow=preload("res://scripts/burrow.gd").new()
@@ -330,6 +332,7 @@ func begin_hunt(repeat_seed=false,first_ferry=true,first_glade=false):
 		cave_selected=false
 		reed_selected=false
 		pendulum_selected=false
+		lance_selected=false
 		star_selected=false
 		wire_selected=false
 		ferry_enabled=not trial_day and first_ferry
@@ -572,6 +575,7 @@ func start_wave():
 	star.begin(self,road_id()==STAR and not hunt.route)
 	burrow.begin(star.active and burrow_enabled)
 	pendulum.begin(free_build.active and wave==3 and pendulum_selected)
+	lance.begin(free_build.active and wave==2 and lance_selected)
 	wire.begin(road_id()==WIRE)
 	coil.begin(wire.active and coil_enabled)
 	stage.begin(self,road_id() if road_id() in [1,2] else 0)
@@ -744,6 +748,7 @@ func chill(e,layers,owner=CROW,react=true):
 		if owner==CROW: combo_hits[CROW]+=1
 		e.frost = 0
 		e.ice = 1.5
+		if e.has("lancer"): lance.break_rank(self,"冻结")
 		e.immune = 2.1
 		interrupt_attack(e,HUES[CROW])
 		burst(e.p,HUES[0],4)
@@ -917,6 +922,7 @@ func damage(e,amount,direct=true,owner=-1,origin=null):
 	if e.has("panther"): glade.defeat(self,e)
 	if e.has("wisp"): wisp.defeat(self,e,owner)
 	if e.has("pendulum"): pendulum.defeat(self,e)
+	if e.has("lancer"): lance.break_rank(self,"击杀")
 	if e.has("oracle"): star.defeat(self,e)
 	if e.has("burrow"): burrow.defeat(self,e)
 	if e.has("reed_archer"): reed.defeat(self,e)
@@ -945,8 +951,10 @@ func damage(e,amount,direct=true,owner=-1,origin=null):
 				fx("bolt",e.p,HUES[2],0.2,0,q.p)
 	if e.mark>0: explode(e)
 
-func hit(e,base,mask,element=-1,plus=false,origin=null):
+func hit(e,base,mask,element=-1,plus=false,origin=null,weapon_shot=false):
 	if e.hp<=0: return
+	# Only direct swings and real volleys can mark a rider. E and echoes share hit().
+	if e.has("lancer") and (weapon_swing or weapon_shot): lance.touch(self,e)
 	if weapon_swing and weapon_contact==null:
 		weapon_contact=e
 		# Coat before damage so a lethal second slash can still shatter and scatter.
@@ -1647,6 +1655,7 @@ func pull(center,origin,radius=WIND_REACH,mask=-1):
 		if e.has("wisp"): continue
 		if e.hp>0 and e.p.distance_to(origin)<radius:
 			affected=true
+			if e.has("lancer"): lance.break_rank(self,"聚风")
 			if e.k==BOSS or e.has("knot") or fixed_caster(e) or brute.anchored(e): e.weak = 1.0
 			else:
 				interrupt_attack(e,MINT)
@@ -2175,7 +2184,7 @@ func update_shots(dt):
 				if b.heated: ignite(e,0,b.mask)
 				if b.mask==CROW:
 					chill(e,int(b.weapon.get("frost",1)))
-					hit(e,b.weapon.damage*b.mult,CROW,el,b.plus,b.volley.get("origin",old))
+					hit(e,b.weapon.damage*b.mult,CROW,el,b.plus,b.volley.get("origin",old),b.mult==1.0)
 					if b.mult==1.0: strike_fuse(e)
 					if group.size()==1 and b.mult==1.0 and b.volley.get("hand",-1)==hand_revision:
 						weapon_landed(b.mask,e,b.volley.origin,b.v.normalized())
@@ -2186,7 +2195,7 @@ func update_shots(dt):
 				else:
 					var count = group.count(e)
 					if count==3 or b.weapon.get("ignite",false): ignite(e)
-					hit(e,b.weapon.damage*b.mult,WOLF,-1 if count>1 and el==ICE else el,b.plus,b.volley.get("origin",old))
+					hit(e,b.weapon.damage*b.mult,WOLF,-1 if count>1 and el==ICE else el,b.plus,b.volley.get("origin",old),b.mult==1.0)
 					if count==1 and b.mult==1.0: strike_fuse(e)
 					if group.size()==1 and b.mult==1.0 and b.volley.get("hand",-1)==hand_revision:
 						weapon_landed(b.mask,e,b.volley.origin,b.v.normalized())
@@ -2309,11 +2318,14 @@ func trip_glade(e,patch_index):
 	grass.trigger(self,e,patch_index)
 
 func fixed_caster(e):
-	if e.has("wisp") or e.has("pendulum"): return true
+	if e.has("wisp") or e.has("pendulum") or e.has("lancer"): return true
 	if e.has("panther"): return glade.anchored(e)
 	return e.has("reed_archer") or e.has("chime") or e.has("oracle") or e.has("wirer") or (e.has("coil") and coil.anchored(e)) or (e.has("lamp_moth") and lamp.anchored(e))
 
 func direct_wave(dt):
+	if lance.active:
+		lance.tick(self,dt)
+		return
 	if pendulum.active:
 		pendulum.tick(self,dt)
 		return
@@ -2386,7 +2398,7 @@ func spawn_pack():
 	next_spawn = elapsed + (2.7 if boss!=null else rate)
 	if enemies.size()>=MOB_LIMIT: return
 	var n = 2 + int(wave>=2) + int(elapsed>17)
-	if stage.id or reed.active or cave.active or star.active or wire.active: n-=1
+	if stage.id or reed.active or cave.active or star.active or wire.active or lance.active: n-=1
 	if outpost.active: n-=int(outpost.rules.fewer_reinforcements)
 	if boss!=null: n=2
 	for i in mini(n,MOB_LIMIT-enemies.size()):
@@ -2523,7 +2535,7 @@ func update_enemy(e,dt,lure):
 	if e.mark>0:
 		e.mark-=dt
 		if e.mark<=0: explode(e)
-	if e.hp<=0 or e.has("knot") or e.has("pendulum"): return
+	if e.hp<=0 or e.has("knot") or e.has("pendulum") or e.has("lancer"): return
 	if e.has("lamplighter"):
 		ferry.enemy(self,e,dt)
 		return
