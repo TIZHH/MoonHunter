@@ -1,0 +1,10 @@
+{
+  "safe": 145, "escort_offset": 120,
+  "barrel": 25, "spark": 21, "throw_range": 82, "near": 132,
+  "radius": 144, "wide": 192, "spike": 270, "beam": 37,
+  "damage": 63, "scorch": 33, "line_width": 40,
+  "delay": 0.65, "reach": 246, "limit": 12,
+  "slash": 21, "arc": 22, "chain": 165,
+  "flash": 0.42, "notice": 1.25,
+  "tips": ["冻结", "追斩", "点燃", "引雷"]
+}

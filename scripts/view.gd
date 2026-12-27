@@ -61,6 +61,7 @@ var quarry_art=preload("res://scripts/quarry_art.gd").new()
 var pendulum_art=preload("res://scripts/pendulum_art.gd").new()
 var lance_art=preload("res://scripts/lance_art.gd").new()
 var cart_art=preload("res://scripts/fire_cart_art.gd").new()
+var powder_art=preload("res://scripts/powder_store_art.gd").new()
 var wire_art=preload("res://scripts/wire_art.gd").new()
 var bell_river_art=preload("res://scripts/bell_river_art.gd").new()
 var bell_well_art=preload("res://scripts/bell_well_art.gd").new()
@@ -312,6 +313,7 @@ func wave_name():
 	if wave==2 and roller_selected: return "回岩峡"
 	if wave==2 and imprint_selected: return "照影台"
 	if wave==2 and cart_selected: return "烽火驿"
+	if wave==2 and powder_selected and not trial_day: return "火药库"
 	if wave==0 and glade_selected and not trial_day: return "萤火林"
 	if wave==0 and tomb_selected and not trial_day: return "双生冢"
 	if wave==0 and resin_selected and not trial_day: return "松脂坡"
@@ -646,6 +648,7 @@ func draw_monster(e):
 	elif e.has("pendulum"): pendulum_art.enemy(self,e,p,tint)
 	elif e.has("lancer"): lance_art.enemy(self,e,p,tint)
 	elif e.has("fire_cart"): cart_art.enemy(self,e,p,tint)
+	elif e.has("fire_rat"): powder_art.enemy(self,e,p,tint)
 	elif e.has("dismounted"): lance_art.footman(self,e,p,tint)
 	elif e.has("coil"): coil_art.monster(self,e,p,tint)
 	elif e.has("wirer"): wire_art.monster(self,e,p,tint)
@@ -807,6 +810,8 @@ func draw_effect(f):
 	var c=Color(f.c,1-t)
 	var p=f.p
 	match f.k:
+		"keg_burst": kegs.draw_burst(self,f,t)
+		"keg_fire": kegs.draw_fire(self,f,t)
 		"wall_return": bell_alley_art.counter(self,f,t)
 		"river_return": river_art.counter(self,f,t)
 		"crow_link": crow_art.feedback(self,f)
@@ -1250,6 +1255,7 @@ func draw_fight():
 	elif lance.active: lance_art.floor_art(self)
 	elif imprint.active: imprint_art.floor_art(self)
 	elif cart.active: cart_art.floor_art(self)
+	elif powder.active: powder_art.floor_art(self)
 	elif wire.active: wire_art.floor_art(self)
 	elif road_id()==STAR: star_art.floor_art(self)
 	elif reed.active:
@@ -1359,6 +1365,7 @@ func draw_fight():
 	if lance.active: lance_art.draw(self)
 	if imprint.active: imprint_art.draw(self)
 	if cart.active: cart_art.draw(self)
+	if powder.active: powder_art.world(self)
 	if spiders.active and spiders.phase!="idle": spider_art.draw(self)
 	if mill.active: mill_art.draw(self)
 	if tow.active: tow_art.draw(self)
@@ -1486,6 +1493,7 @@ func draw_fight():
 	if puppet.active: puppet_art.overlay(self)
 	if imprint.active: imprint_art.overlay(self)
 	if cart.active: cart_art.overlay(self)
+	if powder.active: powder_art.overlay(self)
 	if spiders.active and spiders.phase!="idle": spider_art.overlay(self)
 	if mill.active: mill_art.overlay(self)
 	if tow.active: tow_art.overlay(self)
@@ -2012,6 +2020,8 @@ func draw_hud(slam_left=0.0):
 	elif lance.active or lance.notice_left>0: lance_art.hud(self)
 	elif cart.active and (cart.phase!="idle" or cart.notice_left>0 or cart.index==0):
 		cart_art.hud(self,raid.is_empty() and slam_left<=0)
+	elif powder.active and (powder.phase!="idle" or powder.index==0 or kegs.notice_left>0):
+		powder_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif pendulum.active and (pendulum.phase!="idle" or pendulum.notice_left>0 or elapsed<2.0):
 		pendulum_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif coil.active and not coil_warning.is_empty():

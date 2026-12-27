@@ -22,7 +22,7 @@ func play():
 			key(KEY_1)
 		finish_act()
 		if act==0: key(KEY_ENTER)
-	previous_road()
+	for i in range(g.free_build.rules.roads[2].size()-9): previous_road()
 	check(g.alley_selected and g.free_road_name()=="断垣巷","alley")
 	await snap("ba107_menu")
 	key(KEY_ESCAPE)

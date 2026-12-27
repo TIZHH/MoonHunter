@@ -17,7 +17,7 @@ func play():
 	check(g.sail_selected,"port")
 	key(KEY_ENTER)
 	finish_act()
-	for i in 5: previous_road()
+	for i in range(g.free_build.rules.roads[2].size()-5): previous_road()
 	key(KEY_ENTER)
 	finish_act()
 	key(KEY_ENTER)

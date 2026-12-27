@@ -16,7 +16,7 @@ func camp_for(tabs=0):
 			key(KEY_2 if act==0 and t<10 else KEY_1)
 		finish_act()
 		if act==0: key(KEY_ENTER)
-	for i in 6: previous_road()
+	for i in range(g.free_build.rules.roads[2].size()-4): previous_road()
 	if not tabs: key(KEY_Q)
 	check(g.hunt.route==2 and g.free_road_name()=="缚地猎手","select trapper")
 	if not tabs: await snap("br_camp")

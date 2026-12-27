@@ -184,6 +184,7 @@ func update_roads():
 	imprint_selected=selected_roads[2]=="imprint"
 	roller_selected=selected_roads[2]=="roller"
 	alley_selected=selected_roads[2]=="alley"
+	powder_selected=selected_roads[2]=="powder"
 	pendulum_selected=selected_roads[3]=="pendulum"
 	guard_selected=selected_roads[3]=="guard"
 	lake_selected=selected_roads[3]=="lake"
@@ -262,6 +263,9 @@ func activate(action,v=0,_right=false):
 			if roller.active:
 				roller.begin(false)
 				bank.clear()
+			if powder.active:
+				powder.begin(false)
+				kegs.clear()
 			if marsh.active:
 				marsh.begin(false)
 				marsh_surge.clear()

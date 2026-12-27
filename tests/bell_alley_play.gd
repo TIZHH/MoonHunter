@@ -24,7 +24,7 @@ func natural():
 			key(KEY_1)
 		finish_act()
 		if act==1:
-			previous_road()
+			for i in range(g.free_build.rules.roads[2].size()-9): previous_road()
 			check(g.alley_selected and g.free_road_name()=="断垣巷","alley")
 		if act<3: key(KEY_ENTER)
 	var route=[g.ALLEY,g.WIRE]

@@ -1,0 +1,15 @@
+{
+  "name": "引火鼠",
+  "source": "引火鼠 · 火药桶",
+  "events": [2, 9, 16, 23],
+  "distance": 370,
+  "inset": 24,
+  "hp": 165,
+  "rat_radius": 19,
+  "radius": 130,
+  "warn": 0.8,
+  "burn": 2.0,
+  "claimed": 1.35,
+  "rest": 0.55,
+  "flash": 0.3
+}

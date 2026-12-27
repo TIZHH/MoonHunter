@@ -4,8 +4,8 @@ func setup():
 	g.new_hunt()
 	for i in 2: g.free_build.advance()
 	g.wave=2
-	g.camp_action("free_road",-1)
-	check(g.free_build.roads[2]==9 and g.alley_selected,"one reverse step from star selects the alley")
+	g.camp_action("free_road",9-g.free_build.rules.roads[2].size())
+	check(g.free_build.roads[2]==9 and g.alley_selected,"reverse from star selects the alley")
 	g.launch_wave()
 	g.free_build.picks=g.free_build.rules.rewards[2].size()
 	g.enemies.clear()

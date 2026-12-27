@@ -396,6 +396,15 @@ func menu(g):
 			tip="照影台    按住左键瞄准照影师，变红后走出影子，让"+g.MASKS[g.pair[1-f.edit]]+"反击。"
 		if f.stage==2 and g.cart_selected:
 			tip="烽火驿    普攻命中三次、聚风或站进车前金框，夺车交给"+g.MASKS[g.pair[1-f.edit]]+"反冲。"
+		if f.stage==2 and g.powder_selected:
+			var sub=g.pair[1-f.edit]
+			tip="火药库    引线燃起后，左键瞄火头或亮桶反炸。"
+			var trigger="E 远投" if f.mains[f.edit]==g.THROW else "靠近按 E"
+			match f.links[f.edit]:
+				g.ECHO: tip+=trigger+"，回响半秒后再炸。"
+				g.FIRE: tip+=trigger+"，余火烧整条引线。"
+				g.SHADE: tip+=trigger+"，留身先聚怪再炸。"
+				_: tip+="后备"+g.MASKS[sub]+g.kegs.rules.tips[sub]+"。"
 		if f.stage==2 and g.lance_selected: tip="断锋隘    打齐三骑、冻结或聚风破阵。守钟者会召回铁骑。"
 		if f.stage==3: tip="解锁进化    F 切换聚风或远投形态，蝉蜕与引信自动觉醒。"
 		if f.stage==3 and g.road_id()==g.stage.FORGE:

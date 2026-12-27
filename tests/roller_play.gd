@@ -23,7 +23,7 @@ func play():
 			key(KEY_1)
 		finish_act()
 		if act==0: key(KEY_ENTER)
-	for i in 2: previous_road()
+	for i in range(g.free_build.rules.roads[2].size()-8): previous_road()
 	check(g.roller_selected and g.free_road_name()=="回岩峡","canyon")
 	await snap("rb_menu")
 	key(KEY_ESCAPE)
