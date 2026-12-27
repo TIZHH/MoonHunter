@@ -144,6 +144,8 @@ func _impact(g):
 	targets.clear()
 	if hits>0:
 		g.fx("note",p+Vector2.DOWN*19,g.GOLD,0.62,0,Vector2.ZERO,0,0,"落星 × "+str(hits))
+	# Capture only a real impact, never a cancelled tracking circle.
+	if g.relic.active: g.relic.drop(g,p)
 
 func tick(g,dt):
 	if not active: return

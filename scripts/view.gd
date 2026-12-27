@@ -18,6 +18,7 @@ var reed_art=preload("res://scripts/reed_art.gd").new()
 var reed_parry_ready=false
 var cave_parry_ready=false
 var brute_art=preload("res://scripts/brute_art.gd").new()
+var relic_art=preload("res://scripts/star_relic_art.gd").new()
 var puppet_art=preload("res://scripts/puppeteer_art.gd").new()
 var twin_art=preload("res://scripts/twin_scythe_art.gd").new()
 var sail_art=preload("res://scripts/tide_sail_art.gd").new()
@@ -1267,6 +1268,7 @@ func draw_fight():
 	if sail.active: sail_art.draw(self)
 	if twin.active: twin_art.draw(self)
 	if puppet.active: puppet_art.draw(self)
+	if relic.active: relic_art.draw(self)
 	if lance.active: lance_art.draw(self)
 	if cart.active: cart_art.draw(self)
 	if mill.active: mill_art.draw(self)
@@ -1347,6 +1349,7 @@ func draw_fight():
 	if pendulum.active: pendulum_art.draw(self)
 	if wire.phase!="idle": wire_art.overlay(self)
 	if coil.foe!=null: coil_art.overlay(self)
+	if relic.active: relic_art.overlay(self)
 	if star.active: star_art.overlay(self)
 	if bell_kind==STAR: star_art.meteor(self,bell_star.p,bell_star.radius,bell_star.progress,bell_star.locked)
 	if glint.active: glint_art.overlay(self)
@@ -1818,6 +1821,8 @@ func draw_hud(slam_left=0.0):
 		draw_encounter_label(coil.hint,RED if coil.phase=="aim" else MINT)
 	elif wire.phase!="idle" and not wire.hint.is_empty():
 		draw_wire_hint()
+	elif relic.active and relic_art.show_hint(self):
+		relic_art.hud(self)
 	elif star.active and (not star.hint.is_empty() or not burrow.hint.is_empty()):
 		draw_star_hint()
 	elif reed.active and not reed.hint.is_empty():

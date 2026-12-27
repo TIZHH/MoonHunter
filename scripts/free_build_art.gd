@@ -304,6 +304,11 @@ func menu(g):
 		if f.stage==1 and g.twin_selected: tip="双镰庭    先走出红圈，再回到中心。击倒任一镰傀能解除合击。"
 		if f.stage==1 and g.sail_selected: tip="潮帆港    红带锁定后进青道避开三连射，按 E 撑帆反击。终幕留下潮帆回响。"
 		if f.stage==2: tip="解锁联动    W / S 选择，按 E 随主招或基础技一起释放。"
+		if f.stage==2 and g.star_selected:
+			var link=f.links[f.edit]
+			if link==g.ECHO: tip="W / S 换联动    落星后，在碎星上触发回响，聚拢并冻结附近敌人。"
+			elif link==g.FIRE: tip="W / S 换联动    落星后，按 E 走过碎星，召出环绕拦弹的火星。"
+			elif link==g.SHADE: tip="W / S 换联动    落星后，按 E 拉开距离，让夹击线穿星延长。"
 		if f.stage==2 and g.cart_selected:
 			tip="烽火驿    普攻命中三次、聚风或站进车前金框，夺车交给"+g.MASKS[g.pair[1-f.edit]]+"反冲。"
 		if f.stage==2 and g.lance_selected: tip="断锋隘    打齐三骑、冻结或聚风破阵。守钟者会召回铁骑。"

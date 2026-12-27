@@ -121,6 +121,7 @@ var star_selected=false
 var burrow_enabled=false
 var burrow=preload("res://scripts/burrow.gd").new()
 var star=preload("res://scripts/starfall.gd").new()
+var relic=preload("res://scripts/star_relic.gd").new()
 var bell_star=preload("res://scripts/bell_star.gd").new()
 const REED=64
 var free_build=preload("res://scripts/free_build.gd").new()
@@ -620,6 +621,7 @@ func start_wave():
 	brute.begin(cave.active and brute_enabled)
 	star.begin(self,road_id()==STAR and not hunt.route)
 	burrow.begin(star.active and burrow_enabled)
+	relic.begin(star.active and free_build.active and wave==2)
 	pendulum.begin(free_build.active and wave==3 and pendulum_selected)
 	guard.begin(free_build.active and wave==3 and guard_selected)
 	lance.begin(free_build.active and wave==2 and lance_selected)
@@ -2167,6 +2169,7 @@ func pincer(z):
 		var mask=z.mask if old else z.partner
 		entry(mask,origin,dir if old else -dir,target,shade_rules.pincer_share,SHADE)
 		fx("ring",origin,HUES[mask],0.28,47)
+	if relic.active: relic.shade(self,z.anchor,hero,z.mask)
 	fx("sever",z.anchor,GOLD,0.26,18,hero)
 	fx("note",middle,GOLD,0.85,0,Vector2.ZERO,0,0,"留身夹击")
 	play_fx("weave")
@@ -2175,6 +2178,9 @@ func update_zones(dt):
 	for a in delayed.duplicate():
 		if elapsed>=a[0]:
 			entry(a[1],a[2],a[3],a[4],0.6,a[5])
+			# A throw replays from its landing site, a staff from its post.
+			# Use the stored cast, even if the hunter switched masks.
+			if relic.active: relic.echo(self,a[4] if a[1]==STAG else a[2],a[1])
 			if free_build.active:
 				fx("note",a[2],Book.COLORS[ECHO],0.65,0,Vector2.ZERO,0,0,"回响 · "+Book.technique(a[1],a[5]).name)
 			delayed.erase(a)
@@ -2329,6 +2335,8 @@ func update_shots(dt):
 				b.t=0
 			elif b.has("heavy_coil"):
 				coil_round.travel(self,b,old)
+			elif relic.active and relic.intercept(self,b,old):
+				b.t=0
 			elif b.has("lamp_spark") and b.p.distance_squared_to(b.lamp_origin)<lamp.rules.arm_distance**2:
 				pass
 			elif b.p.distance_to(hero)<SHOT_HIT_RADIUS:
@@ -2539,6 +2547,7 @@ func direct_wave(dt):
 		if coil.active: coil.tick(self,dt)
 		return
 	if star.active:
+		if relic.active: relic.tick(self,dt)
 		star.tick(self,dt)
 		if burrow.active: burrow.tick(self,dt)
 		return

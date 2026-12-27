@@ -1,0 +1,10 @@
+{
+  "duration": 4.8,
+  "radius": 80,
+  "echo": {"delay": 0.45, "reach": 250, "limit": 5, "gather": 26, "layers": 3},
+  "fire": {
+    "duration": 3.0, "charges": 3, "orbit": 54, "speed": 5.2,
+    "radius": 29, "reach": 360, "damage": 36
+  },
+  "shade": {"duration": 0.36, "extension": 260, "width": 20, "damage": 48, "limit": 6, "weak": 1.25}
+}
