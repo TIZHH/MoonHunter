@@ -1,9 +1,16 @@
 extends RefCounted
 
 # Only visited roads leave an imprint. Alternatives share their chapter's slot.
-const TINT={128:Color("60f6cd"),64:Color("ff937c"),32:Color("7aeaff"),16:Color("ffcd77"),8:Color("ac9aff"),1:Color("51dcec"),4:Color("ffc962"),2:Color("ff7744")}
-const ANGLES={128:PI*11/12,64:PI/2,32:PI/12,16:PI/2,8:PI*11/12,1:PI*11/12,4:PI/2,2:PI/12}
+const TINT={256:Color("95baff"),128:Color("60f6cd"),64:Color("ff937c"),32:Color("7aeaff"),16:Color("ffcd77"),8:Color("ac9aff"),1:Color("51dcec"),4:Color("ffc962"),2:Color("ff7744")}
+const ANGLES={256:PI/12,128:PI*11/12,64:PI/2,32:PI/12,16:PI/2,8:PI*11/12,1:PI*11/12,4:PI/2,2:PI/12}
 const GLYPHS={
+	256:[
+		".....wwwww...","....wwccwcd..","...wwccwcccd.",
+		"..wwccwcccccd","..wccwccccccd","c.wccwwwwcccd",
+		"..ccccccwccdd","..cccccwccddd","cc.dccwccddd.",
+		"....dwccddd..","cc...ddddd...","...ccccccccc.",
+		"............."
+	],
 	128:[
 		"......w......","......www....",".....cw......",
 		"....ccw.c....","...cwcw.cc...","..cwccw.ccw..",
@@ -126,7 +133,7 @@ func floor_art(g):
 	if g.bell_roads.is_empty(): return
 	_dial(g)
 	_chimes(g)
-	if g.bell_kind==g.SAIL: return
+	if g.bell_kind in [g.SAIL,g.QUARRY]: return
 	var lanes=g.bell_lanes
 	if lanes.id==0 or lanes.rects.is_empty(): return
 	# Reuse the exact outlying road telegraphs, then mark the primary lane.
@@ -151,6 +158,20 @@ func floor_art(g):
 func warning(g):
 	if g.boss==null or g.bell_kind==0: return
 	var kind=g.bell_kind
+	if kind==g.QUARRY:
+		# The rock has its own countdown and five rays. Place the quarry
+		# glyph behind the boss during aim, clear of the stone and the hunter.
+		var q=g.bell_quarry
+		if q.phase not in ["track","lock"]: return
+		for axis in [-q.dir,q.dir.orthogonal(),-q.dir.orthogonal()]:
+			var pos=(q.source+axis*87).round()
+			if not g.FIELD.grow(-16).has_point(pos) or pos.distance_to(g.hero)<56: continue
+			if pos.y<138 and absf(pos.x-640)<256: continue
+			g.draw_circle(pos,20,g.INK)
+			g.draw_arc(pos,18,0,TAU,8,TINT[kind],2)
+			g.sprite(_glyph(kind),pos,2)
+			break
+		return
 	var charge=clampf(1-g.boss.windup/maxf(0.001,g.bell_windup),0,1)
 	var lanes=g.bell_lanes
 	var clean=kind in [1,2] and lanes.resonant and lanes.escaped

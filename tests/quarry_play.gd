@@ -117,7 +117,7 @@ func cover():
 	check(g.hp==7 and f.hit_player and g.last_hit==f.rules.source,"one hurt passing through")
 	finish_act()
 	key(KEY_ENTER)
-	check(g.wave==4 and not f.active and f.foe==null and f.counters==0 and g.bell_roads==[g.STAR],"no false wire or residual rock")
+	check(g.wave==4 and not f.active and f.foe==null and f.counters==0 and g.bell_roads==[g.STAR,g.QUARRY],"mine follows star without residual rock")
 
 func run():
 	g=load("res://main.tscn").instantiate()

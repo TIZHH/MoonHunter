@@ -115,6 +115,7 @@ var quarry=preload("res://scripts/quarry.gd").new()
 var quarry_selected=false
 const LANCE=64
 const SAIL=128
+const QUARRY=256
 var lance=preload("res://scripts/lance.gd").new()
 var lance_selected=false
 var cart=preload("res://scripts/fire_cart.gd").new()
@@ -142,6 +143,7 @@ var twin=preload("res://scripts/twin_scythe.gd").new()
 var sail_selected=false
 var sail=preload("res://scripts/tide_sail.gd").new()
 var bell_sail=preload("res://scripts/bell_sail.gd").new()
+var bell_quarry=preload("res://scripts/bell_quarry.gd").new()
 var cave=preload("res://scripts/echo_cave.gd").new()
 var bell_echo=preload("res://scripts/bell_echo.gd").new()
 var valve_enabled=false
@@ -464,12 +466,14 @@ func bell_itinerary():
 		for flag in [1,Outpost.FLAG,2]:
 			if flag==Outpost.FLAG and lance_selected: result.append(LANCE)
 			elif flag==Outpost.FLAG and star_selected: result.append(STAR)
+			elif flag==2 and free_build.active and quarry_selected: result.append(QUARRY)
 			elif flag==2 and wire_selected: result.append(WIRE)
 			elif road_flags & flag: result.append(flag)
 	return result
 
 func reset_bells():
 	bell_sail.clear()
+	bell_quarry.clear()
 	bell_star.clear()
 	bell_echo.clear()
 	bell_lanes.clear()
@@ -1624,8 +1628,9 @@ func cast_card():
 	if crab.active: crab.cast(self,current(),card)
 	if card==THROW and thief.foe!=null: thief.cast(self,card,point)
 	# Echoes and wind pulses must not launch the stone a second time.
-	if quarry.active and card in [WIND,THROW]:
-		quarry.cast(self,card,hero if card==WIND else point,current())
+	if (quarry.active or bell_kind==QUARRY) and card in [WIND,THROW]:
+		var stone=quarry if quarry.active else bell_quarry
+		stone.cast(self,card,hero if card==WIND else point,current())
 	match card:
 		FIRE,ICE:
 			elements_tool.cast(self,card,plus)
@@ -2346,6 +2351,8 @@ func update_shots(dt):
 				b.t=0
 			elif b.has("heavy_coil"):
 				coil_round.travel(self,b,old)
+			elif bell_kind==QUARRY and bell_quarry.block(self,b,old):
+				b.t=0
 			elif quarry.active and quarry.block(self,b,old):
 				b.t=0
 			elif relic.active and relic.intercept(self,b,old):
@@ -2537,6 +2544,8 @@ func direct_wave(dt):
 	# Keep the ordinary raid clock running between puppet formations.
 	if puppet.active: puppet.tick(self,dt)
 	if bell_kind!=SAIL and (bell_sail.notice_left>0 or bell_sail.flash>0): bell_sail.fade(dt)
+	if bell_kind!=QUARRY and (bell_quarry.notice_left>0 or bell_quarry.flash>0 or bell_quarry.impact_left>0):
+		bell_quarry.fade(dt)
 	# The keeper advances its own column in tick_bell. Only fade the result here.
 	if lance.echo and not lance.active and lance.notice_left>0: lance.tick(self,dt)
 	if cart.active:
@@ -2676,7 +2685,9 @@ func strike_ground(point):
 func start_bell(e,target):
 	bell_kind=next_bell()
 	bell_index+=1
-	if bell_kind==SAIL:
+	if bell_kind==QUARRY:
+		bell_windup=bell_quarry.begin(self,target)
+	elif bell_kind==SAIL:
 		bell_windup=bell_sail.begin(self,target)
 	elif bell_kind==LANCE:
 		bell_windup=lance.begin_bell(self)
@@ -2704,7 +2715,10 @@ func tick_bell(e,dt):
 	# branch when a bell has an empty ray list, including on early capture.
 	var done=false
 	var resolved=false
-	if bell_kind==SAIL:
+	if bell_kind==QUARRY:
+		done=bell_quarry.tick(self,dt)
+		resolved=done
+	elif bell_kind==SAIL:
 		done=bell_sail.tick(self,dt)
 		resolved=done
 	elif bell_kind==LANCE:
@@ -3013,6 +3027,12 @@ func step(dt):
 				var offset=diff.normalized()*(size-diff.length())*0.22
 				if e.k!=BOSS and e.windup<=0 and e.charge<=0 and e.get("crab_phase","chase")=="chase": e.p+=offset
 				if other.k!=BOSS and other.windup<=0 and other.charge<=0 and other.get("crab_phase","chase")=="chase": other.p-=offset
+	if boss!=null and (hp<=0 or boss.hp<=0) and (bell_kind==QUARRY or bell_quarry.notice_left>0 or bell_quarry.flash>0 or bell_quarry.impact_left>0):
+		bell_quarry.clear()
+		if bell_kind==QUARRY:
+			bell_kind=0
+			boss.windup=0
+			boss.lured=false
 	if boss!=null and (hp<=0 or boss.hp<=0) and (bell_kind==SAIL or bell_sail.notice_left>0 or bell_sail.flash>0):
 		bell_sail.clear()
 		if bell_kind==SAIL:

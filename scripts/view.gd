@@ -41,7 +41,7 @@ var pendulum_art=preload("res://scripts/pendulum_art.gd").new()
 var lance_art=preload("res://scripts/lance_art.gd").new()
 var cart_art=preload("res://scripts/fire_cart_art.gd").new()
 var wire_art=preload("res://scripts/wire_art.gd").new()
-const BELL_NAMES={128:"潮帆",64:"铁骑",32:"电索",16:"落星",8:"石窟",1:"涌潮",4:"月弩",2:"炉火"}
+const BELL_NAMES={256:"矿场",128:"潮帆",64:"铁骑",32:"电索",16:"落星",8:"石窟",1:"涌潮",4:"月弩",2:"炉火"}
 var post_art=preload("res://scripts/outpost_art.gd").new()
 var route_art=preload("res://scripts/route_art.gd").new()
 var valve_art=preload("res://scripts/valve_art.gd").new()
@@ -1275,6 +1275,7 @@ func draw_fight():
 	if not raid.is_empty(): draw_raid()
 	if bell_kind==SAIL or bell_sail.flash>0: sail_art.echo_draw(self)
 	if quarry.active: quarry_art.draw(self)
+	if bell_kind==QUARRY or bell_quarry.flash>0 or bell_quarry.impact_left>0: quarry_art.echo_draw(self)
 	if guard.active: guard_art.draw(self)
 	if sail.active: sail_art.draw(self)
 	if twin.active: twin_art.draw(self)
@@ -1358,6 +1359,7 @@ func draw_fight():
 	if brute.foe!=null: brute_art.overlay(self)
 	if burrow.active: burrow_art.overlay(self)
 	if quarry.active: quarry_art.overlay(self)
+	if bell_kind==QUARRY or bell_quarry.flash>0: quarry_art.echo_overlay(self)
 	if pendulum.active: pendulum_art.draw(self)
 	if wire.phase!="idle": wire_art.overlay(self)
 	if coil.foe!=null: coil_art.overlay(self)
@@ -1706,6 +1708,7 @@ func draw_hud(slam_left=0.0):
 		elif queen: draw_web_clock()
 		elif bell_kind==WIRE: wire_art.clock(self)
 		elif bell_kind==LANCE: lance_art.clock(self)
+		elif bell_kind==QUARRY: quarry_art.echo_clock(self)
 		elif bell_kind==SAIL: sail_art.echo_clock(self)
 		elif bell_kind:
 			var hue=bell_art.TINT[bell_kind]
@@ -1821,6 +1824,7 @@ func draw_hud(slam_left=0.0):
 	elif quarry.active and (quarry.phase!="idle" or quarry.index==0 or quarry.notice_left>0):
 		quarry_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif guard.active and (guard.phase!="idle" or guard.notice_left>0 or guard.index==0): guard_art.hud(self)
+	elif bell_kind==QUARRY or (bell_kind==0 and bell_quarry.notice_left>0): quarry_art.echo_hud(self)
 	elif bell_kind==SAIL or (bell_kind==0 and bell_sail.notice_left>0): sail_art.echo_hud(self)
 	elif sail.active and (sail.phase!="idle" or sail.notice_left>0 or sail.index==0): sail_art.hud(self)
 	elif twin.active and (twin.phase!="idle" or twin.index==0): twin_art.hud(self,raid.is_empty() and slam_left<=0)

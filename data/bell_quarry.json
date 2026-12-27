@@ -1,0 +1,21 @@
+{
+  "name": "矿场回响",
+  "source": "矿场滚石",
+  "salvo_source": "矿场齐射",
+  "track": 0.85,
+  "lock": 0.85,
+  "cover": 1.55,
+  "speed": 360,
+  "overshoot": 70,
+  "min_distance": 132,
+  "safe_gap": 48,
+  "safe_width": 30,
+  "safe_min": 80,
+  "safe_max": 132,
+  "angles": [-0.48, -0.24, 0, 0.24, 0.48],
+  "width": 14,
+  "flash": 0.23,
+  "damage": 150,
+  "charged_damage": 250,
+  "weak": 1.8
+}

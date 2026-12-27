@@ -221,7 +221,9 @@ func _shatter(g,f):
 		g.diamond(at+Vector2.UP*2,maxf(1,size-3),g.WHITE)
 
 func draw(g):
-	var f=g.quarry
+	_draw_rock(g,g.quarry)
+
+func _draw_rock(g,f):
 	if f.impact_left>0: _shatter(g,f)
 	if f.phase in ["idle","rest"]: return
 	var color=_color(g,f)
@@ -274,7 +276,9 @@ func _reticle(g,point,r,ready):
 		g.diamond(point,3,g.WHITE)
 
 func overlay(g):
-	var f=g.quarry
+	_cast_overlay(g,g.quarry)
+
+func _cast_overlay(g,f):
 	if f.phase not in ["track","lock","roll","cover"] or g.card_cd>0: return
 	var card=g.next_card()
 	if card not in [g.THROW,g.WIND]: return
@@ -346,3 +350,142 @@ func hud(g,show_clock=true):
 		g.mid("%.1f 秒"%(ceilf(f.left*10)/10),896,48,16,g.WHITE,true)
 	var low=minf(f.p.y,f.source.y)<174 and g.hero.y<530
 	g.draw_encounter_label(_tip(g,f,danger),g.RED if danger else (g.GOLD if f.phase=="track" else g.MINT),low)
+
+# The bell casts an instantaneous fan, not projectiles. Each ray already
+# ends at its first collision with the boulder or the arena boundary.
+func _fan(g,f):
+	var firing=f.flash>0
+	var width=f.rules.width
+	for edge in f.rays:
+		var distance=f.source.distance_to(edge)
+		if distance<1: continue
+		var d=f.source.direction_to(edge)
+		if firing:
+			var alpha=clampf(f.flash/f.rules.flash,0,1)
+			g.draw_line(f.source,edge,Color(g.RED,0.36*alpha),width*2)
+			g.draw_line(f.source,edge,Color(g.GOLD,alpha),8)
+			g.draw_line(f.source,edge,Color(g.WHITE,alpha),3)
+			continue
+		var fill=Color(g.RED,0.12+0.12*f.progress)
+		g.draw_line(f.source,edge,fill,width*2)
+		g.draw_circle(edge,width,fill)
+		var side=d.orthogonal()*width
+		for signum in [-1,1]:
+			var off=side*signum
+			g.draw_line(f.source+off,edge+off,Color(g.RED,0.92),2)
+		g.draw_arc(edge,width,d.angle()-PI/2,d.angle()+PI/2,14,g.RED,2)
+		g.draw_dashed_line(f.source,edge,Color(g.RED,0.83),2,10)
+		if distance>82:
+			var head=f.source.lerp(edge,0.67 if g.subtle else 0.33+0.59*f.progress)
+			_arrow(g,head,d,g.GOLD)
+
+func _shelter(g,f):
+	var a=f.safe_start
+	var b=f.safe_end
+	var length=a.distance_to(b)
+	if length<2: return
+	var d=a.direction_to(b)
+	var across=d.orthogonal()*f.rules.safe_width
+	var solid=f.phase=="cover"
+	var inside=f.covered(g.hero)
+	var hue=g.MINT
+	var box=PackedVector2Array([a-across,a+across,b+across,b-across])
+	g.draw_colored_polygon(box,Color("083638",0.87 if solid else 0.49))
+	g.draw_colored_polygon(box,Color(hue,0.22 if inside else 0.08))
+	for i in 4:
+		var start=box[i]
+		var finish=box[(i+1)%4]
+		g.draw_line(start,finish,g.INK,6)
+		if solid: g.draw_line(start,finish,hue,3)
+		else: g.draw_dashed_line(start,finish,hue,2,8)
+	if length<40: return
+	# The reserve is sampled at the shot, so this portrait follows Q right
+	# up to release. Keep it away from the hunter already standing in cover.
+	var slot=a.lerp(b,0.5)
+	if slot.distance_to(g.hero)<44:
+		slot=a+d*20 if a.distance_to(g.hero)>b.distance_to(g.hero) else b-d*20
+	if slot.distance_to(g.hero)>=40 and g.FIELD.grow(-8).has_point(slot):
+		var sub=g.pair[1-g.hand]
+		g.diamond(slot,23,g.INK)
+		g.diamond(slot,20,g.HUES[sub])
+		g.diamond(slot,17,g.INK)
+		g.draw_texture_rect_region(g.players[sub],Rect2(slot.round()-Vector2(12,8),Vector2(24,15)),
+			Rect2(0,0,16,10))
+	if not inside and length>78:
+		for signum in [-1,1]:
+			var tip=a.lerp(b,0.5)+across*signum*0.9
+			_arrow(g,tip,-d.orthogonal()*signum,hue)
+
+func echo_draw(g):
+	var f=g.bell_quarry
+	if f.phase=="cover" or f.flash>0: _fan(g,f)
+	_draw_rock(g,f)
+	if f.phase in ["track","lock","roll","cover"]: _shelter(g,f)
+
+func echo_overlay(g):
+	var f=g.bell_quarry
+	if f.phase=="cover" and f.covered(g.hero):
+		# Keep the E badge out of the way of a charged hands-free counter.
+		var sub=g.pair[1-g.hand]
+		for side in [-1,1]:
+			var at=g.hero+Vector2(25*side,15)
+			g.diamond(at,7,g.INK)
+			g.diamond(at,5,g.HUES[sub])
+			g.diamond(at,2,g.WHITE)
+		return
+	_cast_overlay(g,f)
+
+func echo_clock(g):
+	var f=g.bell_quarry
+	if f.phase=="idle": return
+	var title="矿场回响"
+	var hue=_color(g,f)
+	match f.phase:
+		"track": title="假身诱石" if f.lured else "滚石瞄准"
+		"lock": title="滚石锁定"
+		"roll": title="滚石推进"
+		"cover":
+			title="后备就位" if f.covered(g.hero) else "五线齐射"
+			hue=g.MINT if f.covered(g.hero) else g.RED
+		"return": title="后备重击" if f.charged else "提前反滚"
+	g.mid(title,896,25,17,hue,true)
+	g.mid("%.1f 秒"%(ceilf(f.left*10)/10),896,48,16,g.WHITE,true)
+
+func echo_hud(g):
+	var f=g.bell_quarry
+	var low=minf(f.p.y,f.safe_start.y)<174 and g.hero.y<531
+	if f.phase in ["idle","rest"]:
+		if f.notice_left>0: g.draw_encounter_label(f.notice,g.RED if f.salvo_hit else g.MINT,low)
+		return
+	var msg=""
+	var hue=g.MINT
+	var card=g.next_card()
+	var ready=g.card_cd<=0 and f.can_cast(g,card,_aim(g,card))
+	var action="E 聚风" if card==g.WIND else "E 远投"
+	if f.phase=="return":
+		msg=g.MASKS[f.owner]+("反推 · 追加"+g.post_shot.rules[f.owner].name+"，首领易伤" if f.charged else "反推 · 已打断齐射")
+	elif f.phase=="cover":
+		if f.covered(g.hero):
+			var sub=g.pair[1-g.hand]
+			msg="守住青带 · "+g.MASKS[sub]+"反推并补"+g.post_shot.rules[sub].name+"，首领易伤"
+		elif f.danger(g.hero):
+			hue=g.RED
+			msg="快躲开红线 · 进石后青带反击"
+			if ready: msg+="，或按 "+action+" 打断"
+		else:
+			msg="进石后青带等齐射，后备反推令首领易伤"
+			if ready: msg="进青带等后备重击，或按 "+action+" 提前打断"
+	elif f.phase=="track":
+		hue=g.GOLD
+		msg="假身引石" if f.lured else "滚石瞄准"
+		msg+=" · 锁定后侧移，再绕到石后青带"
+	elif _danger(g,f):
+		hue=g.RED
+		msg="侧移避石，再进青带" if ready else "先侧移避石，再绕到石后青带等反击"
+		if ready: msg+=" · 或按 "+action+" 打断"
+	elif f.covered(g.hero):
+		msg="已到石后 · 留在青带等齐射，后备自动重击"
+	else:
+		msg="绕到石后青带等后备重击"
+		if ready: msg+=" · 或按 "+action+" 打断"
+	g.draw_encounter_label(msg,hue,low)
