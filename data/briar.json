@@ -1,0 +1,15 @@
+{
+  "half": 90,
+  "fox_half": 135,
+  "burn_speed": 780,
+  "runner_speed": 255,
+  "safe_spawn": 160,
+  "stagger": 0.58,
+  "limit": 6,
+  "masks": [
+    {"tip": "叠两层霜", "damage": 30, "layers": 2, "cue": "frost"},
+    {"tip": "挥刀伏击", "damage": 48, "cue": "slash"},
+    {"tip": "整条火藤点燃敌人", "damage": 30, "cue": "ember"},
+    {"tip": "雷击再跳一次", "damage": 30, "jump": 160, "jump_damage": 22, "cue": "zap"}
+  ]
+}

@@ -321,6 +321,10 @@ func menu(g):
 				tip="贼现身后按 E 回响，夺回后连射两箭。按 W 改配留身可提前守弩。"
 			else:
 				tip="踩金圈夺弩，撞贼追回第二箭。按 S 改配留身可让搭档驻弩。"
+		if f.stage==2 and g.hunt.route==2:
+			tip="缚地猎手    按住左键瞄准荆棘开路，把追兵引进青色缺口。"
+			if g.WOLF in g.pair: tip="缚地猎手    带烬狼手瞄击中荆棘或用火墙触藤，整排烧成友方火路。"
+			elif g.pair[f.edit]==g.FOX: tip="缚地猎手    按住左键挥刀切宽口，"+g.MASKS[g.pair[1-f.edit]]+"伏击穿过缺口的追兵。"
 		if f.stage==2 and g.star_selected:
 			var link=f.links[f.edit]
 			if link==g.ECHO: tip="W / S 换联动    落星后，在碎星上触发回响，聚拢并冻结附近敌人。"

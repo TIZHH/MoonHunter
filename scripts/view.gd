@@ -37,6 +37,7 @@ var wolf_art=preload("res://scripts/wolf_link_art.gd").new()
 var fox_art=preload("res://scripts/fox_link_art.gd").new()
 var crow_art=preload("res://scripts/crow_link_art.gd").new()
 var guard_art=preload("res://scripts/mirror_guard_art.gd").new()
+var briar_art=preload("res://scripts/briar_art.gd").new()
 var lake_art=preload("res://scripts/thin_ice_art.gd").new()
 var quarry_art=preload("res://scripts/quarry_art.gd").new()
 var pendulum_art=preload("res://scripts/pendulum_art.gd").new()
@@ -642,6 +643,7 @@ func draw_monster(e):
 				mid("夺灯",point.x,point.y-44,17,RED,true)
 		sprite(moths[0 if e.ice>0 else int(elapsed*10)%2],p,3,tint)
 	else: sprite(mobs[e.k],p,size,tint,e.p.x>hero.x)
+	if e.has("thorn_run"): briar_art.runner(self,e,p)
 	if e.get("standard",false):
 		draw_standard(p+Vector2(-14,-18),GOLD)
 		draw_arc(p,31,-PI/2,TAU*e.windup/banner.windup-PI/2,44,GOLD,3)
@@ -1107,35 +1109,7 @@ func draw_elite_field():
 	elif hunt.snare>0: draw_thorns(true)
 
 func draw_thorns(live):
-	var a=hunt.ends[0]
-	var b=hunt.ends[1]
-	var normal=a.direction_to(b).orthogonal()
-	var col=RED if live or not hunt.foe.lured else MINT
-	var size=Hunt.WIDTH
-	var remaining=hunt.snare/Hunt.THORNS if live else hunt.foe.windup/Hunt.CAST
-	draw_line(a,b,Color(col,0.26 if live else 0.12),size*2)
-	if not live:
-		draw_dashed_line(hunt.foe.p,a.lerp(b,0.5),Color(col,0.75),2,8)
-		draw_dashed_line(a,b,col,3,10)
-	for s in [-1,1]:
-		var shift=normal*size*s
-		draw_line(a+shift,b+shift,INK,4)
-		draw_line(a+shift,b+shift,col,2)
-		var start=a if s==1 else b
-		draw_line(start+shift,start.lerp(a.lerp(b,0.5),remaining)+shift,WHITE,3)
-		if live:
-			var count=maxi(2,int(a.distance_to(b)/22))
-			for i in count:
-				var frac=(0.5+i)/count
-				var root=a.lerp(b,frac)
-				var tip=root+shift*(0.89+0.1*sin(elapsed*13+i))
-				draw_colored_polygon(PackedVector2Array([root+normal.orthogonal()*7,root-normal.orthogonal()*7,tip]),RED)
-				diamond(tip,2,GOLD)
-	for p in [a,b]:
-		diamond(p,15,INK)
-		diamond(p,11,col)
-		diamond(p,5,WHITE)
-	if live: draw_line(a,b,Color("ffcf92"),3)
+	briar_art.draw(self,live)
 
 func draw_post_guide(post,dir):
 	post_hint=""
@@ -1891,6 +1865,7 @@ func draw_hud(slam_left=0.0):
 		mid(msg,640,y,18,color,true)
 	elif stage_notice>0 and mirror==null: mid("逆织   ·   下一轮改变收网顺序" if queen else "钟声再起   ·   守钟者狂暴",640,118,22,RED,true)
 	elif queen and boss!=null and elapsed<2.4: mid("月下墓园    /    击破发光丝锚，或走青色缺口",640,111,18,WHITE,true)
+	elif hunt.route==2 and hunt.active(): briar_art.hud(self)
 	elif hunt.victory_time>0: mid("精英已击败   ·   坚持到幕末",640,118,21,GOLD,true)
 	elif trial_day and trial.notice_time>0: mid(trial.notice,640,118,23,GOLD,true)
 	elif (not raid.is_empty() and raid.style==BANNER) or elapsed<banner_until:
@@ -1937,8 +1912,8 @@ func draw_hud(slam_left=0.0):
 		var y=598 if hero.y<164 else 103
 		draw_rect(Rect2(373,y-26,534,38),Color("080e20e6"))
 		mid("站上金线，攻击或冻结月兔    /    双面齐发 × %d"%int(hare.config.charges),640,y,17,GOLD,true)
-	elif hunt.active() and elapsed<2.6:
-		mid("金线分担伤害   /   冻结祭司或用聚风断线" if hunt.route==1 else "虚线预警   /   避开荆棘或冲刺穿越",640,118,18,GOLD,true)
+	elif hunt.route==1 and hunt.active() and elapsed<2.6:
+		mid("金线分担伤害   /   冻结祭司或用聚风断线",640,118,18,GOLD,true)
 	elif trial_day and elapsed<3:
 		var tip="靠近金灯，累计停留 0.8 秒或施法点亮" if wave==0 else "抢在窃灯蛾之前点灯，或用假身引开它"
 		mid("每次施法消耗一盏灯，雷击守钟者" if boss else tip,640,118,19,GOLD,true)

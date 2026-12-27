@@ -1825,6 +1825,10 @@ func entry(mask,origin,dir,point,mult,card=WIND,element=-1,plus=false,cast_by_pl
 				z = zone("wall",wall[0],6.0)
 				z.axis = wall[1]
 				# A passive fire road shares this hitbox but must leave a dash possible.
+				if cast_by_player and hunt.route==2 and free_build.active:
+					z.briar_wall=true
+					z.briar_partner=pair[1-hand]
+					if hunt.can_cut(): hunt.catch_wall(self)
 				if cast_by_player and lake.active:
 					z.mask=mask
 					z.lake_wall=true
@@ -2078,10 +2082,32 @@ func blade_arc(w,index):
 	if index%3==2 and not w.has("title") and not w.get("focused",false): return TAU
 	return w.arc
 
+func briar_contact(mask,p,dir,w,index):
+	var reach=w.get("reach",ARC_REACH)
+	if mask==FOX:
+		# A wide swing can cut a vine beside the aim axis. Prefer the
+		# cursor when it lies in the sector, then try the closest root.
+		var arc=blade_arc(w,index)
+		for at in [cursor,p]:
+			var q=Geometry2D.get_closest_point_to_segment(at,hunt.ends[0],hunt.ends[1])
+			var d=q.distance_to(p)
+			if d<=reach+Hunt.WIDTH and (arc==TAU or d<Hunt.WIDTH or p.direction_to(q).dot(dir)>=cos(arc/2)):
+				return q
+	return hunt.crossing(p,p+dir*reach,0 if mask in [FOX,STAG] else SHOT_RADIUS)
+
+func briar_aim():
+	if not manual or not hunt.can_cut() or hunt.briar.opened: return null
+	var at=briar_contact(current(),hero,aim,next_weapon(),combo)
+	return hunt.briar.preview(hunt,at,current()) if at!=null else null
+
 func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 	var w=weapon(mask) if profile==null else profile
 	var target = auto_target(p,mask) if not controlled and mult==1.0 else nearest(p)
 	if target==null and not controlled: return 0.05
+	if hunt.route==2 and controlled and mask in [FOX,STAG] and free_build.active and mult==1.0 and current()==mask and hunt.can_cut() and not hunt.briar.opened:
+		var at=briar_contact(mask,p,dir,w,index)
+		if at!=null and hunt.briar.open(self,at,mask,pair[1-hand]) and mask==STAG:
+			fx("bolt",p,HUES[STAG],0.19,1,at)
 	if mask==FOX:
 		if not controlled and p.distance_to(target.p)>w.reach-2+target.r: return 0.04
 		var paired=free_build.active and current()==FOX and mult==1.0 and fox_links.form_for(self)>=0
@@ -2175,6 +2201,7 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 		if free_build.active and mask in [CROW,WOLF] and current()==mask and mult==1.0:
 			# Only deliberate shots can turn a lamp. Keep the partner and
 			# wolf upgrade from the shot, even if the player swaps mid-flight.
+			if controlled and hunt.route==2: volley.briar_partner=pair[1-hand]
 			if controlled and ferry.active and WOLF in pair:
 				volley.ferry_aim=true
 				volley.wolf_form=wolf_links.form_for(self)
@@ -2409,6 +2436,9 @@ func update_shots(dt):
 			if glade.active and free_build.active and b.mult==1.0: grass.bolt(self,b.mask,old,b.p)
 			if ferry.active and b.volley.get("ferry_aim",false):
 				ferry.brand(self,old,b.p,b.volley)
+			if b.volley.has("briar_partner") and hunt.can_cut() and not hunt.briar.opened:
+				var at=hunt.crossing(old,b.p,SHOT_RADIUS)
+				if at!=null: hunt.briar.open(self,at,b.mask,b.volley.briar_partner)
 			if reversal.valid() and b.volley.get("aimed",false):
 				reversal.cut(self,old,b.p,0,b.mask,"冰箭" if b.mask==CROW else "火铳")
 			var group=b.volley.hits
@@ -2690,6 +2720,10 @@ func spawn_pack():
 	if enemies.size()>=MOB_LIMIT: return
 	var n = 2 + int(wave>=2) + int(elapsed>17)
 	if stage.id or reed.active or cave.active or sail.active or twin.active or star.active or wire.active or cart.active or lance.active or guard.active or quarry.active or lake.active: n-=1
+	if hunt.route==2 and hunt.reserved>0:
+		var paid=mini(n,hunt.reserved)
+		hunt.reserved-=paid
+		n-=paid
 	if outpost.active: n-=int(outpost.rules.fewer_reinforcements)
 	if boss!=null: n=2
 	if reed.active:
@@ -2893,6 +2927,7 @@ func update_enemy(e,dt,lure):
 	if e.has("panther") and glade.enemy(self,e,dt): return
 	if e.has("wisp") and wisp.enemy(self,e,dt): return
 	if e.get("bound_until",0)>elapsed or (e.ice>0 and e.k!=BOSS): return
+	if e.has("thorn_run") and hunt.run_vine(self,e,dt): return
 	if e.has("wirer"): return
 	if e.has("oracle"):
 		star.enemy(self,e,dt)
@@ -2931,7 +2966,7 @@ func update_enemy(e,dt,lure):
 		e.windup-=dt
 		if e.windup<=0:
 			if e.k==Hunt.TRAPPER:
-				hunt.snare=Hunt.THORNS
+				hunt.raise_thorns(self)
 				play_fx("thud")
 			elif e.has("slam"):
 				strike_ground(e.slam)

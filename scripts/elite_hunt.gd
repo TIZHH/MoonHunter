@@ -20,6 +20,8 @@ var ward=0.0
 var silence=0.0
 var snare=0.0
 var ends=[]
+var reserved=0
+var briar=preload("res://scripts/briar.gd").new()
 var victory_time=0.0
 
 func save():
@@ -44,7 +46,9 @@ func reset(g):
 	ward=0.0
 	silence=0.0
 	snare=0.0
+	reserved=0
 	ends.clear()
+	briar.reset()
 	victory_time=0.0
 	if not route or g.wave!=2: return
 	var side=1 if g.hunt_seed & 4 else -1
@@ -91,6 +95,7 @@ func intercept(g,e,amount):
 
 func disrupt():
 	unlink()
+	briar.reset()
 	snare=0.0
 	silence=2.6
 
@@ -108,7 +113,26 @@ func claim(g):
 	copy_id=g.collection.size()
 	g.collection.append(g.collection[source])
 
+func can_cut():
+	return route==2 and active() and ends.size()==2 and (foe.windup>0 or snare>0)
+
+# Both the bow and the preview use a swept segment. The gun can touch
+# the vine with an outer pellet before the center of the volley arrives.
+func crossing(start,finish,padding=0.0):
+	var points=Geometry2D.get_closest_points_between_segments(start,finish,ends[0],ends[1])
+	return points[1] if points[0].distance_to(points[1])<=WIDTH+padding else null
+
+func catch_wall(g):
+	if briar.burning: return
+	for z in g.zones:
+		if z.t<=0 or not z.get("briar_wall",false): continue
+		var at=crossing(z.p-z.axis,z.p+z.axis,g.crossing.wall_half_width)
+		if at!=null:
+			briar.open(g,at,g.WOLF,z.briar_partner,true)
+			return
+
 func lock_trap(g,target):
+	briar.reset()
 	var axis=foe.dir.orthogonal()*198.0
 	# Clip each half separately so a target near a wall stays on the telegraph.
 	var p=g.bound(target)
@@ -117,7 +141,30 @@ func lock_trap(g,target):
 	if ends[0].distance_to(ends[1])<50:
 		ends=[g.bound(p-Vector2(198,0)),g.bound(p+Vector2(198,0))]
 	foe.windup=CAST
+	if g.free_build.active: catch_wall(g)
 	g.play_fx("raise")
+
+func raise_thorns(g):
+	snare=THORNS
+	if not g.free_build.active or not is_finite(g.next_spawn): return
+	# Advance two regular reinforcements to the telegraphed tips.
+	# Skip occupied tips rather than moving the ambushers onto the player.
+	for tip in ends:
+		if g.enemies.size()>=g.MOB_LIMIT: break
+		if tip.distance_to(g.hero)<briar.rules.safe_spawn: continue
+		var runner=g.spawn(0,tip)
+		runner.thorn_run=ends[0].lerp(ends[1],0.5)
+		reserved+=1
+		g.fx("ring",tip,g.GOLD,0.23,25)
+
+func run_vine(g,e,dt):
+	if snare<=0 or e.p.distance_to(e.thorn_run)<1:
+		e.erase("thorn_run")
+		return false
+	var step=dt*briar.rules.runner_speed*(0.72 if e.frost>0 else 1.0)
+	e.p=e.p.move_toward(e.thorn_run,step)
+	if e.p.distance_to(g.hero)<e.r+g.PLAYER_RADIUS: g.hurt("沿藤突袭",e.p-g.hero)
+	return true
 
 func tick(g,dt):
 	victory_time-=dt
@@ -126,8 +173,7 @@ func tick(g,dt):
 	if route==1:
 		link(g)
 	elif snare>0:
-		snare-=dt
-		var nearest=Geometry2D.get_closest_point_to_segment(g.hero,ends[0],ends[1])
-		if g.invul<=0 and nearest.distance_to(g.hero)<=WIDTH+g.PLAYER_RADIUS:
-			g.hurt("荆棘封路",nearest-g.hero)
-			snare=0.0
+		briar.tick(g,dt)
+		if snare>0:
+			snare=maxf(0.0,snare-dt)
+			if snare<=0: briar.reset()
