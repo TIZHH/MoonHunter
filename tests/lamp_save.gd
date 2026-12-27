@@ -75,7 +75,7 @@ func resume_lamp(state,enabled,active):
 	g.checkpoint={}
 
 func route_changes():
-	# Start in the forest, retry, then use Tab and G to return to the ferry.
+	# Starting in the forest, cycle through the glade back to the ferry.
 	launch(FOREST,true)
 	check(not g.ferry.active and not g.lamp.active,"forest defers encounter")
 	g.hp=0
@@ -85,6 +85,8 @@ func route_changes():
 	g.hp=0
 	g.step(1.0/60)
 	key(KEY_TAB)
+	key(KEY_G)
+	check(g.pending_glade and not g.pending_ferry,"redraft offers glade")
 	key(KEY_G)
 	key(KEY_ENTER)
 	check(g.lamp.active and summary()==DEFAULT,"redraft back to ferry")

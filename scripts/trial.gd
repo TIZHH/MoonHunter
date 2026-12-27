@@ -155,6 +155,7 @@ static func summary(game):
 		result.lamp=game.lamp_enabled
 		result.bells=game.bell_enabled
 		result.ferry=game.ferry_enabled
+		result.glade=game.glade_selected
 		result.shell=game.shell_enabled
 		result.thief=game.thief_enabled
 		result.valve=game.valve_enabled
@@ -167,13 +168,14 @@ static func valid_result(r):
 	if not r.win is bool or not r.cards is Array or not r.pair is Array: return false
 	if not r.get("queen",false) is bool: return false
 	if not r.get("bells",false) is bool: return false
-	for field in ["cave","star","wire","brute","burrow","coil","lamp","ferry","shell","thief","valve"]:
+	for field in ["cave","star","wire","brute","burrow","coil","lamp","ferry","glade","shell","thief","valve"]:
 		var enabled=r.get(field,false)
 		if not enabled is bool or (r.day!=0 and enabled): return false
 	if not r.get("roads",0) is int or r.get("roads",0)<0 or r.get("roads",0)>7: return false
 	if r.get("cave",false) and (r.get("roads",0)&1): return false
 	if r.get("star",false) and (r.get("roads",0)&4): return false
 	if r.get("wire",false) and (r.get("roads",0)&2): return false
+	if r.get("glade",false) and r.get("ferry",false): return false
 	if not r.get("route",0) is int or r.get("route",0) not in [0,1,2] or not r.get("bonus",false) is bool: return false
 	var minimum=0 if r.has("reserve") else 2
 	if r.cards.size()<minimum or r.cards.size()>4 or r.pair.size()!=2: return false

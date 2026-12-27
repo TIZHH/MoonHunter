@@ -74,6 +74,10 @@ const MoonHare=preload("res://scripts/moon_hare.gd")
 var hare=MoonHare.new()
 var ferry=preload("res://scripts/ferry.gd").new()
 var ferry_enabled=false
+var glade_selected=false
+var glade=preload("res://scripts/glade.gd").new()
+var grass=preload("res://scripts/grass_fire.gd").new()
+var grass_fire=grass.left
 var lamp_enabled=false
 var lamp=preload("res://scripts/lamp_moth.gd").new()
 var shell_enabled=false
@@ -289,7 +293,7 @@ func starter():
 		build[2]=first
 	return build
 
-func begin_hunt(repeat_seed=false,first_ferry=true):
+func begin_hunt(repeat_seed=false,first_ferry=true,first_glade=false):
 	masteries=[0,0,0,0]
 	hand=0
 	forms=[0,0,0,0]
@@ -310,6 +314,7 @@ func begin_hunt(repeat_seed=false,first_ferry=true):
 		star_selected=false
 		wire_selected=false
 		ferry_enabled=not trial_day and first_ferry
+		glade_selected=not trial_day and not first_ferry and first_glade
 	starting_pair=pair.duplicate()
 	starting_variant=variant_index
 	if not repeat_seed:
@@ -433,6 +438,8 @@ func start_wave():
 	hare=MoonHare.new()
 	ferry.begin(ferry_enabled and not trial_day and wave==0)
 	lamp.begin(ferry.active and lamp_enabled)
+	glade.begin(glade_selected and not ferry.active and not trial_day and wave==0)
+	grass.clear()
 	banner_won=false
 	free_card=false
 	banner_until=0.0
@@ -846,6 +853,7 @@ func damage(e,amount,direct=true,owner=-1,origin=null):
 	if e.has("wirer"): amount=wire.absorb(e,amount)
 	if e.has("coil"): amount=coil.absorb(e,amount)
 	if e.has("lamp_moth"): amount=lamp.absorb(e,amount)
+	if e.has("panther"): amount=glade.absorb(e,amount)
 	if e.has("crystal"): amount=brute.intercept(self,e,amount,owner,origin)
 	if e.weak>0: amount*=1.25
 	if e.has("warded"): amount=hunt.intercept(self,e,amount)
@@ -860,6 +868,7 @@ func damage(e,amount,direct=true,owner=-1,origin=null):
 	if e.has("wirer"): wire.defeat(self,e)
 	if e.has("coil"): coil.defeat(self,e)
 	if e.has("lamp_moth"): lamp.defeat(self,e)
+	if e.has("panther"): glade.defeat(self,e)
 	if e.has("oracle"): star.defeat(self,e)
 	if e.has("burrow"): burrow.defeat(self,e)
 	if e.has("chime"): cave.defeat(self,e)
@@ -2191,7 +2200,11 @@ func plan_raid(style):
 					entries.append([p,3 if i==0 else 0])
 	return {"entries":entries,"opening":opening,"style":style,"time":TELEGRAPH}
 
+func trip_glade(e,patch_index):
+	grass.trigger(self,e,patch_index)
+
 func fixed_caster(e):
+	if e.has("panther"): return glade.anchored(e)
 	return e.has("chime") or e.has("oracle") or e.has("wirer") or (e.has("coil") and coil.anchored(e)) or (e.has("lamp_moth") and lamp.anchored(e))
 
 func direct_wave(dt):
@@ -2215,6 +2228,10 @@ func direct_wave(dt):
 		stage.tick(self,dt)
 		return
 	if wave==0 and not trial_day: hare.tick(self)
+	if glade.active:
+		grass.tick(self,dt)
+		glade.tick(self,dt)
+		return
 	if ferry.active:
 		ferry.tick(self,dt)
 		if lamp.active: lamp.tick(self,dt)
@@ -2422,6 +2439,7 @@ func update_enemy(e,dt,lure):
 	if e.has("burrow") and burrow.enemy(self,e,dt): return
 	if e.has("coil") and coil.enemy(self,e,dt): return
 	if e.has("lamp_moth") and lamp.enemy(self,e,dt): return
+	if e.has("panther") and glade.enemy(self,e,dt): return
 	if e.get("bound_until",0)>elapsed or (e.ice>0 and e.k!=BOSS): return
 	if e.has("wirer"): return
 	if e.has("oracle"):

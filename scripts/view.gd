@@ -7,6 +7,7 @@ const COURT = preload("res://art/cemetery.png")
 var card_art=preload("res://scripts/card_art.gd").new()
 var bell_art=preload("res://scripts/bell_art.gd").new()
 var ferry_art=preload("res://scripts/ferry_art.gd").new()
+var glade_art=preload("res://scripts/glade_art.gd").new()
 var lamp_art=preload("res://scripts/lamp_art.gd").new()
 var spark_warning=""
 var mirror_art=null
@@ -75,6 +76,7 @@ var library_first=-1
 var best_win = false
 var pending_day=0
 var pending_ferry=true
+var pending_glade=false
 var rematch=false
 var comparing=false
 var route_focus=1
@@ -279,7 +281,7 @@ func draw_code():
 		mid(MASKS[p[0]]+" → "+MASKS[p[1]]+"    /    "+("无牌开局" if info.variant==Book.BARE else BUILDS[p.min()*10+p.max()][info.variant][0])+"    /    "+("织夜女王" if info.queen else "守钟者"),640,381,23,GOLD,true)
 	if info.is_empty(): mid("新码 14 位，旧版 9～13 位仍可使用。起手、分路、候选牌和首领会一同带入。",640,451,18,PALE)
 	else:
-		var first="芦灯渡" if info.ferry else WAVE_NAMES[0]
+		var first="萤火林" if info.glade else ("芦灯渡" if info.ferry else WAVE_NAMES[0])
 		if info.ferry and info.lamp: first+="·吞灯蛾"
 		var second=stage.title_for(1) if info.roads&1 else WAVE_NAMES[1]
 		if info.cave: second="回声石窟·晶甲" if info.brute else "回声石窟"
@@ -422,9 +424,12 @@ func draw_picker():
 		hint="逐影后冲刺留下青点，走远再用牵丝定第二点。横向移动围住敌人，下次出牌收网。"
 	var bare=variant_index==Book.BARE
 	if bare: hint="Q 交换主副面具，E 或右键放基础技。第一幕后选牌，改变 E 的用法。"
+	var first_road="萤火林" if pending_glade else ("芦灯渡" if pending_ferry else "夜林")
+	if pending_glade and not pending_day:
+		hint="把萤草留在你和影豹之间，诱它扑入草丛。烬狼火墙或余火能点燃萤草。"
 	heading(title,hint)
 	if not pending_day:
-		button(Rect2(165,31,229,46),"首幕   "+("芦灯渡" if pending_ferry else WAVE_NAMES[0])+"   G","first_road")
+		button(Rect2(165,31,229,46),"首幕  "+first_road+"    G 切换","first_road")
 	if pair.size()==2:
 		pair_ui.picker_combo(self)
 	else:
@@ -468,7 +473,7 @@ func draw_picker():
 		button(Rect2(107,606,218,51),"换起手牌  Tab","variant")
 		button(Rect2(347,606,205,51),"交换顺序  Q","reverse")
 		button(Rect2(574,606,239,51),"试用面具  V" if bare else "练习连招  V","practice")
-		button(Rect2(835,601,338,61),"进入试炼      Enter" if pending_day else "进入"+("芦灯渡" if pending_ferry else "夜林")+"      Enter","go",0,true)
+		button(Rect2(835,601,338,61),"进入试炼      Enter" if pending_day else "进入"+first_road+"      Enter","go",0,true)
 	else:
 		var first=MASKS[pair[0]] if pair.size()==1 else "待选"
 		mid("首发    "+first+"        /        后备    待选",640,579,22,WHITE,true)
@@ -565,6 +570,7 @@ func wave_info():
 	return "第 "+str(wave+1)+" 幕   /   "+wave_name()
 
 func wave_name():
+	if wave==0 and glade_selected and not trial_day: return "萤火林"
 	if wave==0 and ferry_enabled and not trial_day: return "芦灯渡"
 	if road_id()==WIRE: return "鸣雷栈道"
 	if road_id()==STAR: return "落星荒原"
@@ -700,6 +706,7 @@ func bell_order():
 	return " → ".join(names)
 
 func scout_report():
+	if wave==0 and glade_selected and not trial_day: return "引影豹扑入萤草，趁它失足追击"
 	if wave==0 and ferry_enabled and not trial_day: return "引漂灯穿过怪群，迎灯冲刺夺灯反击"
 	if wave==4 and not bell_itinerary().is_empty(): return "守钟者每第三招   "+bell_order()+"    /    整牌按 G 换首领"
 	if road_id(): return road_tip(road_id())+"    /    整牌按 G 换路"
@@ -1080,7 +1087,11 @@ func draw_outcome():
 		if hunt.copy_id>=0: line="复制 "+CARDS[collection[hunt.copy_id]]
 		elif wave==2 and hunt.foe!=null and hunt.foe.hp<=0 and paused: line="存活至幕末领奖"
 		label(Hunt.NAMES[hunt.route]+"   /   "+line,55,125,16,MINT)
-	if paused and ferry.active:
+	if paused and glade.active:
+		label("萤火林   ·   萤草拦截 %d 次"%glade.traps,55,55,18,GOLD,true)
+		label("让萤草挡在你和影豹之间，红线锁定后侧移。",55,84,16,MINT,true)
+		label("火墙和余火能点燃萤草，影豹扑入会引爆。",55,112,16,GOLD,true)
+	elif paused and ferry.active:
 		label("芦灯渡   ·   夺灯 %d 次"%ferry.captures,55,55,18,GOLD,true)
 		label("锁定时冲刺撞灯改向，飞行时迎灯夺取",55,84,16,MINT,true)
 		if lamp.active: label("第三灯跟青色脚印引灯破蛾甲，锁定后离开灯路。",55,112,16,GOLD,true)
@@ -1145,6 +1156,7 @@ func draw_stats(paused):
 	for id in deck: names.append(card_name(id))
 	mid("无牌 · 基础技" if names.is_empty() else "    →    ".join(names),640,389,22,GOLD)
 	var advice={"敌方弹幕":"迎着弹幕冲刺，利用短暂无敌穿过它。","冲锋":"看到红线后，向侧面移动或冲刺。","触碰敌人":"试着留住技能，等包围圈缩小时再反击。","重甲落锤":"离开橙红圆圈，或用聚风、冻结打断举锤。"}
+	if glade.active: advice[glade.rules.source]="引影豹扑进萤草，或等方向锁定后侧移。"
 	if lamp.active: advice[lamp.rules.source]="把第三灯引向吞灯蛾，或从亮弹中央的空隙穿过。"
 	if ferry.active: advice[ferry.rules.source]="灯路变红时侧移，或朝灯冲刺，撞回怪群。"
 	if crab.active:
@@ -1439,6 +1451,7 @@ func draw_monster(e):
 	elif e.has("valve"): valve_art.monster(self,e,p,tint)
 	elif e.has("thief"): thief_art.monster(self,e,p,tint)
 	elif e.has("crab"): crab_art.monster(self,e,p,tint)
+	elif e.has("panther"): glade_art.monster(self,e,p,tint)
 	elif e.has("lamp_moth"): lamp_art.monster(self,e,p,tint)
 	elif e.has("lamplighter"): ferry_art.monster(self,e,p,tint)
 	elif e.get("breed","")=="warden": post_art.monster(self,e)
@@ -1994,6 +2007,7 @@ func draw_fire_guide():
 func draw_fight():
 	draw_texture_rect(COURT if queen and boss!=null else FOREST,SCREEN,false)
 	if mirror!=null: mirror_art.ground(self)
+	elif glade.active: glade_art.floor_art(self)
 	elif ferry.active: ferry_art.floor_art(self)
 	elif not bell_roads.is_empty(): bell_art.floor_art(self)
 	elif outpost.active: post_art.floor_art(self)
@@ -2106,6 +2120,7 @@ func draw_fight():
 	if traits.guard_time>0: pair_ui.fox_guard(self)
 	if queen and boss!=null: draw_web()
 	if mirror!=null: mirror_art.overlay(self)
+	if glade.active: glade_art.overlay(self)
 	if ferry.active: ferry_art.overlay(self)
 	if lamp.foe!=null: lamp_art.overlay(self)
 	var guard=null
@@ -2336,6 +2351,12 @@ func preview_at(next,p,point,color,card,facing=aim):
 			var axis=wall[1]
 			draw_dashed_line(center-axis,center+axis,color,4,9)
 			for signum in [-1,1]: diamond(center+axis*signum,6,color)
+			if glade.active and manual and current()==WOLF and card_cd<=0:
+				for i in glade.patches.size():
+					var patch=glade.patches[i]
+					if grass_fire[i]>0 or grass.touching[i] or not grass.overlaps(self,patch,center,axis): continue
+					preview_radius(patch,glade.rules.radius+8,GOLD)
+					mid("可点燃",patch.x,patch.y-glade.rules.radius-15,16,GOLD,true)
 		STAG:
 			diamond(point,10,color)
 			preview_radius(point,move.radius,color)
@@ -2405,6 +2426,10 @@ func draw_hud(slam_left=0.0):
 		draw_rect(Rect2(464,39,352*foe.hp/foe.maxhp,10),RED)
 		if hunt.ward>0 and hunt.silence<=0: draw_rect(Rect2(464,51,352*hunt.ward/Hunt.SHIELD,4),Hunt.GOLD)
 	else: draw_wave_progress()
+	if glade.active and glade.phase in ["track","lock","stun"] and slam_left<=0:
+		var tag={"track":"追踪","lock":"飞扑","stun":"易伤"}[glade.phase]
+		mid(tag,896,25,17,RED if glade.phase=="lock" else GOLD,true)
+		mid("%.1f 秒"%(ceilf(glade.left*10)/10),896,48,16,WHITE,true)
 	if ferry.active and ferry.phase!="idle": ferry_art.clock(self)
 	if wire.active and raid.is_empty() and slam_left<=0: wire_art.clock(self)
 	if star.active and raid.is_empty() and slam_left<=0: star_art.clock(self)
@@ -2541,7 +2566,24 @@ func draw_hud(slam_left=0.0):
 		var x=1065 if hero.x<275 and hero.y<166 else 38
 		box(Rect2(x,74,177,37),PANEL,RED)
 		mid("−1    "+last_hit,x+88,99,17,WHITE,true)
-	if lamp.active and lamp.phase=="rest" and lamp.stopped:
+	if glade.active and not glade.hint.is_empty():
+		var message=glade.hint
+		var color=MINT if glade.aligned or glade.phase=="stun" else GOLD
+		if glade.aligned and glade.phase in ["track","lock"] and grass_fire[glade.patch_index]>0:
+			message="萤草已点燃 · 等影豹撞草引爆"
+		if glade.phase in ["track","lock","rush"]:
+			var foot=Geometry2D.get_closest_point_to_segment(hero,glade.p,glade.end) if glade.p!=glade.end else glade.p
+			if foot.distance_to(hero)<=glade.width and not glade.hit:
+				if glade.phase=="track" and glade.aligned:
+					message="你在萤草前面 · 退到草后"
+					color=GOLD
+				if glade.phase!="track":
+					message="扑击锁定 · 侧移避开红线"
+					color=RED
+		draw_encounter_label(message,color)
+	elif glade.active and elapsed<2.6:
+		draw_encounter_label("让影豹扑进萤草 · 火墙能点燃草丛" if WOLF in pair else "让萤草挡在你和影豹之间",MINT)
+	elif lamp.active and lamp.phase=="rest" and lamp.stopped:
 		draw_encounter_label(lamp.hint,MINT)
 	elif lamp.active and not lamp.hint.is_empty() and lamp.phase in ["approach","guard","aim","stun"]:
 		draw_encounter_label(lamp.hint,MINT if lamp.aligned or lamp.broken else (RED if lamp.phase=="aim" else GOLD))

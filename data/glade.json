@@ -1,0 +1,21 @@
+{
+  "patches": [[800, 265], [480, 443]],
+  "radius": 44,
+  "events": [[4.0, 1], [21.6, -1]],
+  "hp": 150,
+  "panther_radius": 21,
+  "speed": 101,
+  "veil": 0.46,
+  "approach": 360,
+  "flank_offset": [102, 158],
+  "flank": 0.75,
+  "track": 0.95,
+  "lock": 0.72,
+  "overshoot": 112,
+  "rush_speed": 780,
+  "guide_margin": 8,
+  "trip_damage": 64,
+  "stun": 1.45,
+  "rest": 0.70,
+  "source": "影豹 · 飞扑"
+}

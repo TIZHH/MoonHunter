@@ -15,6 +15,8 @@ const BRUTE_CAVE_GROUP=24
 const BRUTE_OTHER_GROUP=27
 const BURROW_GROUP=30
 const COIL_GROUP=31
+const GLADE=4
+const NO_LAMP=8
 var records={}
 var elite=[]
 var duo=[]
@@ -88,14 +90,16 @@ static func encode(r):
 	var burrow=r.get("burrow",false)
 	var coil=r.get("coil",false)
 	var lamp=r.get("lamp",false)
-	if not lamp is bool: return ""
+	var glade=r.get("glade",false)
+	if not lamp is bool or not glade is bool or (glade and r.get("ferry",false)): return ""
 	var flags=r.get("roads",0)
 	if not flags is int or flags<0 or flags>7: return ""
 	if not cave is bool or not brute is bool or (cave and (flags&1)): return ""
 	if not star is bool or not burrow is bool or (star and (flags&4)): return ""
 	if not wire is bool or not coil is bool or (wire and (flags&2)): return ""
 	var long_code=cave or brute or star
-	var full_code=burrow or wire or coil or lamp
+	var opening_code=lamp or glade
+	var full_code=burrow or wire or coil or opening_code
 	var prefix_build=(EXTENDED | (build&15)) if encounters or long_code or full_code else build
 	var value=(int(r.get("weighted",false))<<39)|(r.seed<<7)|(prefix_build<<1)|int(r.get("queen",false))
 	var raw=""
@@ -110,13 +114,18 @@ static func encode(r):
 	if full_code:
 		# Y and Z retain the guard rule. Starter groups 0..2 are the old
 		# 13-character layout. Group 3 never formed a valid starter, so
-		# it safely marks a lamp code even before the last digit is typed.
+		# it marks a 14-character code before the last digit is typed.
 		var marker=COIL_GROUP if coil else BURROW_GROUP
 		var starter=build>>4
-		var routes=(3 if lamp else starter)|(int(cave)<<2)|(int(star)<<3)|(int(wire)<<4)
+		var routes=(3 if opening_code else starter)|(int(cave)<<2)|(int(star)<<3)|(int(wire)<<4)
 		encounters|=(int(brute)<<3)|(int(not burrow)<<4)
 		var payload=[marker,flags,routes,encounters]
-		if lamp: payload.append(starter)
+		if opening_code:
+			# A legacy hunt may detour to the glade and back without
+			# unlocking the moth on a later visit to the ferry.
+			if glade: starter|=GLADE
+			if not lamp: starter|=NO_LAMP
+			payload.append(starter)
 		for digit in payload:
 			prefix+=LETTERS[digit]
 			check=(check*3+digit)%32
@@ -163,7 +172,8 @@ static func decode(text):
 	var wire=false
 	var burrow=false
 	var coil=false
-	var lamp=raw.length()==14
+	var lamp=false
+	var glade=false
 	if extended!=(build>=EXTENDED): return {}
 	var flags=0
 	var encounters=0
@@ -176,19 +186,23 @@ static func decode(text):
 		encounters=LETTERS.find(raw[11])
 		if flags<0 or routes<0 or encounters<0: return {}
 		var starter=routes&3
-		if lamp!=(starter==3): return {}
+		if (raw.length()==14)!=(starter==3): return {}
 		var payload=[marker,flags,routes,encounters]
-		if lamp:
-			starter=LETTERS.find(raw[12])
-			if starter<0 or starter>2: return {}
-			payload.append(starter)
+		if starter==3:
+			var opening=LETTERS.find(raw[12])
+			if opening<0 or opening>15 or (opening&3)==3: return {}
+			glade=bool(opening&GLADE)
+			lamp=not (opening&NO_LAMP)
+			if (glade and (flags&16)) or (not glade and not lamp): return {}
+			starter=opening&3
+			payload.append(opening)
 		build=(starter<<4)|(build&15)
 		cave=bool(routes&4)
 		star=bool(routes&8)
 		wire=bool(routes&16)
 		brute=bool(encounters&8)
 		burrow=not (encounters&16)
-		if not burrow and not wire and not coil and not lamp: return {}
+		if not burrow and not wire and not coil and not lamp and not glade: return {}
 		if (cave and (flags&1)) or (star and (flags&4)) or (wire and (flags&2)): return {}
 		for digit in payload:
 			check=(check*3+digit)%32
@@ -223,5 +237,5 @@ static func decode(text):
 	if order%2: p.reverse()
 	return {"roads":flags&7,"cave":cave,"star":star,"bells":bool(flags&8),"ferry":bool(flags&16),"weighted":bool(value>>39),
 		"shell":bool(encounters&SHELL),"thief":bool(encounters&THIEF),"valve":bool(encounters&VALVE),"brute":brute,
-		"burrow":burrow,"wire":wire,"coil":coil,"lamp":lamp,
+		"burrow":burrow,"wire":wire,"coil":coil,"lamp":lamp,"glade":glade,
 		"seed":(value>>7)&0xffffffff,"pair":p,"variant":Book.BARE if build>=36 else build%3,"queen":bool(value&1)}

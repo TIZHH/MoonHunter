@@ -222,6 +222,7 @@ func activate(action,v=0,right=false):
 			if action=="title" or (action=="pick" and mode!="replace"):
 				pending_day=0
 				pending_ferry=true
+				pending_glade=false
 				rematch=false
 				invite={}
 			mode=action
@@ -255,6 +256,7 @@ func activate(action,v=0,right=false):
 			pair=invite.pair.duplicate()
 			variant_index=invite.variant
 			pending_ferry=invite.get("ferry",true)
+			pending_glade=invite.get("glade",false)
 			pending_day=0
 			rematch=false
 			mode="pick"
@@ -269,6 +271,7 @@ func activate(action,v=0,right=false):
 		"redraft":
 			pending_day=trial_day
 			pending_ferry=ferry_enabled
+			pending_glade=glade_selected
 			rematch=true
 			pair=starting_pair.duplicate()
 			variant_index=starting_variant
@@ -295,7 +298,10 @@ func activate(action,v=0,right=false):
 			save_boundary()
 		"variant": variant_index=(variant_index+1)%variant_count()
 		"first_road":
-			if mode=="pick" and not pending_day: pending_ferry=not pending_ferry
+			if mode=="pick" and not pending_day:
+				var forest=not pending_ferry and not pending_glade
+				pending_ferry=pending_glade
+				pending_glade=forest
 		"mask":
 			if pair.has(v): pair.erase(v)
 			else:
@@ -329,13 +335,16 @@ func activate(action,v=0,right=false):
 					coil_enabled=invite.get("coil",true)
 					lamp_enabled=invite.get("lamp",true)
 					ferry_enabled=pending_ferry
+					glade_selected=pending_glade
 					weighted_draft=invite.get("weighted",true)
 					pool_size=CARDS.size()
 					begin_hunt(true)
 					invite={}
 				else:
-					if rematch: ferry_enabled=pending_ferry
-					begin_hunt(action=="retry" or rematch,pending_ferry if mode in ["pick","replace"] else true)
+					if rematch:
+						ferry_enabled=pending_ferry
+						glade_selected=pending_glade
+					begin_hunt(action=="retry" or rematch,pending_ferry,pending_glade)
 				rematch=false
 				save_boundary()
 		"resume": mode="fight"
