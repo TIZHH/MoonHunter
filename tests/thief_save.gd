@@ -24,6 +24,7 @@ func codes():
 	# Exercise each ordered starter with all four combinations, cycling
 	# through the 32 previous route settings without simulating any fights.
 	var result=g.Trial.summary(g)
+	result.erase("glint")
 	result.erase("wisp")
 	result.erase("lamp")
 	result.erase("coil")

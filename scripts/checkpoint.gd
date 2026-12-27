@@ -23,6 +23,7 @@ static func snapshot(game):
 	state.coil=game.coil_enabled
 	state.lamp=game.lamp_enabled
 	state.wisp=game.wisp_enabled
+	state.glint=game.glint_enabled
 	state.bells=game.bell_enabled
 	state.ferry=game.ferry_enabled
 	state.glade=game.glade_selected
@@ -64,7 +65,7 @@ static func valid(s):
 	var day=s.get("trial_day",0)
 	var roads=s.get("roads",0)
 	if not roads is int or roads<0 or roads>7 or (day!=0 and roads!=0): return false
-	for field in ["cave","reed","star","wire","brute","burrow","coil","lamp","wisp","bells","ferry","glade","shell","thief","valve","queen"]:
+	for field in ["cave","reed","star","wire","brute","burrow","coil","lamp","wisp","glint","bells","ferry","glade","shell","thief","valve","queen"]:
 		var enabled=s.get(field,false)
 		if not enabled is bool or (day!=0 and enabled): return false
 	if s.get("cave",false) and (roads&1): return false
@@ -151,6 +152,7 @@ static func restore(game,data):
 	game.coil_enabled=copy.get("coil",false)
 	game.lamp_enabled=copy.get("lamp",false)
 	game.wisp_enabled=copy.get("wisp",false)
+	game.glint_enabled=copy.get("glint",false)
 	game.bell_enabled=copy.get("bells",false)
 	game.ferry_enabled=copy.get("ferry",false)
 	game.glade_selected=copy.get("glade",false)

@@ -155,6 +155,7 @@ static func summary(game):
 		result.coil=game.coil_enabled
 		result.lamp=game.lamp_enabled
 		result.wisp=game.wisp_enabled
+		result.glint=game.glint_enabled
 		result.bells=game.bell_enabled
 		result.ferry=game.ferry_enabled
 		result.glade=game.glade_selected
@@ -170,7 +171,7 @@ static func valid_result(r):
 	if not r.win is bool or not r.cards is Array or not r.pair is Array: return false
 	if not r.get("queen",false) is bool: return false
 	if not r.get("bells",false) is bool: return false
-	for field in ["cave","reed","star","wire","brute","burrow","coil","lamp","wisp","ferry","glade","shell","thief","valve"]:
+	for field in ["cave","reed","star","wire","brute","burrow","coil","lamp","wisp","glint","ferry","glade","shell","thief","valve"]:
 		var enabled=r.get(field,false)
 		if not enabled is bool or (r.day!=0 and enabled): return false
 	if not r.get("roads",0) is int or r.get("roads",0)<0 or r.get("roads",0)>7: return false

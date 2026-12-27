@@ -164,6 +164,7 @@ func run():
 	daily.coil=false
 	daily.lamp=false
 	daily.wisp=false
+	daily.glint=false
 	check(g.Checkpoint.restore(g,daily),"daily camp")
 	g.activate("fork")
 	g.activate("choose_copy",3)

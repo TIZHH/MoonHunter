@@ -30,6 +30,7 @@ func codes():
 	# Three starter groups, each with all combinations of cave, brute
 	# and earlier encounters. No combat frames needed.
 	var r=g.Trial.summary(g)
+	r.erase("glint")
 	r.erase("wisp")
 	r.erase("lamp")
 	r.erase("coil")

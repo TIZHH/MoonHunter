@@ -24,6 +24,7 @@ func codes():
 	# Rotate route bits across the 48 ordered starts, testing each encounter
 	# combination without advancing combat.
 	var r=g.Trial.summary(g)
+	r.erase("glint")
 	r.erase("wisp")
 	r.erase("lamp")
 	r.erase("coil")

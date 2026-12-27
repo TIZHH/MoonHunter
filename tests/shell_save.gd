@@ -22,6 +22,7 @@ func key(code):
 
 func codes():
 	var report=g.Trial.summary(g)
+	report.erase("glint")
 	report.erase("wisp")
 	report.erase("lamp")
 	report.erase("coil")

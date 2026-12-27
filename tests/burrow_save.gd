@@ -7,6 +7,7 @@ const POST="J222-245A-YZ4HC"
 
 func payloads():
 	var r=g.Trial.summary(g)
+	r.erase("glint")
 	r.erase("wisp")
 	r.erase("lamp")
 	r.erase("coil")

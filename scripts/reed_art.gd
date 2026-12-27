@@ -260,4 +260,7 @@ func hud(g,show_clock=true):
 	if show_clock and m.phase!="rest":
 		g.mid(tag,896,25,17,color,true)
 		g.mid("%.1f 秒"%(ceilf(maxf(m.left,0)*10)/10),896,48,16,g.WHITE,true)
+	if (m.claimed or m.phase=="return") and not g.reed_parry_ready and g.glint.active and not g.glint.hint.is_empty():
+		g.glint_art.hud(g)
+		return
 	if not message.is_empty(): g.draw_encounter_label(message,color)

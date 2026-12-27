@@ -185,15 +185,17 @@ func _return(g,message):
 	counters+=1
 	end=source
 	dir=p.direction_to(source)
-	_enter("return",maxf(0.00001,p.distance_to(end)/rules.return_speed),message+" · "+g.MASKS[owner]+"「"+g.post_shot.rules[owner].name+"」")
+	var follow_up="镜影显形" if g.glint.active else g.MASKS[owner]+"「"+g.post_shot.rules[owner].name+"」"
+	_enter("return",maxf(0.00001,p.distance_to(end)/rules.return_speed),message+" · "+follow_up)
 	g.fx("ring",p,g.MINT,0.23,38)
 	g.fx("note",p,g.GOLD,0.7,0,Vector2.ZERO,0,0,message)
 	g.burst(p,g.MINT,6)
 	g.play_fx("parry")
 	g.impact_time=maxf(g.impact_time,0.04)
-	# One mask bolt at reversal, then a single reserved arrow impact at
-	# the shooter. Neither retraces the mirror or fires weapon callbacks.
-	g.post_shot.fire(g,p,owner,foe)
+	# Older hunts fire immediately. New hunts spend that same shot on
+	# a later weapon contact. Both retain the returning arrow impact.
+	if g.glint.active: g.glint.arm(g)
+	else: g.post_shot.fire(g,p,owner,foe)
 
 func _move_arrow(g,dt):
 	var old=p

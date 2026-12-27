@@ -25,6 +25,7 @@ func flags_of(info):
 
 func codes():
 	var report=g.Trial.summary(g)
+	report.erase("glint")
 	report.erase("wisp")
 	report.erase("lamp")
 	report.erase("coil")

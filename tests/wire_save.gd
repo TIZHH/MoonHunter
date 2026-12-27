@@ -8,6 +8,7 @@ const LEGACY="J222-2452-Y2JJQ"
 
 func payloads():
 	var r=g.Trial.summary(g)
+	r.erase("glint")
 	r.erase("wisp")
 	r.erase("lamp")
 	r.erase("coil")

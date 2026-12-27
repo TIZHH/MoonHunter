@@ -11,6 +11,7 @@ func guard_codes():
 	# Exercise Z on all forks and previous encounter combinations, even
 	# before the player has decided whether to take the wire road.
 	var r=g.Trial.summary(g)
+	r.erase("glint")
 	r.erase("wisp")
 	r.erase("lamp")
 	for flags in 32:

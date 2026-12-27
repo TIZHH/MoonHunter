@@ -15,6 +15,7 @@ const BRUTE_CAVE_GROUP=24
 const BRUTE_OTHER_GROUP=27
 const BURROW_GROUP=30
 const COIL_GROUP=31
+const GLINT_GROUP=21
 const GLADE=4
 const NO_LAMP=8
 const WISP=16
@@ -86,6 +87,7 @@ static func encode(r):
 	if r.get("valve",false): encounters|=VALVE
 	var cave=r.get("cave",false)
 	var reed=r.get("reed",false)
+	var glint=r.get("glint",false)
 	var brute=r.get("brute",false)
 	var star=r.get("star",false)
 	var wire=r.get("wire",false)
@@ -99,11 +101,11 @@ static func encode(r):
 	var flags=r.get("roads",0)
 	if not flags is int or flags<0 or flags>7: return ""
 	if not cave is bool or not brute is bool or (cave and (flags&1)): return ""
-	if not reed is bool or (reed and (cave or (flags&1))): return ""
+	if not reed is bool or not glint is bool or (reed and (cave or (flags&1))): return ""
 	if not star is bool or not burrow is bool or (star and (flags&4)): return ""
 	if not wire is bool or not coil is bool or (wire and (flags&2)): return ""
 	var long_code=cave or brute or star
-	var opening_code=lamp or glade or wisp or reed
+	var opening_code=lamp or glade or wisp or reed or glint
 	var full_code=burrow or wire or coil or opening_code
 	var prefix_build=(EXTENDED | (build&15)) if encounters or long_code or full_code else build
 	var value=(int(r.get("weighted",false))<<39)|(r.seed<<7)|(prefix_build<<1)|int(r.get("queen",false))
@@ -123,6 +125,12 @@ static func encode(r):
 		var marker=COIL_GROUP if coil else BURROW_GROUP
 		var starter=build>>4
 		var routes=(3 if opening_code else starter)|(int(cave)<<2)|(int(star)<<3)|(int(wire)<<4)
+		if glint:
+			# At 12 characters, groups 21..24 specify a cave and reject
+			# bit 16 in digit 11. Force that bit to reject every truncated
+			# prefix, moving the wire choice alongside the guard instead.
+			marker=GLINT_GROUP+int(coil)+2*int(wire)
+			routes|=16
 		if reed:
 			# In digit 13, group 3 selects the reed bank. Its two unused
 			# road bits (cave, bridge) store groups 0/1/2 as 00/10/11.
@@ -179,6 +187,7 @@ static func decode(text):
 	var extended=raw.length()>=11
 	var cave=false
 	var reed=false
+	var glint=false
 	var brute=false
 	var star=false
 	var wire=false
@@ -192,12 +201,19 @@ static func decode(text):
 	var encounters=0
 	if raw.length()>=13:
 		var marker=LETTERS.find(raw[8])
-		if marker not in [BURROW_GROUP,COIL_GROUP]: return {}
-		coil=marker==COIL_GROUP
 		flags=LETTERS.find(raw[9])
 		var routes=LETTERS.find(raw[10])
 		encounters=LETTERS.find(raw[11])
 		if flags<0 or routes<0 or encounters<0: return {}
+		if raw.length()==14 and marker>=GLINT_GROUP and marker<GLINT_GROUP+4:
+			if not (routes&16): return {}
+			glint=true
+			coil=bool((marker-GLINT_GROUP)&1)
+			wire=bool((marker-GLINT_GROUP)&2)
+		else:
+			if marker not in [BURROW_GROUP,COIL_GROUP]: return {}
+			coil=marker==COIL_GROUP
+			wire=bool(routes&16)
 		var starter=routes&3
 		if (raw.length()==14)!=(starter==3): return {}
 		var payload=[marker,flags,routes,encounters]
@@ -209,7 +225,7 @@ static func decode(text):
 			wisp=bool(opening&WISP)
 			starter=opening&3
 			reed=starter==3
-			if (glade and (flags&16)) or (not glade and not lamp and not wisp and not reed): return {}
+			if (glade and (flags&16)) or (not glade and not lamp and not wisp and not reed and not glint): return {}
 			if reed:
 				if (flags&1) and not (routes&4): return {}
 				starter=int(bool(routes&4))+(flags&1)
@@ -221,7 +237,6 @@ static func decode(text):
 		build=(starter<<4)|(build&15)
 		cave=bool(routes&4)
 		star=bool(routes&8)
-		wire=bool(routes&16)
 		brute=bool(encounters&8)
 		burrow=not (encounters&16)
 		if raw.length()==13 and not burrow and not wire and not coil: return {}
@@ -259,5 +274,5 @@ static func decode(text):
 	if order%2: p.reverse()
 	return {"roads":flags&7,"cave":cave,"star":star,"bells":bool(flags&8),"ferry":bool(flags&16),"weighted":bool(value>>39),
 		"shell":bool(encounters&SHELL),"thief":bool(encounters&THIEF),"valve":bool(encounters&VALVE),"brute":brute,
-		"burrow":burrow,"wire":wire,"coil":coil,"lamp":lamp,"glade":glade,"wisp":wisp,"reed":reed,
+		"burrow":burrow,"wire":wire,"coil":coil,"lamp":lamp,"glade":glade,"wisp":wisp,"reed":reed,"glint":glint,
 		"seed":(value>>7)&0xffffffff,"pair":p,"variant":Book.BARE if build>=36 else build%3,"queen":bool(value&1)}

@@ -12,6 +12,7 @@ var glade_art=preload("res://scripts/glade_art.gd").new()
 var lamp_art=preload("res://scripts/lamp_art.gd").new()
 var spark_warning=""
 var mirror_art=null
+var glint_art=preload("res://scripts/glint_art.gd").new()
 var reed_art=preload("res://scripts/reed_art.gd").new()
 var reed_parry_ready=false
 var cave_parry_ready=false
@@ -288,7 +289,7 @@ func draw_code():
 		if info.ferry and info.lamp: first+="·吞灯蛾"
 		if info.glade and info.wisp: first+="·草灵"
 		var second=stage.title_for(1) if info.roads&1 else WAVE_NAMES[1]
-		if info.reed: second="镜苇滩·苇弓手"
+		if info.reed: second="镜苇滩·镜影" if info.glint else "镜苇滩·苇弓手"
 		if info.cave: second="回声石窟·晶甲" if info.brute else "回声石窟"
 		if info.roads&1 and info.shell: second+="·冰蟹"
 		var fourth=stage.title_for(2) if info.roads&2 else WAVE_NAMES[3]
@@ -700,6 +701,7 @@ func focused_choice():
 func road_tip(id):
 	if id==WIRE: return "金线预警，变红后冲刺穿索反击，或绕过端点"
 	if id==STAR: return "引金圈罩住星占者，变红后撤离反砸它"
+	if id==REED and glint_enabled: return "冲刺穿镜，等镜影亮起再用普攻夹击"
 	if id==REED: return "冲刺穿过水镜反射来箭，或等红线锁定再侧移"
 	if id==CAVE: return "让石柱挡在你与鸣钟蝠之间，反射声波震晕它"
 	if id==Outpost.FLAG and thief_enabled and not hunt.route: return "进金圈夺弩，碰到或击倒盗弩贼追回第二箭"
@@ -800,6 +802,8 @@ func draw_reward():
 			mid("荒原   ·   "+("把沙脊卷进落星红圈" if c==WIND else "假身把沙潜兽和落星引到一处"),x,321,16,GOLD,true)
 		elif road_id()==STAR and c in [WIND,BAIT]:
 			mid("荒原   ·   "+("红圈锁定后聚怪入圈" if c==WIND else "留假身引星，提前撤离"),x,321,16,GOLD,true)
+		elif road_id()==REED and glint_enabled and c in [SHADE,FIRE]:
+			mid("镜滩   ·   "+("留身固定镜影位置" if c==SHADE else "镜影穿过火路可点燃敌人"),x,321,16,GOLD,true)
 		elif road_id()==REED and c==BAIT: mid("镜滩   ·   留假身引开折射箭",x,321,16,GOLD,true)
 		elif road_id()==REED and c==PURSUIT: mid("镜滩   ·   穿镜夺箭，落地追击",x,321,16,GOLD,true)
 		elif road_id()==CAVE and c==BAIT: mid("石窟   ·   留假身引导声波撞柱",x,321,16,GOLD,true)
@@ -1129,8 +1133,12 @@ func draw_outcome():
 	elif reed.active:
 		label("镜苇滩   ·   "+road_tip(REED),55,56,17,MINT,true)
 		if paused:
-			label("从中央向右冲刺穿镜。反击由冲刺时的面具决定。",55,84,16,GOLD,true)
-			label("赤狐可弹反飞箭，蝉蜕可引箭。已夺镜 %d 次，反击 %d 次。"%[reed.captures,reed.counters],55,112,16,MINT,true)
+			if glint.active:
+				label("穿镜夺箭或赤狐弹反。普攻命中时，后备面具夹击。",55,84,16,GOLD,true)
+				label("留身定镜，穿火点燃。反击 %d 次，镜影夹击 %d 次。"%[reed.counters,glint.uses],55,112,16,MINT,true)
+			else:
+				label("从中央向右冲刺穿镜。反击由冲刺时的面具决定。",55,84,16,GOLD,true)
+				label("赤狐可弹反飞箭，蝉蜕可引箭。已夺镜 %d 次，反击 %d 次。"%[reed.captures,reed.counters],55,112,16,MINT,true)
 	elif cave.active:
 		label("回声石窟   ·   "+road_tip(CAVE),55,56,17,MINT,true)
 		if paused: label("石柱可穿过   /   赤狐可弹反声波，蝉蜕可诱导锁定",55,84,16,GOLD,true)
@@ -2037,7 +2045,9 @@ func draw_fight():
 	elif outpost.active: post_art.floor_art(self)
 	elif wire.active: wire_art.floor_art(self)
 	elif road_id()==STAR: star_art.floor_art(self)
-	elif reed.active: reed_art.ground(self)
+	elif reed.active:
+		reed_art.ground(self)
+		if glint.active: glint_art.ground(self)
 	elif cave.active: cave_art.floor_art(self)
 	elif stage.id: route_art.floor_art(self)
 	if bell_kind==CAVE: bell_echo.draw(self)
@@ -2077,6 +2087,7 @@ func draw_fight():
 				var source=auto_relay(hero,target)
 				if source.distance_to(target.p)<reach: route=[source,target]
 		if route[0]!=hero: draw_relay(route[0])
+	if glint.active: glint_art.fire_guide(self,route[1])
 	if not raid.is_empty(): draw_raid()
 	# A lethal switch can freeze the frame before the next simulation cleanup.
 	for e in enemies:
@@ -2139,6 +2150,7 @@ func draw_fight():
 	if coil.foe!=null: coil_art.overlay(self)
 	if star.active: star_art.overlay(self)
 	if bell_kind==STAR: star_art.meteor(self,bell_star.p,bell_star.radius,bell_star.progress,bell_star.locked)
+	if glint.active: glint_art.overlay(self)
 	if reed.active: reed_art.overlay(self)
 	if cave.active: cave_art.overlay(self)
 	if thief.active: thief_art.overlay(self)
@@ -2634,6 +2646,7 @@ func draw_hud(slam_left=0.0):
 		draw_star_hint()
 	elif reed.active and not reed.hint.is_empty():
 		reed_art.hud(self,raid.is_empty() and slam_left<=0)
+	elif glint.active and not glint.hint.is_empty(): glint_art.hud(self)
 	elif cave.active and (not cave.hint.is_empty() or not brute.hint.is_empty()):
 		draw_cave_hint()
 	elif bell_kind or preparing_lane():

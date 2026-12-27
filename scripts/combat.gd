@@ -98,6 +98,8 @@ var burrow=preload("res://scripts/burrow.gd").new()
 var star=preload("res://scripts/starfall.gd").new()
 var bell_star=preload("res://scripts/bell_star.gd").new()
 const REED=64
+var glint_enabled=false
+var glint=preload("res://scripts/glint.gd").new()
 var reed_selected=false
 var reed=preload("res://scripts/reed.gd").new()
 const CAVE=8
@@ -316,6 +318,7 @@ func begin_hunt(repeat_seed=false,first_ferry=true,first_glade=false):
 		coil_enabled=not trial_day
 		lamp_enabled=not trial_day
 		wisp_enabled=not trial_day
+		glint_enabled=not trial_day
 		cave_selected=false
 		reed_selected=false
 		star_selected=false
@@ -377,6 +380,7 @@ func exchange_decks():
 func switch_mask():
 	if mask_cd>0: return
 	exchange_decks()
+	if glint.active: glint.tick(self,0.0)
 	mask_cd=MaskPass.rules.switch_seconds
 	queued_card=false
 	attacking=0
@@ -544,6 +548,7 @@ func start_wave():
 	outpost.begin(road_id()==Outpost.FLAG)
 	thief.begin(thief_enabled and outpost.active and not trial_day and not hunt.route)
 	reed.begin(road_id()==REED)
+	glint.begin(reed.active and glint_enabled)
 	cave.begin(self,road_id()==CAVE)
 	brute.begin(cave.active and brute_enabled)
 	star.begin(self,road_id()==STAR and not hunt.route)
@@ -1116,8 +1121,11 @@ func discharge_post(post,dir):
 # Only a real weapon round may advance the pair. Resolve after the attack so that
 # area hits, borrowed attacks and shatters cannot start another round.
 func weapon_landed(mask,victim,origin,dir,reach=0.0):
-	if not bond.enabled or victim==null or mask!=current(): return
-	traits.strike(self,mask,blade_tip if mask==FOX and blade_tip!=null else victim,origin,dir,reach)
+	if victim==null or mask!=current(): return
+	if bond.enabled:
+		traits.strike(self,mask,blade_tip if mask==FOX and blade_tip!=null else victim,origin,dir,reach)
+	if glint.ready: glint.contact(self,mask,victim,origin)
+	if not bond.enabled: return
 	var stored=bond.ready
 	if bond.strike(self,mask,victim,origin,dir) and not stored:
 		play_fx("ready")
@@ -2225,6 +2233,7 @@ func fixed_caster(e):
 
 func direct_wave(dt):
 	if reed.active:
+		if glint.active: glint.tick(self,dt)
 		reed.tick(self,dt)
 		return
 	if wire.active:

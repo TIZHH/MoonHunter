@@ -32,6 +32,7 @@ func run():
 	g.variant_index=1
 	g.begin_hunt()
 	g.hunt_seed=1110
+	g.glint_enabled=false
 	g.wisp_enabled=false
 	g.lamp_enabled=false
 	g.coil_enabled=false
