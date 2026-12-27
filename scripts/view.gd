@@ -10,6 +10,7 @@ var ferry_art=preload("res://scripts/ferry_art.gd").new()
 var wisp_art=preload("res://scripts/wisp_art.gd").new()
 var glade_art=preload("res://scripts/glade_art.gd").new()
 var spider_art=preload("res://scripts/loom_spiders_art.gd").new()
+var mist_art=preload("res://scripts/mist_grove_art.gd").new()
 var drum_art=preload("res://scripts/drum_art.gd").new()
 var bamboo_art=preload("res://scripts/bamboo_art.gd").new()
 var mill_art=preload("res://scripts/windmill_art.gd").new()
@@ -298,6 +299,7 @@ func wave_name():
 	if wave==2 and imprint_selected: return "照影台"
 	if wave==2 and cart_selected: return "烽火驿"
 	if wave==0 and glade_selected and not trial_day: return "萤火林"
+	if wave==0 and mist_selected and not trial_day: return "雾菇林"
 	if wave==0 and drum_selected and not trial_day: return "战鼓岭"
 	if wave==0 and bamboo_selected and not trial_day: return "听风竹林"
 	if wave==0 and mill_selected and not trial_day: return "风车岭"
@@ -1201,6 +1203,7 @@ func draw_fight():
 		if wisp.active: wisp_art.ground(self)
 	elif ferry.active: ferry_art.floor_art(self)
 	elif mill.active: mill_art.floor_art(self)
+	elif mist.active: mist_art.floor_art(self)
 	elif drum.active: drum_art.floor_art(self)
 	elif bamboo.active: bamboo_art.floor_art(self)
 	elif not bell_roads.is_empty(): bell_art.floor_art(self)
@@ -1309,6 +1312,7 @@ func draw_fight():
 	if spiders.active and spiders.phase!="idle": spider_art.draw(self)
 	if mill.active: mill_art.draw(self)
 	if tow.active: tow_art.draw(self)
+	if mist.active: mist_art.world(self)
 	if drum.active: drum_art.draw(self)
 	if bamboo.active: bamboo_art.draw(self)
 	# A lethal switch can freeze the frame before the next simulation cleanup.
@@ -1419,6 +1423,7 @@ func draw_fight():
 	if spiders.active and spiders.phase!="idle": spider_art.overlay(self)
 	if mill.active: mill_art.overlay(self)
 	if tow.active: tow_art.overlay(self)
+	if mist.active: mist_art.overlay(self)
 	if drum.active: drum_art.overlay(self)
 	if bamboo.active: bamboo_art.overlay(self)
 	if thief.active: thief_art.overlay(self)
@@ -1494,6 +1499,13 @@ func draw_fight():
 					coil_warning="重弹袭来 · 横移躲开"
 					if current()==WOLF and card_cd<=0 and deck.is_empty(): coil_warning="朝来弹按 E 立火墙 · 或横移躲开"
 				continue
+			if b.has("mist_spore"):
+				var dir=b.v.normalized()
+				for side in [-1,1]:
+					var tail=b.p-dir*15+dir.orthogonal()*side*6
+					diamond(tail,5,INK)
+					diamond(tail,3,RED)
+				draw_line(b.p-dir*23,b.p,Color("ec508998"),4)
 			draw_circle(b.p,12,Color("ff11365e"))
 			draw_circle(b.p,10,INK)
 			draw_circle(b.p,8,RED)
@@ -1825,6 +1837,8 @@ func draw_hud(slam_left=0.0):
 	if show_wisp: wisp_art.hud(self)
 	elif spiders.active and spider_art.visible(self): spider_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif mill.active: mill_art.hud(self,raid.is_empty() and slam_left<=0)
+	elif mist.active and (mist.phase!="idle" or mist.index==0 or bloom.notice_left>0):
+		mist_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif drum.active and (drum.phase!="idle" or drum.index==0 or drum.notice_left>0):
 		drum_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif bamboo.active and (bamboo.phase!="idle" or bamboo.index==0 or bamboo.notice_left>0):

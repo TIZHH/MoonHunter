@@ -94,6 +94,9 @@ var bamboo=preload("res://scripts/bamboo.gd").new()
 const BambooStrike=preload("res://scripts/bamboo_strike.gd")
 var bamboo_selected=false
 var drum_selected=false
+var mist_selected=false
+var mist=preload("res://scripts/mist_grove.gd").new()
+var bloom=preload("res://scripts/spore_bloom.gd").new()
 var drum=preload("res://scripts/drum.gd").new()
 var drum_beat=preload("res://scripts/drum_beat.gd").new()
 var glade=preload("res://scripts/glade.gd").new()
@@ -415,6 +418,7 @@ func begin_hunt(repeat_seed=false,first_ferry=true,first_glade=false):
 		mill_selected=false
 		bamboo_selected=false
 		drum_selected=false
+		mist_selected=false
 		glade_selected=not trial_day and not first_ferry and first_glade
 	starting_pair=pair.duplicate()
 	starting_variant=variant_index
@@ -580,6 +584,8 @@ func start_wave():
 	mill.begin(free_build.active and mill_selected and not trial_day and wave==0)
 	bamboo.begin(free_build.active and bamboo_selected and not trial_day and wave==0)
 	drum.begin(free_build.active and drum_selected and not trial_day and wave==0)
+	mist.begin(free_build.active and mist_selected and not trial_day and wave==0)
+	bloom.clear()
 	lamp.begin(ferry.active and lamp_enabled)
 	glade.begin(glade_selected and not ferry.active and not trial_day and wave==0)
 	grass.clear()
@@ -1844,6 +1850,7 @@ func cast_card():
 		if old==CROW: entry(old,origin,dir,point,hare.config.entry_share,card,buff,plus)
 	if kiln.safe: kiln.relay(self)
 	if bell_forge.safe: bell_forge.relay(self)
+	if mist.active and card<0: bloom.cast(self)
 	if bamboo.active and card<0: BambooStrike.echo(self,point)
 	if instant: entry(current(),origin,dir,origin if card==THROW else point,0.7 if plus and card==THROW else 1.0,card,buff,plus,true)
 	if instant and current()==STAG and grass_wire.active:
@@ -1937,6 +1944,9 @@ func entry(mask,origin,dir,point,mult,card=WIND,element=-1,plus=false,cast_by_pl
 				z = zone("post",bound(point),8)
 				z.charged=true
 				fx("bolt",z.p-Vector2(0,200),HUES[3],0.28,0,z.p)
+			if mist.active and cast_by_player and card<0:
+				z.mask=mask
+				z.mist_partner=pair[1-hand]
 			z.technique=move
 			if bonus_turn>=0: z.link_turn=bonus_turn
 			z.pulse=wide and mask==STAG
@@ -2225,6 +2235,7 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 	if target==null and not controlled: return 0.05
 	if roller.phase=="stun" and controlled and mult==1.0 and mask==current(): bank.launch(self,false)
 	if controlled and mult==1.0 and current()==mask and mask in [FOX,STAG]:
+		if mist.active: bloom.melee(self,mask,p,dir,w,index)
 		if shoal.active: ripple.melee(self,mask,p,dir,w,index)
 		if well.phase=="open": sling.melee(self,mask,p,dir,w,index)
 		if bell_well.phase=="open": return_stars.melee(self,mask,p,dir,w,index)
@@ -2341,6 +2352,9 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 			if gate!=null:
 				volley.forge_event=gate.serial
 				volley.forge_partner=pair[1-hand]
+			if controlled and mist.phase in ["grow","lock"]:
+				volley.mist_event=mist.index
+				volley.mist_partner=pair[1-hand]
 			if controlled and shoal.phase in ["stalk","lock"]:
 				volley.shoal_index=shoal.index
 				volley.fish_partner=pair[1-hand]
@@ -2433,6 +2447,7 @@ func update_zones(dt):
 			continue
 		z.cd-=dt
 		if z.follow: z.p=hero-Vector2(32,20)
+		if mist.active and z.has("mist_partner"): bloom.field(self,z)
 		if z.k=="shade" and z.armed and z.anchor.distance_to(hero)>=shade_rules.radius:
 			pincer(z)
 		if z.cd>0: continue
@@ -2588,6 +2603,7 @@ func update_shots(dt):
 				pass
 			elif b.p.distance_to(hero)<SHOT_HIT_RADIUS:
 				var source="月弩齐射" if b.get("outpost_arrow",false) else "敌方弹幕"
+				if b.has("mist_spore"): source=mist.rules.source
 				if b.has("kite"): source=mill.rules.source
 				if b.has("well_event"): source="守钟者 · 飞星"
 				hurt(lamp.rules.source if b.has("lamp_spark") else source,-b.v)
@@ -2600,6 +2616,8 @@ func update_shots(dt):
 					fx("ring",contact,GOLD,0.16,16)
 			if glade.active and free_build.active and b.mult==1.0: grass.bolt(self,b.mask,old,b.p)
 			var lifted=null
+			if mist.active and b.volley.get("mist_event",-1)==mist.index:
+				bloom.projectile(self,b,old)
 			if shoal.active and b.volley.get("shoal_index",-1)==shoal.index:
 				lifted=ripple.projectile(self,b,old)
 			if bell_well.phase=="open" and b.volley.get("echo_well",-1)==bell_well.index:
@@ -2882,6 +2900,10 @@ func direct_wave(dt):
 	if wave==0 and not trial_day and not free_build.active: hare.tick(self)
 	if spiders.active:
 		spiders.tick(self,dt)
+		return
+	if mist.active:
+		bloom.fade(dt)
+		mist.tick(self,dt)
 		return
 	if drum.active:
 		drum.tick(self,dt)

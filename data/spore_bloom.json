@@ -1,0 +1,12 @@
+{
+  "verbs": ["冰封", "拖拽", "点火", "跳电"],
+  "damage": 34,
+  "hits_per_target": 2,
+  "pull": 185,
+  "pull_max": 107,
+  "fire_length": 72,
+  "fire_life": 1.9,
+  "arc_reach": 235,
+  "arc_damage": 18,
+  "notice": 1.18
+}
