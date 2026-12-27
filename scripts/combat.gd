@@ -54,6 +54,8 @@ const ARC_REACH = 448.0
 const RELAY_WIDTH = 18.0
 var fuse=Book.balance.fuse
 var crossing=Book.balance.fire_crossing
+var elements=Book.balance.elements
+var element_notice_at=0.0
 var decoy=Book.balance.decoy
 var shade_rules=Book.balance.shade
 var surge=Book.balance.post_dash
@@ -234,6 +236,7 @@ func start_wave():
 	banner_until=0.0
 	banner_notice=""
 	crossing_notice_at=0.0
+	element_notice_at=0.0
 	previous_card=-1
 	throw_site=Vector2.ZERO
 	link_notice=""
@@ -378,14 +381,53 @@ func burst(pos,col,n):
 	for i in n:
 		fx("spark",pos,col,visual_rng.randf_range(0.14,0.38),visual_rng.randi_range(2,5),Vector2.from_angle(visual_rng.randf()*TAU)*visual_rng.randf_range(15,64))
 
-func ignite(e,gen=0,owner=WOLF):
+func element_reaction(source,freeze,owner):
+	var profile=elements.freeze if freeze else elements.flare
+	var count=0
+	var hue=HUES[CROW] if freeze else FLAME
+	# Applying the secondary status also makes that target ineligible for this burst.
+	for i in int(profile.count):
+		var target=null
+		var best=profile.reach*profile.reach
+		for e in enemies:
+			if e.hp<=0 or is_same(e,source): continue
+			if freeze and (e.ice>0 or e.immune>0): continue
+			if not freeze and e.burn>0: continue
+			var d=source.p.distance_squared_to(e.p)
+			if d<best:
+				target=e
+				best=d
+		if target==null: break
+		count+=1
+		if freeze:
+			chill(target,3,owner,false)
+			fx("bolt",source.p,hue,0.18,0,target.p)
+		else:
+			ignite(target,0,owner,false)
+			fx("fork",source.p,hue,0.32,0,target.p,1 if i%2==0 else -1)
+			burst(target.p,hue,5)
+			damage(target,profile.damage*power,false,owner)
+	if count==0: return 0
+	fx("frost_ring" if freeze else "ring",source.p,hue,0.28,profile.reach if freeze else 56)
+	if elapsed>=element_notice_at:
+		element_notice_at=elapsed+elements.notice_interval
+		var label_text="火→冰  群冻" if freeze else "冰→火  飞焰"
+		fx("reaction",source.p,hue,0.84,0,Vector2.ZERO,0,0,label_text+" × "+str(count))
+		play_fx("crack" if freeze else "ember")
+		impact_time=maxf(impact_time,0.033)
+	return count
+
+func ignite(e,gen=0,owner=WOLF,react=true):
+	if e.hp<=0: return
+	var fresh=e.burn<=0
 	e.fire_owner=owner
-	if e.burn<=0:
+	if fresh:
 		e.dot = 0.16
 		e.gen = gen
 	else:
 		e.gen = maxi(e.gen,gen)
 	e.burn = 4.0
+	if react and fresh and e.ice>0: element_reaction(e,false,owner)
 
 func interrupt_attack(e,color):
 	if e.k>BOSS: hunt.disrupt()
@@ -402,8 +444,8 @@ func interrupt_attack(e,color):
 	e.lured=false
 	fx("interrupt",e.p,color,0.34)
 
-func chill(e,layers,owner=CROW):
-	if e.immune>0 or e.ice>0: return
+func chill(e,layers,owner=CROW,react=true):
+	if e.hp<=0 or e.immune>0 or e.ice>0: return
 	e.frost += layers
 	if e.frost>=3:
 		if owner==CROW: combo_hits[CROW]+=1
@@ -412,11 +454,14 @@ func chill(e,layers,owner=CROW):
 		e.immune = 2.1
 		interrupt_attack(e,HUES[CROW])
 		burst(e.p,HUES[0],4)
+		if react and e.burn>0: element_reaction(e,true,owner)
 
 func fuse_target():
 	return nearest(cursor if manual else hero)
 
 func link_info(first,second):
+	if first==ICE and second==FIRE: return Book.links.fire_after_freeze
+	if first==FIRE and second==ICE: return Book.links.freeze_after_fire
 	if first==THROW and second==FUSE: return Book.links.wire
 	if first==PURSUIT and second==SILK: return silk
 	return Book.link(first)
@@ -547,6 +592,8 @@ func damage(e,amount,direct=true,owner=-1):
 
 func hit(e,base,mask,element=-1,plus=false):
 	if e.hp<=0: return
+	# Fire must see the frozen target before the fox blade breaks the ice.
+	if element==FIRE: ignite(e,2 if plus else 0,mask)
 	if e.ice>0 and (mask==FOX or (element==ICE and plus)):
 		if mask==FOX: combo_hits[FOX]+=1
 		e.ice = 0
@@ -558,7 +605,6 @@ func hit(e,base,mask,element=-1,plus=false):
 		for other in enemies:
 			if other.p.distance_to(e.p)<reach:
 				damage(other,17*power,false,mask)
-	if element==FIRE: ignite(e,2 if plus else 0,mask)
 	if element==ICE: chill(e,1,mask)
 	damage(e,base*power,true,mask)
 

@@ -6,6 +6,7 @@ var variants=3
 var guided=false
 var success=""
 var completed=[]
+var reactions=[]
 var retry_hint=""
 var retry_until=0.0
 
@@ -19,10 +20,14 @@ func equip(_game):
 	success=""
 	retry_until=0.0
 
+func elemental():
+	return variant_index==0 and CROW in pair and WOLF in pair
+
 func training_spots():
-	if not guided: return super.training_spots()
+	if not guided and not elemental(): return super.training_spots()
 	var points=[]
-	for p in lessons[variant_index].spots: points.append(Vector2(p[0],p[1]))
+	var arrangement=elements.practice_spots if elemental() else lessons[variant_index].spots
+	for p in arrangement: points.append(Vector2(p[0],p[1]))
 	return points
 
 func select_opening():
@@ -58,13 +63,20 @@ func handle(event):
 func award(result):
 	if not success.is_empty(): return
 	success=result
-	if variant_index not in completed: completed.append(variant_index)
+	if guided and variant_index not in completed: completed.append(variant_index)
 	fx("ring",hero,GOLD,0.35,74)
 	play_fx("ready")
 
 func retry_tip(msg):
 	retry_hint=msg
 	retry_until=elapsed+4
+
+func element_reaction(source,freeze,owner):
+	var count=super.element_reaction(source,freeze,owner)
+	if elemental() and count>0 and freeze==(pair[0]==CROW):
+		if freeze not in reactions: reactions.append(freeze)
+		award(("群冻   冻住 %d 个邻敌" if freeze else "飞焰   引燃 %d 个邻敌")%count)
+	return count
 
 func pincer(z):
 	var bow=dealt[CROW]
@@ -95,17 +107,27 @@ func draw_training_header(toggle):
 	button(Rect2(1075,10,181,46),"取消   Esc","back")
 	var title=("★ " if variant_index in completed else "")+starter()[0]
 	var progress="本次完成 %d/%d"%[completed.size(),variants] if guided else "自由练习"
+	if elemental(): progress="冰火顺序 %d/2"%reactions.size()
 	mid(title+"    /    "+progress+"    /    ← → 换起手    Tab 换首发    "+toggle,532,26,17,GOLD,true)
 	var seq=PackedStringArray()
 	for i in 2:
 		var mask=pair[1-i]
 		seq.append(("▶ " if i==slot else "")+MASKS[mask]+" · "+CARDS[collection[i]])
 	var goal="    /    "+lessons[variant_index].goal if guided else ""
+	if elemental(): goal="    /    先点燃再冻结，触发群冻" if pair[0]==CROW else "    /    先冻结再点燃，触发飞焰"
 	if not success.is_empty(): goal="    /    ★ "+success
 	mid("   →   ".join(seq)+goal,532,53,17,MINT if not success.is_empty() else WHITE,true)
 	if elapsed>25: mid("%d 秒后重置"%ceili(30-elapsed),93,93,15,GOLD,true)
 
 func coaching():
+	if elemental():
+		if not success.is_empty():
+			return "冰火两招都已掌握    /    Enter 带回选人页" if reactions.size()==2 else "按 Tab 交换首发，试试另一种冰火顺序"
+		if live_fire: return ""
+		if pair[0]==WOLF:
+			return "按 Q 冻住右侧木桩，烬狼残影会补枪点火" if swaps==0 else "用留身让烬狼补枪    /    R 重试"
+		if swaps==0: return "按 Q 让烬狼铺火径，先点燃右侧木桩"
+		return "等换面就绪按 Q，用霜鸦冰羽扇冻住着火的木桩"
 	if not guided: return ""
 	if not success.is_empty(): return "← → 试另一套    /    Enter 带回选人页    /    R 再练一次"
 	if elapsed<retry_until: return retry_hint

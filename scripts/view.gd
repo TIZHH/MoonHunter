@@ -350,7 +350,7 @@ func draw_picker():
 	if not invite.is_empty(): title=("同局再战" if invite.has("seed") else "讨伐")+"    /    "+("织夜女王" if invite.queen else "守钟者")
 	var hint="点击或按 1 – 4 选择两副面具，再按一次取消。第一次换面时，后备打出第一张牌。"
 	if WOLF in pair and pair.size()==2:
-		hint="烬狼铺火后，隔着火墙射击。霰弹向两侧传火，霜鸦的冰箭分叉叠霜。" if CROW in pair else "用烬狼铺火，隔着火墙射击。霰弹命中会点燃目标和附近两名敌人。"
+		hint="冻住着火的敌人能群冻，点燃冰封的敌人会射出飞焰。选「贴脸狙击」按 V 练两种顺序。" if CROW in pair else "用烬狼铺火，隔着火墙射击。霰弹命中会点燃目标和附近两名敌人。"
 	if STAG in pair and pair.size()==2:
 		var partner=pair[0] if pair[1]==STAG else pair[1]
 		hint="冲过金顶雷柱可沿冲刺方向放电。鸣鹿能跳电，换"+MASKS[partner]+"再冲可"+["冻结一排敌人","弹反沿线敌弹","点燃沿线敌人"][partner]+"。"
@@ -452,6 +452,9 @@ func draw_library():
 		elif i==PURSUIT:
 			label(Book.link(i).hint,589,y+19,15,MINT)
 			label("冲刺接牵丝可结网",589,y+39,15,GOLD)
+		elif i in [FIRE,ICE]:
+			label(Book.link(i).hint,589,y+19,15,MINT)
+			label("点燃冰敌射飞焰" if i==FIRE else "冻住火敌触发群冻",589,y+39,15,GOLD)
 		else: label(Book.link(i).hint,589,y+30,16,MINT)
 		label(UP[i],759,y+30,17,PALE)
 	draw_line(Vector2(737,188),Vector2(737,666),BLUE,2)
@@ -622,6 +625,8 @@ func draw_reward():
 		elif c==FUSE and THROW in collection: mid("放在远投后   ·   连线点火，沿线回爆",x,321,16,GOLD,true)
 		elif c==SILK and PURSUIT in collection: mid("放在逐影后   ·   冲刺留点，围怪收网",x,321,16,GOLD,true)
 		elif c==PURSUIT and SILK in collection: mid("放在牵丝前   ·   冲刺留点，围怪收网",x,321,16,GOLD,true)
+		elif c==FIRE: mid("点燃冰封目标   ·   飞焰追击附近敌人",x,321,16,GOLD,true)
+		elif c==ICE: mid("冻住着火目标   ·   冻结扩散到周围",x,321,16,GOLD,true)
 		else: mid("下次换面   "+Book.link(c).hint,x,321,16,GOLD,true)
 		mid("按 "+str(i+1)+("  收入备用" if deck.size()==4 else "  装入")+"    /    "+hint,x,353,16,PALE)
 	draw_rect(Rect2(56,393,1168,205),Color("081023db"))
@@ -785,6 +790,8 @@ func draw_deck():
 			mid("远投 → 引信    /    先投出金环，下一次换面点燃沿线敌人，爆炸时炸回金环",640,498,17,GOLD)
 		elif c in [PURSUIT,SILK] and PURSUIT in collection and SILK in collection:
 			mid("逐影 → 牵丝    /    冲刺留青点，走远换面定粉点，再侧移围成三角",640,498,17,GOLD)
+		elif c in [FIRE,ICE]:
+			mid("火 → 冰    冻住着火的敌人，向周围扩散冻结    /    冰 → 火    点燃冰封的敌人，向周围射出飞焰",640,498,17,GOLD)
 	elif hunt.copy_id>=0 and not deck.has(hunt.copy_id):
 		var name_text=card_name(hunt.copy_id)
 		mid("四张出战时，把两张"+name_text+"放在 1、3 格，"+MASKS[pair[1]]+"每次登场都能打出。放在 2、4 格则交给"+MASKS[pair[0]]+"。",640,483,17,MINT)
@@ -1111,6 +1118,8 @@ func draw_monster(e):
 	draw_circle(e.p+Vector2(0,e.r),e.r,Color("01061580"))
 	if e.ice>0:
 		diamond(p,e.r+16,Color("70e6ff80"))
+		if e.burn>0:
+			for side in [-1,1]: diamond(p+Vector2((e.r+14)*side,0),6,FLAME)
 	elif e.burn>0:
 		for i in 4:
 			draw_rect(Rect2(p+Vector2(-17+i*9,-22+sin(clock_time*22+i)*6),Vector2(5,12)),HUES[2])
@@ -1143,6 +1152,8 @@ func draw_monster(e):
 	if e.k!=BOSS and e.hp<e.maxhp:
 		draw_rect(Rect2(p.x-15,p.y-e.r-14,30,4),INK)
 		draw_rect(Rect2(p.x-15,p.y-e.r-14,30*e.hp/e.maxhp,3),HUES[0] if e.frost else RED)
+	if e.frost>0:
+		for i in int(e.frost): diamond(p+Vector2(-9+i*9,e.r+6),4,HUES[CROW])
 
 func draw_area(z):
 	match z.k:
@@ -1246,9 +1257,12 @@ func draw_effect(f):
 				draw_line(center,f.to,c,3)
 				diamond(p.lerp(f.to,t if s==1 else 1-t),6,c)
 			draw_line(p,f.to,Color(WHITE,c.a),2)
-		"note":
+		"note","reaction":
 			var x=clampf(p.x,86,1194)
 			var y=clampf(p.y-46-33*t,98,605)
+			if f.k=="reaction":
+				if y<155 and absf(x-640)<295: y=clampf(p.y+70,168,605)
+				draw_rect(Rect2(x-80,y-22,160,30),Color(INK,0.92*c.a))
 			mid(f.text,x,y+2,18,Color(INK,c.a),true)
 			mid(f.text,x,y,18,c,true)
 		"ring": draw_arc(p,maxf(f.r*t,1),0,TAU,44,c,4)
@@ -1589,7 +1603,13 @@ func draw_fight():
 				var tip=e.p-Vector2(0,e.r+13)
 				diamond(tip,8,INK)
 				diamond(tip,5,hue)
-	for f in effects: draw_effect(f)
+	var has_reaction=false
+	for f in effects:
+		if f.k=="reaction": has_reaction=true
+		else: draw_effect(f)
+	if has_reaction:
+		for f in effects:
+			if f.k=="reaction": draw_effect(f)
 	# Keep the player's volley beneath enemy warnings and incoming shots.
 	for b in shots:
 		if b.mask>=0:
