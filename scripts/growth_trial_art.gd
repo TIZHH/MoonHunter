@@ -1,0 +1,62 @@
+extends RefCounted
+
+func _card(g):
+	var mask=g.offer[0]
+	var card=g.growth.card(mask,g.offer[1])
+	var accent=g.HUES[mask]
+	var state="原构筑"
+	var hue=g.PALE
+	if g.enhanced:
+		state="试用中" if g.current()==mask else "Q 切回"
+		hue=g.MINT if g.current()==mask else g.GOLD
+	g.draw_rect(Rect2(20,6,86,27),Color(hue,0.14))
+	g.mid(state,63,26,17,hue,true)
+	g.label(g.MASKS[mask]+"  ·  "+card.name,121,28,22,accent,true)
+	# Keep the offered card visible on both sides of the comparison. Its
+	# benefits apply only to the offered hunter in the enhanced loadout.
+	var prefix="" if g.enhanced else "未启用  ·  "
+	g.label(prefix+card.tip,21,55,17,g.WHITE if g.enhanced else g.PALE)
+
+func _partner(g):
+	var main=g.current()
+	var sub=g.pair[1-g.hand]
+	var rule=g.partner_attack.rule(main,sub)
+	g.label(g.MASKS[main]+"主手",436,26,18,g.HUES[main],true)
+	g.label("+",526,26,18,g.PALE,true)
+	g.label(g.MASKS[sub]+"后备",557,26,18,g.HUES[sub],true)
+	g.label("普攻 · "+rule.name,668,26,18,g.GOLD,true)
+	g.label(rule.tip,436,55,17,g.WHITE)
+
+func _buttons(g):
+	var toggle=Rect2(832,8,210,48)
+	var leave=Rect2(1055,8,205,48)
+	var comparing=g.click_area(toggle,"trial_toggle")
+	var leaving=g.click_area(leave,"trial_leave")
+	g.box(toggle,Color("234458") if comparing else Color("132e41"),g.WHITE if comparing else g.MINT)
+	g.mid(("看原构筑" if g.enhanced else "试用强化")+"   Tab",937,39,19,g.WHITE,true)
+	g.box(leave,Color("2d3a5a") if leaving else g.PANEL,g.WHITE if leaving else g.BLUE)
+	g.mid("返回选牌   V / Esc",1157,39,18,g.WHITE,true)
+
+func _controls(g):
+	# The field ends at y=615. Keep room for the hunter's feet and scarf
+	# if the player hugs the lower edge of the firing range.
+	var x=640
+	if g.hero.y>566: x=960 if g.hero.x<640 else 320
+	g.draw_rect(Rect2(x-273,616,546,30),Color("080e20e6"))
+	g.mid("WASD 移动    按住左键瞄准    R 重置    Tab 对照并重置    试打不选牌",x,637,16,g.PALE,true)
+
+func hud(g):
+	g.draw_rect(Rect2(0,0,1280,65),Color("080e20f7"))
+	g.draw_rect(Rect2(0,63,1280,2),g.BLUE)
+	g.draw_rect(Rect2(411,8,2,48),g.BLUE)
+	_card(g)
+	_partner(g)
+	_buttons(g)
+	if not g.opening_hits.is_empty():
+		var x=1144 if g.hero.x<950 or g.hero.y>160 else 136
+		var hue=g.HUES[g.offer[0]]
+		g.draw_rect(Rect2(x-116,78,232,34),Color("080e20de"))
+		g.mid("%s首轮普攻直击  %d 靶"%[g.MASKS[g.offer[0]],g.opening_count()],x,102,17,hue,true)
+	_controls(g)
+	g.draw_rect(Rect2(0,646,1280,74),Color("080e20ec"))
+	g.free_build_art.hud(g)

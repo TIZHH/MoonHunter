@@ -8,6 +8,26 @@ var accumulator=0.0
 const RunSave=preload("res://scripts/hunt_save.gd")
 var save_path=""
 var menu_press=false
+var trial_room=null
+var _range_cache=null
+
+func _try_growth(index):
+	if mode!="growth" or index<0 or index>=free_build.offers.size(): return
+	free_build.focus=index
+	if _range_cache==null:
+		_range_cache=preload("res://scripts/growth_trial.gd").new()
+		add_child(_range_cache)
+	trial_room=_range_cache
+	trial_room.ui_pressed=false
+	trial_room.open(self,free_build.offers[index],true)
+
+func _leave_trial():
+	if trial_room==null: return
+	trial_room.hide()
+	trial_room.sound_hook=Callable()
+	trial_room=null
+	hover=Vector2(-1,-1)
+	queue_redraw()
 
 func _ready():
 	prepare_view()
@@ -79,12 +99,12 @@ func make_audio():
 		wav.data=raw
 		sounds[id]=wav
 
-func emit_sound(id):
+func emit_sound(id,rng=null):
 	if not sound_on: return
 	var ch=channels[channel]
 	ch.stream=sounds[id]
 	ch.volume_db=-7 if id in ["arrow","gun","zap","slash","crack","split"] else -3
-	ch.pitch_scale=visual_rng.randf_range(0.96,1.04)
+	ch.pitch_scale=(visual_rng if rng==null else rng).randf_range(0.96,1.04)
 	ch.play()
 	channel=(channel+1)%channels.size()
 
@@ -100,6 +120,9 @@ func manual_input():
 	return not menu_press and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 
 func _process(dt):
+	if trial_room!=null:
+		trial_room.advance(dt)
+		return
 	if mode not in ["pause","end"]: clock_time+=dt
 	if mode=="fight":
 		walking=Vector2(int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W)))
@@ -122,6 +145,7 @@ func _process(dt):
 	queue_redraw()
 
 func new_hunt():
+	_leave_trial()
 	pair=Ledger.PAIRS[0].duplicate()
 	variant_index=Book.BARE
 	trial_day=0
@@ -252,6 +276,12 @@ func activate(action,v=0,_right=false):
 	queue_redraw()
 
 func _input(event):
+	if trial_room!=null:
+		if event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_F11,KEY_M]:
+			activate("fullscreen" if event.keycode==KEY_F11 else "sound")
+			return
+		if trial_room.handle(event): _leave_trial()
+		return
 	# A press that starts on a menu must not aim the first shot at the button.
 	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
 		menu_press=event.pressed and mode!="fight"
@@ -267,6 +297,12 @@ func _input(event):
 	if event is InputEventMouseButton and event.pressed:
 		var right=event.button_index==MOUSE_BUTTON_RIGHT
 		if not right and event.button_index!=MOUSE_BUTTON_LEFT: return
+		if mode=="growth" and right:
+			for b in buttons:
+				if b[1]=="growth_take" and b[0].has_point(event.position):
+					_try_growth(b[2])
+					break
+			return
 		if mode=="fight" and right:
 			cursor=event.position
 			manual=manual_input()
@@ -294,6 +330,7 @@ func _input(event):
 		if k in [KEY_UP,KEY_DOWN]:
 			f.focus_other_mask()
 			hover=Vector2(-1,-1)
+		if k==KEY_V: _try_growth(f.focus)
 		if k>=KEY_1 and k<KEY_1+f.offers.size(): activate("growth_take",k-KEY_1)
 		if k==KEY_ENTER: activate("growth_take",f.focus)
 		return

@@ -1,0 +1,137 @@
+extends "res://scripts/view.gd"
+
+var range_rules=JSON.parse_string(FileAccess.get_file_as_string("res://data/growth_range.json"))
+var offer=[]
+var enhanced=false
+var restarts=0
+var _snapshot={}
+var _refill_at=INF
+var _next_round=INF
+var opening_hits=[]
+var _opening=true
+var _watch_swing=false
+
+func setup(host,selection:Array,with_upgrade:bool):
+	if not _snapshot.is_empty(): restarts+=1
+	offer=selection.duplicate()
+	enhanced=with_upgrade
+	# Never keep references to the parent's mutable arrays. The same snapshot
+	# can also rebuild a fresh range after the normal 30-second wave timer.
+	_snapshot={
+		"pair":host.pair.duplicate(),
+		"owned":host.growth.owned.duplicate(true),
+		"stage":host.free_build.stage,
+		"stats":host.free_build.stats.duplicate(),
+		"mains":host.free_build.mains.duplicate(),
+		"links":host.free_build.links.duplicate(),
+		"wind":host.free_build.wind.duplicate(),
+		"returns":host.free_build.returns.duplicate()
+	}
+	_restart_range()
+
+func _restart_range():
+	pair=_snapshot.pair.duplicate()
+	hunt_seed=int(range_rules.seed)
+	visual_rng.seed=hunt_seed
+	variant_index=Book.BARE
+	road_flags=0
+	free_build.begin(self)
+	# Repeat-seed mode avoids begin_hunt's global randi(). No route,
+	# checkpoint or pickup is imported from the paused encounter.
+	begin_hunt(true,false,false)
+	free_build.stage=_snapshot.stage
+	free_build.stats=_snapshot.stats.duplicate()
+	free_build.mains=_snapshot.mains.duplicate()
+	free_build.links=_snapshot.links.duplicate()
+	free_build.wind=_snapshot.wind.duplicate()
+	free_build.returns=_snapshot.returns.duplicate()
+	free_build.edit=pair.find(offer[0])
+	growth.owned=_snapshot.owned.duplicate(true)
+	if enhanced: growth.take(offer[0],offer[1])
+	free_build.apply(self)
+	if free_build.stage<free_build.rules.rewards.size():
+		free_build.picks=free_build.rules.rewards[free_build.stage].size()
+	# Keep the true unlock stage for E evolutions, without loading a boss.
+	wave=mini(free_build.stage,3)
+	hand_revision=0
+	look=Vector2.RIGHT
+	walking=Vector2.ZERO
+	clock_time=0.0
+	_opening=true
+	_watch_swing=false
+	opening_hits=[]
+	buff_end=0.0
+	buff_plus=false
+	last_card=""
+	previous_site=Vector2.ZERO
+	swing_dir=Vector2.RIGHT
+	dash_dir=Vector2.RIGHT
+	cursor=CENTER
+	start_wave()
+	if free_build.edit==1: exchange_decks()
+	enemies.clear()
+	next_spawn=INF
+	_next_round=INF
+	# Include the same slow rounds on both sides of the parry comparison.
+	if (offer[0]==FOX and offer[1]==3) or 3 in growth.owned[FOX]:
+		_next_round=range_rules.incoming.first
+	_place_targets()
+
+func _place_targets():
+	_refill_at=INF
+	for offset in range_rules.offsets:
+		var e=spawn(0,CENTER+Vector2(offset[0],offset[1]))
+		e.hp=range_rules.hp
+		e.maxhp=e.hp
+		e.speed=0
+		# Stay still even on contact, but retain normal DoTs, mark expiry,
+		# ice, shatter, weak-point and death processing in update_enemy.
+		e.bound_until=INF
+	# Give the conductive wire a cold endpoint even with a fox partner.
+	# Seed both versions identically, without changing target health.
+	if offer[0]==STAG and offer[1]==3:
+		enemies.front().frost=1
+
+# The first volley already records direct contacts. Follow its shared list
+# while it travels, independent of later attacks or partner damage.
+func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
+	var first=_opening and mask==offer[0] and mult==1.0 and current()==mask
+	var start=shots.size()
+	_watch_swing=first and mask in [FOX,STAG]
+	var wait=super.attack(mask,p,dir,index,mult,element,plus,controlled,profile)
+	_watch_swing=false
+	if first and wait>0.1:
+		_opening=false
+		if mask in [CROW,WOLF] and shots.size()>start: opening_hits=shots[start].volley.hits
+	return wait
+
+func hit(e,base,mask,element=-1,plus=false,origin=null,weapon_shot=false):
+	if _watch_swing and weapon_swing and e.hp>0 and mask==offer[0]:
+		opening_hits.append(e)
+	super.hit(e,base,mask,element,plus,origin,weapon_shot)
+
+func opening_count():
+	# A shotgun can land several pellets on one dummy.
+	var total=0
+	for i in opening_hits.size():
+		if opening_hits.find(opening_hits[i])==i: total+=1
+	return total
+
+func direct_wave(_dt):
+	if enemies.is_empty():
+		if _refill_at==INF: _refill_at=elapsed+range_rules.refill_delay
+		if elapsed>=_refill_at: _place_targets()
+	if elapsed>=_next_round:
+		var r=range_rules.incoming
+		_next_round=elapsed+r.interval
+		var start=CENTER+Vector2.RIGHT*r.distance
+		var heading=start.direction_to(hero) if start!=hero else Vector2.LEFT
+		projectile(start,heading*r.speed)
+		fx("ring",start,GOLD,0.2,19)
+
+func hurt(_source,_towards=Vector2.ZERO):
+	pass
+
+func finish_wave():
+	restarts+=1
+	_restart_range()

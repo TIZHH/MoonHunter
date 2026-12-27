@@ -211,4 +211,8 @@ func draw(g):
 	_choice(g,total+1>=limit)
 	var keys="1 – %d"%f.offers.size() if f.offers.size()>1 else "1"
 	var move="← → 选牌     ↑ ↓ 换面具" if two else "← → 选牌"
-	g.mid("战斗已暂停     ·     点击或按 "+keys+" 选择     ·     "+move+"     ·     Enter 确认",640,686,18,g.WHITE,true)
+	g.draw_rect(Rect2(69,655,1142,2),g.BLUE)
+	g.label("战斗已暂停",72,691,17,g.PALE)
+	g.mid("左键或 "+keys+" 选取     ·     "+move+"     ·     Enter 确认",563,691,18,g.WHITE,true)
+	g.diamond(Vector2(964,684),6,g.MINT)
+	g.label("V 或右键试打",987,692,21,g.MINT,true)
