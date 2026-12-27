@@ -25,6 +25,7 @@ var relic_art=preload("res://scripts/star_relic_art.gd").new()
 var puppet_art=preload("res://scripts/puppeteer_art.gd").new()
 var twin_art=preload("res://scripts/twin_scythe_art.gd").new()
 var imprint_art=preload("res://scripts/imprint_art.gd").new()
+var shoal_art=preload("res://scripts/moon_shoal_art.gd").new()
 var honey_art=preload("res://scripts/honey_art.gd").new()
 var sail_art=preload("res://scripts/tide_sail_art.gd").new()
 var cave_art=preload("res://scripts/cave_art.gd").new()
@@ -309,6 +310,7 @@ func wave_name():
 	if road_id()==CAVE: return "回声石窟"
 	if wave==1 and sail_selected: return "潮帆港"
 	if wave==1 and twin_selected: return "双镰庭"
+	if wave==1 and shoal_selected: return "月下浅滩"
 	if wave==1 and honey_selected: return "夜蜜花谷"
 	if road_id()==Outpost.FLAG: return outpost.rules.name
 	if road_id(): return stage.title_for(road_id())
@@ -625,6 +627,7 @@ func draw_monster(e):
 	elif e.has("tide_archer"): sail_art.monster(self,e,p,tint)
 	elif e.has("twin_scythe"): twin_art.monster(self,e,p,tint)
 	elif e.has("scribe"): imprint_art.enemy(self,e,p,tint)
+	elif e.has("finfish"): shoal_art.enemy(self,e,p,tint)
 	elif e.has("beekeeper"): honey_art.enemy(self,e,p,tint)
 	elif e.has("paper_actor"): puppet_art.monster(self,e,p,tint)
 	elif e.has("valve"): valve_art.monster(self,e,p,tint)
@@ -1215,6 +1218,7 @@ func draw_fight():
 	elif cave.active: cave_art.floor_art(self)
 	elif sail.active: sail_art.floor_art(self)
 	elif twin.active: twin_art.floor_art(self)
+	elif shoal.active: shoal_art.floor_art(self)
 	elif honey.active: honey_art.floor_art(self)
 	elif stage.id: route_art.floor_art(self)
 	if bell_kind==CAVE: bell_echo.draw(self)
@@ -1289,6 +1293,7 @@ func draw_fight():
 	if guard.active: guard_art.draw(self)
 	if sail.active: sail_art.draw(self)
 	if twin.active: twin_art.draw(self)
+	if shoal.active: shoal_art.draw(self)
 	if honey.active: honey_art.draw(self)
 	if puppet.active: puppet_art.draw(self)
 	if relic.active: relic_art.draw(self)
@@ -1396,6 +1401,7 @@ func draw_fight():
 	if bell_kind==SAIL or bell_sail.flash>0: sail_art.echo_overlay(self)
 	if sail.active: sail_art.overlay(self)
 	if twin.active: twin_art.overlay(self)
+	if shoal.active: shoal_art.overlay(self)
 	if honey.active:
 		honey_sting.overlay(self)
 		honey_art.overlay(self)
@@ -1880,6 +1886,7 @@ func draw_hud(slam_left=0.0):
 	elif sail.active and (sail.phase!="idle" or sail.notice_left>0 or sail.index==0): sail_art.hud(self)
 	elif twin.active and (twin.phase!="idle" or twin.index==0): twin_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif imprint.active and not imprint.echo and (imprint.phase!="idle" or imprint.index==0 or imprint.notice_left>0): imprint_art.hud(self,raid.is_empty() and slam_left<=0)
+	elif shoal.active and (shoal.phase!="idle" or shoal.index==0 or shoal.notice_left>0 or ripple.notice_left>0): shoal_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif honey.active and (honey.phase!="idle" or honey.index==0 or honey.notice_left>0): honey_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif lance.active or lance.notice_left>0: lance_art.hud(self)
 	elif cart.active and (cart.phase!="idle" or cart.notice_left>0 or cart.index==0):

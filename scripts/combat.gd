@@ -158,6 +158,9 @@ var cave_selected=false
 var puppet_selected=false
 var puppet=preload("res://scripts/puppeteer.gd").new()
 var honey_selected=false
+var shoal_selected=false
+var shoal=preload("res://scripts/moon_shoal.gd").new()
+var ripple=preload("res://scripts/ripple.gd").new()
 var honey=preload("res://scripts/honey.gd").new()
 var honey_sting=preload("res://scripts/honey_sting.gd").new()
 var twin_selected=false
@@ -389,6 +392,7 @@ func begin_hunt(repeat_seed=false,first_ferry=true,first_glade=false):
 		sail_selected=false
 		twin_selected=false
 		honey_selected=false
+		shoal_selected=false
 		puppet_selected=false
 		reed_selected=false
 		pendulum_selected=false
@@ -668,6 +672,8 @@ func start_wave():
 	sail.begin(free_build.active and wave==1 and sail_selected)
 	twin.begin(free_build.active and wave==1 and twin_selected)
 	honey.begin(free_build.active and wave==1 and honey_selected and not trial_day)
+	shoal.begin(free_build.active and wave==1 and shoal_selected and not trial_day)
+	ripple.clear()
 	honey_sting.clear()
 	puppet.begin(free_build.active and wave==1 and puppet_selected)
 	brute.begin(cave.active and brute_enabled)
@@ -1722,6 +1728,7 @@ func cast_card():
 	# Use the resolved point, not the cursor beyond maximum throw range.
 	if reed.active and card in [WIND,THROW]:
 		reed.route(self,card,wind_center() if card==WIND else point,current())
+	if shoal.active and card in [WIND,THROW]: ripple.cast(self,card,point)
 	if crab.active: crab.cast(self,current(),card)
 	if card==THROW and thief.foe!=null: thief.cast(self,card,point)
 	# Echoes and wind pulses must not launch the stone a second time.
@@ -2200,6 +2207,7 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 	var target = auto_target(p,mask) if not controlled and mult==1.0 else nearest(p)
 	if target==null and not controlled: return 0.05
 	if controlled and mult==1.0 and current()==mask and mask in [FOX,STAG]:
+		if shoal.active: ripple.melee(self,mask,p,dir,w,index)
 		if well.phase=="open": sling.melee(self,mask,p,dir,w,index)
 		if bell_well.phase=="open": return_stars.melee(self,mask,p,dir,w,index)
 		var gate=open_gate()
@@ -2315,6 +2323,9 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 			if gate!=null:
 				volley.forge_event=gate.serial
 				volley.forge_partner=pair[1-hand]
+			if controlled and shoal.phase in ["stalk","lock"]:
+				volley.shoal_index=shoal.index
+				volley.fish_partner=pair[1-hand]
 			if controlled and well.phase in ["pull","open"]: volley.well_index=well.index
 			if controlled and bell_well.phase in ["rain","open"]:
 				volley.echo_well=bell_well.index
@@ -2570,6 +2581,9 @@ func update_shots(dt):
 					b.heated=true
 					fx("ring",contact,GOLD,0.16,16)
 			if glade.active and free_build.active and b.mult==1.0: grass.bolt(self,b.mask,old,b.p)
+			var lifted=null
+			if shoal.active and b.volley.get("shoal_index",-1)==shoal.index:
+				lifted=ripple.projectile(self,b,old)
 			if bell_well.phase=="open" and b.volley.get("echo_well",-1)==bell_well.index:
 				return_stars.projectile(self,b,old)
 			if well.phase=="open" and b.volley.get("well_index",-1)==well.index:
@@ -2589,7 +2603,7 @@ func update_shots(dt):
 				reversal.cut(self,old,b.p,0,b.mask,"冰箭" if b.mask==CROW else "火铳")
 			var group=b.volley.hits
 			for e in enemies:
-				if e.hp<=0 or e.p.distance_to(b.p)>e.r+SHOT_RADIUS or e in b.seen: continue
+				if e.hp<=0 or (e.p.distance_to(b.p)>e.r+SHOT_RADIUS and (lifted==null or not is_same(e,lifted))) or e in b.seen: continue
 				if b.mask==CROW and e in group: continue
 				if b.weapon.has("hit_cap") and group.count(e)>=b.weapon.hit_cap: continue
 				if e.has("puppeteer") and b.mult==1.0: sever_puppet(b.seen,b.mask)
@@ -2812,6 +2826,10 @@ func direct_wave(dt):
 	if imprint.active and not imprint.echo:
 		imprint.tick(self,dt)
 		return
+	if shoal.active:
+		ripple.tick(dt)
+		shoal.tick(self,dt)
+		return
 	if honey.active:
 		honey.tick(self,dt)
 		return
@@ -2895,7 +2913,7 @@ func spawn_pack():
 	next_spawn = elapsed + (2.7 if boss!=null else rate)
 	if enemies.size()>=MOB_LIMIT: return
 	var n = 2 + int(wave>=2) + int(elapsed>17)
-	if stage.id or reed.active or cave.active or sail.active or twin.active or imprint.active or honey.active or star.active or wire.active or cart.active or lance.active or guard.active or quarry.active or lake.active or well.active: n-=1
+	if stage.id or reed.active or cave.active or sail.active or twin.active or imprint.active or honey.active or shoal.active or star.active or wire.active or cart.active or lance.active or guard.active or quarry.active or lake.active or well.active: n-=1
 	if hunt.reserved>0:
 		var paid=mini(n,hunt.reserved)
 		hunt.reserved-=paid

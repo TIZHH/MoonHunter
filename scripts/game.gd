@@ -170,6 +170,7 @@ func update_roads():
 	sail_selected=selected_roads[1]=="sail"
 	twin_selected=selected_roads[1]=="twin"
 	honey_selected=selected_roads[1]=="honey"
+	shoal_selected=selected_roads[1]=="shoal"
 	puppet_selected=selected_roads[1]=="plain"
 	star_selected=selected_roads[2]=="star"
 	lance_selected=selected_roads[2]=="lance"
@@ -236,6 +237,9 @@ func activate(action,v=0,_right=false):
 		"quit": get_tree().quit()
 		"title":
 			if imprint.echo or bell_kind==WELL: reset_bells()
+			if shoal.active:
+				shoal.begin(false)
+				ripple.clear()
 			if well.active:
 				sling.clear()
 				well.begin(false)
