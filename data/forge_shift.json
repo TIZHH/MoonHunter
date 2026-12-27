@@ -1,0 +1,11 @@
+{
+  "name": "双炉转火",
+  "radius": 38,
+  "limit": 6,
+  "masks": [
+    {"tip": "冻结敌人", "damage": 36, "layers": 3, "cue": "frost"},
+    {"tip": "横斩清弹", "damage": 54, "intercepts": 3, "cue": "slash"},
+    {"tip": "点燃敌人，已燃烧则增伤", "damage": 34, "bonus": 24, "cue": "ember"},
+    {"tip": "跳雷打断蓄力", "damage": 40, "jump": 220, "cue": "zap"}
+  ]
+}

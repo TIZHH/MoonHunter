@@ -93,7 +93,7 @@ func groups(id):
 	var rule=setup(id)
 	g.hero=g.FIELD.end
 	for group in rule.groups:
-		at(group.at)
+		at(rule.hazards[int(group.grate)].at if group.has("grate") else group.at)
 		check(g.enemies.size()<=rule.foe_cap and g.raid.is_empty(),"special cap replaces forest raids")
 		for breed in rule.breed_caps:
 			var n=0

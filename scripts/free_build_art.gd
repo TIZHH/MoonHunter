@@ -338,6 +338,9 @@ func menu(g):
 			tip="烽火驿    普攻命中三次、聚风或站进车前金框，夺车交给"+g.MASKS[g.pair[1-f.edit]]+"反冲。"
 		if f.stage==2 and g.lance_selected: tip="断锋隘    打齐三骑、冻结或聚风破阵。守钟者会召回铁骑。"
 		if f.stage==3: tip="解锁进化    F 切换聚风或远投形态，蝉蜕与引信自动觉醒。"
+		if f.stage==3 and g.road_id()==g.stage.FORGE:
+			var reserve=g.pair[1-f.edit]
+			tip="左键打铜闸，"+g.MASKS[reserve]+g.kiln.rules.masks[reserve].tip+"。站进青道按 E 再攻对侧。"
 		if f.stage==3 and g.lake_selected:
 			tip="薄冰湖    引敌上冰，走出裂圈，按住左键瞄准破冰兽，提前碎冰。"
 			if g.pair[f.edit]==g.CROW: tip="薄冰湖    冻住破冰兽拖延塌陷并聚怪，出圈后按住左键射它碎冰。"

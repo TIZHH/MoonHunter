@@ -155,6 +155,7 @@ var cave=preload("res://scripts/echo_cave.gd").new()
 var bell_echo=preload("res://scripts/bell_echo.gd").new()
 var valve_enabled=false
 var valve=preload("res://scripts/forge_valve.gd").new()
+var kiln=preload("res://scripts/forge_shift.gd").new()
 var thief_enabled=false
 var thief=preload("res://scripts/bolt_thief.gd").new()
 var crab=preload("res://scripts/ice_crab.gd").new()
@@ -1759,6 +1760,7 @@ func cast_card():
 		hare.until=0
 		fx("duet",hero,GOLD,0.62,old,Vector2.ZERO,current())
 		if old==CROW: entry(old,origin,dir,point,hare.config.entry_share,card,buff,plus)
+	if kiln.safe: kiln.relay(self)
 	if bamboo.active and card<0: BambooStrike.echo(self,point)
 	if instant: entry(current(),origin,dir,origin if card==THROW else point,0.7 if plus and card==THROW else 1.0,card,buff,plus,true)
 	if instant and current()==STAG and grass_wire.active:
@@ -2098,6 +2100,28 @@ func blade_arc(w,index):
 func bamboo_aim():
 	return BambooStrike.preview(self) if manual and bamboo.phase=="rustle" else 0
 
+# The crown above a gate forecasts manual weapon reach. Projectiles still
+# have to travel there and can be stopped by an enemy on the way.
+func kiln_contact(mask,p,dir,w,index):
+	if mask==FOX:
+		var arc=blade_arc(w,index)
+		for i in kiln.targets.size():
+			var point=kiln.targets[i]
+			if BambooStrike._blade(p,dir,w.reach,arc,point,kiln.radius): return i
+		return -1
+	if mask==STAG: return kiln.pick(p,p+dir*w.get("reach",ARC_REACH),w.get("width",0.0))
+	var half=int(w.count/2)
+	var best=-1
+	for i in range(-half,half+1):
+		var hit=kiln.pick(p,p+dir.rotated(i*w.spread)*w.reach,SHOT_RADIUS)
+		if hit>=0 and (best<0 or p.distance_squared_to(kiln.targets[hit])<p.distance_squared_to(kiln.targets[best])):
+			best=hit
+	return best
+
+func kiln_aim():
+	if not manual or not kiln.active or kiln.safe: return -1
+	return kiln_contact(current(),hero,aim,next_weapon(),combo)
+
 func briar_contact(mask,p,dir,w,index):
 	var reach=w.get("reach",ARC_REACH)
 	if mask==FOX:
@@ -2120,6 +2144,12 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 	var w=weapon(mask) if profile==null else profile
 	var target = auto_target(p,mask) if not controlled and mult==1.0 else nearest(p)
 	if target==null and not controlled: return 0.05
+	if kiln.active and not kiln.safe and controlled and mult==1.0 and current()==mask and mask in [FOX,STAG]:
+		var gate=kiln_contact(mask,p,dir,w,index)
+		if gate>=0:
+			var point=kiln.targets[gate]
+			if kiln.hit(self,point,point,0,pair[1-hand]) and mask==STAG:
+				fx("bolt",p,HUES[STAG],0.19,1,point)
 	if bamboo.phase=="rustle" and controlled and mult==1.0 and current()==mask and mask in [FOX,STAG]:
 		BambooStrike.melee(self,mask,p,dir,w,index)
 	if hunt.route==2 and controlled and mask in [FOX,STAG] and free_build.active and mult==1.0 and current()==mask and hunt.can_cut() and not hunt.briar.opened:
@@ -2218,6 +2248,9 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 		# The whole volley owns its shape and partner, even if Q is pressed in flight.
 		if free_build.active and mask in [CROW,WOLF] and current()==mask and mult==1.0:
 			if hunt.route==1: volley.ward_partner=pair[1-hand]
+			if controlled and kiln.active and not kiln.safe:
+				volley.forge_event=stage.hazard_index
+				volley.forge_partner=pair[1-hand]
 			if controlled and bamboo.phase=="rustle":
 				volley.bamboo_partner=pair[1-hand]
 				volley.grove=bamboo.index
@@ -2458,6 +2491,8 @@ func update_shots(dt):
 					b.heated=true
 					fx("ring",contact,GOLD,0.16,16)
 			if glade.active and free_build.active and b.mult==1.0: grass.bolt(self,b.mask,old,b.p)
+			if kiln.active and not kiln.safe and b.volley.get("forge_event",-1)==stage.hazard_index:
+				kiln.hit(self,old,b.p,SHOT_RADIUS,b.volley.forge_partner)
 			if bamboo.phase=="rustle" and b.volley.get("grove",-1)==bamboo.index:
 				BambooStrike.projectile(self,b,old)
 			if ferry.active and b.volley.get("ferry_aim",false):

@@ -22,6 +22,7 @@ func title_for(which:int) -> String:
 
 func begin(g,which:int):
 	id=which
+	g.kiln.begin()
 	group_index=0
 	hazard_index=0
 	_clear_hazard()
@@ -65,6 +66,13 @@ func _group(g,rule,group):
 			var point=g.hero[axis]+offset[axis]
 			if point<room.position[axis] or point>room.end[axis]: offset[axis]*=-1
 		var pos=g.hero+offset
+		# Position existing smiths on the farther furnace. The near switch
+		# opens an escape route and has a target even with no roaming mobs.
+		if group.has("grate"):
+			var choices=rule.hazards[int(group.grate)].lanes
+			var side=1 if g.hero.x<=g.FIELD.get_center().x else -1
+			var grate=lanes[int(choices[1 if side==1 else 0])]
+			pos=grate.get_center()+Vector2(side*entry[1],entry[2])
 		g.foes.spawn(g,entry[0],pos)
 		g.fx("ring",pos,g.MINT if id==BRIDGE else g.FLAME,0.28,34)
 
@@ -79,13 +87,15 @@ func _warn(g,event):
 	else:
 		for index in event.lanes: rects.append(lanes[int(index)])
 	if g.crab.active: g.crab.warn(g)
-	if g.valve.active: g.valve.warn(g)
+	if g.valve.active:
+		g.valve.warn(g)
+		g.kiln.warn(g)
 	g.play_fx("warning")
 
 # Keep the announced rectangles intact, but suppress fire and ignition
 # on exactly the same strip the renderer marks as disconnected.
 func disconnected(g,r):
-	return g.valve.safe and r==g.valve.lane
+	return (g.valve.safe and r==g.valve.lane) or (g.kiln.safe and r==g.kiln.lane)
 
 func _inside(g,p):
 	# The player can stand exactly on the bottom or right arena boundary.
@@ -133,7 +143,8 @@ func tick(g,dt):
 	while group_index<rule.groups.size():
 		var group=rule.groups[group_index]
 		# Let the opening gust pass before the first valve lights.
-		var at=group.get("valve_at",group.at) if g.valve.active else group.at
+		var at=rule.hazards[int(group.grate)].at if group.has("grate") else group.at
+		if g.valve.active: at=group.get("valve_at",at)
 		if g.elapsed<at: break
 		_group(g,rule,group)
 		group_index+=1
@@ -144,6 +155,7 @@ func tick(g,dt):
 		if age>=rule.warning+rule.duration:
 			if g.crab.active: g.crab.finish(g)
 			if g.valve.active: g.valve.finish(g)
+			if g.kiln.active: g.kiln.begin()
 			_clear_hazard()
 			hazard_index+=1
 			continue
@@ -153,6 +165,7 @@ func tick(g,dt):
 			return
 		if warning:
 			if g.valve.active: g.valve.ignite(g)
+			if g.kiln.active: g.kiln.ignite()
 			warning=false
 			hint=rule.active_hint
 			g.play_fx(rule.cue)

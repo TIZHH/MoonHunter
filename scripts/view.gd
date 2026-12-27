@@ -50,6 +50,7 @@ const BELL_NAMES={256:"矿场",128:"潮帆",64:"铁骑",32:"电索",16:"落星",
 var post_art=preload("res://scripts/outpost_art.gd").new()
 var route_art=preload("res://scripts/route_art.gd").new()
 var valve_art=preload("res://scripts/valve_art.gd").new()
+var kiln_art=preload("res://scripts/forge_shift_art.gd").new()
 var thief_art=preload("res://scripts/thief_art.gd").new()
 var crab_art=preload("res://scripts/crab_art.gd").new()
 var resonance_art=preload("res://scripts/resonance_art.gd").new()
@@ -336,7 +337,7 @@ func road_tip(id):
 	if id==CAVE: return "引声撞柱 · 靠近亮柱按 E 让后备面具一起出招"
 	if id==Outpost.FLAG and thief_enabled and not hunt.route: return "进金圈夺弩，碰到或击倒盗弩贼追回第二箭"
 	if id==Outpost.FLAG: return "人或假身进金圈夺弩，离开红线躲盾冲"
-	if id==2 and valve_enabled: return "横移躲火，击倒或冻住连炉芯兽可关掉一道炉排"
+	if id==2 and valve_enabled: return "击倒、冻结或引信断火  ·  双炉亮铜闸时，手瞄关一侧"
 	if id==1 and reversal.active: return "按住左键打金结，把钩手拉入潮水 · 进青框避潮"
 	if id==1 and shell_enabled: return "上下换道或进青框避潮，赤狐、烬狼能碎壳"
 	if id==1: return "上下换道躲钩避扑，把怪留在潮水里冻住"
@@ -1199,6 +1200,7 @@ func draw_fight():
 	elif stage.id: route_art.floor_art(self)
 	if bell_kind==CAVE: bell_echo.draw(self)
 	if valve.active: valve_art.floor_art(self)
+	if kiln.active: kiln_art.floor_art(self)
 	if shaken>0 and shake_on: draw_set_transform(Vector2(3*sin(elapsed*187),3*cos(elapsed*129)))
 	if wire.phase!="idle": wire_art.ground(self)
 	if burrow.active: burrow_art.ground(self)
@@ -1362,6 +1364,7 @@ func draw_fight():
 	if bamboo.active: bamboo_art.overlay(self)
 	if thief.active: thief_art.overlay(self)
 	if valve.foe!=null: valve_art.overlay(self)
+	if kiln.active: kiln_art.overlay(self)
 	if traits.guard_time>0: pair_ui.fox_guard(self)
 	if queen and boss!=null: draw_web()
 	if mirror!=null: mirror_art.overlay(self)
@@ -1853,6 +1856,9 @@ func draw_hud(slam_left=0.0):
 		if valve.active and not valve.hint.is_empty():
 			msg=valve.hint
 			color=MINT if valve.safe else GOLD
+		if kiln.active and not kiln.hint.is_empty():
+			msg=kiln.prompt(self)
+			color=MINT if kiln.safe else GOLD
 		if crab.active and not crab.hint.is_empty():
 			msg=crab.hint
 			if not crab.shelled:
