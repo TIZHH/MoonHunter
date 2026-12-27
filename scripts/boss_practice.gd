@@ -16,20 +16,26 @@ var menu_press=false
 func _ready():
 	prepare_view()
 	var game=get_parent()
-	roster=Ledger.PAIRS[int(game.page/2)].duplicate()
-	opponent=bool(game.page%2)
+	configure(game)
 	shake_on=game.shake_on
 	subtle=game.subtle
 	guide=false
 	sound_hook=game.sound_hook
 	reset_drill()
 
+func configure(game):
+	roster=Ledger.PAIRS[int(game.page/2)].duplicate()
+	opponent=bool(game.page%2)
+
+func prepare_battle():
+	drill.setup(self,roster.duplicate(),opponent,lesson,with_cards,hard)
+
 func reset_drill():
 	waiting=true
 	finished=false
 	remainder=0.0
 	buttons.clear()
-	drill.setup(self,roster.duplicate(),opponent,lesson,with_cards,hard)
+	prepare_battle()
 	# No roaming adds. Keep real projectiles, knots, cooldowns and hit detection.
 	next_spawn=INF
 	queue_redraw()
@@ -113,11 +119,14 @@ func handle(event):
 				manual=not menu_press and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 				request_card()
 
+func round_over():
+	drill.observe(self)
+	return mode=="end" or elapsed+0.00001>=drill.duration
+
 func advance(dt):
 	if waiting or finished: return
 	step(dt)
-	drill.observe(self)
-	if mode=="end" or elapsed+0.00001>=drill.duration:
+	if round_over():
 		finished=true
 		buttons.clear()
 		queued_card=false

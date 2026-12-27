@@ -6,6 +6,7 @@ const FOREST = preload("res://art/forest.png")
 const COURT = preload("res://art/cemetery.png")
 var card_art=preload("res://scripts/card_art.gd").new()
 var bell_art=preload("res://scripts/bell_art.gd").new()
+var mirror_art=null
 const BELL_NAMES={1:"涌潮",4:"月弩",2:"炉火"}
 var post_art=preload("res://scripts/outpost_art.gd").new()
 var route_art=preload("res://scripts/route_art.gd").new()
@@ -174,9 +175,13 @@ func draw_title():
 		mid("好友同局   J" if i else "讨伐册  %d/12   B"%ledger.records.size(),954+i*182,692,17,GOLD,true)
 	button(Rect2(1152,28,98,43),"退出","quit")
 
+func mirror_available():
+	return mode=="ledger" or (mode=="end" and win and not trial_day)
+
 func draw_ledger():
 	heading("讨 伐 册     %d / 12"%ledger.records.size(),"普通狩猎   /   每对面具分别挑战两位首领，保存最快通关牌序。方向键或点击选择。")
 	button(Rect2(1032,31,214,46),"输入同局码   J","code")
+	button(Rect2(167,31,213,46),"镜庭加战   H","mirror_arena")
 	var r=ledger.records.get(page,{})
 	var code=Ledger.encode(r)
 	var p=Ledger.PAIRS[int(page/2)]
@@ -1033,6 +1038,7 @@ func draw_outcome():
 		var code=Ledger.encode(last_result)
 		if code: button(Rect2(146,575,336,53),copy_caption(code),"copy_code")
 		button(Rect2(798,575,252,53),"讨伐册   B","ledger")
+		if mirror_available(): button(Rect2(53,40,282,52),"带构筑挑战镜庭   H","mirror_arena",0,true)
 		if medals: mid(medals,640,36,18,GOLD,true)
 		mid("R 沿用起手，Tab 可重选面具和起手牌。两者保留怪潮编排与候选牌，走位会影响战况。",640,668,16,PALE)
 	button(Rect2(504,575,272,53),"返回标题  T","title")
@@ -1326,6 +1332,7 @@ func draw_monster(e):
 		diamond(at-Vector2(0,35),6,GOLD)
 		draw_rect(Rect2(p.x-29,p.y+24,58,9),INK)
 		draw_rect(Rect2(p.x-27,p.y+26,54*e.hp/e.maxhp,5),GOLD)
+	elif e.k==BOSS and mirror!=null: mirror_art.archer(self,e,p,tint)
 	elif e.k==BOSS and queen: draw_queen(e,p,tint)
 	elif e.k==BOSS: draw_keeper(e,p,tint)
 	elif e.k>BOSS: elite_portrait(e.k-Hunt.PRIEST,p,3,tint)
@@ -1865,7 +1872,8 @@ func draw_fire_guide():
 
 func draw_fight():
 	draw_texture_rect(COURT if queen and boss!=null else FOREST,SCREEN,false)
-	if not bell_roads.is_empty(): bell_art.floor_art(self)
+	if mirror!=null: mirror_art.ground(self)
+	elif not bell_roads.is_empty(): bell_art.floor_art(self)
 	elif outpost.active: post_art.floor_art(self)
 	elif stage.id: route_art.floor_art(self)
 	if shaken>0 and shake_on: draw_set_transform(Vector2(3*sin(elapsed*187),3*cos(elapsed*129)))
@@ -1958,6 +1966,7 @@ func draw_fight():
 	card_art.draw(self)
 	if traits.guard_time>0: pair_ui.fox_guard(self)
 	if queen and boss!=null: draw_web()
+	if mirror!=null: mirror_art.overlay(self)
 	var guard=null
 	for e in enemies:
 		if e.hp<=0 or (e.windup<=0 and e.charge<=0): continue
@@ -2180,6 +2189,7 @@ func draw_hud(slam_left=0.0):
 		label("灯火  %d / 8"%lit if not boss else "剩余  %d 灯"%(lit-trial.spent),300,51,17,Trial.COLOR,true)
 	if boss!=null:
 		var title="守钟者   ·   碎钟" if boss_enraged else "守钟者   ·   初鸣"
+		if mirror!=null: title="照夜弓主   ·   追月" if boss_enraged else "照夜弓主   ·   引弦"
 		if queen: title="织夜女王   ·   逆织" if boss_enraged else "织夜女王   ·   落丝"
 		mid(title,640,27,19,GOLD if boss_enraged else WHITE,true)
 		draw_rect(Rect2(444,39,392,11),BLUE)
@@ -2187,8 +2197,8 @@ func draw_hud(slam_left=0.0):
 		diamond(Vector2(640,44),6,GOLD)
 		if boss.weak>0: mid("易伤 %.1f 秒"%(ceilf(boss.weak*10)/10),490,26,16,MINT,true)
 		if boss.mark>0: mid("引信 %.1f 秒"%(ceilf(boss.mark*10)/10),790,26,16,GOLD,true)
-		if queen:
-			draw_web_clock()
+		if mirror!=null: mirror_art.hud(self)
+		elif queen: draw_web_clock()
 		elif bell_kind:
 			var hue=GOLD if bell_kind==Outpost.FLAG else (MINT if bell_kind==1 else FLAME)
 			mid(BELL_NAMES[bell_kind]+"回响",892,39,18,hue,true)
@@ -2217,7 +2227,8 @@ func draw_hud(slam_left=0.0):
 	else:
 		mid(wave_info()+"      00:%02d"%ceili(30-elapsed),640,42,24,WHITE,true)
 		draw_rect(Rect2(0,62,1280*elapsed/30,3),HUES[current()])
-	label("击杀  "+str(kills),970,41,19,WHITE,true)
+	if mirror!=null: label("反照  "+str(mirror.reflections),970,41,19,MINT,true)
+	else: label("击杀  "+str(kills),970,41,19,WHITE,true)
 	if slam_left>0:
 		var y=39 if raid.is_empty() else 21
 		mid("落锤 %.1f 秒"%(ceilf(slam_left*10)/10),891,y,18,GOLD,true)
@@ -2227,7 +2238,8 @@ func draw_hud(slam_left=0.0):
 		var y=39 if slam_left<=0 else 50
 		mid(RAID_LABELS[raid.style],891,y,18,RED,true)
 		draw_rect(Rect2(844,y+7,94*raid.time/TELEGRAPH,3),RED)
-	button(Rect2(1110,11,147,43),"暂停  Esc","pause")
+	if mirror!=null: button(Rect2(1110,11,147,43),"退出  Esc","leave")
+	else: button(Rect2(1110,11,147,43),"暂停  Esc","pause")
 	draw_rect(Rect2(0,646,1280,74),Color("080e20e6"))
 	if bond.enabled: pair_ui.hud(self)
 	else:
@@ -2353,7 +2365,7 @@ func draw_hud(slam_left=0.0):
 		var width=heavy.get_string_size(msg,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x+44
 		draw_rect(Rect2(640-width/2,y-25,width,37),Color("080e20ef"))
 		mid(msg,640,y,18,MINT if stage.id==1 else GOLD,true)
-	elif stage_notice>0: mid("逆织   ·   下一轮改变收网顺序" if queen else "钟声再起   ·   守钟者狂暴",640,118,22,RED,true)
+	elif stage_notice>0 and mirror==null: mid("逆织   ·   下一轮改变收网顺序" if queen else "钟声再起   ·   守钟者狂暴",640,118,22,RED,true)
 	elif queen and boss!=null and elapsed<2.4: mid("月下墓园    /    击破发光丝锚，或走青色缺口",640,111,18,WHITE,true)
 	elif hunt.victory_time>0: mid("精英已击败   ·   活到幕末复制"+CARDS[collection[hunt.source]],640,118,21,GOLD,true)
 	elif trial_day and trial.notice_time>0: mid(trial.notice,640,118,23,GOLD,true)

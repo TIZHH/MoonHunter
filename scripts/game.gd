@@ -162,6 +162,11 @@ func edit_card(id,right):
 		selected=-1
 
 func activate(action,v=0,right=false):
+	if action=="mirror_arena":
+		if practice!=null or not mirror_available(): return
+		practice=preload("res://scripts/mirror_arena.gd").new()
+		add_child(practice)
+		return
 	if action=="boss_practice":
 		if mode!="ledger" or practice!=null: return
 		practice=preload("res://scripts/boss_practice.gd").new()
@@ -437,6 +442,9 @@ func _input(event):
 			activate("card",order[ix],event.shift_pressed)
 		return
 	if k==KEY_F11: activate("fullscreen")
+	if k==KEY_H and mirror_available():
+		activate("mirror_arena")
+		return
 	if k==KEY_M: activate("sound")
 	if k==KEY_T and mode in ["pause","end"]:
 		activate("title")

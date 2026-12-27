@@ -1,0 +1,20 @@
+{
+  "hp": 2700,
+  "hero_offset": [-396,116],
+  "pillars": [[-328,-161],[328,-161],[328,161],[-328,161]],
+  "radius": 32,
+  "width": 22,
+  "armor_share": 0.30,
+  "reflection": 540,
+  "intro": 0.85,
+  "return_time": 0.30,
+  "open": 2.0,
+  "normal": {
+    "track": 2.25, "lock": 0.78, "volley": 0.82, "rest": 1.18,
+    "volleys": 1, "fan": 5, "spread": 0.255, "ring": 12, "speed": 208
+  },
+  "enraged": {
+    "track": 1.95, "lock": 0.65, "volley": 0.70, "rest": 0.95,
+    "volleys": 2, "fan": 7, "spread": 0.22, "ring": 16, "speed": 238
+  }
+}

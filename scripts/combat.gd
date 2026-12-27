@@ -195,6 +195,7 @@ const MAX_FREE_EFFECTS=384
 var delayed = []
 var drops = []
 var boss = null
+var mirror=null
 var bell_enabled=false
 var bell_roads=[]
 var bell_index=0
@@ -770,6 +771,7 @@ func explode(e):
 
 func damage(e,amount,direct=true,owner=-1):
 	if e.hp<=0 or amount<=0: return
+	if mirror!=null and e.k==BOSS: amount=mirror.absorb(amount)
 	if e.weak>0: amount*=1.25
 	if e.has("warded"): amount=hunt.intercept(self,e,amount)
 	# Credit the casting mask, even if it has left play. Do not count overkill.
@@ -2090,7 +2092,7 @@ func charge_length(p,dir):
 	return maxf(0,distance)
 
 func can_lure(e):
-	return e.k!=BOSS or queen or e.pattern%3!=2 or next_bell()!=0
+	return e.k!=BOSS or mirror!=null or queen or e.pattern%3!=2 or next_bell()!=0
 
 func slam_available():
 	for foe in enemies:
@@ -2189,6 +2191,9 @@ func update_enemy(e,dt,lure):
 		e.mark-=dt
 		if e.mark<=0: explode(e)
 	if e.hp<=0 or e.has("knot"): return
+	if mirror!=null and e.k==BOSS:
+		mirror.tick(self,dt,lure)
+		return
 	if e.has("hare"):
 		hare.run(self,dt)
 		return
