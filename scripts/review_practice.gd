@@ -39,9 +39,13 @@ func draw_training_header(_toggle):
 	mid(text,640,54,18,MINT,true)
 
 func coaching():
-	if link_results[turn]==LANDED: return "连招成功    /    R 再练    ← → 换组    Esc 返回选牌"
+	if link_results[turn]==LANDED: return "连招成功    /    R 再练    ← → 换组    Esc 返回"
 	if waiting: return "先按 Q 出"+CARDS[turns[turn][1]]+"    /    等冷却结束，再按 Q 出"+CARDS[turns[(turn+1)%turns.size()][1]]
+	if link_results[turn]==UNPLAYED and kind in ["crossfire","recall"]:
+		var cue="按住左键，瞄向金环" if kind=="crossfire" else "按住左键，瞄准远处木桩"
+		return cue+"    /    "+("现在按 Q" if swap_cd<=0 else "等 Q 就绪")
 	if link_results[turn]==ATTEMPTED:
+		if kind=="recall" and zones.any(func(z):return z.k=="recall"): return "等紫圈缩到底，落点内的小怪会被拖回来"
 		if kind=="net" and thread_corner!=null: return "向侧面走，让木桩落进三角，按 Q 收网"
 		if kind=="wire" and enemies.any(func(e):return e.has("wire")): return "已点火，等引信炸回金环"
 		return "还没命中    /    R 重试    ← → 换组"

@@ -1,0 +1,33 @@
+extends "res://scripts/review_practice.gd"
+
+var cards=[]
+
+func configure(_game):
+	pass
+
+func training_pair(game):
+	return game.pair.duplicate() if game.pair.size()==2 else [CROW,FOX]
+
+func equip(_game):
+	# A clean two-card loop, independent of both the paused run and the draft.
+	collection=cards.duplicate()
+	deck=[0,1]
+	turns=preview_chain()
+	slot=turn
+	hand=turn
+	kind=drill_kind(cards[turn],cards[1-turn])
+
+func handle(event):
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_TAB:
+		reversed=not reversed
+		restart()
+		return
+	super.handle(event)
+
+func draw_training_header(_toggle):
+	button(Rect2(1075,10,181,46),"返回图鉴   Esc","back")
+	var line=MASKS[turns[turn][0]]+" · "+CARDS[cards[turn]]+" → "+MASKS[turns[1-turn][0]]+" · "+CARDS[cards[1-turn]]
+	mid("图鉴试练     "+line+"     /     ← → 换牌序     Tab 换面具",640,26,18,GOLD,true)
+	var text=Book.links.drills[kind]
+	if link_results[turn]==LANDED: text=Book.links[kind].label+"命中！    /    ← → 反过来试试"
+	mid(text,640,54,18,MINT,true)

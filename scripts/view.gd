@@ -50,6 +50,7 @@ var save_failed=false
 var preview_slot = 3
 var preview_choice = -1
 var library_from = "help"
+var library_first=-1
 var best_win = false
 var pending_day=0
 var rematch=false
@@ -434,14 +435,24 @@ func library_status(card):
 func draw_library():
 	mid("循环牌图鉴",640,71,36,WHITE,true)
 	button(Rect2(33,31,168,46),"返回  Esc","library")
-	mid("环式   ·   霜环 / 回旋斩 / 横火墙 / 雷池          贯式   ·   冰羽扇 / 裂空斩 / 火径 / 跳雷柱",640,119,18,PALE)
+	button(Rect2(944,31,302,46),"试远投与回响   V","demo")
+	var tips="依次点击两张不同的牌，立即试练它们的前后顺序。无需先获得卡牌。"
+	if library_first>=0: tips="已选「"+CARDS[library_first]+"」    /    再点另一张牌试练，点原牌取消"
+	mid(tips,640,115,18,GOLD if library_first>=0 else PALE)
+	if library_first<0:
+		mid("环式   ·   霜环 / 回旋斩 / 横火墙 / 雷池          贯式   ·   冰羽扇 / 裂空斩 / 火径 / 跳雷柱",640,141,16,PALE)
 	label("卡牌",177,175,18,GOLD,true)
 	label("这次出牌",328,175,18,GOLD,true)
 	label("下次换面额外触发",589,175,17,MINT,true)
 	label("觉醒后   ·   每局限一张",759,175,18,GOLD,true)
 	for i in CARDS.size():
 		var y=188+i*48
-		draw_rect(Rect2(89,y,1102,46),Color("152644dd") if i%2==0 else Color("0a132bdd"))
+		var row=Rect2(89,y,1102,46)
+		var hot=click_area(row,"sample",i)
+		draw_rect(row,Color("29365a") if hot or library_first==i else (Color("152644dd") if i%2==0 else Color("0a132bdd")))
+		if library_first==i: draw_rect(row,GOLD,false,2)
+		if hot and library_first>=0 and i!=library_first:
+			mid(CARDS[library_first]+" → "+CARDS[i]+"   "+link_info(library_first,i).hint+"      /      "+CARDS[i]+" → "+CARDS[library_first]+"   "+link_info(i,library_first).hint,640,141,16,MINT,true)
 		sprite(icons[i],Vector2(133,y+23),3,PIGMENT[i])
 		var status=library_status(i)
 		label(Book.techniques.styles[i]+" · "+CARDS[i],166,y+(20 if status else 30),17,PIGMENT[i],true)
@@ -454,7 +465,10 @@ func draw_library():
 		label(TIPS[i],328,y+30,15,WHITE)
 		if i==THROW:
 			label(Book.link(i).hint,589,y+19,15,MINT)
-			label("接引信再沿线回爆",589,y+39,15,GOLD)
+			label("接引信回爆，回响夹攻",589,y+39,14,GOLD)
+		elif i==ECHO:
+			label(Book.link(i).hint,589,y+19,15,MINT)
+			label("接远投拖回小怪",589,y+39,15,GOLD)
 		elif i==PURSUIT:
 			label(Book.link(i).hint,589,y+19,15,MINT)
 			label("冲刺接牵丝可结网",589,y+39,15,GOLD)
@@ -587,11 +601,6 @@ func scout_report():
 	for pattern in raid_order(): names.append(RAID_LABELS[pattern])
 	return "  →  ".join(names)
 
-func drill_kind(first,second):
-	if first==THROW and second==FUSE: return "wire"
-	if first==PURSUIT and second==SILK: return "net"
-	return Book.links.by_card[first]
-
 func review_turn():
 	var count=6 if deck.size()==3 else deck.size()
 	for state in [ATTEMPTED,UNPLAYED]:
@@ -659,6 +668,8 @@ func draw_reward():
 		elif copies>1: mid("已达Ⅱ级   ·   可另排一格",x,321,15,GOLD)
 		elif c==THROW and FUSE in collection: mid("放在引信前   ·   连线点火，沿线回爆",x,321,16,GOLD,true)
 		elif c==FUSE and THROW in collection: mid("放在远投后   ·   连线点火，沿线回爆",x,321,16,GOLD,true)
+		elif (c==ECHO and THROW in collection) or (c==THROW and ECHO in collection):
+			mid("远投在前夹攻   ·   回响在前回收",x,321,16,GOLD,true)
 		elif c==SILK and PURSUIT in collection: mid("放在逐影后   ·   冲刺留点，围怪收网",x,321,16,GOLD,true)
 		elif c==PURSUIT and SILK in collection: mid("放在牵丝前   ·   冲刺留点，围怪收网",x,321,16,GOLD,true)
 		elif c==FIRE: mid("点燃冰封目标   ·   飞焰追击附近敌人",x,321,16,GOLD,true)
@@ -822,6 +833,8 @@ func draw_deck():
 		mid("这次   "+TIPS[c]+"      /      下次换面   "+Book.link(c).hint,640,469,19,WHITE)
 		if waking or awake==focus: mid("觉醒后   "+UP[c],640,498,18,GOLD)
 		elif c==SHADE: mid("双向夹击    "+Book.technique(pair[0],c).name+" + "+Book.technique(pair[1],c).name+"    /    蓝圈决定起点，出圈位置决定方向",640,498,17,MINT)
+		elif c in [ECHO,THROW] and ECHO in collection and THROW in collection:
+			mid("远投 → 回响    从金环朝你夹攻    /    回响 → 远投    半秒后把落点小怪拖回紫环补招",640,498,17,GOLD)
 		elif c in [THROW,FUSE] and THROW in collection and FUSE in collection:
 			mid("远投 → 引信    /    先投出金环，下一次换面点燃沿线敌人，爆炸时炸回金环",640,498,17,GOLD)
 		elif c in [PURSUIT,SILK] and PURSUIT in collection and SILK in collection:
@@ -1203,6 +1216,8 @@ func draw_monster(e):
 
 func draw_area(z):
 	match z.k:
+		"recall":
+			draw_recall(z.p,z.home,z.cd)
 		"blast":
 			var radius=Book.links.blast.radius
 			draw_circle(z.p,radius,Color(HUES[WOLF],0.12))
@@ -1492,8 +1507,50 @@ func draw_wire(landing,victim,lit):
 func next_wire():
 	return previous_card==THROW and collection[deck[slot]]==FUSE
 
+func next_bonus_kind():
+	var card=collection[deck[slot]]
+	if previous_card<0: return ""
+	var kind=drill_kind(previous_card,card)
+	return Book.links.by_card[previous_card] if kind in ["net","wire"] else kind
+
+func waiting_for_recall():
+	if swap_cd<=0: return false
+	for z in zones:
+		if z.k=="recall": return true
+	return false
+
+func echo_path(start,end,color):
+	draw_arc(start,24,0,TAU,28,color,3)
+	if start.distance_to(end)<45: return
+	var dir=start.direction_to(end)
+	draw_dashed_line(start,end,Color(color,0.72),2,9)
+	var p=start.lerp(end,0.5 if subtle else 0.18+fposmod(elapsed,1.0)*0.64)
+	for side in [-1,1]: draw_line(p,p-dir.rotated(side*0.62)*14,color,3)
+
+func draw_recall(point,home,delay):
+	var hue=PIGMENT[ECHO]
+	var rules=Book.links.recall
+	echo_path(point,home,hue)
+	draw_arc(home,28,0,TAU,32,hue,3)
+	sprite(icons[ECHO],home,3,hue)
+	preview_radius(point,rules.radius,hue)
+	if delay>0:
+		draw_arc(point,rules.radius*delay/rules.delay,0,TAU,42,hue,3)
+	for e in enemies:
+		if recallable(e,point): diamond(e.p-Vector2(0,e.r+9),6,hue)
+
 func draw_movement_cards():
 	if next_wire(): draw_wire(throw_site,fuse_target(),false)
+	var kind=next_bonus_kind()
+	if kind=="crossfire" and not waiting_for_recall():
+		var cast=extra_cast(kind)
+		echo_path(throw_site,hero,GOLD)
+		sprite(icons[THROW],throw_site,3,GOLD)
+		preview_at(pair[1-hand],throw_site,throw_site,Color(GOLD,0.72),ECHO,cast[1])
+	elif kind=="recall":
+		var target=auto_target(hero,current())
+		var mark=cursor if manual else (target.p if target!=null else hero+aim*140)
+		draw_recall(cast_point(pair[1-hand],THROW,mark),previous_site,0)
 	for foe in enemies:
 		if foe.hp>0 and foe.has("wire"): draw_wire(foe.wire,foe,true)
 	var pending=pending_pincer()
@@ -1742,8 +1799,8 @@ func draw_fight():
 	var fox_ready=swap_cd<=0 and pair[1-hand]==FOX
 	var guard_move=Book.technique(FOX,collection[deck[slot]]) if fox_ready else null
 	var aid=[]
-	if fox_ready and previous_card>=0 and Book.links.by_card[previous_card] in ["shadow","rear"]:
-		aid=extra_cast(Book.links.by_card[previous_card])
+	if fox_ready and next_bonus_kind() in ["shadow","rear","crossfire"]:
+		aid=extra_cast(next_bonus_kind())
 	var protect=hero
 	var dual_guard=fox_ready and collection[deck[slot]]==THROW and deck[slot]==awake
 	if fox_ready and collection[deck[slot]]==THROW:
@@ -1878,7 +1935,7 @@ func draw_preview():
 	var point=cast_point(next,card,cursor)
 	var p=point if card==THROW else hero
 	var color=Color(HUES[next],0.72)
-	if previous_card>=0:
+	if previous_card>=0 and next_bonus_kind() not in ["crossfire","recall"]:
 		var effect=Book.link(previous_card)
 		var kind=Book.links.by_card[previous_card]
 		if effect.has("radius"):
@@ -2023,6 +2080,12 @@ func draw_hud(slam_left=0.0):
 		label("吸弹 %d/%d   ·   %s   %.1f 秒"%[bait.caught,int(decoy.capacity),prompt,ceilf(bait.t*10)/10],974,667,16,GOLD,true)
 	elif shadow!=null:
 		label("出圈夹击  %.1f 秒   "%[ceilf(shadow.t*10)/10]+pincer_skills(shadow),975,668,16,PIGMENT[SHADE],true)
+	elif waiting_for_recall():
+		label("紫圈收拢中   离开紫环",975,668,16,PIGMENT[ECHO],true)
+	elif next_bonus_kind()=="crossfire":
+		label("瞄准金环   Q 从两端夹攻",975,668,16,GOLD,true)
+	elif next_bonus_kind()=="recall":
+		label("离开紫环   Q 把小怪拖回来",975,668,16,PIGMENT[ECHO],true)
 	elif next_wire():
 		var victim=fuse_target()
 		var hint="等敌人出现再按 Q 连线"

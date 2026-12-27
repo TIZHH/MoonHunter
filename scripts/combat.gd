@@ -484,12 +484,17 @@ func chill(e,layers,owner=CROW,react=true):
 func fuse_target():
 	return nearest(cursor if manual else hero)
 
+func drill_kind(first,second):
+	if first==THROW and second==ECHO: return "crossfire"
+	if first==ECHO and second==THROW: return "recall"
+	if first==THROW and second==FUSE: return "wire"
+	if first==PURSUIT and second==SILK: return "net"
+	return Book.links.by_card[first]
+
 func link_info(first,second):
 	if first==ICE and second==FIRE: return Book.links.fire_after_freeze
 	if first==FIRE and second==ICE: return Book.links.freeze_after_fire
-	if first==THROW and second==FUSE: return Book.links.wire
-	if first==PURSUIT and second==SILK: return silk
-	return Book.link(first)
+	return Book.links[drill_kind(first,second)]
 
 func on_wire(e,start,finish):
 	var foot=start if start.is_equal_approx(finish) else Geometry2D.get_closest_point_to_segment(e.p,start,finish)
@@ -872,6 +877,8 @@ func rear_site():
 	return bound(hero-aim*Book.links.rear.offset)
 
 func extra_cast(kind):
+	if kind=="crossfire":
+		return [throw_site,throw_site.direction_to(hero) if not throw_site.is_equal_approx(hero) else -aim]
 	if kind=="rear": return [rear_site(),-aim]
 	var t=nearest(previous_site)
 	var facing=previous_site.direction_to(t.p) if t!=null and t.p!=previous_site else aim
@@ -882,13 +889,38 @@ func record_link(turn):
 	link_results[turn]=LANDED
 	if shown_link==turn: fresh_link=turn
 
+func recallable(e,landing):
+	return e.hp>0 and e.k<BOSS and not e.has("hare") and not e.has("knot") and e.p.distance_to(landing)<=Book.links.recall.radius
+
+func resolve_recall(z):
+	var rules=Book.links.recall
+	var home=z.home
+	var color=Book.COLORS[ECHO]
+	var moved=0
+	for e in enemies:
+		if not recallable(e,z.p): continue
+		interrupt_attack(e,color)
+		e.push=Vector2.ZERO
+		var dest=bound(home+(e.p-z.p).limit_length(rules.spread))
+		fx("bolt",e.p,color,0.25,1,dest)
+		e.p=dest
+		moved+=1
+	if moved>0:
+		record_link(z.link_turn)
+		impact_time=maxf(impact_time,0.04)
+		fx("note",home,color,0.73,0,Vector2.ZERO,0,0,"回收 × "+str(moved))
+	fx("ring",home,color,0.33,rules.radius)
+	play_fx("weave")
+	# A single bonus ring owned by the thrower, even if a free switch followed.
+	entry(z.mask,home,z.axis,home,rules.power,THROW)
+
 func apply_link(card,point,wired=false):
 	link_notice=""
 	if previous_card<0: return
 	if previous_turn>=0 and link_results[previous_turn]==UNPLAYED:
 		link_results[previous_turn]=ATTEMPTED
-	var kind=Book.links.by_card[previous_card]
-	var effect=Book.link(previous_card)
+	var kind=drill_kind(previous_card,card)
+	var effect=Book.links[kind]
 	var site=link_site(current(),card,point)
 	link_notice=CARDS[previous_card]+" → "+CARDS[card]+"    "+link_info(previous_card,card).hint
 	if previous_card==THROW and card==FUSE and not wired:
@@ -897,6 +929,14 @@ func apply_link(card,point,wired=false):
 		net_turn=previous_turn
 		link_notice="逐影 → 牵丝    侧移围怪，再换面收网" if thread_corner!=null else "未冲刺，保留直线牵丝与原地补招"
 	match kind:
+		"recall":
+			var gate=zone("recall",point,effect.delay+1.0)
+			gate.cd=effect.delay
+			gate.mask=current()
+			gate.home=previous_site
+			gate.axis=aim
+			gate.link_turn=previous_turn
+			play_fx("pursuit")
 		"pull":
 			if pull(site,site,effect.radius): record_link(previous_turn)
 			play_fx("weave")
@@ -914,14 +954,16 @@ func apply_link(card,point,wired=false):
 			bomb.cd=effect.delay
 			for e in enemies:
 				if e.hp>0 and site.distance_to(e.p)<effect.radius: ignite(e,0,current())
-		"shadow","rear":
-			var cast=extra_cast(kind)
+		"shadow","rear","crossfire","net","wire":
+			var secondary=kind in ["net","wire"]
+			var base_kind=Book.links.by_card[previous_card] if secondary else kind
+			var cast=extra_cast(base_kind)
+			effect=Book.links[base_kind]
 			var source=cast[0]
 			fx("bolt",hero,GOLD,0.23,0,source)
 			fx("note",source,GOLD,0.68,0,Vector2.ZERO,0,0,effect.label)
 			# A special pair must land its own return blast or net, not the fallback strike.
-			if not ((previous_card==THROW and card==FUSE) or (previous_card==PURSUIT and card==SILK)):
-				bonus_turn=previous_turn
+			if not secondary: bonus_turn=previous_turn
 			entry(current(),source,cast[1],source,effect.power,card,buff,buff_plus)
 			bonus_turn=-1
 			play_fx("pursuit")
@@ -1353,6 +1395,9 @@ func update_zones(dt):
 		var element = z.element if elapsed<z.until else -1
 		bonus_turn=z.get("link_turn",-1)
 		match z.k:
+			"recall":
+				zones.erase(z)
+				resolve_recall(z)
 			"blast":
 				zones.erase(z)
 				var blast=Book.links.blast

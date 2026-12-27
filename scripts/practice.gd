@@ -47,9 +47,12 @@ func equip(game):
 func training_spots():
 	return [Vector2(115,-45),Vector2(155,12),Vector2(217,63),Vector2(285,0),Vector2(-170,0),Vector2(-240,60),Vector2(0,175)]
 
+func training_pair(game):
+	return game.pair.duplicate()
+
 func restart():
 	var game=get_parent()
-	pair=game.pair.duplicate()
+	pair=training_pair(game)
 	if reversed: pair.reverse()
 	hunt_seed=731
 	begin_hunt(true)
@@ -201,6 +204,7 @@ func draw_hud(slam_left=0.0):
 		elif thread_corner!=null: msg="走远按 Q 定下第二点" if thread_anchor==null else "横向移动围成三角    /    按 Q 收网，网内每个目标受击一次"
 		elif dash_primed and c==SILK: msg="先按空格冲刺留下青点    /    走远后再用牵丝"
 		elif previous_card==THROW and c==FUSE: msg="按住左键瞄准另一端的敌人    /    Q 点火，引信爆炸时沿线炸回金环"
+		elif next_bonus_kind() in ["crossfire","recall"]: msg=Book.links.drills[next_bonus_kind()]
 		elif previous_card>=0: msg+="     +     "+CARDS[previous_card]+"让这招"+Book.link(previous_card).hint
 		var lesson=coaching()
 		if not lesson.is_empty(): msg=lesson

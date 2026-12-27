@@ -162,6 +162,16 @@ func edit_card(id,right):
 		selected=-1
 
 func activate(action,v=0,right=false):
+	if mode=="library" and action in ["sample","demo"] and practice==null:
+		if action=="sample" and library_first in [-1,v]:
+			library_first=-1 if library_first==v else v
+			queue_redraw()
+			return
+		practice=preload("res://scripts/library_practice.gd").new()
+		practice.cards=[THROW,ECHO] if action=="demo" else [library_first,v]
+		library_first=-1
+		add_child(practice)
+		return
 	if action=="review" and mode=="reward" and practice==null:
 		practice=preload("res://scripts/review_practice.gd").new()
 		practice.turn=v
@@ -183,6 +193,7 @@ func activate(action,v=0,right=false):
 	match action:
 		"quit": get_tree().quit()
 		"library":
+			library_first=-1
 			if mode=="library": mode=library_from
 			else:
 				library_from=mode
@@ -428,6 +439,8 @@ func _input(event):
 			if k==KEY_N: activate("title")
 		"help":
 			if k==KEY_ENTER: activate("pick")
+		"library":
+			if k==KEY_V: activate("demo")
 		"settings":
 			if k>=KEY_1 and k<=KEY_5: activate(["sound","shake","fullscreen","subtle","guide"][k-KEY_1])
 			if k==KEY_ENTER: activate("title")
