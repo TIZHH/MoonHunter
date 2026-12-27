@@ -75,6 +75,11 @@ var hare=MoonHare.new()
 var ferry=preload("res://scripts/ferry.gd").new()
 var ferry_enabled=false
 var shell_enabled=false
+const WIRE=32
+var wire_selected=false
+var wire=preload("res://scripts/live_wire.gd").new()
+var thread_conducted=false
+var dash_owner=-1
 const STAR=16
 var star_selected=false
 var burrow_enabled=false
@@ -296,6 +301,7 @@ func begin_hunt(repeat_seed=false,first_ferry=true):
 		burrow_enabled=not trial_day
 		cave_selected=false
 		star_selected=false
+		wire_selected=false
 		ferry_enabled=not trial_day and first_ferry
 	starting_pair=pair.duplicate()
 	starting_variant=variant_index
@@ -371,6 +377,7 @@ func road_option():
 func road_id():
 	if wave==1 and cave_selected and not trial_day: return CAVE
 	if wave==2 and star_selected and not trial_day: return STAR
+	if wave==3 and wire_selected and not trial_day: return WIRE
 	return road_flags & road_option()
 
 # Route order follows the map, not the numeric order of the save bits.
@@ -380,6 +387,7 @@ func bell_itinerary():
 		if cave_selected: result.append(CAVE)
 		for flag in [1,Outpost.FLAG,2]:
 			if flag==Outpost.FLAG and star_selected: result.append(STAR)
+			elif flag==2 and wire_selected: result.append(WIRE)
 			elif road_flags & flag: result.append(flag)
 	return result
 
@@ -444,6 +452,8 @@ func start_wave():
 	thread_anchor=null
 	thread_corner=null
 	thread_owner=-1
+	thread_conducted=false
+	dash_owner=-1
 	thread_plus=false
 	trial.reset(self)
 	encounter_rng.seed=hunt_seed*10+wave
@@ -513,7 +523,8 @@ func start_wave():
 	brute.begin(cave.active and brute_enabled)
 	star.begin(self,road_id()==STAR and not hunt.route)
 	burrow.begin(star.active and burrow_enabled)
-	stage.begin(self,0 if outpost.active or cave.active or road_id()==STAR else road_id())
+	wire.begin(road_id()==WIRE)
+	stage.begin(self,road_id() if road_id() in [1,2] else 0)
 	valve.begin(valve_enabled and not trial_day and stage.id==2)
 	crab.begin(shell_enabled and not trial_day and stage.id==1)
 	play_fx("ready")
@@ -711,18 +722,18 @@ func ignite_wire(end,owner):
 	play_fx("ember")
 
 func backblast(start,finish,owner):
-	var wire=Book.links.wire
+	var blast=Book.links.wire
 	var hits=0
-	fx("beam",start,FLAME,0.28,wire.width,finish)
-	fx("ring",finish,FLAME,0.36,wire.radius)
+	fx("beam",start,FLAME,0.28,blast.width,finish)
+	fx("ring",finish,FLAME,0.36,blast.radius)
 	fx("note",finish,GOLD,0.82,0,Vector2.ZERO,0,0,"远投回爆")
 	burst(finish,FLAME,9)
 	impact_time=maxf(impact_time,0.045)
 	shaken=maxf(shaken,0.1)
 	for target in enemies:
 		if target.hp<=0: continue
-		if target.p.distance_to(finish)<=wire.radius+target.r or on_wire(target,start,finish):
-			damage(target,wire.damage*power,false,owner)
+		if target.p.distance_to(finish)<=blast.radius+target.r or on_wire(target,start,finish):
+			damage(target,blast.damage*power,false,owner)
 			hits+=1
 	return hits
 
@@ -823,6 +834,7 @@ func explode(e):
 func damage(e,amount,direct=true,owner=-1,origin=null):
 	if e.hp<=0 or amount<=0: return
 	if mirror!=null and e.k==BOSS: amount=mirror.absorb(amount)
+	if e.has("wirer"): amount=wire.absorb(e,amount)
 	if e.has("crystal"): amount=brute.intercept(self,e,amount,owner,origin)
 	if e.weak>0: amount*=1.25
 	if e.has("warded"): amount=hunt.intercept(self,e,amount)
@@ -834,6 +846,7 @@ func damage(e,amount,direct=true,owner=-1,origin=null):
 	e.hurt = 0.075
 	if e.hp>0: return
 	if e.has("crystal"): brute.defeat(self,e)
+	if e.has("wirer"): wire.defeat(self,e)
 	if e.has("oracle"): star.defeat(self,e)
 	if e.has("burrow"): burrow.defeat(self,e)
 	if e.has("chime"): cave.defeat(self,e)
@@ -1094,6 +1107,7 @@ func finish_resonance(start,finish):
 func do_dash():
 	if dash_cd>0: return
 	dash_dir=dash_heading()
+	dash_owner=current()
 	resonant_start=hero if bond.enabled and bond.ready else null
 	var post=dash_post(dash_dir)
 	var z=live_decoy()
@@ -1119,6 +1133,58 @@ func pursuit_entry(mask,mult):
 	burst(hero,Book.COLORS[PURSUIT],8)
 	play_fx("pursuit")
 	pursuit_casts+=1
+
+# Only a strand that crosses the span can ground it. The filled area of
+# a triangular net and a wire running parallel to the silk do not count.
+func silk_crosses_wire(a,b):
+	if a.is_equal_approx(b): return false
+	var line=wire.b-wire.a
+	if line.cross(a-wire.a)*line.cross(b-wire.a)>=0: return false
+	return Geometry2D.segment_intersects_segment(a,b,wire.a,wire.b)!=null
+
+func wire_thread_ready():
+	if thread_anchor==null or thread_owner<0 or thread_conducted: return false
+	if silk_crosses_wire(thread_anchor,hero): return true
+	return thread_corner!=null and (silk_crosses_wire(thread_corner,hero) or silk_crosses_wire(thread_corner,thread_anchor))
+
+func ground_wire():
+	if not wire_thread_ready(): return -1
+	thread_conducted=true
+	return thread_owner
+
+func wire_post(a,b):
+	var best=null
+	var distance=wire.rules.relay.reach
+	for z in zones:
+		if z.t<=0 or not is_relay(z): continue
+		var d=z.p.distance_to(Geometry2D.get_closest_point_to_segment(z.p,a,b))
+		if d<=distance and (best==null or d<distance):
+			best=z
+			distance=d
+	return best
+
+# Conduct through one nearby post or Stag decoy without consuming the
+# dash charge. A single off-line enemy can be hit, with no further jumps.
+func relay_wire(a,b,owner,targets):
+	var post=wire_post(a,b)
+	if post==null: return
+	var victim=null
+	var reach=wire.rules.relay.jump
+	for e in enemies:
+		if e.hp<=0 or e.k>=BOSS or e.has("wirer") or e in targets: continue
+		var distance=e.p.distance_to(post.p)
+		if distance>=reach: continue
+		var foot=Geometry2D.get_closest_point_to_segment(e.p,a,b)
+		if e.p.distance_to(foot)<=wire.rules.half_width+e.r: continue
+		victim=e
+		reach=distance
+	if victim==null: return
+	var contact=Geometry2D.get_closest_point_to_segment(post.p,a,b)
+	fx("bolt",contact,HUES[STAG],0.24,1,post.p)
+	fx("bolt",post.p,HUES[STAG],0.29,1,victim.p)
+	fx("ring",post.p,HUES[STAG],0.28,37)
+	fx("note",post.p+Vector2.DOWN*54,HUES[STAG],0.62,0,Vector2.ZERO,0,0,"鸣鹿接力")
+	damage(victim,wire.rules.relay.damage,false,owner)
 
 func touches_silk(e,a,b):
 	var foot=a if a.distance_squared_to(b)<0.001 else Geometry2D.get_closest_point_to_segment(e.p,a,b)
@@ -1154,7 +1220,7 @@ func reap_thread():
 		thread_hits+=1
 		burst(e.p,hue,4)
 		damage(e,silk.damage*power*rank_scale(SILK),true,thread_owner)
-		if thread_plus and e.k!=BOSS and not e.has("knot") and not e.has("chime") and not e.has("oracle") and not brute.anchored(e) and e.hp>0:
+		if thread_plus and e.k!=BOSS and not e.has("knot") and not fixed_caster(e) and not brute.anchored(e) and e.hp>0:
 			interrupt_attack(e,hue)
 			fx("bolt",e.p,hue,0.17,0,middle)
 			e.push=Vector2.ZERO
@@ -1240,7 +1306,7 @@ func record_link(turn):
 	if shown_link==turn: fresh_link=turn
 
 func recallable(e,landing):
-	return e.hp>0 and e.k<BOSS and not e.has("hare") and not e.has("chime") and not e.has("oracle") and not brute.anchored(e) and not e.has("knot") and e.p.distance_to(landing)<=Book.links.recall.radius
+	return e.hp>0 and e.k<BOSS and not e.has("hare") and not fixed_caster(e) and not brute.anchored(e) and not e.has("knot") and e.p.distance_to(landing)<=Book.links.recall.radius
 
 func resolve_recall(z):
 	var rules=Book.links.recall
@@ -1386,6 +1452,7 @@ func cast_card():
 		SILK:
 			thread_anchor=hero
 			thread_owner=current()
+			thread_conducted=false
 			thread_plus=plus
 		WIND:
 			var center = wind_center()
@@ -1481,7 +1548,7 @@ func pull(center,origin,radius=WIND_REACH):
 	for e in enemies:
 		if e.hp>0 and e.p.distance_to(origin)<radius:
 			affected=true
-			if e.k==BOSS or e.has("knot") or e.has("chime") or e.has("oracle") or brute.anchored(e): e.weak = 1.0
+			if e.k==BOSS or e.has("knot") or fixed_caster(e) or brute.anchored(e): e.weak = 1.0
 			else:
 				interrupt_attack(e,MINT)
 				fx("bolt",e.p,MINT,0.16,0,center)
@@ -2103,7 +2170,13 @@ func plan_raid(style):
 					entries.append([p,3 if i==0 else 0])
 	return {"entries":entries,"opening":opening,"style":style,"time":TELEGRAPH}
 
+func fixed_caster(e):
+	return e.has("chime") or e.has("oracle") or e.has("wirer")
+
 func direct_wave(dt):
+	if wire.active:
+		wire.tick(self,dt)
+		return
 	if star.active:
 		star.tick(self,dt)
 		if burrow.active: burrow.tick(self,dt)
@@ -2159,7 +2232,7 @@ func spawn_pack():
 	next_spawn = elapsed + (2.7 if boss!=null else rate)
 	if enemies.size()>=MOB_LIMIT: return
 	var n = 2 + int(wave>=2) + int(elapsed>17)
-	if stage.id or cave.active or star.active: n-=1
+	if stage.id or cave.active or star.active or wire.active: n-=1
 	if outpost.active: n-=int(outpost.rules.fewer_reinforcements)
 	if boss!=null: n=2
 	for i in mini(n,MOB_LIMIT-enemies.size()):
@@ -2200,7 +2273,9 @@ func strike_ground(point):
 func start_bell(e,target):
 	bell_kind=next_bell()
 	bell_index+=1
-	if bell_kind==STAR:
+	if bell_kind==WIRE:
+		bell_windup=wire.begin_bell(self,target)
+	elif bell_kind==STAR:
 		bell_windup=bell_star.begin(self,target)
 	elif bell_kind==CAVE:
 		bell_echo.begin(self,target)
@@ -2222,7 +2297,10 @@ func tick_bell(e,dt):
 	# branch when a bell has an empty ray list, including on early capture.
 	var done=false
 	var resolved=false
-	if bell_kind==STAR:
+	if bell_kind==WIRE:
+		done=wire.tick_bell(self,dt)
+		resolved=done
+	elif bell_kind==STAR:
 		done=bell_star.tick(self,dt)
 		resolved=done
 	elif bell_kind==CAVE:
@@ -2271,7 +2349,7 @@ func start_warning(e,dir,lured=false,lock_point=null):
 		for i in range(1,n): e.rays.append(e.dir.rotated(i*TAU/n)*155)
 
 func update_enemy(e,dt,lure):
-	if e.has("knot") or e.has("chime") or e.has("oracle") or brute.anchored(e): e.push=Vector2.ZERO
+	if e.has("knot") or fixed_caster(e) or brute.anchored(e): e.push=Vector2.ZERO
 	if e.push.length_squared()>0.1:
 		if e.windup<=0 and e.charge<=0:
 			var shift=e.push*minf(1,dt*24)
@@ -2320,6 +2398,7 @@ func update_enemy(e,dt,lure):
 	# Recovery and weakness share the same clock, even while frozen.
 	if e.has("burrow") and burrow.enemy(self,e,dt): return
 	if e.get("bound_until",0)>elapsed or (e.ice>0 and e.k!=BOSS): return
+	if e.has("wirer"): return
 	if e.has("oracle"):
 		star.enemy(self,e,dt)
 		return
@@ -2425,6 +2504,7 @@ func step(dt):
 		effects.back().flip=aim.x<0
 		hero+=dash_dir*dt*hunter.dash_speed
 		if brute.foe!=null: brute.dash(self,old_pos,bound(hero))
+		if wire.phase=="live": wire.dash(self,old_pos,bound(hero))
 	else: hero+=walking.normalized()*dt*hunter.walk_speed
 	hero=bound(hero)
 	if dash<=0 and resonant_start!=null:
@@ -2474,10 +2554,10 @@ func step(dt):
 		var e=enemies[i]
 		if e.hp<=0: continue
 		update_enemy(e,dt,lure)
-		if e.has("knot") or e.has("chime") or e.has("oracle") or (e.has("crystal") and brute.phase!="chase"): continue
+		if e.has("knot") or fixed_caster(e) or (e.has("crystal") and brute.phase!="chase"): continue
 		for j in i:
 			var other=enemies[j]
-			if other.has("knot") or other.has("chime") or other.has("oracle") or (other.has("crystal") and brute.phase!="chase"): continue
+			if other.has("knot") or fixed_caster(other) or (other.has("crystal") and brute.phase!="chase"): continue
 			var diff=e.p-other.p
 			var size=e.r+other.r
 			if diff.length_squared()<size*size:

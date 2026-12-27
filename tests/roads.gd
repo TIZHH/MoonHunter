@@ -97,6 +97,8 @@ func run():
 	press(KEY_G)
 	check(g.road_flags==1 and g.road_id()==0,"independent forks")
 	g.activate("destination")
+	check(g.road_id()==g.WIRE and g.road_flags==1,"wire before forge")
+	g.activate("destination")
 	g.activate("continue")
 	check(g.stage.id==2,"forge selected")
 	await preview(2)

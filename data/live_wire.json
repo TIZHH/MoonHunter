@@ -1,0 +1,28 @@
+{
+  "events": [
+    [1.6, 0, 1],
+    [7.4, -1, 0],
+    [13.2, 1, 0.54],
+    [19.0, 0, -1],
+    [24.8, -1, 0.54]
+  ],
+  "inset": 68,
+  "offset": 70,
+  "reach": 330,
+  "min_reach": 100,
+  "half_width": 7,
+  "warning": 1.25,
+  "live": 1.65,
+  "return": 0.30,
+  "rest": 1.0,
+  "hp": 180,
+  "radius": 20,
+  "shield_multiplier": 0.45,
+  "backlash": 125,
+  "weak_seconds": 1.3,
+  "damage": 58,
+  "limit": 5,
+  "relay": {"reach": 92, "jump": 365, "damage": 60},
+  "source": "架线者 · 电索",
+  "bell_source": "守钟者 · 电索回响"
+}

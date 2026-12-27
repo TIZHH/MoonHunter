@@ -13,7 +13,8 @@ var brute_art=preload("res://scripts/brute_art.gd").new()
 var cave_art=preload("res://scripts/cave_art.gd").new()
 var burrow_art=preload("res://scripts/burrow_art.gd").new()
 var star_art=preload("res://scripts/star_art.gd").new()
-const BELL_NAMES={16:"落星",8:"石窟",1:"涌潮",4:"月弩",2:"炉火"}
+var wire_art=preload("res://scripts/wire_art.gd").new()
+const BELL_NAMES={32:"电索",16:"落星",8:"石窟",1:"涌潮",4:"月弩",2:"炉火"}
 var post_art=preload("res://scripts/outpost_art.gd").new()
 var route_art=preload("res://scripts/route_art.gd").new()
 var valve_art=preload("res://scripts/valve_art.gd").new()
@@ -278,11 +279,12 @@ func draw_code():
 		if info.cave: second="回声石窟·晶甲" if info.brute else "回声石窟"
 		if info.roads&1 and info.shell: second+="·冰蟹"
 		var fourth=stage.title_for(2) if info.roads&2 else WAVE_NAMES[3]
+		if info.wire: fourth="鸣雷栈道"
 		if info.roads&2 and info.valve: fourth+="·断火"
 		var third=outpost.rules.name if info.roads&Outpost.FLAG else WAVE_NAMES[2]
 		if info.star: third="落星荒原·沙潜兽" if info.burrow else "落星荒原"
 		if info.roads&Outpost.FLAG and info.thief: third+="·弩贼"
-		var last="钟声回响" if info.bells and (info.roads or info.cave or info.star) and not info.queen else "整牌按 G 改道"
+		var last="钟声回响" if info.bells and (info.roads or info.cave or info.star or info.wire) and not info.queen else "整牌按 G 改道"
 		mid(first+"   →   "+second+"   →   "+third+"   →   "+fourth+"      /      "+last,640,451,18,PALE)
 	button(Rect2(256,560,332,58),"粘贴同局码   Ctrl + V","paste")
 	if not info.is_empty(): button(Rect2(692,560,332,58),"选择面具   Enter","replay",0,true)
@@ -558,6 +560,7 @@ func wave_info():
 
 func wave_name():
 	if wave==0 and ferry_enabled and not trial_day: return "芦灯渡"
+	if road_id()==WIRE: return "鸣雷栈道"
 	if road_id()==STAR: return "落星荒原"
 	if road_id()==CAVE: return "回声石窟"
 	if road_id()==Outpost.FLAG: return outpost.rules.name
@@ -675,6 +678,7 @@ func focused_choice():
 	return -1
 
 func road_tip(id):
+	if id==WIRE: return "金线预警，变红后冲刺穿索反击，或绕过端点"
 	if id==STAR: return "引金圈罩住星占者，变红后撤离反砸它"
 	if id==CAVE: return "让石柱挡在你与鸣钟蝠之间，反射声波震晕它"
 	if id==Outpost.FLAG and thief_enabled and not hunt.route: return "进金圈夺弩，碰到或击倒盗弩贼追回第二箭"
@@ -775,6 +779,8 @@ func draw_reward():
 		elif road_id()==STAR and c in [WIND,BAIT]:
 			mid("荒原   ·   "+("红圈锁定后聚怪入圈" if c==WIND else "留假身引星，提前撤离"),x,321,16,GOLD,true)
 		elif road_id()==CAVE and c==BAIT: mid("石窟   ·   留假身引导声波撞柱",x,321,16,GOLD,true)
+		elif road_id()==WIRE and c==SILK: mid("栈道   ·   牵丝横跨电索可接地反击",x,321,16,GOLD,true)
+		elif road_id()==WIRE and c==BAIT and STAG in pair: mid("栈道   ·   鸣鹿假身也能接力导电",x,321,16,GOLD,true)
 		elif valve_enabled and road_id()==2 and c in [FUSE,ICE]:
 			mid("工坊   ·   "+("标记连炉芯兽即断火" if c==FUSE else "冻结连炉芯兽可断火群冻"),x,321,16,GOLD,true)
 		elif thief_enabled and road_id()==Outpost.FLAG and c in [THROW,SILK,ECHO]:
@@ -1004,11 +1010,15 @@ func draw_deck():
 			var alt=WAVE_NAMES[wave] if road_id() else stage.title_for(road_option())
 			if wave==1 and not road_id(): alt="回声石窟"
 			if cave_selected and wave==1: alt=stage.title_for(1)
+			if wave==3 and not road_id(): alt="鸣雷栈道"
+			if wire_selected and wave==3: alt=stage.title_for(2)
 			button(Rect2(158,617,264,52),"改走"+alt+"   G","destination")
 			var guide_text=road_tip(road_id()) if road_id() else scout_report()
 			if wave==1: guide_text+="    /    G 轮换栈桥、林间、石窟"
+			if wave==3:
+				guide_text+="    /    G 轮换工坊、长夜、栈道"
 			if wave==3 and bell_enabled and not queen:
-				guide_text+="   ·   守钟者回响  "+(bell_order() if road_flags or cave_selected or star_selected else "无")
+				guide_text+="   ·   守钟者回响  "+(bell_order() if road_flags or cave_selected or star_selected or wire_selected else "无")
 			mid(wave_name()+"    /    "+guide_text,640,699,17,GOLD)
 		if wave==4 and not trial_day:
 			button(Rect2(158,617,264,52),"换首领   G","destination")
@@ -1016,7 +1026,8 @@ func draw_deck():
 			var advice="月下墓园   /   打破编号丝锚可反伤女王。沿青色缺口通行，或冲刺穿过红线。" if queen else "夜林   /   守钟者会冲锋与齐射。按 G 可改走月下墓园，挑战织夜女王。"
 			if not bell_itinerary().is_empty():
 				advice="每第三招   "+bell_order()+"    /    跟首领站同道，钟响后离开可反伤。金圈可夺弩。"
-				if star_selected: advice="每第三招   "+bell_order()+"    /    引星罩住守钟者，变红后离圈反击。"
+				if wire_selected: advice="每第三招   "+bell_order()+"    /    等电索变红，冲刺横穿反击守钟者。"
+				elif star_selected: advice="每第三招   "+bell_order()+"    /    引星罩住守钟者，变红后离圈反击。"
 				elif cave_selected: advice="每第三招   "+bell_order()+"    /    石窟钟响时，进柱后青圈反击或避开红线。"
 				elif road_flags==Outpost.FLAG: advice="每第三招召出月弩    /    本人或假身进金圈夺弩，反击守钟者。"
 				elif not (road_flags & Outpost.FLAG): advice="每第三招   "+bell_order()+"    /    跟首领站同道，钟响后离开可反伤。"
@@ -1066,9 +1077,15 @@ func draw_outcome():
 	elif paused and not bell_roads.is_empty():
 		label("钟声   "+bell_order(),55,53,17,GOLD,true)
 		var hint="人或假身占金圈，夺弩反击" if (bell_kind if bell_kind else next_bell())==Outpost.FLAG else "钟响前与首领同道，锁定后离开"
+		if (bell_kind if bell_kind else next_bell())==WIRE: hint="等电索变红，横穿冲刺或用牵丝接地"
 		if (bell_kind if bell_kind else next_bell())==STAR: hint="金圈罩住守钟者，变红后离圈反击"
 		if (bell_kind if bell_kind else next_bell())==CAVE: hint="横移躲红线，或进入柱后青圈反击"
 		label(hint,55,83,16,MINT,true)
+	elif wire.active:
+		label("鸣雷栈道   ·   "+road_tip(WIRE),55,56,17,MINT,true)
+		if paused:
+			label("牵丝横跨电索可接地，每根丝限一次。鸣鹿雷柱或假身靠近电索，反击能多跳一敌。",55,84,16,GOLD,true)
+			label("也可以击杀或冻结架线者断电。",55,112,16,MINT,true)
 	elif star.active:
 		label("落星荒原   ·   "+road_tip(STAR),55,56,17,MINT,true)
 		if paused and burrow.active:
@@ -1123,10 +1140,12 @@ func draw_stats(paused):
 		advice["冰蟹冲撞"]="退潮后离开红线。冻结和聚风都能打断冲撞。"
 		advice["冰蟹追击"]="趁它冲过头时反击，或在涨潮前主动碎壳。"
 	if burrow.active: advice[burrow.rules.source]="沙脊停住就离开紫圈。把落星引到沙脊上能打断破土。"
+	if wire.active: advice[wire.rules.source]=road_tip(WIRE)
 	if star.active: advice[star.rules.source]=road_tip(STAR)
 	if cave.active: advice[cave.rules.source]=road_tip(CAVE)
 	if brute.active: advice[brute.rules.source]="等它锁定方向，侧移躲开再打背部，或迎面冲刺穿过它。"
 	if not bell_roads.is_empty():
+		advice[wire.rules.bell_source]=road_tip(WIRE)
 		advice["落星回响"]="金圈罩住守钟者，锁定后离开红圈。"
 		advice["石窟回响"]="横移离开红线，或进柱后青圈反击。"
 		advice["月弩齐射"]="进入金圈可夺弩，红线出现后横移躲开。"
@@ -1401,6 +1420,7 @@ func draw_monster(e):
 		return
 	if e.has("crystal"): brute_art.monster(self,e,p,tint)
 	elif e.has("burrow"): burrow_art.monster(self,e,p,tint)
+	elif e.has("wirer"): wire_art.monster(self,e,p,tint)
 	elif e.has("oracle"): star_art.monster(self,e,p,tint)
 	elif e.has("chime"): cave_art.monster(self,e,p,tint)
 	elif e.has("valve"): valve_art.monster(self,e,p,tint)
@@ -1963,12 +1983,14 @@ func draw_fight():
 	elif ferry.active: ferry_art.floor_art(self)
 	elif not bell_roads.is_empty(): bell_art.floor_art(self)
 	elif outpost.active: post_art.floor_art(self)
+	elif wire.active: wire_art.floor_art(self)
 	elif road_id()==STAR: star_art.floor_art(self)
 	elif cave.active: cave_art.floor_art(self)
 	elif stage.id: route_art.floor_art(self)
 	if bell_kind==CAVE: bell_echo.draw(self)
 	if valve.active: valve_art.floor_art(self)
 	if shaken>0 and shake_on: draw_set_transform(Vector2(3*sin(elapsed*187),3*cos(elapsed*129)))
+	if wire.phase!="idle": wire_art.ground(self)
 	if burrow.active: burrow_art.ground(self)
 	if crab.shelled: crab_art.shelter(self)
 	if bell_post.active: post_art.machine(self,bell_post)
@@ -2060,6 +2082,7 @@ func draw_fight():
 	card_art.draw(self)
 	if brute.foe!=null: brute_art.overlay(self)
 	if burrow.active: burrow_art.overlay(self)
+	if wire.phase!="idle": wire_art.overlay(self)
 	if star.active: star_art.overlay(self)
 	if bell_kind==STAR: star_art.meteor(self,bell_star.p,bell_star.radius,bell_star.progress,bell_star.locked)
 	if cave.active: cave_art.overlay(self)
@@ -2146,7 +2169,7 @@ func draw_fight():
 	if mode=="fight": draw_hud(guard.windup if guard!=null and in_slam(guard.slam) else 0.0)
 
 func draw_warning(e):
-	if e.has("lamplighter") or e.has("valve") or e.has("chime") or e.has("oracle"): return
+	if e.has("lamplighter") or e.has("valve") or fixed_caster(e): return
 	if e.k==BOSS and bell_kind:
 		bell_art.warning(self)
 		return
@@ -2311,6 +2334,7 @@ func draw_hud(slam_left=0.0):
 		if boss.mark>0: mid("引信 %.1f 秒"%(ceilf(boss.mark*10)/10),790,26,16,GOLD,true)
 		if mirror!=null: mirror_art.hud(self)
 		elif queen: draw_web_clock()
+		elif bell_kind==WIRE: wire_art.clock(self)
 		elif bell_kind:
 			var hue=bell_art.TINT[bell_kind]
 			mid(BELL_NAMES[bell_kind]+"回响",892,39,18,hue,true)
@@ -2342,6 +2366,7 @@ func draw_hud(slam_left=0.0):
 	if mirror!=null: label("反照  "+str(mirror.reflections),970,41,19,MINT,true)
 	else: label("击杀  "+str(kills),970,41,19,WHITE,true)
 	if ferry.active and ferry.phase!="idle": ferry_art.clock(self)
+	if wire.active and raid.is_empty() and slam_left<=0: wire_art.clock(self)
 	if star.active and raid.is_empty() and slam_left<=0: star_art.clock(self)
 	if cave.active and raid.is_empty() and slam_left<=0: cave_art.clock(self)
 	if thief.active and raid.is_empty() and slam_left<=0: thief_art.clock(self)
@@ -2479,6 +2504,8 @@ func draw_hud(slam_left=0.0):
 		mid("−1    "+last_hit,x+88,99,17,WHITE,true)
 	if ferry.active and not ferry.hint.is_empty() and announcement<=0:
 		ferry_art.hud(self)
+	elif wire.phase!="idle" and not wire.hint.is_empty():
+		draw_wire_hint()
 	elif star.active and (not star.hint.is_empty() or not burrow.hint.is_empty()):
 		draw_star_hint()
 	elif cave.active and (not cave.hint.is_empty() or not brute.hint.is_empty()):
@@ -2566,6 +2593,24 @@ func draw_hud(slam_left=0.0):
 func preparing_lane():
 	return bell_kind==0 and next_bell() in [1,2] and boss!=null and boss.pattern%3==2 and boss.windup<=0
 
+func draw_wire_hint():
+	var msg=wire.hint
+	if msg.is_empty(): return
+	var color=GOLD if wire.phase=="warning" else MINT
+	if wire.phase=="live":
+		color=PALE if wire.hit else RED
+		var foot=Geometry2D.get_closest_point_to_segment(hero,wire.a,wire.b)
+		if dash>0: msg="冲刺穿到电索另一侧"
+		elif dash_cd>0: msg="冲刺冷却 · 绕过端点或击破架线者" if wire.foe!=null else "冲刺冷却 · 绕过端点"
+		elif hero.distance_to(foot)<wire.width: msg="先离开电索，再冲刺穿回去"
+		elif wire_art.crossing(self,wire)!=null: msg="空格 · 现在穿索反击"
+		else: msg="对准电索，出现青色箭头时冲刺"
+	if wire.phase in ["warning","live"]:
+		if wire_thread_ready(): msg="牵丝已横跨电索 · 通电时自动反击"
+		elif thread_anchor!=null and not thread_conducted: msg+="   /   拉丝横跨电索"
+		elif wire_post(wire.a,wire.b)!=null: msg+="   /   鸣鹿接力就绪"
+	draw_encounter_label(msg,color,wire.a.y<205 and hero.y<547)
+
 func draw_star_hint():
 	var msg=star.hint
 	var color=RED if star.phase=="lock" else GOLD
@@ -2611,6 +2656,9 @@ func draw_cave_hint():
 func draw_bell_hint():
 	var msg=""
 	var hue=MINT
+	if bell_kind==WIRE:
+		draw_wire_hint()
+		return
 	if bell_kind==STAR:
 		msg=bell_star.hint
 		hue=RED if bell_star.locked else GOLD
@@ -2632,8 +2680,8 @@ func draw_bell_hint():
 		msg+="   %.1f 秒"%maxf(0,boss.cd)
 	draw_encounter_label(msg,hue)
 
-func draw_encounter_label(msg,hue):
-	var y=593 if hero.y<162 else 105
+func draw_encounter_label(msg,hue,below=false):
+	var y=614 if below else (593 if hero.y<162 else 105)
 	var width=heavy.get_string_size(msg,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x+44
 	draw_rect(Rect2(640-width/2,y-25,width,37),Color("080e20ef"))
 	mid(msg,640,y,18,hue,true)
