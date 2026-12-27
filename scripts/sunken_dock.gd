@@ -89,7 +89,7 @@ func _warn(g):
 	g.play_fx("raise")
 	g.chimes.prepare(g)
 
-func _touch(g,old,next,start,end):
+func _touch(g,old,next,start,end,source=""):
 	if hit: return
 	var before=p.distance_to(start)-old
 	var after=p.distance_to(end)-next
@@ -102,7 +102,7 @@ func _touch(g,old,next,start,end):
 		_report("避开声环")
 		return
 	hits=1
-	g.hurt(rules.source,p-g.hero)
+	g.hurt(rules.source if source=="" else source,p-g.hero)
 
 func _rest(minimum=0.0):
 	radius=0.0

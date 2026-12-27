@@ -421,6 +421,10 @@ func menu(g):
 			tip="浮灯回响    避开两翼，从船后穿过。左键瞄船提前反射，或攒满三弹让守钟者易伤。"
 		elif f.stage==4 and not g.queen and g.ROLLER in g.bell_itinerary():
 			tip="回岩回响    躲开红道，撞墙后瞄准墙靶。按住左键或按 E，让滚石弹回金色岩心。"
+		elif f.stage==4 and g.dock_selected and not g.queen:
+			tip="沉钟回响    先转近钟减速，再转远钟破防。两面各转一钟可合奏。"
+			if g.pair[f.edit]==g.FOX and g.imprint_form(g.FOX)==g.growth.WIDE:
+				tip="沉钟回响    居中满月斩能转双钟。双钟响前记得冲刺穿环。"
 		elif f.stage==4 and g.well_selected and not g.queen:
 			tip="引星回响    离开红心，躲两侧弹。左键瞄青井或 E 齐射，三发命中后追击。"
 		elif f.stage==4 and not g.queen and g.IMPRINT in g.bell_itinerary():

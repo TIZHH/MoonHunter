@@ -64,7 +64,8 @@ var bell_well_art=preload("res://scripts/bell_well_art.gd").new()
 var bell_roller_art=preload("res://scripts/bell_roller_art.gd").new()
 var bell_alley_art=preload("res://scripts/bell_alley_art.gd").new()
 var bell_gale_art=preload("res://scripts/bell_gale_art.gd").new()
-const BELL_NAMES={16384:"逆风",8192:"断垣",4096:"浮灯",2048:"回岩",1024:"引星",512:"照影",256:"矿场",128:"潮帆",64:"铁骑",32:"电索",16:"落星",8:"石窟",1:"涌潮",4:"月弩",2:"炉火"}
+var bell_dock_art=preload("res://scripts/bell_dock_art.gd").new()
+const BELL_NAMES={32768:"沉钟",16384:"逆风",8192:"断垣",4096:"浮灯",2048:"回岩",1024:"引星",512:"照影",256:"矿场",128:"潮帆",64:"铁骑",32:"电索",16:"落星",8:"石窟",1:"涌潮",4:"月弩",2:"炉火"}
 var post_art=preload("res://scripts/outpost_art.gd").new()
 var tow_art=preload("res://scripts/tide_tow_art.gd").new()
 var route_art=preload("res://scripts/route_art.gd").new()
@@ -1230,7 +1231,7 @@ func draw_fight():
 	elif bamboo.active: bamboo_art.floor_art(self)
 	elif not bell_roads.is_empty(): bell_art.floor_art(self)
 	elif outpost.active: post_art.floor_art(self)
-	elif dock.active: dock_art.floor_art(self)
+	elif dock.active and bell_kind!=DOCK: dock_art.floor_art(self)
 	elif maw.active: maw_art.floor_art(self)
 	elif well.active: well_art.floor_art(self)
 	elif lake.active: lake_art.floor_art(self)
@@ -1319,7 +1320,8 @@ func draw_fight():
 		bell_well_art.draw(self)
 		return_stars.draw(self)
 	if bell_kind==SAIL or bell_sail.flash>0: sail_art.echo_draw(self)
-	if dock.active: dock_art.world(self)
+	if bell_kind==DOCK: bell_dock_art.world(self)
+	elif dock.active: dock_art.world(self)
 	if maw.active: maw_art.world(self)
 	if well.active:
 		well_art.draw(self)
@@ -1433,7 +1435,8 @@ func draw_fight():
 	if bell_kind==WELL:
 		bell_well_art.overlay(self)
 	if return_stars.flash>0: return_stars.overlay(self)
-	if dock.active: dock_art.overlay(self)
+	if bell_kind==DOCK: bell_dock_art.overlay(self)
+	elif dock.active: dock_art.overlay(self)
 	if maw.active: maw_art.overlay(self)
 	if well.active:
 		well_art.overlay(self)
@@ -1834,7 +1837,7 @@ func draw_hud(slam_left=0.0):
 		elif bell_forge.active: bell_forge_art.clock(self)
 		elif bell_kind:
 			# The shared imprint HUD owns both the form clock and its warning.
-			if bell_kind not in [IMPRINT,WELL,ROLLER,RIVER,ALLEY,GALE]:
+			if bell_kind not in [IMPRINT,WELL,ROLLER,RIVER,ALLEY,GALE,DOCK]:
 				var hue=bell_art.TINT[bell_kind]
 				mid(BELL_NAMES[bell_kind]+"回响",892,39,18,hue,true)
 				draw_rect(Rect2(844,48,94*boss.windup/bell_windup,3),hue)
@@ -1956,6 +1959,7 @@ func draw_hud(slam_left=0.0):
 		ferry_art.hud(self)
 	elif lamp.active and not spark_warning.is_empty():
 		draw_encounter_label(spark_warning,GOLD)
+	elif bell_kind==DOCK: bell_dock_art.hud(self)
 	elif dock.active: dock_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif maw.active and (maw.phase!="idle" or maw.index==0 or maw.notice_left>0 or feast.notice_left>0):
 		maw_art.hud(self,raid.is_empty() and slam_left<=0)

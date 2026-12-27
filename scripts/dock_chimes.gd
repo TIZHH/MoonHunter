@@ -3,6 +3,10 @@ extends RefCounted
 static var rules=JSON.parse_string(FileAccess.get_file_as_string("res://data/dock_chimes.json"))
 var spent=false
 var duet=false
+var fired=[false,false]
+var flashes=[0.0,0.0]
+var encore=false
+var _returned=[false,false]
 var owner=[-1,-1]
 var partner=[-1,-1]
 var dir=[Vector2.ZERO,Vector2.ZERO]
@@ -17,6 +21,10 @@ var notice_left=0.0
 func clear():
 	spent=false
 	duet=false
+	encore=false
+	fired.fill(false)
+	_returned.fill(false)
+	flashes.fill(0.0)
 	flash=0.0
 	notice=""
 	notice_left=0.0
@@ -30,16 +38,23 @@ func clear():
 
 func prepare(g):
 	clear()
+	for i in 2: retarget(g,i)
+
+func retarget(g,i):
+	if owner[i]>=0 or fired[i]: return
 	var f=g.dock
-	for i in 2:
-		var p=f.bells[i]
-		dir[i]=p.direction_to(f.target if p!=f.target else g.CENTER)
+	var p=f.bells[i]
+	dir[i]=p.direction_to(f.target if p!=f.target else g.CENTER)
 
 func ready(g):
 	return not spent and g.dock.phase in ["warn","ring"] and g.dock.foe!=null
 
+func available(g,i):
+	return ready(g) and not fired[i] and owner[i]<0
+
 func tick(dt):
-	flash=maxf(0.0,flash-dt)
+	for i in 2: flashes[i]=maxf(0.0,flashes[i]-dt)
+	flash=maxf(flashes[0],flashes[1])
 	notice_left=maxf(0.0,notice_left-dt)
 	if notice_left<=0: notice=""
 
@@ -54,7 +69,7 @@ func _report(msg):
 	notice_left=rules.notice
 
 func _turn(g,i,mask,sub):
-	if i<0 or owner[i]>=0 or not ready(g): return
+	if i<0 or not available(g,i): return
 	var p=g.dock.bells[i]
 	owner[i]=mask
 	partner[i]=sub
@@ -67,7 +82,12 @@ func _turn(g,i,mask,sub):
 	g.fx("ring",p,g.MINT,0.26,47)
 	g.burst(p,g.HUES[sub],6)
 	g.play_fx("parry")
-	if -1 in owner:
+	if g.bell_kind==g.DOCK:
+		var which="近钟" if i==0 else "远钟"
+		_report(which+"转向 · "+g.MASKS[sub]+rules.tips[sub])
+		if not (-1 in owner):
+			_report("双钟就位 · "+("换面合奏" if owner[0]!=owner[1] else "准备破防"))
+	elif -1 in owner:
 		_report(("上钟" if i==0 else "下钟")+"转向 · "+g.MASKS[sub]+rules.tips[sub]+" · 再转另一口")
 	else:
 		_report("双钟就位 · 退到钟后避开主环")
@@ -79,7 +99,7 @@ func _post(g,i,p,aim,w,combo):
 	return null
 
 func preview(g,i):
-	if not ready(g) or owner[i]>=0 or not g.manual: return false
+	if not available(g,i) or not g.manual: return false
 	var m=g.current()
 	var w=g.next_weapon()
 	if m==g.STAG and _post(g,i,g.hero,g.aim,w,g.combo)!=null: return true
@@ -88,7 +108,7 @@ func preview(g,i):
 func melee(g,mask,p,aim,w,combo):
 	if not ready(g): return
 	for i in 2:
-		if owner[i]>=0: continue
+		if not available(g,i): continue
 		var bell=g.dock.bells[i]
 		var post=_post(g,i,p,aim,w,combo) if mask==g.STAG else null
 		if post==null and not g.sling.aim_at(g,bell,rules.bell_radius,mask,p,aim,w,combo): continue
@@ -100,7 +120,7 @@ func melee(g,mask,p,aim,w,combo):
 func projectile(g,b,old):
 	if not ready(g): return
 	for i in 2:
-		if owner[i]<0 and g.sling.crosses(g.dock.bells[i],rules.bell_radius,old,b.p,g.SHOT_RADIUS):
+		if available(g,i) and g.sling.crosses(g.dock.bells[i],rules.bell_radius,old,b.p,g.SHOT_RADIUS):
 			_turn(g,i,b.mask,b.volley.dock_partner)
 
 func _pick(g,card,point):
@@ -109,7 +129,7 @@ func _pick(g,card,point):
 	var closest=g.WIND_REACH if card==g.WIND else rules.throw_radius
 	var result=-1
 	for i in 2:
-		if owner[i]>=0: continue
+		if not available(g,i): continue
 		var d=at.distance_to(g.dock.bells[i])
 		if d>closest or (result>=0 and d==closest): continue
 		result=i
@@ -125,6 +145,9 @@ func skill_target(g):
 func cast(g,card,point):
 	var i=_pick(g,card,point)
 	if i>=0: _turn(g,i,g.current(),g.pair[1-g.hand])
+
+func _damage(i):
+	return (rules.focused_damage if _focused[i] else rules.damage)*_power[i]
 
 func _strike(g,i,e):
 	var sub=partner[i]
@@ -142,35 +165,81 @@ func _strike(g,i,e):
 				g.fx("bolt",e.p,hue,0.24,1,other.p)
 				g.damage(other,rules.arc*_support[i],false,sub)
 	g.burst(e.p,hue,6)
-	g.damage(e,(rules.focused_damage if _focused[i] else rules.damage)*_power[i],false,owner[i])
+	g.damage(e,_damage(i),false,owner[i])
 
-# A single sweep per lane. Keep the same victims even if callbacks
-# retire the striker. Returned sound cannot rotate or ring another bell.
-func ring(g):
-	if not ready(g): return
-	var f=g.dock
-	var striker=f.foe
-	spent=true
+# Every lane is resolved against the positions at its own strike time.
+# The fourth act keeps one shared snapshot for its simultaneous pair.
+func _sweep(g,i,victims,repeat=false,hero=null):
+	flashes[i]=rules.flash
 	flash=rules.flash
+	var a=g.dock.bells[i]
+	var b=end_point(g,i)
+	if owner[i]<0:
+		if g.dash<=0 and g.sling.crosses(g.hero if hero==null else hero,g.PLAYER_RADIUS,a,b,width(i)):
+			g.hurt(rules.echo_source if g.bell_kind==g.DOCK else rules.source,-dir[i])
+		return false
+	var landed=false
+	for e in victims:
+		if e.hp<=0 or not g.sling.crosses(e.p,e.r,a,b,width(i)): continue
+		if is_same(e,g.dock.foe): landed=true
+		if repeat:
+			# Only the opening mask's base hit can repeat. Never replay
+			# the reserve, a second stagger or a fresh turn of the bell.
+			g.burst(e.p,g.HUES[owner[i]],4)
+			g.damage(e,_damage(i)*rules.encore_scale,false,owner[i])
+		else: _strike(g,i,e)
+	return landed
+
+func _impact(g):
+	g.impact_time=maxf(g.impact_time,0.065)
+	g.shaken=maxf(g.shaken,0.11)
+	g.fx("ring",g.dock.p,g.GOLD,0.32,90)
+	g.play_fx("crack")
+
+func ring(g):
+	if not ready(g) or g.bell_kind==g.DOCK: return
+	var striker=g.dock.foe
+	spent=true
+	fired.fill(true)
 	duet=not (-1 in owner)
 	if duet: striker.weak=maxf(striker.weak,rules.duet_weak)
 	var victims=g.enemies.duplicate()
-	for i in 2:
-		var a=f.bells[i]
-		var b=end_point(g,i)
-		if owner[i]<0:
-			if g.sling.crosses(g.hero,g.PLAYER_RADIUS,a,b,width(i)) and g.dash<=0:
-				g.hurt(rules.source,-dir[i])
-			continue
-		for e in victims:
-			if e.hp>0 and g.sling.crosses(e.p,e.r,a,b,width(i)): _strike(g,i,e)
+	for i in 2: _sweep(g,i,victims)
 	if duet:
 		_report("双钟齐鸣 · 声环消散" if striker.hp<=0 else "双钟齐鸣 · 声环消散，击钟人易伤")
-		g.impact_time=maxf(g.impact_time,0.065)
-		g.shaken=maxf(g.shaken,0.11)
-		g.fx("ring",f.p,g.GOLD,0.32,90)
-		g.play_fx("crack")
+		_impact(g)
 	elif owner[0]>=0 or owner[1]>=0:
 		_report("副钟反击 · 仍要躲开声环" if striker.hp>0 else "副钟反击 · 击钟人倒下")
 		g.play_fx("parry")
 	else: g.play_fx("bell")
+
+# Keeper only. The first bell closes independently. It cannot be turned
+# by a late arrow while the second bell still accepts input.
+func sound(g,i,hero=null):
+	if g.bell_kind!=g.DOCK or g.dock.phase!="ring" or not ready(g): return false
+	if fired[i] or (i==1 and not fired[0]): return false
+	fired[i]=true
+	var victims=g.enemies.duplicate()
+	var keeper=g.dock.foe
+	_returned[i]=_sweep(g,i,victims,false,hero)
+	g.play_fx("parry" if _returned[i] else "bell")
+	if i==0:
+		if _returned[i]:
+			_report("近钟命中 · 主环减速" if owner[1]>=0 else "主环减速 · 瞄远钟反击")
+			g.fx("ring",keeper.p,g.MINT,0.27,66)
+			g.impact_time=maxf(g.impact_time,0.04)
+		elif owner[1]<0: _report("远钟锁定 · 侧移出红线")
+		else: _report("远钟已转 · 仍要躲主环")
+	else:
+		spent=true
+		duet=_returned[0] and _returned[1]
+		if duet and keeper.hp>0:
+			keeper.weak=maxf(keeper.weak,rules.duet_weak)
+			encore=owner[0]!=owner[1]
+			if encore:
+				_sweep(g,0,victims,true)
+				_report("换面合奏 · 近钟再响，守钟者易伤")
+			else: _report("双钟破防 · 守钟者易伤")
+			_impact(g)
+		elif not duet: _report("双钟已响 · 仍要躲主环")
+	return _returned[i]

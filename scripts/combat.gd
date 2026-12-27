@@ -147,6 +147,8 @@ const ROLLER=2048
 const RIVER=4096
 const ALLEY=8192
 const GALE=16384
+const DOCK=32768
+var bell_dock=preload("res://scripts/bell_dock.gd").new()
 var bell_gale=preload("res://scripts/bell_gale.gd").new()
 var gale_echo=preload("res://scripts/gale_echo.gd").new()
 var bell_alley=preload("res://scripts/bell_alley.gd").new()
@@ -550,6 +552,7 @@ func bell_itinerary():
 			elif flag==Outpost.FLAG and free_build.active and imprint_selected: result.append(IMPRINT)
 			elif flag==Outpost.FLAG and lance_selected: result.append(LANCE)
 			elif flag==Outpost.FLAG and star_selected: result.append(STAR)
+			elif flag==2 and free_build.active and dock_selected: result.append(DOCK)
 			elif flag==2 and free_build.active and well_selected: result.append(WELL)
 			elif flag==2 and free_build.active and quarry_selected: result.append(QUARRY)
 			elif flag==2 and wire_selected: result.append(WIRE)
@@ -579,7 +582,14 @@ func clear_gale_echo():
 		drift.clear()
 	gale_echo.clear()
 
+func clear_dock_echo():
+	if bell_dock.active or bell_kind==DOCK:
+		# Detach the borrowed boss before the fourth-act teardown can retire it.
+		bell_dock.clear(self)
+		chimes.clear()
+
 func reset_bells():
+	clear_dock_echo()
 	clear_gale_echo()
 	clear_alley_echo()
 	clear_river_echo()
@@ -797,6 +807,7 @@ func build_power(wave_index,order=deck,cards=collection):
 	return value
 
 func finish_wave():
+	clear_dock_echo()
 	if dock.active:
 		dock.begin(false)
 		chimes.clear()
@@ -2983,7 +2994,7 @@ func direct_wave(dt):
 		return
 	if dock.active:
 		chimes.tick(dt)
-		dock.tick(self,dt)
+		if bell_kind!=DOCK: dock.tick(self,dt)
 		return
 	if maw.active:
 		feast.tick(self,dt)
@@ -3131,7 +3142,7 @@ func spawn_pack():
 	next_spawn = elapsed + (2.7 if boss!=null else rate)
 	if enemies.size()>=MOB_LIMIT: return
 	var n = 2 + int(wave>=2) + int(elapsed>17)
-	if stage.id or reed.active or cave.active or sail.active or twin.active or imprint.active or (roller.active and bell_kind!=ROLLER) or honey.active or shoal.active or river.active or (gale.active and bell_kind!=GALE) or star.active or wire.active or (alley.active and bell_kind!=ALLEY) or cart.active or lance.active or guard.active or quarry.active or lake.active or well.active or maw.active or dock.active: n-=1
+	if stage.id or reed.active or cave.active or sail.active or twin.active or imprint.active or (roller.active and bell_kind!=ROLLER) or honey.active or shoal.active or river.active or (gale.active and bell_kind!=GALE) or star.active or wire.active or (alley.active and bell_kind!=ALLEY) or cart.active or lance.active or guard.active or quarry.active or lake.active or well.active or maw.active or (dock.active and bell_kind!=DOCK): n-=1
 	if hunt.reserved>0:
 		var paid=mini(n,hunt.reserved)
 		hunt.reserved-=paid
@@ -3182,7 +3193,10 @@ func strike_ground(point):
 func start_bell(e,target):
 	bell_kind=next_bell()
 	bell_index+=1
-	if bell_kind==GALE:
+	if bell_kind==DOCK:
+		chimes.clear()
+		bell_windup=bell_dock.begin(self,target)
+	elif bell_kind==GALE:
 		drift.clear()
 		gale_echo.clear()
 		bell_windup=bell_gale.begin(self,target)
@@ -3234,7 +3248,11 @@ func tick_bell(e,dt):
 	# branch when a bell has an empty ray list, including on early capture.
 	var done=false
 	var resolved=false
-	if bell_kind==GALE:
+	if bell_kind==DOCK:
+		done=bell_dock.tick(self,dt)
+		resolved=done
+		if done: clear_dock_echo()
+	elif bell_kind==GALE:
 		done=bell_gale.tick(self,dt)
 		resolved=done
 		if done: drift.clear()
@@ -3429,7 +3447,7 @@ func update_enemy(e,dt,lure):
 	var was_charging=e.charge>0
 	if e.k==BOSS and bell_kind:
 		# The approach is a positioning cue, not another body charge.
-		var stepping=bell_kind in [ALLEY,GALE] or (bell_kind==IMPRINT and imprint.phase=="step")
+		var stepping=bell_kind in [ALLEY,GALE,DOCK] or (bell_kind==IMPRINT and imprint.phase=="step")
 		tick_bell(e,dt)
 		if stepping or e.hp<=0: return
 	elif e.has("moth") and trial.seeking(e,elapsed):
@@ -3477,7 +3495,7 @@ func update_enemy(e,dt,lure):
 		if e.k==2 and dist<375: dir=dir.orthogonal()*0.42
 		e.p+=dir*speed*dt
 		if e.k!=0: e.p=bound(e.p)
-	if e.k==BOSS and bell_kind in [ALLEY,GALE]: return
+	if e.k==BOSS and bell_kind in [ALLEY,GALE,DOCK]: return
 	if e.p.distance_to(hero)<e.r+PLAYER_RADIUS:
 		if elapsed>=e.get("contact_after",0): hurt("冲锋" if was_charging else "触碰敌人",e.p-hero)
 		if e.k!=BOSS and not was_charging and e.windup<=0 and e.charge<=0: e.p+=hero.direction_to(e.p)*14
@@ -3601,8 +3619,9 @@ func step(dt):
 		# Separation can push either member of a crowd back into a slab.
 		for e in enemies:
 			if e.hp>0 and not is_same(e,alley.foe): e.p=rubble.slide(self,e.p,e.p,e.r)
-	if bell_kind==GALE and (hp<=0 or boss==null or boss.hp<=0):
-		clear_gale_echo()
+	if bell_kind in [GALE,DOCK] and (hp<=0 or boss==null or boss.hp<=0):
+		if bell_kind==DOCK: clear_dock_echo()
+		else: clear_gale_echo()
 		bell_kind=0
 		if boss!=null:
 			boss.windup=0.0

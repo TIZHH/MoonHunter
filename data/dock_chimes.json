@@ -1,4 +1,6 @@
 {
+  "echo_source": "守钟者 · 副钟鸣波",
+  "encore_scale": 0.5,
   "source": "沉钟渡 · 副钟鸣波",
   "bell_radius": 30,
   "throw_radius": 64,

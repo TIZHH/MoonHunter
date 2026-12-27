@@ -128,6 +128,9 @@ func enemy(g,e,p,tint):
 func _active(f,k):
 	return f.phase in ["warn","ring"] and not k.spent
 
+func _visible(f,k,i):
+	return (_active(f,k) and not k.fired[i]) or k.flashes[i]>0
+
 func _arrow(g,p,d,c):
 	if p.distance_to(g.hero)<23: return
 	for side in [-1,1]:
@@ -142,9 +145,15 @@ func _lane(g,f,k,i):
 	var length=start.distance_to(finish)
 	if length<2: return
 	var ally=k.owner[i]>=0
-	var c=g.MINT if ally else (g.GOLD if f.phase=="warn" else g.RED)
+	var pending=g.bell_kind==g.DOCK and i==1 and not k.fired[0] and not ally
+	var c=g.MINT if ally else (g.GOLD if f.phase=="warn" or pending else g.RED)
+	if pending:
+		# This lane retargets after bell one. Only locked lanes get a solid fill.
+		g.draw_dashed_line(start,start+d*minf(length,112),Color(c,0.70),2,7)
+		_arrow(g,start+d*90,d,c)
+		return
 	var r=k.width(i)
-	var flash=k.flash>0
+	var flash=k.flashes[i]>0
 	g.draw_line(start,finish,Color(c,0.23 if flash else 0.11),2*r)
 	for side in [-1,1]:
 		var delta=d.orthogonal()*r*side
@@ -152,9 +161,10 @@ func _lane(g,f,k,i):
 			g.draw_line(start+delta,finish+delta,Color(c,0.8),3 if flash else 2)
 		else: g.draw_dashed_line(start+delta,finish+delta,Color(c,0.72),2,9)
 	if flash:
-		var t=clampf(1-k.flash/k.rules.flash,0,1)
+		var t=clampf(1-k.flashes[i]/k.rules.flash,0,1)
 		g.draw_line(start,finish,Color(g.WHITE,1-t*0.76),5)
-		var hue=g.HUES[k.partner[i]] if ally and k.partner[i]>=0 else c
+		var mask=k.owner[i] if k.encore and i==0 else k.partner[i]
+		var hue=g.HUES[mask] if ally and mask>=0 else c
 		for j in (1 if g.subtle else 5):
 			var p=start.lerp(finish,fposmod(t+j*0.2,1))
 			for side in [-1,1]:
@@ -167,24 +177,26 @@ func _lane(g,f,k,i):
 
 func _bell(g,f,k,i):
 	var p=f.bells[i]
-	var live=_active(f,k) or k.flash>0
+	var live=_visible(f,k,i)
 	var d=k.dir[i] if live else Vector2.DOWN
 	if d==Vector2.ZERO: d=Vector2.DOWN
 	var ally=live and k.owner[i]>=0
 	var facing=posmod(roundi(d.angle()*32/TAU),32)
-	var color=g.MINT if ally else (g.RED if f.phase=="ring" else g.GOLD)
+	var pending=g.bell_kind==g.DOCK and i==1 and not k.fired[0]
+	var color=g.MINT if ally else (g.RED if f.phase=="ring" and not pending else g.GOLD)
 	var tint=g.WHITE if live else Color("8d9fb7")
 	if g.hero.distance_to(p)<34: tint.a=0.66
 	g.draw_circle(p,26,Color("090e25dc"))
 	g.sprite(_icon(BRONZE,facing,ally),p,2,tint)
 	if not live: return
 	_arrow(g,p+d*37,d,color)
-	if ally and k.partner[i]>=0:
+	var mask=k.owner[i] if k.encore and i==0 else k.partner[i]
+	if ally and mask>=0:
 		var at=p-d*23
 		g.diamond(at,9,g.INK)
-		g.diamond(at,6,g.HUES[k.partner[i]])
+		g.diamond(at,6,g.HUES[mask])
 		g.diamond(at,3,g.WHITE)
-	if f.phase!="ring" or k.spent: return
+	if f.phase!="ring" or k.fired[i]: return
 	var fraction=clampf(f.radius/p.distance_to(f.p),0,1)
 	if fraction>0.001:
 		g.draw_arc(p,26,-PI/2,TAU*fraction-PI/2,38,color,3)
@@ -207,19 +219,19 @@ func _ring(g,f):
 		var p=f.p+d*(r+7)
 		if g.FIELD.has_point(p): _arrow(g,p,d,g.WHITE)
 
-func world(g):
+func world(g,warning_radius=44):
 	var f=g.dock
 	var k=g.chimes
-	if _active(f,k) or k.flash>0:
-		for i in f.bells.size(): _lane(g,f,k,i)
+	for i in f.bells.size():
+		if _visible(f,k,i): _lane(g,f,k,i)
 	for i in f.bells.size(): _bell(g,f,k,i)
 	if f.phase=="ring": _ring(g,f)
 	elif f.phase=="warn":
-		g.draw_arc(f.p,44,0,TAU,36,g.INK,6)
-		if f.progress<1: g.draw_arc(f.p,44,-PI/2,TAU*(1-f.progress)-PI/2,36,g.GOLD,4)
+		g.draw_arc(f.p,warning_radius,0,TAU,36,g.INK,6)
+		if f.progress<1: g.draw_arc(f.p,warning_radius,-PI/2,TAU*(1-f.progress)-PI/2,36,g.GOLD,4)
 		for i in 8:
 			var d=Vector2.from_angle(i*PI/4)
-			_arrow(g,f.p+d*57,d,g.GOLD)
+			_arrow(g,f.p+d*(warning_radius+13),d,g.GOLD)
 
 func overlay(g):
 	var f=g.dock
@@ -227,7 +239,7 @@ func overlay(g):
 	if not _active(f,k): return
 	var cast=k.skill_target(g)
 	for i in f.bells.size():
-		if k.owner[i]>=0: continue
+		if not k.available(g,i): continue
 		var aimed=k.preview(g,i)
 		var p=f.bells[i]
 		var c=g.MINT if aimed else g.GOLD
