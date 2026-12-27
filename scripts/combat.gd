@@ -1635,6 +1635,7 @@ func cast_card():
 	play_fx(Book.actions.sound[card] if has_card else "swap")
 	if free_build.active:
 		free_build.cast(self,current(),card,origin,dir,point)
+		if cave.active: cave.release(self,current(),dir)
 		reserve_bait=null
 
 func pull(center,origin,radius=WIND_REACH,mask=-1):
@@ -1781,6 +1782,9 @@ func manual_arc(p,dir,reach=ARC_REACH):
 		if d<best and nearest(z.p,reach)!=null:
 			best=d
 			post=z
+	if cave.charge_left>0 and cursor.distance_to(cave.pillar)<best:
+		var via=nearest(cave.pillar,reach)
+		if via!=null: return [cave.pillar,via]
 	if post!=null: return [post.p,nearest(post.p,reach)]
 	var target=null
 	best=0.74
@@ -1796,6 +1800,10 @@ func manual_arc(p,dir,reach=ARC_REACH):
 
 func auto_relay(p,target):
 	var source=p
+	# A resonating cave pillar can conduct staff attacks. It has no dash
+	# charge of its own and does not take up one of the three post slots.
+	if cave.charge_left>0 and cave.pillar.distance_squared_to(target.p)<p.distance_squared_to(target.p):
+		source=cave.pillar
 	for z in zones:
 		if is_relay(z) and z.p.distance_squared_to(target.p)<source.distance_squared_to(target.p):
 			source=z.p

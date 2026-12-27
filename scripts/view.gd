@@ -306,7 +306,7 @@ func road_tip(id):
 	if id==STAR: return "引金圈罩住星占者，变红后撤离反砸它"
 	if id==REED and glint_enabled: return "冲刺穿镜，等镜影亮起再用普攻夹击"
 	if id==REED: return "冲刺穿过水镜反射来箭，或等红线锁定再侧移"
-	if id==CAVE: return "让石柱挡在你与鸣钟蝠之间，反射声波震晕它"
+	if id==CAVE: return "引声撞柱 · 靠近亮柱按 E 让后备面具一起出招"
 	if id==Outpost.FLAG and thief_enabled and not hunt.route: return "进金圈夺弩，碰到或击倒盗弩贼追回第二箭"
 	if id==Outpost.FLAG: return "人或假身进金圈夺弩，离开红线躲盾冲"
 	if id==2 and valve_enabled: return "横移躲火，击倒或冻住连炉芯兽可关掉一道炉排"
@@ -1714,7 +1714,7 @@ func draw_hud(slam_left=0.0):
 	elif reed.active and not reed.hint.is_empty():
 		reed_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif glint.active and not glint.hint.is_empty(): glint_art.hud(self)
-	elif cave.active and (not cave.hint.is_empty() or not brute.hint.is_empty()):
+	elif cave.active and (not cave.hint.is_empty() or not brute.hint.is_empty() or cave.charge_left>0 or cave.notice_left>0):
 		draw_cave_hint()
 	elif bell_kind or preparing_lane():
 		draw_bell_hint()
@@ -1971,6 +1971,22 @@ func draw_cave_hint():
 	elif brute.phase in ["lock","rush"] or msg.is_empty():
 		msg=brute.hint
 		response=false
+	# Never cover a live attack warning with the secondary action prompt.
+	if cave.phase not in ["track","lock","fly"] and brute.phase not in ["lock","rush"]:
+		if cave.notice_left>0 and cave.last_mask>=0:
+			msg="石柱回声  ·  "+MASKS[cave.last_mask]+"施放"+Book.technique(cave.last_mask,-1).name
+			response=true
+		elif cave.charge_left>0:
+			var mask=pair[1-hand]
+			var cue="储声就绪 · 按 E 联手" if card_cd<=0 else "E 冷却 %.1f 秒"%(ceilf(card_cd*10)/10)
+			if not cave.in_range(self): cue="靠近亮柱"
+			elif card_cd>=cave.charge_left and mask_cd<=0 and other_card_cd<=0:
+				cue="Q 换面再按 E"
+				mask=current()
+			var aid=MASKS[mask]+" · "+Book.technique(mask,-1).name
+			msg="%s    /    %s    /    余 %.1f 秒"%[cue,aid,ceilf(cave.charge_left*10)/10]
+			if current()==STAG and card_cd<=0: msg+="    ·    借柱导雷"
+			response=cave.in_range(self)
 	if cave_parry_ready: msg="赤狐   ·   现在按 E 弹回声波"
 	elif cave.aligned and cave.phase in ["lock","fly"] and (hero-cave.end).dot(cave.dir)<=cave.width:
 		msg="柱前仍有危险 · 离开红线"

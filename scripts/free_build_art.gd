@@ -208,7 +208,11 @@ func _skills(g):
 		if f.stage>=2: _selector(g,411,true)
 		else:
 			_attack(g,f.edit,448)
-			g.label("第二幕结束后，可为两副面具各选一张联动牌。",505,482,17,g.PALE)
+			var hint="第二幕结束后，可为两副面具各选一张联动牌。"
+			if g.cave_selected:
+				hint="柱边按 E · "+g.MASKS[g.pair[1-f.edit]]+"从柱脚施放"+g.Book.technique(g.pair[1-f.edit],-1).name
+				if g.STAG in g.pair: hint+="    /    鸣鹿可借亮柱导雷"
+			g.label(hint,505,482,17,g.PALE)
 	g.draw_rect(Rect2(500,499,702,2),g.BLUE)
 	if f.stage>=3: _evolution(g)
 	elif f.stage==2: _attack(g,f.edit,545)
@@ -236,6 +240,7 @@ func menu(g):
 		g.label("初始 %d 点，每幕再得 %d 点。战斗中另选 6 次面具专属强化。"%[f.budget(),int(f.rules.points_per_stage)],56,686,17,g.PALE)
 	else:
 		var tip="解锁主招    A / D 选择，也能保留基础技。"
+		if f.stage==1 and g.cave_selected: tip="引声撞柱储存回声    ·    Q 选择搭档，靠近亮柱按 E 一起出招。"
 		if f.stage==2: tip="解锁联动    W / S 选择，按 E 随主招或基础技一起释放。"
 		if f.stage==3: tip="解锁进化    F 切换聚风或远投形态，蝉蜕与引信自动觉醒。"
 		if f.stage==3 and g.pendulum_selected: tip="悬灯锁定后，冲刺穿过金芯反击。远投、回刃、剑气或雷索也能截灯。"

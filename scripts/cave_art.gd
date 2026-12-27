@@ -23,6 +23,8 @@ const PILLAR=[
 ]
 var sprites={}
 var ground
+const ANCHORS=[Vector2(0,-72),Vector2(0,72),Vector2(-77,-60),Vector2(77,60)]
+var badge_slot=0
 
 func _sprite(id):
 	if not sprites.has(id):
@@ -120,6 +122,80 @@ func pillar(g,p:Vector2,aligned=false):
 			g.draw_arc(p,r,angle-0.49,angle+0.49,6,g.INK,5)
 			g.draw_arc(p,r,angle-0.49,angle+0.49,6,hue,3)
 
+func _reach(g,c):
+	# The walk-in boundary stays at cast_range. Reserve colors are accents
+	# only, so a fox in reserve never produces a red danger circle.
+	var radius=c.rules.cast_range
+	var inside=c.in_range(g)
+	var hue=g.MINT if inside else Color("94d6ff")
+	var mask=g.pair[1-g.hand]
+	var accent=g.HUES[mask]
+	g.draw_arc(c.pillar,radius,0,TAU,96,Color(g.INK,0.74),4)
+	if inside: g.draw_arc(c.pillar,radius,0,TAU,96,Color(hue,0.53),2)
+	for i in 12:
+		var a=i*TAU/12
+		var axis=Vector2.from_angle(a)
+		if not inside:
+			g.draw_arc(c.pillar,radius,a+0.04,a+0.48,8,Color(hue,0.72),2)
+		if i%3==0:
+			var at=(c.pillar+axis*radius).round()
+			g.diamond(at,7,g.INK)
+			g.diamond(at,5,hue)
+			g.diamond(at,3,accent)
+	if not inside:
+		var d=g.hero.direction_to(c.pillar)
+		var edge=c.pillar-d*radius
+		var shift=0 if g.subtle else roundf(3*sin(g.elapsed*6))
+		for step in [13,25]:
+			var tip=edge+d*(step+shift)
+			for side in [-1,1]:
+				var tail=tip-d.rotated(side*0.70)*12
+				g.draw_line(tail,tip,g.INK,7)
+				g.draw_line(tail,tip,hue,4)
+	elif not g.subtle:
+		for i in 6:
+			var t=fposmod(g.elapsed*0.76+i/6.0,1.0)
+			var mote=c.pillar+Vector2.from_angle(i*TAU/6+g.elapsed)*(69-25*t)
+			g.diamond(mote,3,Color(accent,sin(PI*t)))
+
+func _free_slot(g,c,at):
+	if absf(at.x-g.hero.x)<85 and absf(at.y-g.hero.y)<56: return false
+	if c.phase in ["track","lock","fly","return"]:
+		var foot=c.p if c.p==c.end else Geometry2D.get_closest_point_to_segment(at,c.p,c.end)
+		if foot.distance_to(at)<c.width+50: return false
+	for e in g.enemies:
+		if e.hp>0 and absf(at.x-e.p.x)<54+e.r and absf(at.y-e.p.y)<27+e.r: return false
+	return true
+
+func _face(g,mask,at,opacity):
+	# Only the mask, cut from the original 16 px portrait. No red scarf or
+	# body here: the crystal is a second cast origin, not another hunter.
+	g.draw_texture_rect_region(g.players[mask],Rect2(at.round()-Vector2(16,10),Vector2(32,20)),Rect2(0,0,16,10),Color(Color.WHITE,opacity))
+
+func _badge(g,c):
+	# Stay put until threatened. Draw under all actors and warnings even if
+	# a crowded room leaves no free spot.
+	for j in ANCHORS.size():
+		var slot=(badge_slot+j)%ANCHORS.size()
+		if _free_slot(g,c,c.pillar+ANCHORS[slot]):
+			badge_slot=slot
+			break
+	var pos=c.pillar+ANCHORS[badge_slot]
+	var axis=c.pillar.direction_to(pos)
+	var mask=g.pair[1-g.hand]
+	var hue=g.HUES[mask]
+	var fraction=clampf(c.charge_left/c.rules.charge_duration,0,1)
+	var ready=c.in_range(g) and g.card_cd<=0
+	var edge=g.MINT if ready else g.BLUE
+	g.draw_line(c.pillar+axis*30,pos,Color(hue,0.74),3)
+	g.diamond(c.pillar+axis*41,6,g.INK)
+	g.diamond(c.pillar+axis*41,4,hue)
+	g.box(Rect2(pos-Vector2(49,21),Vector2(98,42)),g.PANEL,edge)
+	_face(g,mask,pos+Vector2(-26,-2),1.0)
+	g.mid("%.1f 秒"%(ceilf(c.charge_left*10)/10),pos.x+16,pos.y+4,15,g.WHITE if ready else g.PALE,true)
+	g.draw_rect(Rect2(pos.x-40,pos.y+10,80,4),g.BLUE)
+	g.draw_rect(Rect2(pos.x-40,pos.y+10,maxf(1,80*fraction),4),hue)
+
 func floor_art(g):
 	if ground==null: ground=_cavern()
 	g.draw_texture_rect(ground,g.SCREEN,false)
@@ -130,7 +206,10 @@ func floor_art(g):
 			var y=roundf(144+(i*71)%462-phase*51)
 			g.draw_rect(Rect2(x,y,3,3),Color("75d3ff",0.4*sin(phase*PI)))
 	var c=g.cave
+	if c.charge_left>0: _reach(g,c)
+	else: badge_slot=0
 	pillar(g,c.pillar,c.aligned and c.phase in ["track","lock","fly","return"])
+	if c.charge_left>0: _badge(g,c)
 
 func monster(g,e,p,tint):
 	var c=g.cave
@@ -190,8 +269,28 @@ func _wave(g,c,col):
 			var at=c.p-c.dir*(22+40*t)+c.dir.orthogonal()*14*sin(5*i)
 			g.diamond(at,3,Color(col,1-t))
 
+func _discharge(g,c):
+	# This mask belongs to the completed cast even after another Q swap.
+	var t=clampf(1-c.notice_left/c.rules.notice_duration,0,1)
+	var hue=g.HUES[c.last_mask]
+	var alpha=1-t*t
+	for side in [-1,1]:
+		var angle=PI if side<0 else 0.0
+		var radius=39+45*t
+		for i in (1 if g.subtle else 2):
+			var r=radius+i*9
+			var tip=c.pillar+Vector2.RIGHT*r*side
+			if tip.distance_squared_to(g.hero)<36*36: continue
+			g.draw_arc(c.pillar,r,angle-0.52,angle+0.52,10,Color(hue,alpha*0.8),3)
+			g.diamond(tip,5,Color(g.WHITE,alpha))
+	var at=c.pillar+Vector2.UP*(15+22*t)
+	if at.distance_squared_to(g.hero)>46*46:
+		g.diamond(at,22,Color(g.INK,0.9*alpha))
+		_face(g,c.last_mask,at,alpha)
+
 func overlay(g):
 	var c=g.cave
+	if c.notice_left>0 and c.last_mask>=0 and c.charge_left<=0: _discharge(g,c)
 	if c.phase not in ["track","lock","fly","return"]: return
 	var col=g.MINT if c.phase=="return" else (g.GOLD if c.phase=="track" else g.RED)
 	_road(g,c,col)

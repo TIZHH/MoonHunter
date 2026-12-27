@@ -1,6 +1,10 @@
 {
   "pillar": [152, 0],
   "pillar_radius": 34,
+  "charge_duration": 6,
+  "cast_range": 240,
+  "partner_power": 0.8,
+  "notice_duration": 0.9,
   "events": [
     [1.2, 456, 0],
     [8.2, 420, -199],

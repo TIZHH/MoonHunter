@@ -22,14 +22,46 @@ var hint=""
 var index=0
 var source=Vector2.ZERO
 var seen=[]
+var charge_left=0.0
+var uses=0
+var last_mask=-1
+var notice_left=0.0
 
 func begin(g,enabled:bool):
 	_clear()
 	active=enabled
 	index=0
 	reflections=0
+	charge_left=0.0
+	uses=0
+	last_mask=-1
+	notice_left=0.0
 	width=radius+g.PLAYER_RADIUS
 	pillar=g.CENTER+Vector2(rules.pillar[0],rules.pillar[1])
+
+func in_range(g) -> bool:
+	return active and g.free_build.active and charge_left>0 and g.hero.distance_squared_to(pillar)<=rules.cast_range*rules.cast_range
+
+func release(g,mask,heading) -> bool:
+	if not in_range(g) or mask!=g.current(): return false
+	var partner=g.pair[1-g.hand]
+	var nearest=g.nearest(pillar)
+	var aim=heading.normalized()
+	if nearest!=null and not pillar.is_equal_approx(nearest.p):
+		aim=pillar.direction_to(nearest.p)
+	if aim==Vector2.ZERO: aim=Vector2.RIGHT
+	# Spend the stored wave before entry. A reserve fox may parry a new
+	# wave here, but only a physical collision with the pillar can recharge.
+	charge_left=0.0
+	uses+=1
+	last_mask=partner
+	notice_left=rules.notice_duration
+	var color=g.HUES[partner]
+	g.fx("ring",pillar,color,0.29,rules.pillar_radius+24)
+	g.burst(pillar,color,8)
+	g.play_fx("weave")
+	g.entry(partner,pillar,aim,pillar,rules.partner_power,-1)
+	return true
 
 func _enter(state,seconds):
 	phase=state
@@ -119,7 +151,7 @@ func _reflect(g,mask,text):
 	_enter("return",p.distance_to(end)/rules.return_speed)
 	hint="回声穿敌 · 追击鸣钟蝠"
 	g.fx("ring",p,g.MINT,0.24,48)
-	g.fx("note",p,g.GOLD,0.64,0,Vector2.ZERO,0,0,text)
+	if not text.is_empty(): g.fx("note",p,g.GOLD,0.64,0,Vector2.ZERO,0,0,text)
 	g.burst(p,g.MINT,8)
 	g.impact_time=maxf(g.impact_time,0.045)
 	g.play_fx("parry")
@@ -133,7 +165,11 @@ func _outbound(g,start):
 	elif left>0:
 		return
 	elif aligned:
-		_reflect(g,g.current(),"撞柱反射")
+		if g.free_build.active:
+			charge_left=rules.charge_duration
+			g.fx("bolt",p,g.GOLD,0.21,1,pillar)
+			g.fx("ring",pillar,g.GOLD,0.27,rules.pillar_radius+15)
+		_reflect(g,g.current(),"" if g.free_build.active else "撞柱反射")
 		return
 	else:
 		hint=""
@@ -169,6 +205,11 @@ func _returning(g,start):
 
 func tick(g,dt):
 	if not active: return
+	# The pillar has a separate lifetime from the bat and its stun timer.
+	charge_left=maxf(0.0,charge_left-dt)
+	notice_left=maxf(0.0,notice_left-dt)
+	if charge_left<0.000001: charge_left=0.0
+	if notice_left<0.000001: notice_left=0.0
 	if foe!=null and foe.hp<=0: _clear()
 	while index<rules.events.size() and g.elapsed>=rules.events[index][0]:
 		var event=rules.events[index]
