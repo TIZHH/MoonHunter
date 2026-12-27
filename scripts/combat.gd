@@ -62,6 +62,8 @@ var crossing=Book.balance.fire_crossing
 var elements=Book.balance.elements
 var element_notice_at=0.0
 var decoy=Book.balance.decoy
+var reserve_bait=null
+var return_targets=[]
 var shade_rules=Book.balance.shade
 var surge=Book.balance.post_dash
 const SURGE_NAMES=["霜线冻结","雷刃弹反","雷火点燃","雷束跳电"]
@@ -255,6 +257,8 @@ func start_wave():
 	relay_sample.source=null
 	element_notice_at=0.0
 	previous_card=-1
+	reserve_bait=null
+	return_targets.clear()
 	link_results.fill(UNPLAYED)
 	fresh_link=-1
 	shown_link=-1
@@ -485,6 +489,7 @@ func fuse_target():
 	return nearest(cursor if manual else hero)
 
 func drill_kind(first,second):
+	if first==BAIT: return "counter"
 	if first==THROW and second==ECHO: return "crossfire"
 	if first==ECHO and second==THROW: return "recall"
 	if first==THROW and second==FUSE: return "wire"
@@ -675,6 +680,7 @@ func intercept_decoy(z,start,finish):
 	return true
 
 func burst_decoy(z):
+	if is_same(z,reserve_bait): reserve_bait=null
 	zones.erase(z)
 	var reach=decoy_range(z)
 	var amount=(decoy.damage+z.caught*decoy.damage_per_shot)*power
@@ -692,6 +698,64 @@ func burst_decoy(z):
 		impact_time=maxf(impact_time,0.04)
 		shaken=maxf(shaken,0.09)
 	play_fx("boom")
+
+func saved_rounds():
+	return reserve_bait.caught if reserve_bait!=null else 0
+
+func return_title(card):
+	return "散射" if Book.techniques.styles[card]=="环" else "穿射"
+
+# Both the guide and the hit use this bounded scratch list. Aim from the decoy,
+# not the hunter. A stored round pays for one distinct target in either style.
+func aim_return(card,rounds):
+	return_targets.clear()
+	var rules=decoy.return_fire
+	var source=previous_site
+	var ray=Book.techniques.styles[card]=="贯"
+	var target=nearest(source) if ray and not manual else null
+	var mark=cursor if manual else (target.p if target!=null else source+aim)
+	var dir=source.direction_to(mark) if not source.is_equal_approx(mark) else aim
+	var end=source+dir*rules.line_range
+	for i in rounds:
+		var pick=null
+		var best=INF if ray else rules.ring_range
+		for e in enemies:
+			if e.hp<=0 or e in return_targets: continue
+			var d=source.distance_to(e.p)
+			if ray:
+				d=(e.p-source).dot(dir)
+				if d<0 or d>rules.line_range: continue
+				if absf(dir.cross(e.p-source))>rules.half_width+e.r: continue
+			if d<best:
+				best=d
+				pick=e
+		if pick==null: break
+		return_targets.append(pick)
+	return end
+
+func return_fire(card,rounds):
+	var rules=decoy.return_fire
+	var end=aim_return(card,rounds)
+	var ray=Book.techniques.styles[card]=="贯"
+	var color=Book.COLORS[BAIT]
+	if ray: fx("beam",previous_site,color,0.29,rules.half_width,end)
+	var hits=0
+	for e in return_targets:
+		if e.hp<=0: continue
+		hits+=1
+		var heated=fire_crossing(previous_site,e.p)!=null
+		if heated: ignite(e,0,current())
+		fx("bolt",previous_site,FLAME if heated else GOLD,0.24,1,e.p)
+		burst(e.p,color,4)
+		hit(e,rules.damage,current(),buff,buff_plus)
+	return_targets.clear()
+	if hits>0:
+		record_link(previous_turn)
+		impact_time=maxf(impact_time,0.035)
+		play_fx("split")
+	var report=return_title(card)+"命中 %d / %d"%[hits,rounds]
+	fx("reaction",previous_site,color,0.82,0,Vector2.ZERO,0,0,report)
+	link_notice=CARDS[BAIT]+" → "+CARDS[card]+"    "+report
 
 func dash_heading():
 	return walking.normalized() if walking.length_squared()>0 else look
@@ -914,7 +978,7 @@ func resolve_recall(z):
 	# A single bonus ring owned by the thrower, even if a free switch followed.
 	entry(z.mask,home,z.axis,home,rules.power,THROW)
 
-func apply_link(card,point,wired=false):
+func apply_link(card,point,wired=false,rounds=0):
 	link_notice=""
 	if previous_card<0: return
 	if previous_turn>=0 and link_results[previous_turn]==UNPLAYED:
@@ -923,6 +987,7 @@ func apply_link(card,point,wired=false):
 	var effect=Book.links[kind]
 	var site=link_site(current(),card,point)
 	link_notice=CARDS[previous_card]+" → "+CARDS[card]+"    "+link_info(previous_card,card).hint
+	if rounds>0: return_fire(card,rounds)
 	if previous_card==THROW and card==FUSE and not wired:
 		link_notice="远投 → 引信    无目标，仅身后补招"
 	if previous_card==PURSUIT and card==SILK:
@@ -954,14 +1019,14 @@ func apply_link(card,point,wired=false):
 			bomb.cd=effect.delay
 			for e in enemies:
 				if e.hp>0 and site.distance_to(e.p)<effect.radius: ignite(e,0,current())
-		"shadow","rear","crossfire","net","wire":
+		"shadow","rear","crossfire","net","wire","counter":
 			var secondary=kind in ["net","wire"]
-			var base_kind=Book.links.by_card[previous_card] if secondary else kind
+			var base_kind=Book.links.by_card[previous_card] if secondary or kind=="counter" else kind
 			var cast=extra_cast(base_kind)
 			effect=Book.links[base_kind]
 			var source=cast[0]
 			fx("bolt",hero,GOLD,0.23,0,source)
-			fx("note",source,GOLD,0.68,0,Vector2.ZERO,0,0,effect.label)
+			if rounds==0: fx("note",source,GOLD,0.68,0,Vector2.ZERO,0,0,effect.label)
 			# A special pair must land its own return blast or net, not the fallback strike.
 			if not secondary: bonus_turn=previous_turn
 			entry(current(),source,cast[1],source,effect.power,card,buff,buff_plus)
@@ -987,6 +1052,10 @@ func switch_mask():
 	var id = deck[slot]
 	var card = collection[id]
 	var plus = id==awake
+	# A free swap may cash out a live decoy. Never let the same shots pay for a dash too.
+	var rounds=saved_rounds()
+	if rounds>0: zones.erase(reserve_bait)
+	reserve_bait=null
 	slot = (slot+1)%deck.size()
 	swap_cd = 0.0 if free_swap else cooldown()
 	if free_swap and banner_until>elapsed: banner_notice="破旗停射    /    再按 Q 追击"
@@ -1040,6 +1109,7 @@ func switch_mask():
 			z.attack_at = -1.0
 		BAIT:
 			var bait=zone("bait",hero,decoy.lifetime)
+			reserve_bait=bait
 			bait.caught=0
 			bait.mask=current()
 			# The awakened aftercast and next-card shadow outlive early detonation.
@@ -1056,7 +1126,11 @@ func switch_mask():
 		swing_dir=dir
 		attacking=SWING_TIME
 	if trial_day: trial.on_swap(self)
-	apply_link(card,point,wired)
+	apply_link(card,point,wired,rounds)
+	if rounds>0:
+		# Preserve the shot count in the announcement, including a late wall/post hit.
+		shown_link=-1
+		fresh_link=-1
 	if duet:
 		hare.until=0
 		fx("duet",hero,GOLD,0.62,old,Vector2.ZERO,current())

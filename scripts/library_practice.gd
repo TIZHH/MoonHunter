@@ -3,7 +3,7 @@ extends "res://scripts/review_practice.gd"
 var cards=[]
 
 func configure(_game):
-	pass
+	live_fire=BAIT in cards
 
 func training_pair(game):
 	return game.pair.duplicate() if game.pair.size()==2 else [CROW,FOX]
@@ -27,7 +27,7 @@ func handle(event):
 func draw_training_header(_toggle):
 	button(Rect2(1075,10,181,46),"返回图鉴   Esc","back")
 	var line=MASKS[turns[turn][0]]+" · "+CARDS[cards[turn]]+" → "+MASKS[turns[1-turn][0]]+" · "+CARDS[cards[1-turn]]
-	mid("图鉴试练     "+line+"     /     ← → 换牌序     Tab 换面具",640,26,18,GOLD,true)
-	var text=Book.links.drills[kind]
+	mid("图鉴试练     "+line+"     /     ← → 换牌序     Tab 换面具     "+_toggle,640,26,17,GOLD,true)
+	var text=drill_text()
 	if link_results[turn]==LANDED: text=Book.links[kind].label+"命中！    /    ← → 反过来试试"
 	mid(text,640,54,18,MINT,true)

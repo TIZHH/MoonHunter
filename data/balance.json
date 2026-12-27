@@ -61,7 +61,8 @@
     "blast_radius": 135,
     "radius_per_shot": 45,
     "damage": 24,
-    "damage_per_shot": 11
+    "damage_per_shot": 11,
+    "return_fire": {"damage":18, "ring_range":380, "line_range":680, "half_width":26, "practice_spots":[[350,0],[460,0]]}
   },
   "elements": {
     "freeze": {"reach":170, "count":3},

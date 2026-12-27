@@ -12,7 +12,7 @@ try {
     $suites = 'aim','animation','boss_cards','cards','checkpoint','close','controls','feedback',
         'hammer','interrupt','ledger','movement','opening','paths','queen','relay','run',
         'totals','trial','waves','draft','embers','forge','trial_save','techniques','links','practice','crossing','decoy','post_dash','banner','openers','pincer','wire','net','lessons','elements','conduit','hare'
-    $suites += 'review','gates'
+    $suites += 'review','gates','retaliate'
     if ($Full) { $suites += 'offer_pilot','volley','balance-2','balance-3','balance-4','balance-2-focus' }
     foreach ($suite in $suites) {
         $env:APPDATA = Join-Path $PWD $(if ($suite -eq 'trial_save') { '.build\trial-save-test' } else { '.build\verify' })

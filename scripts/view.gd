@@ -469,6 +469,9 @@ func draw_library():
 		elif i==ECHO:
 			label(Book.link(i).hint,589,y+19,15,MINT)
 			label("接远投拖回小怪",589,y+39,15,GOLD)
+		elif i==BAIT:
+			label("原地补招，留弹反击",589,y+19,15,MINT)
+			label("环式散射，贯式穿射",589,y+39,15,GOLD)
 		elif i==PURSUIT:
 			label(Book.link(i).hint,589,y+19,15,MINT)
 			label("冲刺接牵丝可结网",589,y+39,15,GOLD)
@@ -672,6 +675,7 @@ func draw_reward():
 			mid("远投在前夹攻   ·   回响在前回收",x,321,16,GOLD,true)
 		elif c==SILK and PURSUIT in collection: mid("放在逐影后   ·   冲刺留点，围怪收网",x,321,16,GOLD,true)
 		elif c==PURSUIT and SILK in collection: mid("放在牵丝前   ·   冲刺留点，围怪收网",x,321,16,GOLD,true)
+		elif c==BAIT: mid("留住吸来的弹   ·   环式散射，贯式穿射",x,321,16,GOLD,true)
 		elif c==FIRE: mid("点燃冰封目标   ·   飞焰追击附近敌人",x,321,16,GOLD,true)
 		elif c==ICE: mid("冻住着火目标   ·   冻结扩散到周围",x,321,16,GOLD,true)
 		else: mid("下次换面   "+Book.link(c).hint,x,321,16,GOLD,true)
@@ -833,6 +837,7 @@ func draw_deck():
 		mid("这次   "+TIPS[c]+"      /      下次换面   "+Book.link(c).hint,640,469,19,WHITE)
 		if waking or awake==focus: mid("觉醒后   "+UP[c],640,498,18,GOLD)
 		elif c==SHADE: mid("双向夹击    "+Book.technique(pair[0],c).name+" + "+Book.technique(pair[1],c).name+"    /    蓝圈决定起点，出圈位置决定方向",640,498,17,MINT)
+		elif c==BAIT: mid("空格引爆假身，或等它消失留弹给下一张    /    环式向四周散射，贯式朝瞄准方向穿射",640,498,17,MINT)
 		elif c in [ECHO,THROW] and ECHO in collection and THROW in collection:
 			mid("远投 → 回响    从金环朝你夹攻    /    回响 → 远投    半秒后把落点小怪拖回紫环补招",640,498,17,GOLD)
 		elif c in [THROW,FUSE] and THROW in collection and FUSE in collection:
@@ -1511,7 +1516,7 @@ func next_bonus_kind():
 	var card=collection[deck[slot]]
 	if previous_card<0: return ""
 	var kind=drill_kind(previous_card,card)
-	return Book.links.by_card[previous_card] if kind in ["net","wire"] else kind
+	return Book.links.by_card[previous_card] if kind in ["net","wire","counter"] else kind
 
 func waiting_for_recall():
 	if swap_cd<=0: return false
@@ -1539,7 +1544,23 @@ func draw_recall(point,home,delay):
 	for e in enemies:
 		if recallable(e,point): diamond(e.p-Vector2(0,e.r+9),6,hue)
 
+func draw_return_guide():
+	var card=collection[deck[slot]]
+	var finish=aim_return(card,saved_rounds())
+	var ray=Book.techniques.styles[card]=="贯"
+	var hue=PIGMENT[BAIT]
+	if ray:
+		draw_dashed_line(previous_site,finish,hue,2,9)
+		if not subtle: draw_line(previous_site,finish,Color(hue,0.09),decoy.return_fire.half_width*2)
+	for foe in return_targets:
+		if not ray: draw_dashed_line(previous_site,foe.p,hue,2,9)
+		diamond(foe.p-Vector2(0,foe.r+8),6,GOLD)
+	return_targets.clear()
+	if live_decoy()==null:
+		for i in saved_rounds(): diamond(previous_site+Vector2((i-(saved_rounds()-1)*0.5)*16,-40),6,GOLD)
+
 func draw_movement_cards():
+	if saved_rounds()>0: draw_return_guide()
 	if next_wire(): draw_wire(throw_site,fuse_target(),false)
 	var kind=next_bonus_kind()
 	if kind=="crossfire" and not waiting_for_recall():
@@ -1560,7 +1581,7 @@ func draw_movement_cards():
 		if pending==null and hero.distance_to(previous_site)>64:
 			sprite(icons[previous_card],previous_site,3,GOLD)
 			if not subtle: draw_dashed_line(previous_site,hero,Color(GOLD,0.46),2,10)
-			if swap_cd<=0: mid("Q 补招",previous_site.x,previous_site.y-33,15,GOLD,true)
+			if swap_cd<=0 and saved_rounds()==0: mid("Q 补招",previous_site.x,previous_site.y-33,15,GOLD,true)
 	if dash_primed and dash_cd<=0:
 		var dir=dash_heading()
 		var end=dash_end(dir)
@@ -2078,6 +2099,10 @@ func draw_hud(slam_left=0.0):
 		if post_ready: prompt="引爆 + "+SURGE_NAMES[current()]
 		if dash_cd>bait.t: prompt="冲刺冷却中"
 		label("吸弹 %d/%d   ·   %s   %.1f 秒"%[bait.caught,int(decoy.capacity),prompt,ceilf(bait.t*10)/10],974,667,16,GOLD,true)
+		if saved_rounds()>0: label("或留弹"+return_title(collection[deck[slot]]),1147,691,15,MINT,true)
+	elif saved_rounds()>0:
+		var c=collection[deck[slot]]
+		label("存弹 × %d    Q "%saved_rounds()+("瞄准穿射" if Book.techniques.styles[c]=="贯" else "自动散射"),975,668,16,MINT,true)
 	elif shadow!=null:
 		label("出圈夹击  %.1f 秒   "%[ceilf(shadow.t*10)/10]+pincer_skills(shadow),975,668,16,PIGMENT[SHADE],true)
 	elif waiting_for_recall():
