@@ -368,6 +368,9 @@ func menu(g):
 		if f.stage==3 and g.road_id()==g.stage.FORGE:
 			var reserve=g.pair[1-f.edit]
 			tip="左键打铜闸，"+g.MASKS[reserve]+g.kiln.rules.masks[reserve].tip+"。站进青道按 E 再攻对侧。"
+		if f.stage==3 and g.maw_selected:
+			var sub=g.pair[1-f.edit]
+			tip="吞月兽巢    击杀、冻住或用聚风抢走追兵。空腹时"+g.MASKS[sub]+"会追击，吞火会反噬。"
 		if f.stage==3 and g.well_selected:
 			tip="引星井    走出红心，手瞄青井把追兵打回引星师。按 E 齐射。"
 		if f.stage==3 and g.lake_selected:

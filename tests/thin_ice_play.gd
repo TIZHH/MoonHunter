@@ -22,7 +22,7 @@ func lake_camp():
 			key(KEY_2 if act==0 and t<10 else KEY_1)
 		finish_act()
 		if act<2: key(KEY_ENTER)
-	for i in 2: previous_road()
+	for i in 3: previous_road()
 	check(g.lake_selected and g.free_build.roads[3]==6 and g.free_road_name()=="薄冰湖","lake road")
 	await snap("lk_camp")
 	key(KEY_ESCAPE)

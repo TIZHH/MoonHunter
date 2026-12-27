@@ -4,8 +4,8 @@ func setup(keep_escorts=false):
 	g.new_hunt()
 	for i in 3: g.free_build.advance()
 	g.wave=3
-	g.camp_action("free_road",-1)
-	check(g.free_build.roads[3]==7 and g.well_selected,"previous route from wire is the well")
+	g.camp_action("free_road",-2)
+	check(g.free_build.roads[3]==7 and g.well_selected,"two reverse steps from wire reach the well")
 	g.launch_wave()
 	g.free_build.picks=g.free_build.rules.rewards[3].size()
 	g.enemies.clear()

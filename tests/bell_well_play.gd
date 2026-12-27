@@ -27,7 +27,7 @@ func camp():
 			key(KEY_G)
 			check(g.free_road_name()=="荆棘围城","no earlier echo")
 		if act==2:
-			previous_road()
+			for i in 2: previous_road()
 			check(g.well_selected and g.free_road_name()=="引星井","fourth act")
 		if act<3: key(KEY_ENTER)
 	check(g.bell_itinerary()==[g.WELL],"well is the first echo")

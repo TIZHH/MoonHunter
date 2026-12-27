@@ -11,6 +11,7 @@ var wisp_art=preload("res://scripts/wisp_art.gd").new()
 var glade_art=preload("res://scripts/glade_art.gd").new()
 var spider_art=preload("res://scripts/loom_spiders_art.gd").new()
 var mist_art=preload("res://scripts/mist_grove_art.gd").new()
+var maw_art=preload("res://scripts/moon_maw_art.gd").new()
 var drum_art=preload("res://scripts/drum_art.gd").new()
 var bamboo_art=preload("res://scripts/bamboo_art.gd").new()
 var mill_art=preload("res://scripts/windmill_art.gd").new()
@@ -304,6 +305,7 @@ func wave_name():
 	if wave==0 and bamboo_selected and not trial_day: return "听风竹林"
 	if wave==0 and mill_selected and not trial_day: return "风车岭"
 	if wave==0 and ferry_enabled and not trial_day: return "芦灯渡"
+	if wave==3 and maw_selected: return "吞月兽巢"
 	if wave==3 and well_selected: return "引星井"
 	if wave==3 and lake_selected: return "薄冰湖"
 	if wave==3 and quarry_selected: return "碎月矿场"
@@ -615,6 +617,7 @@ func draw_monster(e):
 		return
 	if e.has("crystal"): brute_art.monster(self,e,p,tint)
 	elif e.has("burrow"): burrow_art.monster(self,e,p,tint)
+	elif e.has("maw_beast"): maw_art.enemy(self,e,p,tint)
 	elif e.has("astrologer"): well_art.enemy(self,e,p,tint)
 	elif e.has("ice_beast"): lake_art.enemy(self,e,p,tint)
 	elif e.has("quarry"): quarry_art.enemy(self,e,p,tint)
@@ -680,7 +683,7 @@ func draw_monster(e):
 		draw_arc(p,e.r+12,-PI/2,TAU*e.mark/fuse.duration-PI/2,32,GOLD,3)
 		if e.burn>0:
 			for dx in [-12,12]: diamond(p+Vector2(dx,-e.r-17),4,HUES[WOLF])
-	if e.k!=BOSS and e.hp<e.maxhp and not e.has("hare") and not e.has("astrologer"):
+	if e.k!=BOSS and e.hp<e.maxhp and not e.has("hare") and not e.has("astrologer") and not e.has("maw_beast"):
 		draw_rect(Rect2(p.x-15,p.y-e.r-14,30,4),INK)
 		draw_rect(Rect2(p.x-15,p.y-e.r-14,30*e.hp/e.maxhp,3),HUES[0] if e.frost else RED)
 	if e.frost>0:
@@ -1208,6 +1211,7 @@ func draw_fight():
 	elif bamboo.active: bamboo_art.floor_art(self)
 	elif not bell_roads.is_empty(): bell_art.floor_art(self)
 	elif outpost.active: post_art.floor_art(self)
+	elif maw.active: maw_art.floor_art(self)
 	elif well.active: well_art.floor_art(self)
 	elif lake.active: lake_art.floor_art(self)
 	elif quarry.active: quarry_art.floor_art(self)
@@ -1291,6 +1295,7 @@ func draw_fight():
 		bell_well_art.draw(self)
 		return_stars.draw(self)
 	if bell_kind==SAIL or bell_sail.flash>0: sail_art.echo_draw(self)
+	if maw.active: maw_art.world(self)
 	if well.active:
 		well_art.draw(self)
 		sling.draw(self)
@@ -1393,6 +1398,7 @@ func draw_fight():
 	if bell_kind==WELL:
 		bell_well_art.overlay(self)
 	if return_stars.flash>0: return_stars.overlay(self)
+	if maw.active: maw_art.overlay(self)
 	if well.active:
 		well_art.overlay(self)
 		sling.overlay(self)
@@ -1499,6 +1505,11 @@ func draw_fight():
 					coil_warning="重弹袭来 · 横移躲开"
 					if current()==WOLF and card_cd<=0 and deck.is_empty(): coil_warning="朝来弹按 E 立火墙 · 或横移躲开"
 				continue
+			if b.has("maw_spit"):
+				var tail=b.p-b.v.normalized()*23
+				draw_line(b.p,tail,INK,10)
+				draw_line(b.p,tail,Color("bf476b"),6)
+				diamond(tail,4,GOLD)
 			if b.has("mist_spore"):
 				var dir=b.v.normalized()
 				for side in [-1,1]:
@@ -1893,6 +1904,8 @@ func draw_hud(slam_left=0.0):
 		ferry_art.hud(self)
 	elif lamp.active and not spark_warning.is_empty():
 		draw_encounter_label(spark_warning,GOLD)
+	elif maw.active and (maw.phase!="idle" or maw.index==0 or maw.notice_left>0 or feast.notice_left>0):
+		maw_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif well.active and (well.phase!="idle" or well.index==0 or well.notice_left>0 or sling.notice_left>0):
 		well_art.hud(self,raid.is_empty() and slam_left<=0 and sling.notice_left<=0)
 		if sling.notice_left>0 and slam_left<=0: draw_encounter_label(sling.notice,MINT,well.p.y<172 and hero.y<516)

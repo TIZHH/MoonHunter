@@ -124,6 +124,9 @@ var guard_selected=false
 var lake=preload("res://scripts/thin_ice.gd").new()
 var lake_selected=false
 var well_selected=false
+var maw_selected=false
+var maw=preload("res://scripts/moon_maw.gd").new()
+var feast=preload("res://scripts/feast.gd").new()
 var well=preload("res://scripts/gravity_well.gd").new()
 var sling=preload("res://scripts/star_sling.gd").new()
 var aimed_swing=false
@@ -407,6 +410,7 @@ func begin_hunt(repeat_seed=false,first_ferry=true,first_glade=false):
 		guard_selected=false
 		lake_selected=false
 		well_selected=false
+		maw_selected=false
 		quarry_selected=false
 		lance_selected=false
 		cart_selected=false
@@ -704,6 +708,8 @@ func start_wave():
 	guard.begin(free_build.active and wave==3 and guard_selected)
 	sling.clear()
 	well.begin(free_build.active and wave==3 and well_selected and not trial_day)
+	maw.begin(free_build.active and wave==3 and maw_selected and not trial_day)
+	feast.clear()
 	lake.begin(free_build.active and wave==3 and lake_selected and not trial_day)
 	quarry.begin(free_build.active and wave==3 and quarry_selected)
 	lance.begin(free_build.active and wave==2 and lance_selected)
@@ -1076,6 +1082,7 @@ func damage(e,amount,direct=true,owner=-1,origin=null):
 	if e.has("pendulum"): pendulum.defeat(self,e)
 	if e.has("mirror_guard"): guard.defeat(self,e)
 	if e.has("ice_beast"): lake.defeat(self,e,owner)
+	if e.has("maw_beast") or e.has("maw_food"): maw.defeat(self,e)
 	if e.has("astrologer") or e.has("orbiting"): well.defeat(self,e)
 	if e.has("quarry"): quarry.defeat(self,e)
 	if e.has("lancer"): lance.break_rank(self,"击杀",owner)
@@ -1883,6 +1890,7 @@ func pull(center,origin,radius=WIND_REACH,mask=-1):
 		if e.has("wisp"): continue
 		if e.hp>0 and e.p.distance_to(origin)<radius:
 			affected=true
+			if e.has("maw_food"): feast.snatch(self,e)
 			if e.has("fire_cart"):
 				cart.gust(self,e,mask)
 				continue
@@ -2603,6 +2611,7 @@ func update_shots(dt):
 				pass
 			elif b.p.distance_to(hero)<SHOT_HIT_RADIUS:
 				var source="月弩齐射" if b.get("outpost_arrow",false) else "敌方弹幕"
+				if b.has("maw_spit"): source=maw.rules.source
 				if b.has("mist_spore"): source=mist.rules.source
 				if b.has("kite"): source=mill.rules.source
 				if b.has("well_event"): source="守钟者 · 飞星"
@@ -2802,6 +2811,7 @@ func trip_glade(e,patch_index):
 	grass.trigger(self,e,patch_index)
 
 func fixed_caster(e):
+	if maw.active and (e.has("maw_beast") or e.has("maw_food")): return true
 	if well.active and (e.has("astrologer") or e.has("orbiting") or e.has("well_fired")): return true
 	# Keep the pulled group on the announced knot through the incoming tide.
 	if reversal.active and e.get("towed_until",0.0)>elapsed and e.ice<=0: return true
@@ -2829,6 +2839,10 @@ func direct_wave(dt):
 		return
 	if lance.active and not lance.echo:
 		lance.tick(self,dt)
+		return
+	if maw.active:
+		feast.tick(self,dt)
+		maw.tick(self,dt)
 		return
 	if well.active:
 		sling.tick(self,dt)
@@ -2960,7 +2974,7 @@ func spawn_pack():
 	next_spawn = elapsed + (2.7 if boss!=null else rate)
 	if enemies.size()>=MOB_LIMIT: return
 	var n = 2 + int(wave>=2) + int(elapsed>17)
-	if stage.id or reed.active or cave.active or sail.active or twin.active or imprint.active or (roller.active and bell_kind!=ROLLER) or honey.active or shoal.active or star.active or wire.active or cart.active or lance.active or guard.active or quarry.active or lake.active or well.active: n-=1
+	if stage.id or reed.active or cave.active or sail.active or twin.active or imprint.active or (roller.active and bell_kind!=ROLLER) or honey.active or shoal.active or star.active or wire.active or cart.active or lance.active or guard.active or quarry.active or lake.active or well.active or maw.active: n-=1
 	if hunt.reserved>0:
 		var paid=mini(n,hunt.reserved)
 		hunt.reserved-=paid
@@ -3166,6 +3180,7 @@ func update_enemy(e,dt,lure):
 	if e.mark>0:
 		e.mark-=dt
 		if e.mark<=0: explode(e)
+	if maw.active and (e.has("maw_beast") or e.has("maw_food")): return
 	if well.active and (e.has("astrologer") or e.has("orbiting") or e.has("well_fired")): return
 	if e.has("drummer") or e.has("drum_runner"): return
 	if e.has("scribe") or e.has("beekeeper") or e.has("loom_spider") or e.has("puppeteer") or e.has("paper_guard"): return

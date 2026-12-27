@@ -182,6 +182,7 @@ func update_roads():
 	guard_selected=selected_roads[3]=="guard"
 	lake_selected=selected_roads[3]=="lake"
 	well_selected=selected_roads[3]=="well"
+	maw_selected=selected_roads[3]=="maw"
 	quarry_selected=selected_roads[3]=="quarry"
 	wire_selected=selected_roads[3]=="wire"
 	queen=selected_roads[4]=="queen"
@@ -248,6 +249,9 @@ func activate(action,v=0,_right=false):
 			if shoal.active:
 				shoal.begin(false)
 				ripple.clear()
+			if maw.active:
+				maw.begin(false)
+				feast.clear()
 			if well.active:
 				sling.clear()
 				well.begin(false)

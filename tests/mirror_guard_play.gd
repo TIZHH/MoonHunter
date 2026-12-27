@@ -28,7 +28,7 @@ func play():
 	back.keycode=KEY_G
 	back.shift_pressed=true
 	back.pressed=true
-	for i in 4: g._input(back)
+	for i in 5: g._input(back)
 	check(g.free_road_name()=="藏锋庭" and g.guard_selected and build.roads[3]==4,"new court picker")
 	check(build.returns[1] and build.links[0]==g.SHADE,"fox return and crow shade")
 	await snap("guard_menu")
