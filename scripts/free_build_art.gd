@@ -311,6 +311,11 @@ func menu(g):
 			var sub=g.pair[1-f.edit]
 			var tip="左键瞄准鼓手，"+g.MASKS[sub]+g.drum_beat.rules.masks[sub].tip+"。按 E 提前落槌。"
 			g.label(tip,56,616,19,g.GOLD,true)
+		elif g.eclipse_selected:
+			var sub=g.pair[1-f.edit]
+			var tip="月蚀庭    躲进石像青影，等光扫过，"+g.MASKS[sub]+"自动反击。也可绕侧面打断照月使。"
+			if g.pair[f.edit]==g.CROW: tip="月蚀庭    站进青影等"+g.MASKS[sub]+"反击，或按 E 影袭。冻碎追兵留下冰晶掩体。"
+			g.label(tip,56,616,19,g.GOLD,true)
 		elif g.bamboo_selected:
 			g.label("听风竹林    手瞄打摇晃的竹丛，或进青影躲音波。狸现身后在青影按 E 传招。",56,616,19,g.GOLD,true)
 		elif g.mill_selected:

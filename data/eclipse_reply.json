@@ -1,0 +1,18 @@
+{
+  "close": 200,
+  "side_cos": 0.65,
+  "width": 29,
+  "wide": 64,
+  "damage": 54,
+  "reflection": 65,
+  "interrupt": 35,
+  "focused": 51,
+  "copy": 0.72,
+  "limit": 9,
+  "slash": 16,
+  "arc": 21,
+  "reach": 166,
+  "frost": 3,
+  "notice": 1.2,
+  "tips": ["冻结", "追斩", "点燃", "引雷"]
+}

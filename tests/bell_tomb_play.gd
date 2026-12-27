@@ -6,7 +6,7 @@ var s
 func camp():
 	g.new_hunt()
 	g.hunt_seed=11501
-	previous_road()
+	for i in range(g.free_build.rules.roads[0].size()-8): previous_road()
 	key(KEY_ENTER)
 	check(f.active and g.deck.is_empty() and g.other_deck.is_empty(),"bare first act")
 	for act in 4:

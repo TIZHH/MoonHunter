@@ -94,6 +94,9 @@ var bamboo=preload("res://scripts/bamboo.gd").new()
 const BambooStrike=preload("res://scripts/bamboo_strike.gd")
 var bamboo_selected=false
 var drum_selected=false
+var eclipse_selected=false
+var eclipse=preload("res://scripts/eclipse_court.gd").new()
+var eclipse_reply=preload("res://scripts/eclipse_reply.gd").new()
 var tomb_selected=false
 var tomb=preload("res://scripts/twin_tomb.gd").new()
 var soul=preload("res://scripts/tomb_sweep.gd").new()
@@ -471,6 +474,7 @@ func begin_hunt(repeat_seed=false,first_ferry=true,first_glade=false):
 		mill_selected=false
 		bamboo_selected=false
 		drum_selected=false
+		eclipse_selected=false
 		tomb_selected=false
 		resin_selected=false
 		mist_selected=false
@@ -680,6 +684,8 @@ func start_wave():
 	mill.begin(free_build.active and mill_selected and not trial_day and wave==0)
 	bamboo.begin(free_build.active and bamboo_selected and not trial_day and wave==0)
 	drum.begin(free_build.active and drum_selected and not trial_day and wave==0)
+	eclipse.begin(free_build.active and eclipse_selected and not trial_day and wave==0)
+	eclipse_reply.clear()
 	tomb.begin(free_build.active and tomb_selected and not trial_day and wave==0)
 	soul.clear()
 	resin.begin(free_build.active and resin_selected and not trial_day and wave==0)
@@ -845,6 +851,9 @@ func build_power(wave_index,order=deck,cards=collection):
 	return value
 
 func finish_wave():
+	if eclipse.active:
+		eclipse.begin(false)
+		eclipse_reply.clear()
 	if wave==4: clear_saw_echo()
 	if saw.active:
 		saw.begin(false)
@@ -1202,6 +1211,7 @@ func damage(e,amount,direct=true,owner=-1,origin=null):
 	e.hp -= amount
 	e.hurt = 0.075
 	if e.hp>0: return
+	if eclipse.active: eclipse.defeat(self,e)
 	if e.has("sawyer"): saw.defeat(self,e)
 	if e.has("fire_rat"): powder.defeat(self,e)
 	if e.has("eel"): marsh.defeat(self,e)
@@ -1275,6 +1285,9 @@ func hit(e,base,mask,element=-1,plus=false,origin=null,weapon_shot=false):
 		hunt.lantern.contact(self,e,mask,pair[1-hand],hunt.swing)
 	if alley.active and is_same(e,alley.foe) and weapon_swing and aimed_swing:
 		rubble.claim(self,origin,mask,pair[1-hand])
+	if e.has("moonlit") and weapon_swing and aimed_swing:
+		eclipse_reply.strike(self,mask,hero)
+		if e.hp<=0: return
 	if e.has("eel") and weapon_swing and aimed_swing:
 		marsh_surge.strike(self,mask,hero)
 	if e.has("drummer") and weapon_swing and aimed_swing:
@@ -2020,6 +2033,7 @@ func cast_card():
 		if old==CROW: entry(old,origin,dir,point,hare.config.entry_share,card,buff,plus)
 	if kiln.safe: kiln.relay(self)
 	if bell_forge.safe: bell_forge.relay(self)
+	if eclipse.active and card<0: eclipse_reply.cast(self)
 	if tomb.active and card<0:
 		var snare=soul.cast(self)
 		if snare!=null:
@@ -2552,6 +2566,7 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 			if controlled and dock.active and chimes.ready(self):
 				volley.dock_index=dock.index
 				volley.dock_partner=pair[1-hand]
+			if controlled and eclipse.active and eclipse_reply.ready(self): volley.eclipse_event=eclipse.index
 			if controlled and saw.phase in ["out","stick"]: volley.saw_index=saw.index
 			if controlled and powder.phase=="burn": volley.powder_index=powder.index
 			if controlled and marsh.phase=="charge": volley.marsh_index=marsh.index
@@ -2886,6 +2901,8 @@ func update_shots(dt):
 					hunt.lantern.contact(self,e,b.mask,b.volley.ward_partner,b.volley)
 				if honey.active and b.volley.has("pollen"):
 					honey_sting.contact(self,e,b.volley.pollen,b.volley.bee_partner)
+				if e.has("moonlit") and b.volley.get("eclipse_event",-1)==eclipse.index:
+					eclipse_reply.strike(self,b.mask,b.volley.origin)
 				if e.has("eel") and b.volley.get("marsh_index",-1)==marsh.index:
 					marsh_surge.strike(self,b.mask,b.volley.origin)
 				if e.has("drummer") and b.volley.get("drum_event",-1)==drum.index:
@@ -3042,7 +3059,7 @@ func trip_glade(e,patch_index):
 	grass.trigger(self,e,patch_index)
 
 func fixed_caster(e):
-	if e.has("sawyer") or e.has("eel") or e.has("fire_rat"): return true
+	if e.has("moonlit") or e.has("sawyer") or e.has("eel") or e.has("fire_rat"): return true
 	if alley.active and e.has("ram_beast"): return true
 	if river.active and e.has("river_archer"): return true
 	if dock.active and e.has("bell_striker"): return true
@@ -3188,6 +3205,10 @@ func direct_wave(dt):
 	if spiders.active:
 		spiders.tick(self,dt)
 		return
+	if eclipse.active:
+		eclipse_reply.tick(dt)
+		eclipse.tick(self,dt)
+		return
 	if tomb.active:
 		soul.tick(dt)
 		tomb.tick(self,dt)
@@ -3255,7 +3276,7 @@ func spawn_pack():
 	next_spawn = elapsed + (2.7 if boss!=null else rate)
 	if enemies.size()>=MOB_LIMIT: return
 	var n = 2 + int(wave>=2) + int(elapsed>17)
-	if stage.id or reed.active or cave.active or sail.active or twin.active or imprint.active or (roller.active and bell_kind!=ROLLER) or honey.active or shoal.active or river.active or marsh.active or powder.active or (saw.active and bell_kind!=SAW) or (gale.active and bell_kind!=GALE) or star.active or wire.active or (alley.active and bell_kind!=ALLEY) or cart.active or lance.active or guard.active or quarry.active or lake.active or well.active or maw.active or (tomb.active and tomb.phase!="idle") or (dock.active and bell_kind!=DOCK): n-=1
+	if stage.id or reed.active or cave.active or sail.active or twin.active or imprint.active or (roller.active and bell_kind!=ROLLER) or honey.active or shoal.active or river.active or marsh.active or powder.active or (saw.active and bell_kind!=SAW) or (gale.active and bell_kind!=GALE) or star.active or wire.active or (alley.active and bell_kind!=ALLEY) or cart.active or lance.active or guard.active or quarry.active or lake.active or well.active or maw.active or (eclipse.active and eclipse.phase!="idle") or (tomb.active and tomb.phase!="idle") or (dock.active and bell_kind!=DOCK): n-=1
 	if hunt.reserved>0:
 		var paid=mini(n,hunt.reserved)
 		hunt.reserved-=paid
@@ -3502,7 +3523,7 @@ func update_enemy(e,dt,lure):
 	if e.mark>0:
 		e.mark-=dt
 		if e.mark<=0: explode(e)
-	if e.has("sawyer") or e.has("eel") or e.has("fire_rat"): return
+	if e.has("moonlit") or e.has("sawyer") or e.has("eel") or e.has("fire_rat"): return
 	if alley.active and e.has("ram_beast"): return
 	if river.active and e.has("river_archer"): return
 	if dock.active and e.has("bell_striker"): return

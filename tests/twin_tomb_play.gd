@@ -13,7 +13,7 @@ func reach(state,limit=180):
 func natural():
 	g.new_hunt()
 	g.hunt_seed=11401
-	previous_road()
+	for i in range(g.free_build.rules.roads[0].size()-8): previous_road()
 	check(g.tomb_selected and g.free_road_name()=="双生冢","first act reverse")
 	await snap("tt114_menu")
 	key(KEY_ENTER)
