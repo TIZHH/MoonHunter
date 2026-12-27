@@ -43,6 +43,7 @@ var crow_art=preload("res://scripts/crow_link_art.gd").new()
 var guard_art=preload("res://scripts/mirror_guard_art.gd").new()
 var ward_art=preload("res://scripts/ward_lantern_art.gd").new()
 var briar_art=preload("res://scripts/briar_art.gd").new()
+var well_art=preload("res://scripts/gravity_well_art.gd").new()
 var lake_art=preload("res://scripts/thin_ice_art.gd").new()
 var quarry_art=preload("res://scripts/quarry_art.gd").new()
 var pendulum_art=preload("res://scripts/pendulum_art.gd").new()
@@ -296,6 +297,7 @@ func wave_name():
 	if wave==0 and bamboo_selected and not trial_day: return "听风竹林"
 	if wave==0 and mill_selected and not trial_day: return "风车岭"
 	if wave==0 and ferry_enabled and not trial_day: return "芦灯渡"
+	if wave==3 and well_selected: return "引星井"
 	if wave==3 and lake_selected: return "薄冰湖"
 	if wave==3 and quarry_selected: return "碎月矿场"
 	if wave==3 and guard_selected: return "藏锋庭"
@@ -605,6 +607,7 @@ func draw_monster(e):
 		return
 	if e.has("crystal"): brute_art.monster(self,e,p,tint)
 	elif e.has("burrow"): burrow_art.monster(self,e,p,tint)
+	elif e.has("astrologer"): well_art.enemy(self,e,p,tint)
 	elif e.has("ice_beast"): lake_art.enemy(self,e,p,tint)
 	elif e.has("quarry"): quarry_art.enemy(self,e,p,tint)
 	elif e.has("mirror_guard"): guard_art.enemy(self,e,p,tint)
@@ -668,7 +671,7 @@ func draw_monster(e):
 		draw_arc(p,e.r+12,-PI/2,TAU*e.mark/fuse.duration-PI/2,32,GOLD,3)
 		if e.burn>0:
 			for dx in [-12,12]: diamond(p+Vector2(dx,-e.r-17),4,HUES[WOLF])
-	if e.k!=BOSS and e.hp<e.maxhp and not e.has("hare"):
+	if e.k!=BOSS and e.hp<e.maxhp and not e.has("hare") and not e.has("astrologer"):
 		draw_rect(Rect2(p.x-15,p.y-e.r-14,30,4),INK)
 		draw_rect(Rect2(p.x-15,p.y-e.r-14,30*e.hp/e.maxhp,3),HUES[0] if e.frost else RED)
 	if e.frost>0:
@@ -1195,6 +1198,7 @@ func draw_fight():
 	elif bamboo.active: bamboo_art.floor_art(self)
 	elif not bell_roads.is_empty(): bell_art.floor_art(self)
 	elif outpost.active: post_art.floor_art(self)
+	elif well.active: well_art.floor_art(self)
 	elif lake.active: lake_art.floor_art(self)
 	elif quarry.active: quarry_art.floor_art(self)
 	elif guard.active: guard_art.floor_art(self)
@@ -1272,6 +1276,9 @@ func draw_fight():
 	if glint.active: glint_art.fire_guide(self,route[1])
 	if not raid.is_empty(): draw_raid()
 	if bell_kind==SAIL or bell_sail.flash>0: sail_art.echo_draw(self)
+	if well.active:
+		well_art.draw(self)
+		sling.draw(self)
 	if lake.active: lake_art.draw(self)
 	if quarry.active: quarry_art.draw(self)
 	if bell_kind==QUARRY or bell_quarry.flash>0 or bell_quarry.impact_left>0: quarry_art.echo_draw(self)
@@ -1364,6 +1371,9 @@ func draw_fight():
 	if brute.foe!=null: brute_art.overlay(self)
 	if burrow.active: burrow_art.overlay(self)
 	if hunt.route==1 and hunt.active(): ward_art.overlay(self)
+	if well.active:
+		well_art.overlay(self)
+		sling.overlay(self)
 	if lake.active: lake_art.overlay(self)
 	if quarry.active: quarry_art.overlay(self)
 	if bell_kind==QUARRY or bell_quarry.flash>0: quarry_art.echo_overlay(self)
@@ -1848,6 +1858,9 @@ func draw_hud(slam_left=0.0):
 		ferry_art.hud(self)
 	elif lamp.active and not spark_warning.is_empty():
 		draw_encounter_label(spark_warning,GOLD)
+	elif well.active and (well.phase!="idle" or well.index==0 or well.notice_left>0 or sling.notice_left>0):
+		well_art.hud(self,raid.is_empty() and slam_left<=0 and sling.notice_left<=0)
+		if sling.notice_left>0 and slam_left<=0: draw_encounter_label(sling.notice,MINT,well.p.y<172 and hero.y<516)
 	elif lake.active and (lake.phase!="idle" or lake.index==0): lake_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif quarry.active and (quarry.phase!="idle" or quarry.index==0 or quarry.notice_left>0):
 		quarry_art.hud(self,raid.is_empty() and slam_left<=0)

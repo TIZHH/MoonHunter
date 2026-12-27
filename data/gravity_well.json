@@ -1,0 +1,23 @@
+{
+  "name": "引星师",
+  "source": "引星师 · 井心崩落",
+  "events": [2, 11, 20],
+  "hp": 560,
+  "caster_radius": 25,
+  "distance": 300,
+  "escort_count": 4,
+  "escort_distance": 195,
+  "escort_delay": 0.8,
+  "angles": [24, 114, 204, 294, 66, 156, 246, 336, 8, 82, 98, 172, 188, 262, 278, 352],
+  "track": 1.35,
+  "lock": 0.95,
+  "pull": 1.1,
+  "open": 2.5,
+  "radius": 210,
+  "core": 76,
+  "speed": 68,
+  "orbit": 42,
+  "capacity": 4,
+  "recovery": 0.6,
+  "notice": 1.1
+}

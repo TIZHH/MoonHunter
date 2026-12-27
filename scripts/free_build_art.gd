@@ -353,6 +353,8 @@ func menu(g):
 		if f.stage==3 and g.road_id()==g.stage.FORGE:
 			var reserve=g.pair[1-f.edit]
 			tip="左键打铜闸，"+g.MASKS[reserve]+g.kiln.rules.masks[reserve].tip+"。站进青道按 E 再攻对侧。"
+		if f.stage==3 and g.well_selected:
+			tip="引星井    走出红心，手瞄青井把追兵打回引星师。按 E 齐射。"
 		if f.stage==3 and g.lake_selected:
 			tip="薄冰湖    引敌上冰，走出裂圈，按住左键瞄准破冰兽，提前碎冰。"
 			if g.pair[f.edit]==g.CROW: tip="薄冰湖    冻住破冰兽拖延塌陷并聚怪，出圈后按住左键射它碎冰。"

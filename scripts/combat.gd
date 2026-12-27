@@ -120,6 +120,9 @@ var guard=preload("res://scripts/mirror_guard.gd").new()
 var guard_selected=false
 var lake=preload("res://scripts/thin_ice.gd").new()
 var lake_selected=false
+var well_selected=false
+var well=preload("res://scripts/gravity_well.gd").new()
+var sling=preload("res://scripts/star_sling.gd").new()
 var aimed_swing=false
 var quarry=preload("res://scripts/quarry.gd").new()
 var quarry_selected=false
@@ -388,6 +391,7 @@ func begin_hunt(repeat_seed=false,first_ferry=true,first_glade=false):
 		pendulum_selected=false
 		guard_selected=false
 		lake_selected=false
+		well_selected=false
 		quarry_selected=false
 		lance_selected=false
 		cart_selected=false
@@ -666,6 +670,8 @@ func start_wave():
 	relic.begin(star.active and free_build.active and wave==2)
 	pendulum.begin(free_build.active and wave==3 and pendulum_selected)
 	guard.begin(free_build.active and wave==3 and guard_selected)
+	sling.clear()
+	well.begin(free_build.active and wave==3 and well_selected and not trial_day)
 	lake.begin(free_build.active and wave==3 and lake_selected and not trial_day)
 	quarry.begin(free_build.active and wave==3 and quarry_selected)
 	lance.begin(free_build.active and wave==2 and lance_selected)
@@ -1036,6 +1042,7 @@ func damage(e,amount,direct=true,owner=-1,origin=null):
 	if e.has("pendulum"): pendulum.defeat(self,e)
 	if e.has("mirror_guard"): guard.defeat(self,e)
 	if e.has("ice_beast"): lake.defeat(self,e,owner)
+	if e.has("astrologer") or e.has("orbiting"): well.defeat(self,e)
 	if e.has("quarry"): quarry.defeat(self,e)
 	if e.has("lancer"): lance.break_rank(self,"击杀",owner)
 	if e.has("fire_cart"): cart.defeat(self,e,owner)
@@ -1632,6 +1639,7 @@ func apply_link(card,point,wired=false,rounds=0):
 func cast_card():
 	if card_cd>0: return
 	# Capture the reserve on the committed E, before the main skill hits.
+	if well.phase=="open": sling.cast(self)
 	if drum.active: drum.cast(self)
 	if mill.active: mill.cast(self)
 	if sail.active: sail.brace(self,pair[1-hand])
@@ -2183,6 +2191,7 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 	var target = auto_target(p,mask) if not controlled and mult==1.0 else nearest(p)
 	if target==null and not controlled: return 0.05
 	if controlled and mult==1.0 and current()==mask and mask in [FOX,STAG]:
+		if well.phase=="open": sling.melee(self,mask,p,dir,w,index)
 		var gate=open_gate()
 		if gate!=null:
 			var at=gate.contact(self,mask,p,dir,w,index)
@@ -2296,6 +2305,7 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 			if gate!=null:
 				volley.forge_event=gate.serial
 				volley.forge_partner=pair[1-hand]
+			if controlled and well.phase in ["pull","open"]: volley.well_index=well.index
 			if controlled and honey.active and honey.marked():
 				volley.pollen=honey_sting.launch(self)
 				volley.bee_partner=pair[1-hand]
@@ -2544,6 +2554,8 @@ func update_shots(dt):
 					b.heated=true
 					fx("ring",contact,GOLD,0.16,16)
 			if glade.active and free_build.active and b.mult==1.0: grass.bolt(self,b.mask,old,b.p)
+			if well.phase=="open" and b.volley.get("well_index",-1)==well.index:
+				sling.projectile(self,b,old)
 			if b.volley.has("forge_event"):
 				var gate=open_gate()
 				if gate!=null and gate.serial==b.volley.forge_event:
@@ -2722,6 +2734,7 @@ func trip_glade(e,patch_index):
 	grass.trigger(self,e,patch_index)
 
 func fixed_caster(e):
+	if well.active and (e.has("astrologer") or e.has("orbiting") or e.has("well_fired")): return true
 	# Keep the pulled group on the announced knot through the incoming tide.
 	if reversal.active and e.get("towed_until",0.0)>elapsed and e.ice<=0: return true
 	if e.has("loom_spider"): return true
@@ -2745,6 +2758,10 @@ func direct_wave(dt):
 		return
 	if lance.active and not lance.echo:
 		lance.tick(self,dt)
+		return
+	if well.active:
+		sling.tick(self,dt)
+		well.tick(self,dt)
 		return
 	if lake.active:
 		lake.tick(self,dt)
@@ -2858,7 +2875,7 @@ func spawn_pack():
 	next_spawn = elapsed + (2.7 if boss!=null else rate)
 	if enemies.size()>=MOB_LIMIT: return
 	var n = 2 + int(wave>=2) + int(elapsed>17)
-	if stage.id or reed.active or cave.active or sail.active or twin.active or imprint.active or honey.active or star.active or wire.active or cart.active or lance.active or guard.active or quarry.active or lake.active: n-=1
+	if stage.id or reed.active or cave.active or sail.active or twin.active or imprint.active or honey.active or star.active or wire.active or cart.active or lance.active or guard.active or quarry.active or lake.active or well.active: n-=1
 	if hunt.reserved>0:
 		var paid=mini(n,hunt.reserved)
 		hunt.reserved-=paid
@@ -3039,6 +3056,7 @@ func update_enemy(e,dt,lure):
 	if e.mark>0:
 		e.mark-=dt
 		if e.mark<=0: explode(e)
+	if well.active and (e.has("astrologer") or e.has("orbiting") or e.has("well_fired")): return
 	if e.has("drummer") or e.has("drum_runner"): return
 	if e.has("scribe") or e.has("beekeeper") or e.has("loom_spider") or e.has("puppeteer") or e.has("paper_guard"): return
 	if e.hp<=0 or e.has("bamboo_foe") or e.has("ice_beast") or e.has("quarry") or e.has("knot") or e.has("kite") or e.has("twin_scythe") or e.has("cart_escort") or e.has("fire_cart") or e.has("tide_archer") or e.has("pendulum") or e.has("mirror_guard") or e.has("lancer"): return

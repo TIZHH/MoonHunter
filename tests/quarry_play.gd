@@ -13,7 +13,7 @@ func quarry_camp():
 			key(KEY_1)
 		finish_act()
 		if act<2: key(KEY_ENTER)
-	for i in 2: previous_road()
+	for i in 3: previous_road()
 	check(g.quarry_selected and g.free_build.roads[3]==5 and g.free_road_name()=="碎月矿场","quarry picker")
 	await snap("qy_menu")
 	key(KEY_ESCAPE)

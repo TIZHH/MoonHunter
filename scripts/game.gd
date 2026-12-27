@@ -178,6 +178,7 @@ func update_roads():
 	pendulum_selected=selected_roads[3]=="pendulum"
 	guard_selected=selected_roads[3]=="guard"
 	lake_selected=selected_roads[3]=="lake"
+	well_selected=selected_roads[3]=="well"
 	quarry_selected=selected_roads[3]=="quarry"
 	wire_selected=selected_roads[3]=="wire"
 	queen=selected_roads[4]=="queen"
@@ -235,6 +236,9 @@ func activate(action,v=0,_right=false):
 		"quit": get_tree().quit()
 		"title":
 			if imprint.echo: reset_bells()
+			if well.active:
+				sling.clear()
+				well.begin(false)
 			if reversal.active:
 				tow.clear()
 				tow_assist.clear()
