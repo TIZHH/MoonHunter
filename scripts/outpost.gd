@@ -65,11 +65,14 @@ func _capture(g):
 	g.play_fx("parry")
 	g.fx("ring",p,g.HUES[owner],0.32,radius)
 	g.fx("note",p+Vector2.UP*45,g.HUES[owner],0.72,0,Vector2.ZERO,0,0,"夺弩 · "+g.MASKS[owner])
+	var stun=rules.guard_stun
+	if g.thief.active and captured==1:
+		stun=maxf(stun,rules.interval+g.thief.rules.delay)
 	for e in g.enemies:
 		if e.hp<=0 or e.get("breed","")!="warden" or e.post!=p: continue
 		g.interrupt_attack(e,g.HUES[owner])
-		e.breath=maxf(e.breath,rules.guard_stun)
-		e.cd=maxf(e.cd,rules.guard_stun)
+		e.breath=maxf(e.breath,stun)
+		e.cd=maxf(e.cd,stun)
 		g.fx("ring",e.p,g.GOLD,0.32,32)
 	next_shot=g.elapsed
 
@@ -98,7 +101,8 @@ func tick(g,dt):
 		elif left<=0: _lock(g,bait)
 	if phase=="held":
 		if fired<rules.shots and g.elapsed+0.00001>=next_shot:
-			aim=g.post_shot.fire(g,p,owner)
+			if fired!=1 or not g.thief.steal(g,self):
+				aim=g.post_shot.fire(g,p,owner)
 			fired+=1
 			next_shot+=rules.interval
 		if left<=0: _clear()

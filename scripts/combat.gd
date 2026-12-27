@@ -75,6 +75,8 @@ var hare=MoonHare.new()
 var ferry=preload("res://scripts/ferry.gd").new()
 var ferry_enabled=false
 var shell_enabled=false
+var thief_enabled=false
+var thief=preload("res://scripts/bolt_thief.gd").new()
 var crab=preload("res://scripts/ice_crab.gd").new()
 var hunt=Hunt.new()
 const PLAYER_RADIUS = 12.0
@@ -274,6 +276,7 @@ func begin_hunt(repeat_seed=false,first_ferry=true):
 	if trial_day or not repeat_seed:
 		bell_enabled=not trial_day
 		shell_enabled=not trial_day
+		thief_enabled=not trial_day
 		ferry_enabled=not trial_day and first_ferry
 	starting_pair=pair.duplicate()
 	starting_variant=variant_index
@@ -480,6 +483,7 @@ func start_wave():
 			spawn(0,CENTER + Vector2(395,218)*Vector2.from_angle(i*TAU/(6+wave)+0.5))
 	hunt.reset(self)
 	outpost.begin(road_id()==Outpost.FLAG)
+	thief.begin(thief_enabled and outpost.active and not trial_day and not hunt.route)
 	stage.begin(self,0 if outpost.active else road_id())
 	crab.begin(shell_enabled and not trial_day and stage.id==1)
 	play_fx("ready")
@@ -791,6 +795,7 @@ func damage(e,amount,direct=true,owner=-1):
 	e.hp -= amount
 	e.hurt = 0.075
 	if e.hp>0: return
+	if e.has("thief"): thief.defeat(self,e)
 	if e.has("hare"): hare.catch_hare(self)
 	if e.get("standard",false): break_banner(e)
 	if e.has("knot"):
@@ -1276,6 +1281,7 @@ func cast_card():
 	queued_card=false
 	if has_card:
 		dash_primed=false
+		if card==ECHO and thief.foe!=null: thief.cast(self,card,hero)
 		if thread_anchor!=null: reap_thread()
 	var target = choose_aim()
 	var old=pair[1-hand]
@@ -1318,6 +1324,7 @@ func cast_card():
 	var wired=false
 	var destination=hero
 	if crab.active: crab.cast(self,current(),card)
+	if card==THROW and thief.foe!=null: thief.cast(self,card,point)
 	match card:
 		FIRE,ICE:
 			elements_tool.cast(self,card,plus)
@@ -2040,6 +2047,7 @@ func plan_raid(style):
 func direct_wave(dt):
 	if outpost.active:
 		outpost.tick(self,dt)
+		if thief.active: thief.tick(self,dt)
 		return
 	if stage.id:
 		stage.tick(self,dt)
@@ -2225,7 +2233,13 @@ func update_enemy(e,dt,lure):
 		e.bound_until=elapsed+Book.actions.snare
 		interrupt_attack(e,Book.COLORS[SILK])
 		fx("note",e.p,Book.COLORS[SILK],0.46,0,Vector2.ZERO,0,0,"绊住")
+		if e.has("thief"):
+			thief.snare(self,e)
+			return
 	if e.get("bound_until",0)>elapsed or (e.ice>0 and e.k!=BOSS): return
+	if e.has("thief"):
+		thief.enemy(self,e,dt)
+		return
 	if e.has("crab"):
 		crab.enemy(self,e,dt)
 		return

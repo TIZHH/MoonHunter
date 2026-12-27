@@ -20,6 +20,7 @@ try {
     $suites += 'mirror_play','mirror_state'
     $suites += 'ferry_play','ferry_save'
     $suites += 'shell_play','shell_save'
+    $suites += 'thief_play','thief_save'
     if ($Full) { $suites += 'offer_pilot','volley','balance-2','balance-3','balance-4','balance-2-focus' }
     foreach ($suite in $suites) {
         $env:APPDATA = Join-Path $PWD $(if ($suite -eq 'trial_save') { '.build\trial-save-test' } else { '.build\verify' })

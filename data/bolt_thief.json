@@ -1,0 +1,14 @@
+{
+  "hp": 112,
+  "radius": 15,
+  "offset": [148,82],
+  "speed": 165,
+  "gate_inset": 36,
+  "delay": 0.72,
+  "duration": 4.8,
+  "catch_radius": 31,
+  "throw_radius": 86,
+  "repeat_gap": 0.32,
+  "notice_time": 1.2,
+  "latest_catch": 29.5
+}

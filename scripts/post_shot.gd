@@ -8,7 +8,10 @@ var selected=[]
 func fire(g,origin:Vector2,owner:int,priority=null) -> Vector2:
 	var rule=rules[owner]
 	if priority!=null and priority.hp<=0: priority=null
-	var target=priority if priority!=null else g.nearest(origin)
+	# Only the hunter can intercept the fleeing thief.
+	if g.thief.foe!=null: selected.append(g.thief.foe)
+	var target=priority if priority!=null else g.nearest(origin,1800,selected)
+	selected.clear()
 	if target==null and owner==g.FOX:
 		for b in g.shots:
 			if b.mask!=-1 or b.t<=0: continue
@@ -54,7 +57,7 @@ func _line(g,origin,dir,owner,rule,power,priority):
 	var limit=int(rule.limit)-int(priority!=null)
 	for e in g.enemies:
 		var delta=e.p-origin
-		if e.hp<=0 or is_same(e,priority) or delta.dot(dir)<0 or absf(delta.cross(dir))>rule.width+e.r: continue
+		if e.hp<=0 or e.has("thief") or is_same(e,priority) or delta.dot(dir)<0 or absf(delta.cross(dir))>rule.width+e.r: continue
 		_keep(e,origin,limit)
 	if priority!=null: selected.push_front(priority)
 	for e in selected:
@@ -94,7 +97,7 @@ func _blast(g,origin,center,owner,rule,power,priority):
 	g.burst(center,g.GOLD,9)
 	var limit=int(rule.limit)-int(priority!=null)
 	for e in g.enemies:
-		if e.hp>0 and not is_same(e,priority) and center.distance_to(e.p)<=rule.radius+e.r: _keep(e,center,limit)
+		if e.hp>0 and not e.has("thief") and not is_same(e,priority) and center.distance_to(e.p)<=rule.radius+e.r: _keep(e,center,limit)
 	if priority!=null: selected.push_front(priority)
 	for e in selected:
 		if e.hp<=0: continue
@@ -103,6 +106,7 @@ func _blast(g,origin,center,owner,rule,power,priority):
 		g.damage(e,rule.damage*power,false,owner)
 
 func _chain(g,origin,target,owner,rule,power):
+	if g.thief.foe!=null: selected.append(g.thief.foe)
 	var burning=target.burn>0
 	var cold=target.ice>0 or target.frost>0
 	var source=origin
@@ -116,4 +120,4 @@ func _chain(g,origin,target,owner,rule,power):
 			elif cold: g.chill(target,int(rule.layers),owner,false)
 		source=target.p
 		g.damage(target,rule.damage*power,false,owner)
-		if selected.size()<rule.limit: target=g.nearest(source,rule.reach,selected)
+		if i+1<rule.limit: target=g.nearest(source,rule.reach,selected)

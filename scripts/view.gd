@@ -11,6 +11,7 @@ var mirror_art=null
 const BELL_NAMES={1:"涌潮",4:"月弩",2:"炉火"}
 var post_art=preload("res://scripts/outpost_art.gd").new()
 var route_art=preload("res://scripts/route_art.gd").new()
+var thief_art=preload("res://scripts/thief_art.gd").new()
 var crab_art=preload("res://scripts/crab_art.gd").new()
 var resonance_art=preload("res://scripts/resonance_art.gd").new()
 var pair_ui=preload("res://scripts/pair_ui.gd").new()
@@ -271,6 +272,7 @@ func draw_code():
 		if info.roads&1 and info.shell: second+="·冰蟹"
 		var fourth=stage.title_for(2) if info.roads&2 else WAVE_NAMES[3]
 		var third=outpost.rules.name if info.roads&Outpost.FLAG else WAVE_NAMES[2]
+		if info.roads&Outpost.FLAG and info.thief: third+="·弩贼"
 		var last="钟声回响" if info.bells and info.roads and not info.queen else "整牌按 G 改道"
 		mid(first+"   →   "+second+"   →   "+third+"   →   "+fourth+"      /      "+last,640,451,18,PALE)
 	button(Rect2(256,560,332,58),"粘贴同局码   Ctrl + V","paste")
@@ -662,6 +664,7 @@ func focused_choice():
 	return -1
 
 func road_tip(id):
+	if id==Outpost.FLAG and thief_enabled and not hunt.route: return "进金圈夺弩，碰到或击倒盗弩贼追回第二箭"
 	if id==Outpost.FLAG: return "人或假身进金圈夺弩，离开红线躲盾冲"
 	if id==1 and shell_enabled: return "上下换道或进青框避潮，赤狐、烬狼能碎壳"
 	if id==1: return "上下换道躲钩避扑，把怪留在潮水里冻住"
@@ -752,6 +755,9 @@ func draw_reward():
 		var hint="出战 "+str(active_count)+"    备用 "+str(copies-active_count) if copies else "尚未拥有"
 		if copies==1: mid("升至Ⅱ级   ·   " + Book.rank_tip(c),x,321,16,GOLD,true)
 		elif copies>1: mid("已达Ⅱ级   ·   可另排一格",x,321,15,GOLD)
+		elif thief_enabled and road_id()==Outpost.FLAG and c in [THROW,SILK,ECHO]:
+			var tip={THROW:"远投落点截获盗弩贼",SILK:"拉线封路，绊住弩贼夺箭",ECHO:"追击时施放，夺回后补射两箭"}
+			mid("哨关   ·   "+tip[c],x,321,16,GOLD,true)
 		elif shell_enabled and road_id()==1 and c==WIND: mid("栈桥   ·   移动冰壳，或打断冲撞",x,321,16,GOLD,true)
 		elif shell_enabled and road_id()==1 and c==FIRE: mid("栈桥   ·   贴近炸壳点火，失去掩护",x,321,16,GOLD,true)
 		elif shell_enabled and road_id()==1 and c==BAIT: mid("栈桥   ·   退潮前留假身引开冰蟹",x,321,16,GOLD,true)
@@ -1034,6 +1040,7 @@ func draw_outcome():
 		if paused:
 			var m=outpost.owner if outpost.phase=="held" else current()
 			label(MASKS[m]+" · "+post_shot.rules[m].name+"    "+post_shot.rules[m].tip,55,84,15,HUES[m],true)
+			if thief.active: label("盗弩贼  ·  拦路、击倒、远投或牵丝夺回第二箭，追击时用回响可多射一箭",55,114,15,GOLD,true)
 	elif paused and stage.id:
 		var breeds=["hook","frog"] if stage.id==1 else ["smith","core"]
 		for i in 2:
@@ -1341,7 +1348,8 @@ func draw_monster(e):
 	if e.has("knot"):
 		draw_knot(e)
 		return
-	if e.has("crab"): crab_art.monster(self,e,p,tint)
+	if e.has("thief"): thief_art.monster(self,e,p,tint)
+	elif e.has("crab"): crab_art.monster(self,e,p,tint)
 	elif e.has("lamplighter"): ferry_art.monster(self,e,p,tint)
 	elif e.get("breed","")=="warden": post_art.monster(self,e)
 	elif e.has("breed"): route_art.monster(self,e)
@@ -1989,6 +1997,7 @@ func draw_fight():
 			draw_arc(enemy.p,enemy.r+6,0,TAU,22,HUES[STAG],2)
 			if route[0]!=hero: draw_dashed_line(route[0],enemy.p,HUES[STAG],2,5)
 	card_art.draw(self)
+	if thief.active: thief_art.overlay(self)
 	if traits.guard_time>0: pair_ui.fox_guard(self)
 	if queen and boss!=null: draw_web()
 	if mirror!=null: mirror_art.overlay(self)
@@ -2258,6 +2267,7 @@ func draw_hud(slam_left=0.0):
 	if mirror!=null: label("反照  "+str(mirror.reflections),970,41,19,MINT,true)
 	else: label("击杀  "+str(kills),970,41,19,WHITE,true)
 	if ferry.active and ferry.phase!="idle": ferry_art.clock(self)
+	if thief.active and raid.is_empty() and slam_left<=0: thief_art.clock(self)
 	if crab.shelled:
 		var safe=crab.protects(hero)
 		var seconds=stage.rules[stage.id].warning if stage.warning else stage.rules[stage.id].duration
@@ -2393,6 +2403,8 @@ func draw_hud(slam_left=0.0):
 		ferry_art.hud(self)
 	elif bell_kind or preparing_lane():
 		draw_bell_hint()
+	elif thief.active and not thief.hint.is_empty():
+		draw_outpost_hint()
 	elif outpost.active and outpost.phase!="idle" and hunt.victory_time<=0 and (outpost.phase!="held" or outpost.fired==1 or announcement<=0):
 		draw_outpost_hint()
 	elif stage.id and (stage.hint!="" or elapsed<2.75):
@@ -2505,6 +2517,9 @@ func draw_outpost_hint():
 		"hostile":
 			hue=RED
 			msg="敌弩锁定    /    侧移躲开红线或弹反"
+	if thief.active and not thief.hint.is_empty():
+		msg=thief.hint
+		hue=MINT if thief.recovered or thief.echo else GOLD
 	var y=594 if hero.y<164 else 105
 	var width=heavy.get_string_size(msg,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x+44
 	draw_rect(Rect2(640-width/2,y-25,width,37),Color("080e20ef"))

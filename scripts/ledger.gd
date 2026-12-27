@@ -4,6 +4,8 @@ const Book=preload("res://scripts/card_book.gd")
 const PAIRS=[[0,1],[0,2],[0,3],[1,2],[1,3],[2,3]]
 const LETTERS="23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
 const EXTENDED=48
+const SHELL=1
+const THIEF=2
 var records={}
 var elite=[]
 var duo=[]
@@ -66,8 +68,10 @@ static func encode(r):
 	var build=36+order if r.variant==Book.BARE else order*3+r.variant
 	# IDs 48..63 are invalid in both legacy formats. They keep incomplete
 	# extended codes from being accepted while the player is still typing.
-	var shell=r.get("shell",false)
-	var prefix_build=(EXTENDED | (build&15)) if shell else build
+	var encounters=0
+	if r.get("shell",false): encounters|=SHELL
+	if r.get("thief",false): encounters|=THIEF
+	var prefix_build=(EXTENDED | (build&15)) if encounters else build
 	var value=(int(r.get("weighted",false))<<39)|(r.seed<<7)|(prefix_build<<1)|int(r.get("queen",false))
 	var raw=""
 	var check=1
@@ -79,9 +83,10 @@ static func encode(r):
 	var flags=r.get("roads",0)
 	if r.get("bells",false): flags|=8
 	if r.get("ferry",false): flags|=16
-	if shell:
-		# Digit 9 stores the two displaced starter bits. Values 3..31 are reserved.
-		var high=build>>4
+	if encounters:
+		# Each group of three encodes all 48 ordered starts. Preserve v0.41's
+		# shell-only digits 0..2, then thief-only 3..5 and both 6..8.
+		var high=(encounters-1)*3+(build>>4)
 		check=((check*3+high)*3+flags)%32
 		return prefix+LETTERS[high]+LETTERS[flags]+LETTERS[check]
 	# Preserve 9/10-character codes for older runs, including all five flags.
@@ -102,14 +107,16 @@ static func decode(text):
 		value=(value<<5)|digit
 		check=(check*3+digit)%32
 	var build=(value>>1)&63
-	var shell=raw.length()==11
-	if shell!=(build>=EXTENDED): return {}
+	var extended=raw.length()==11
+	if extended!=(build>=EXTENDED): return {}
 	var flags=0
-	if shell:
+	var encounters=0
+	if extended:
 		var high=LETTERS.find(raw[8])
 		flags=LETTERS.find(raw[9])
-		if high<0 or high>2 or flags<0: return {}
-		build=(high<<4)|(build&15)
+		if high<0 or high>8 or flags<0: return {}
+		encounters=1+int(high/3)
+		build=((high%3)<<4)|(build&15)
 		check=((check*3+high)*3+flags)%32
 	elif raw.length()==10:
 		var branch=LETTERS.find(raw[8])
@@ -120,5 +127,6 @@ static func decode(text):
 	var order=build-36 if build>=36 else int(build/3)
 	var p=PAIRS[int(order/2)].duplicate()
 	if order%2: p.reverse()
-	return {"roads":flags&7,"bells":bool(flags&8),"ferry":bool(flags&16),"shell":shell,"weighted":bool(value>>39),
+	return {"roads":flags&7,"bells":bool(flags&8),"ferry":bool(flags&16),"weighted":bool(value>>39),
+		"shell":bool(encounters&SHELL),"thief":bool(encounters&THIEF),
 		"seed":(value>>7)&0xffffffff,"pair":p,"variant":Book.BARE if build>=36 else build%3,"queen":bool(value&1)}
