@@ -196,18 +196,22 @@ func floor_art(g):
 				var x=(22 if i%2 else 1258)+sin(g.elapsed*2+i)*16
 				var y=645-fposmod(i*47+g.elapsed*48,577)
 				g.draw_rect(Rect2(roundf(x),roundf(y),3,5),Color("ffae5099"))
-	for lane in g.stage.rects: _lane(g,lane,id==1)
+	draw_lanes(g,g.stage)
 
-func _lane(g,r,water):
-	var warning_phase=g.stage.warning
-	var progress=clampf(g.stage.progress,0,1)
+func draw_lanes(g,source):
+	for lane in source.rects: _lane(g,lane,source)
+
+func _lane(g,r,source):
+	var water=source.id==1
+	var warning_phase=source.warning
+	var progress=clampf(source.progress,0,1)
 	var color=Color("48d4f5") if water else Color("ff682d")
 	var edge=Color("ffa258") if warning_phase else color
 	if warning_phase and progress>0.7: edge=Color("ff5262")
 	g.draw_rect(r,Color(color,0.08+progress*0.1 if warning_phase else 0.28))
 	g.draw_rect(r,g.INK,false,6)
 	g.draw_rect(r,edge,false,3)
-	var d=g.stage.direction
+	var d=source.direction
 	var mid=r.get_center()
 	var extent=r.size.x if water else r.size.y
 	var cross_size=r.size.y if water else r.size.x

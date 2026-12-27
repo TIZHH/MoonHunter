@@ -1,0 +1,142 @@
+extends RefCounted
+
+# Wave, crossbow and furnace glyphs. Only visited roads leave an imprint.
+const TINT={1:Color("51dcec"),4:Color("ffc962"),2:Color("ff7744")}
+const ANGLES={1:PI*11/12,4:PI/2,2:PI/12}
+const GLYPHS={
+	1:[
+		".............","......wwww...",".....wccccw..",
+		"....wcccddcw.","...wcccd..w..","...wcccd.....",
+		"..wcccccd...w",".wcccwcccd.wc","wcccw.wccwwcc",
+		"dccd...wccccd","..d.....dddd.","...www..wwww.",
+		".wcccdwwcccd."
+	],
+	4:[
+		"......w......",".....wcw.....","....wcwcw....",
+		"...w..c..w...","..ccccccccc..",".cd...w...dc.",
+		".c.w..w..w.c.","cd..w.w.w..dc",".....wcw.....",
+		"......c......",".....ccc.....","....cdcdc....",
+		"......d......"
+	],
+	2:[
+		"......w......","......cw.....",".....dccw....",
+		"...w.ccccw...",".w.cdccccd...",".cdccwcccd.w.",
+		".dcccwwccdcc.","dcccwwwwcccd.","dccwwwwwwccd.",
+		".ccwwwcwwcc..",".dccwwwwccd..","..ddccccdd...",
+		"....dddd....."
+	]
+}
+var glyphs={}
+
+func _glyph(id):
+	if not glyphs.has(id):
+		var img=Image.create(13,13,false,Image.FORMAT_RGBA8)
+		var colors={"w":Color("fff5d7"),"c":TINT[id],"d":TINT[id].darkened(0.42)}
+		for y in 13:
+			var line=GLYPHS[id][y]
+			for x in 13:
+				if line[x]!=".": img.set_pixel(x,y,colors[line[x]])
+		glyphs[id]=ImageTexture.create_from_image(img)
+	return glyphs[id]
+
+func _seal(g,p,id,lit,next_up):
+	var color=TINT[id]
+	var radius=26 if lit else 23
+	var level=1.0 if lit else (0.64 if next_up else 0.34)
+	g.draw_circle(p,radius+4,Color(g.INK,0.84))
+	g.draw_arc(p,radius+3,0,TAU,8,Color(g.GOLD,level*0.68),2)
+	g.draw_arc(p,radius-2,0,TAU,8,Color(color,level),2)
+	for i in 4:
+		var point=p+Vector2.from_angle(PI/2*i)*(radius+3)
+		g.diamond(point,4,Color(g.GOLD,level))
+	g.sprite(_glyph(id),p,2,Color(Color.WHITE,level))
+
+func _dial(g):
+	var center=g.CENTER
+	var bronze=Color("d09b5b40")
+	var steel=Color("b9a9ed36")
+	# Nest the dial around the old rune carved into the forest.
+	for i in 12:
+		var a=i*PI/6
+		var d=Vector2.from_angle(a)
+		g.draw_arc(center,170,a+0.042,a+PI/6-0.042,9,bronze,3)
+		g.draw_arc(center,182,a+0.065,a+PI/6-0.065,9,steel,2)
+		g.draw_line(center+d*151,center+d*186,bronze,3)
+		g.diamond(center+d*191,6,bronze)
+		for j in range(1,5):
+			var tick=d.rotated(j*PI/30)
+			g.draw_line(center+tick*172,center+tick*177,steel,2)
+	# Keep the same physical slot for each road, including short itineraries.
+	var queued=g.next_bell()
+	for id in g.bell_roads:
+		var angle=ANGLES[id]
+		var p=center+Vector2.from_angle(angle)*179
+		_seal(g,p,id,g.bell_kind==id,g.bell_kind==0 and queued==id)
+
+func _chimes(g):
+	# Bronze bells along the outer edge stay outside the playable rectangle.
+	for side in [-1,1]:
+		var x=640+side*607
+		var y=128
+		for i in 9:
+			g.draw_rect(Rect2(x-2,67+i*7,5,9),Color("96645387"),i%2==1)
+		var color=TINT[g.bell_kind] if g.bell_kind else Color("a38465")
+		for i in 3:
+			var p=Vector2(x+side*(i-1)*13,y+abs(i-1)*19)
+			g.draw_line(Vector2(x,110),p,Color("c8945c91"),2)
+			g.sprite(g.bell,p,2 if i==1 else 1,Color(Color.WHITE,0.9 if g.bell_kind else 0.52))
+			g.diamond(p+Vector2.DOWN*(13 if i==1 else 8),3,color)
+
+func floor_art(g):
+	if g.bell_roads.is_empty(): return
+	_dial(g)
+	_chimes(g)
+	var lanes=g.bell_lanes
+	if lanes.id==0 or lanes.rects.is_empty(): return
+	# Reuse the exact outlying road telegraphs, then mark the primary lane.
+	g.route_art.draw_lanes(g,lanes)
+	var strip=lanes.rects[0]
+	var clean=lanes.resonant and lanes.escaped
+	var color=g.MINT if clean else g.GOLD
+	var p=strip.get_center()
+	var d=lanes.direction
+	var end=(strip.size.x if lanes.id==1 else strip.size.y)*0.5
+	for side in [-1,1]:
+		var tip=p+d*side*(end-22)
+		if tip.y<133 and absf(tip.x-640)<234:
+			# Keep the upper furnace marker below the message and off the arrow.
+			tip.y=153
+			tip.x+=minf(strip.size.x*0.28,55)
+		g.diamond(tip,21,g.INK)
+		g.diamond(tip,19,color)
+		g.diamond(tip,16,g.INK)
+		g.sprite(g.bell,tip,2)
+
+func warning(g):
+	if g.boss==null or g.bell_kind==0: return
+	var kind=g.bell_kind
+	var charge=clampf(1-g.boss.windup/maxf(0.001,g.bell_windup),0,1)
+	var lanes=g.bell_lanes
+	var clean=kind!=4 and lanes.resonant and lanes.escaped
+	var color=g.MINT if clean else TINT[kind]
+	var center=g.boss.p-Vector2(0,15)
+	# Sound builds at the sides of the hood. Leave the face and bell uncovered.
+	for side in [-1,1]:
+		var angle=0.0 if side==1 else PI
+		for i in (1 if g.subtle else 3):
+			var pulse=0.0 if g.subtle else fposmod(charge*2+i/3.0,1)
+			var r=64+29*pulse
+			var width=0.42+charge*0.23
+			g.draw_arc(center,r,angle-width,angle+width,12,Color(color,1-pulse),3)
+	# A twelve-notch countdown and the same rune as the ground dial.
+	var sign_x=1 if g.hero.x<center.x else -1
+	if center.x<143: sign_x=1
+	elif center.x>1137: sign_x=-1
+	var at=center+Vector2(sign_x*72,47 if center.y<172 else -48)
+	if at.y>606: at.y=606
+	g.draw_circle(at,24,g.INK)
+	for i in 12:
+		var a=i*TAU/12-PI/2
+		var lit=i<charge*12
+		g.draw_arc(at,21,a+0.05,a+0.45,4,color if lit else g.BLUE,4)
+	g.sprite(_glyph(kind),at,2)

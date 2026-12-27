@@ -70,9 +70,11 @@ static func encode(r):
 		var digit=(value>>((7-n)*5))&31
 		raw+=LETTERS[digit]
 		check=(check*3+digit)%32
-	# Forest-only runs retain the original 9-character code. Truncating the extended
+	# Old forest-only runs retain the original 9-character code. Truncating the extended
 	# suffix must never turn a shared fork into a valid forest-only code.
 	var roads=r.get("roads",0)
+	# v0.36 suffixes 1..7 remain unchanged. Bit 3 opts into keeper echoes.
+	if r.get("bells",false): roads|=8
 	var suffix=LETTERS[(check+roads)%32] if roads else ""
 	return raw.substr(0,4)+"-"+raw.substr(4)+"-"+suffix+LETTERS[(check+3*roads)%32]
 
@@ -95,9 +97,9 @@ static func decode(text):
 	if raw.length()==10:
 		var branch=LETTERS.find(raw[8])
 		roads=posmod(branch-check,32)
-		if branch<0 or roads<1 or roads>7: return {}
+		if branch<0 or roads<1 or roads>15: return {}
 	if raw[-1]!=LETTERS[(check+3*roads)%32]: return {}
 	var order=build-36 if build>=36 else int(build/3)
 	var p=PAIRS[int(order/2)].duplicate()
 	if order%2: p.reverse()
-	return {"roads":roads,"weighted":bool(value>>39),"seed":(value>>7)&0xffffffff,"pair":p,"variant":Book.BARE if build>=36 else build%3,"queen":bool(value&1)}
+	return {"roads":roads&7,"bells":bool(roads&8),"weighted":bool(value>>39),"seed":(value>>7)&0xffffffff,"pair":p,"variant":Book.BARE if build>=36 else build%3,"queen":bool(value&1)}

@@ -1,0 +1,20 @@
+{
+  "windup": 1.4,
+  "reaction_time": 0.35,
+  "duration": 0.4,
+  "backlash": 120,
+  "weak_seconds": 2.0,
+  "foe_limit": 6,
+  "routes": [
+    {},
+    {
+      "name": "涌潮回响", "lanes": 4, "cue": "weave",
+      "dodge": "涌潮回响 · 上下换道", "active": "涌潮冰封",
+      "layers": 3, "push": 72, "foe_push": 60
+    },
+    {
+      "name": "炉火回响", "lanes": 6, "cue": "boom",
+      "dodge": "炉火回响 · 左右换道", "active": "炉火点燃"
+    }
+  ]
+}

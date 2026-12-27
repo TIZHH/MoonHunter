@@ -1,0 +1,5 @@
+{
+  "radius":76, "distances":[210,300,390], "directions":16, "clearance":200,
+  "window":2.4, "capture":0.45, "support":0.95, "interval":0.65, "shots":2,
+  "warning":0.9, "speed":325, "spread":[-0.54,-0.36,-0.18,0,0.18,0.36,0.54]
+}

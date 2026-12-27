@@ -93,6 +93,7 @@ func run():
 					for s in [-1,1]:
 						check(g.FIELD.grow(0.01).has_point(z.p+s*z.axis),"wall bounds")
 	g.wave=4
+	g.road_flags=0 # Exercise the original ring attack.
 	g.start_wave()
 	var e=g.boss
 	e.pattern=2

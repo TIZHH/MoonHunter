@@ -179,8 +179,8 @@ func _salvo(g,o):
 		g.draw_dashed_line(start,end,hot,2,9)
 		_chevron(g,start.lerp(end,t),d,13,hot,4)
 
-func machine(g):
-	var o=g.outpost
+func machine(g,machine_state=null):
+	var o=g.outpost if machine_state==null else machine_state
 	if not o.active or o.phase=="idle": return
 	var color=g.GOLD
 	var radius=o.radius

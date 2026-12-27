@@ -195,6 +195,13 @@ const MAX_FREE_EFFECTS=384
 var delayed = []
 var drops = []
 var boss = null
+var bell_enabled=false
+var bell_roads=[]
+var bell_index=0
+var bell_kind=0
+var bell_windup=0.0
+var bell_lanes=preload("res://scripts/bell_lanes.gd").new()
+var bell_post=preload("res://scripts/bell_post.gd").new()
 const Loom=preload("res://scripts/loom.gd")
 var loom=Loom.new()
 var queen=false
@@ -259,6 +266,7 @@ func begin_hunt(repeat_seed=false):
 	if trial_day: road_flags=0
 	elif not repeat_seed: road_flags=ALL_ROADS
 	if not repeat_seed: queen=false
+	if trial_day or not repeat_seed: bell_enabled=not trial_day
 	starting_pair=pair.duplicate()
 	starting_variant=variant_index
 	if not repeat_seed:
@@ -333,7 +341,27 @@ func road_option():
 func road_id():
 	return road_flags & road_option()
 
+# Route order follows the map, not the numeric order of the save bits.
+func bell_itinerary():
+	var result=[]
+	if bell_enabled and not trial_day and not queen:
+		for flag in [1,Outpost.FLAG,2]:
+			if road_flags & flag: result.append(flag)
+	return result
+
+func reset_bells():
+	bell_lanes.clear()
+	bell_post.clear()
+	bell_index=0
+	bell_kind=0
+	bell_windup=0.0
+	bell_roads=bell_itinerary() if wave==4 else []
+
+func next_bell():
+	return bell_roads[bell_index%bell_roads.size()] if not bell_roads.is_empty() else 0
+
 func start_wave():
+	reset_bells()
 	traits=MaskTraits.new()
 	bond=MaskBond.new()
 	resonant_start=null
@@ -2062,7 +2090,7 @@ func charge_length(p,dir):
 	return maxf(0,distance)
 
 func can_lure(e):
-	return e.k!=BOSS or queen or e.pattern%3!=2
+	return e.k!=BOSS or queen or e.pattern%3!=2 or next_bell()!=0
 
 func slam_available():
 	for foe in enemies:
@@ -2077,7 +2105,40 @@ func strike_ground(point):
 	play_fx("thud")
 	if in_slam(point): hurt("重甲落锤",point-hero)
 
-func start_warning(e,dir,lured=false):
+func start_bell(e,target):
+	bell_kind=next_bell()
+	bell_index+=1
+	if bell_kind==Outpost.FLAG:
+		bell_post.begin(self)
+		bell_windup=bell_post.windup
+	else:
+		bell_lanes.begin(self,bell_kind,target)
+		bell_windup=bell_lanes.windup
+	e.windup=bell_windup
+
+func tick_bell(e,dt):
+	# Each effect owns its lock and release. Never fall through to the charge
+	# branch when a bell has an empty ray list, including on early capture.
+	var done=false
+	var resolved=false
+	if bell_kind==Outpost.FLAG:
+		bell_post.tick(self,dt)
+		done=bell_post.phase=="idle"
+		resolved=done or bell_post.phase=="held"
+	else:
+		bell_lanes.tick(self,dt)
+		done=bell_lanes.id==0
+		resolved=not bell_lanes.warning
+	if e.windup>0:
+		e.windup=maxf(0.00001,e.windup-dt)
+		if resolved or done:
+			e.windup=0.0
+			e.lured=false
+			e.pattern+=1
+			e.cd=1.08 if boss_enraged else 1.6
+	if done: bell_kind=0
+
+func start_warning(e,dir,lured=false,lock_point=null):
 	if e.k==BOSS: play_fx("weave" if queen else "bell")
 	e.lured=lured
 	e.windup=0.74 if e.k!=2 else 0.58
@@ -2096,6 +2157,8 @@ func start_warning(e,dir,lured=false):
 		e.rays.append(e.dir*205)
 	elif e.k==BOSS and e.pattern%3==1:
 		for i in range(-3,4): e.rays.append(e.dir.rotated(i*0.18)*236)
+	elif e.k==BOSS and e.pattern%3==2 and next_bell():
+		start_bell(e,hero if lock_point==null else lock_point)
 	elif e.k==BOSS and e.pattern%3==2:
 		var n=18 if boss_enraged else 12
 		for i in range(1,n): e.rays.append(e.dir.rotated(i*TAU/n)*155)
@@ -2142,7 +2205,10 @@ func update_enemy(e,dt,lure):
 		foes.update(self,e,dt,target,lured)
 		return
 	var was_charging=e.charge>0
-	if e.has("moth") and trial.seeking(e,elapsed):
+	if e.k==BOSS and bell_kind:
+		tick_bell(e,dt)
+		if e.hp<=0: return
+	elif e.has("moth") and trial.seeking(e,elapsed):
 		trial.fly(self,e,dt,lure)
 	elif e.charge>0:
 		var travel=minf(e.charge,CHARGE_SPEED*dt)
@@ -2182,7 +2248,7 @@ func update_enemy(e,dt,lure):
 		start_warning(e,dir,lured)
 		if e.k==Hunt.TRAPPER: hunt.lock_trap(self,target)
 	elif e.cd<=0 and ((e.k==1 and dist<335) or (e.k==2 and dist<560) or e.k==BOSS):
-		start_warning(e,dir,lured)
+		start_warning(e,dir,lured,target)
 	else:
 		if e.k==2 and dist<375: dir=dir.orthogonal()*0.42
 		e.p+=dir*speed*dt

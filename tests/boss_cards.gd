@@ -11,6 +11,7 @@ func setup(mask,card,strong):
 	g.pair=[mask,(mask+1)%4]
 	g.begin_hunt()
 	g.wave=4
+	g.road_flags=0 # Original ring ignores the bait. Echo targeting has separate checks.
 	g.start_wave()
 	g.collection=[card,g.BAIT]
 	g.awake=0 if strong else -1

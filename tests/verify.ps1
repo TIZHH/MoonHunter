@@ -15,6 +15,7 @@ try {
     $suites += 'review','gates','retaliate','borrow','loadouts','cardless','wind_counter','solo_practice','mask_traits','bond_effects','resonance'
     $suites += 'roads','terrain','foe_moves'
     $suites += 'outpost','warden','post_shot'
+    $suites += 'keeper','bell_lanes','bell_post'
     if ($Full) { $suites += 'offer_pilot','volley','balance-2','balance-3','balance-4','balance-2-focus' }
     foreach ($suite in $suites) {
         $env:APPDATA = Join-Path $PWD $(if ($suite -eq 'trial_save') { '.build\trial-save-test' } else { '.build\verify' })

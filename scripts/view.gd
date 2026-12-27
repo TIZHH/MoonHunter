@@ -5,6 +5,8 @@ const MOON = preload("res://art/moon.png")
 const FOREST = preload("res://art/forest.png")
 const COURT = preload("res://art/cemetery.png")
 var card_art=preload("res://scripts/card_art.gd").new()
+var bell_art=preload("res://scripts/bell_art.gd").new()
+const BELL_NAMES={1:"涌潮",4:"月弩",2:"炉火"}
 var post_art=preload("res://scripts/outpost_art.gd").new()
 var route_art=preload("res://scripts/route_art.gd").new()
 var resonance_art=preload("res://scripts/resonance_art.gd").new()
@@ -258,7 +260,8 @@ func draw_code():
 		var second=stage.title_for(1) if info.roads&1 else WAVE_NAMES[1]
 		var fourth=stage.title_for(2) if info.roads&2 else WAVE_NAMES[3]
 		var third=outpost.rules.name if info.roads&Outpost.FLAG else WAVE_NAMES[2]
-		mid(second+"   →   "+third+"   →   "+fourth+"      /      整牌按 G 改道",640,451,18,PALE)
+		var last="钟声回响" if info.bells and info.roads and not info.queen else "整牌按 G 改道"
+		mid(second+"   →   "+third+"   →   "+fourth+"      /      "+last,640,451,18,PALE)
 	button(Rect2(256,560,332,58),"粘贴同局码   Ctrl + V","paste")
 	if not info.is_empty(): button(Rect2(692,560,332,58),"选择面具   Enter","replay",0,true)
 	else: button(Rect2(692,560,332,58),"讨伐册   Esc","ledger")
@@ -649,7 +652,13 @@ func road_tip(id):
 	if id==1: return "上下换道躲钩避扑，把怪留在潮水里冻住"
 	return "避开亮起的炉排，绕过鼓风匠扇面，抢杀蓄爆的炉芯兽炸敌"
 
+func bell_order():
+	var names=PackedStringArray()
+	for flag in bell_itinerary(): names.append(BELL_NAMES[flag])
+	return " → ".join(names)
+
 func scout_report():
+	if wave==4 and not bell_itinerary().is_empty(): return "守钟者每第三招   "+bell_order()+"    /    整牌按 G 换首领"
 	if road_id(): return road_tip(road_id())+"    /    整牌按 G 换路"
 	if wave==4 and not trial_day: return "稍后整牌时按 G 可切换首领"
 	if wave==4: return "少量随从，首领半血后弹幕加密"
@@ -943,11 +952,17 @@ func draw_deck():
 			var alt=WAVE_NAMES[wave] if road_id() else stage.title_for(road_option())
 			button(Rect2(158,617,264,52),"改走"+alt+"   G","destination")
 			var guide_text=road_tip(road_id()) if road_id() else scout_report()
+			if wave==3 and bell_enabled and not queen:
+				guide_text+="   ·   守钟者回响  "+(bell_order() if road_flags else "无")
 			mid(wave_name()+"    /    "+guide_text,640,699,17,GOLD)
 		if wave==4 and not trial_day:
 			button(Rect2(158,617,264,52),"换首领   G","destination")
 			sprite(queens[0] if queen else keepers[0],Vector2(197,643),1.5)
 			var advice="月下墓园   /   打破编号丝锚可反伤女王。沿青色缺口通行，或冲刺穿过红线。" if queen else "夜林   /   守钟者会冲锋与齐射。按 G 可改走月下墓园，挑战织夜女王。"
+			if not bell_itinerary().is_empty():
+				advice="每第三招   "+bell_order()+"    /    跟首领站同道，钟响后离开可反伤。金圈可夺弩。"
+				if road_flags==Outpost.FLAG: advice="每第三招召出月弩    /    本人或假身进金圈夺弩，反击守钟者。"
+				elif not (road_flags & Outpost.FLAG): advice="每第三招   "+bell_order()+"    /    跟首领站同道，钟响后离开可反伤。"
 			mid(advice,640,699,16,GOLD)
 		var heading_text=wave_name()+"   Enter" if wave==2 else "迎战  ·  "+wave_name()
 		button(Rect2(476,612,328,62),heading_text,"continue",0,true)
@@ -988,7 +1003,11 @@ func draw_outcome():
 		if hunt.copy_id>=0: line="复制 "+CARDS[collection[hunt.copy_id]]
 		elif wave==2 and hunt.foe!=null and hunt.foe.hp<=0 and paused: line="存活至幕末领奖"
 		label(Hunt.NAMES[hunt.route]+"   /   "+line,55,125,16,MINT)
-	if outpost.active:
+	if paused and not bell_roads.is_empty():
+		label("钟声   "+bell_order(),55,53,17,GOLD,true)
+		var hint="人或假身占金圈，夺弩反击" if (bell_kind if bell_kind else next_bell())==Outpost.FLAG else "钟响前与首领同道，锁定后离开"
+		label(hint,55,83,16,MINT,true)
+	elif outpost.active:
 		label("弩台   %d / %d      本人或假身进圈 %.2f 秒"%[outpost.captured,outpost.rules.sites.size(),outpost.rules.capture],55,56,17,GOLD,true)
 		if paused:
 			var m=outpost.owner if outpost.phase=="held" else current()
@@ -1024,7 +1043,10 @@ func draw_stats(paused):
 	for id in deck: names.append(card_name(id))
 	mid("无牌 · 基础技" if names.is_empty() else "    →    ".join(names),640,389,22,GOLD)
 	var advice={"敌方弹幕":"迎着弹幕冲刺，利用短暂无敌穿过它。","冲锋":"看到红线后，向侧面移动或冲刺。","触碰敌人":"试着留住技能，等包围圈缩小时再反击。","重甲落锤":"离开橙红圆圈，或用聚风、冻结打断举锤。"}
-	if outpost.active:
+	if not bell_roads.is_empty():
+		advice["月弩齐射"]="进入金圈可夺弩，红线出现后横移躲开。"
+		for i in [1,2]: advice[bell_lanes.rules.routes[i].name]="钟响前与首领同道，锁定后离开所有危险带即可反伤。"
+	elif outpost.active:
 		advice["月弩齐射"]="夺下金圈，或在红线锁定后横移、弹反。"
 		advice[foes.rules.warden.name]=foes.rules.warden.tip
 	elif stage.id:
@@ -1217,7 +1239,7 @@ func draw_web_clock():
 func draw_keeper(e,p,tint):
 	var charged=e.windup>0
 	var rushing=e.charge>0
-	var raised=clampf(1.0-e.windup/0.74,0,1) if charged else 0.0
+	var raised=clampf(1.0-e.windup/(bell_windup if bell_kind else 0.74),0,1) if charged else 0.0
 	var red_phase=1 if boss_enraged else 0
 	var light=Color("ff5167") if boss_enraged else Color("b593ff")
 	var f=elapsed*(6 if boss_enraged else 4)
@@ -1842,10 +1864,16 @@ func draw_fire_guide():
 
 func draw_fight():
 	draw_texture_rect(COURT if queen and boss!=null else FOREST,SCREEN,false)
-	if outpost.active: post_art.floor_art(self)
+	if not bell_roads.is_empty(): bell_art.floor_art(self)
+	elif outpost.active: post_art.floor_art(self)
 	elif stage.id: route_art.floor_art(self)
 	if shaken>0 and shake_on: draw_set_transform(Vector2(3*sin(elapsed*187),3*cos(elapsed*129)))
-	if outpost.active: post_art.machine(self)
+	if bell_post.active: post_art.machine(self,bell_post)
+	elif outpost.active: post_art.machine(self)
+	if preparing_lane():
+		var lane=bell_lanes.preview(self,next_bell(),boss.p)
+		draw_rect(lane,Color(MINT,0.08))
+		draw_rect(lane,Color(MINT,0.65),false,2)
 	for p in drops:
 		diamond(p,8,Color("1f7ebc66"))
 		diamond(p,4,Color("68e1ff"))
@@ -1997,6 +2025,9 @@ func draw_fight():
 	if mode=="fight": draw_hud(guard.windup if guard!=null and in_slam(guard.slam) else 0.0)
 
 func draw_warning(e):
+	if e.k==BOSS and bell_kind:
+		bell_art.warning(self)
+		return
 	if e.has("breed"):
 		if e.breed=="warden": post_art.warning(self,e)
 		else: route_art.warning(self,e)
@@ -2157,11 +2188,17 @@ func draw_hud(slam_left=0.0):
 		if boss.mark>0: mid("引信 %.1f 秒"%(ceilf(boss.mark*10)/10),790,26,16,GOLD,true)
 		if queen:
 			draw_web_clock()
+		elif bell_kind:
+			var hue=GOLD if bell_kind==Outpost.FLAG else (MINT if bell_kind==1 else FLAME)
+			mid(BELL_NAMES[bell_kind]+"回响",892,39,18,hue,true)
+			draw_rect(Rect2(844,48,94*boss.windup/bell_windup,3),hue)
 		elif boss.windup>0:
 			var move=["冲锋","扇形齐射","环形弹幕"][boss.pattern%3]
 			if boss.lured: move="诱导冲锋" if boss.pattern%3==0 else "诱导齐射"
 			mid(move,891,39,18,MINT if boss.lured else WHITE,true)
 			draw_rect(Rect2(844,48,94*boss.windup/0.74,3),RED)
+		elif next_bell() and boss.pattern%3==2:
+			mid("将至 · "+BELL_NAMES[next_bell()],892,40,16,GOLD,true)
 		elif boss.charge<=0 and boss.cd<=1.9 and can_lure(boss) and card_cd<=0 and next_card()==BAIT:
 			mid("可诱冲锋" if boss.pattern%3==0 else "可诱齐射",891,39,18,MINT,true)
 	elif hunt.active():
@@ -2305,7 +2342,9 @@ func draw_hud(slam_left=0.0):
 		var x=1065 if hero.x<275 and hero.y<166 else 38
 		box(Rect2(x,74,177,37),PANEL,RED)
 		mid("−1    "+last_hit,x+88,99,17,WHITE,true)
-	if outpost.active and outpost.phase!="idle" and hunt.victory_time<=0 and (outpost.phase!="held" or outpost.fired==1 or announcement<=0):
+	if bell_kind or preparing_lane():
+		draw_bell_hint()
+	elif outpost.active and outpost.phase!="idle" and hunt.victory_time<=0 and (outpost.phase!="held" or outpost.fired==1 or announcement<=0):
 		draw_outpost_hint()
 	elif stage.id and (stage.hint!="" or elapsed<2.75):
 		var msg=stage.hint if stage.hint!="" else road_tip(stage.id)
@@ -2366,6 +2405,31 @@ func draw_hud(slam_left=0.0):
 		var y=601 if hero.y<165 else 74
 		draw_rect(Rect2(640-w/2,y,w,38),Color("080e20db"))
 		mid(msg,640,y+26,18,HUES[current()],true)
+
+func preparing_lane():
+	return bell_kind==0 and next_bell() in [1,2] and boss!=null and boss.pattern%3==2 and boss.windup<=0
+
+func draw_bell_hint():
+	var msg=""
+	var hue=MINT
+	if bell_kind==Outpost.FLAG:
+		msg=bell_post.hint
+		hue=RED if bell_post.phase=="hostile" else GOLD
+		if bell_post.phase=="open": msg+="    %.1f 秒    /    %s  %d%%"%[bell_post.left,post_shot.rules[current()].name,int(bell_post.progress*100)]
+	elif bell_kind:
+		msg=bell_lanes.hint
+		hue=GOLD if bell_lanes.resonant else WHITE
+	else:
+		var bait=live_decoy()
+		var lane=bell_lanes.preview(self,next_bell(),boss.p)
+		var aligned=lane==bell_lanes.preview(self,next_bell(),bait.p if bait!=null else hero)
+		msg="已对准守钟者，变橙后离开" if aligned else "走进青色区域，变橙后离开"
+		if bait!=null: msg="假身已对准守钟者，远离假身" if aligned else "钟声会锁定假身所在的区域"
+		msg+="   %.1f 秒"%maxf(0,boss.cd)
+	var y=593 if hero.y<162 else 105
+	var width=heavy.get_string_size(msg,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x+44
+	draw_rect(Rect2(640-width/2,y-25,width,37),Color("080e20ef"))
+	mid(msg,640,y,18,hue,true)
 
 func draw_outpost_hint():
 	var hue=GOLD

@@ -5,9 +5,10 @@ var selected=[]
 
 # The post remembers the claiming mask. Its bolts never go through the
 # weapon hit path, so they cannot spend borrowed attacks or charge a fuse.
-func fire(g,origin:Vector2,owner:int) -> Vector2:
+func fire(g,origin:Vector2,owner:int,priority=null) -> Vector2:
 	var rule=rules[owner]
-	var target=g.nearest(origin)
+	if priority!=null and priority.hp<=0: priority=null
+	var target=priority if priority!=null else g.nearest(origin)
 	if target==null and owner==g.FOX:
 		for b in g.shots:
 			if b.mask!=-1 or b.t<=0: continue
@@ -21,8 +22,8 @@ func fire(g,origin:Vector2,owner:int) -> Vector2:
 		return dir
 	var power=g.power if owner==g.current() else g.other_power
 	match owner:
-		g.CROW,g.FOX: _line(g,origin,dir,owner,rule,power)
-		g.WOLF: _blast(g,origin,target.p,owner,rule,power)
+		g.CROW,g.FOX: _line(g,origin,dir,owner,rule,power,priority)
+		g.WOLF: _blast(g,origin,target.p,owner,rule,power,priority)
 		g.STAG: _chain(g,origin,target,owner,rule,power)
 	selected.clear()
 	return dir
@@ -37,7 +38,7 @@ func _keep(item,center,limit):
 	if selected.size()==limit: selected.pop_back()
 	selected.insert(i,item)
 
-func _line(g,origin,dir,owner,rule,power):
+func _line(g,origin,dir,owner,rule,power,priority):
 	var length=INF
 	for i in 2:
 		if dir[i]>0: length=minf(length,(g.FIELD.end[i]-origin[i])/dir[i])
@@ -49,10 +50,13 @@ func _line(g,origin,dir,owner,rule,power):
 		g.fx("sever",origin,color,0.2,rule.width,end)
 		_cut_shots(g,origin,dir,rule)
 	else: g.fx("ember",origin,color,0.19,0,end)
+	# Reserve a hit for the Keeper even when the approach is packed with mobs.
+	var limit=int(rule.limit)-int(priority!=null)
 	for e in g.enemies:
 		var delta=e.p-origin
-		if e.hp<=0 or delta.dot(dir)<0 or absf(delta.cross(dir))>rule.width+e.r: continue
-		_keep(e,origin,int(rule.limit))
+		if e.hp<=0 or is_same(e,priority) or delta.dot(dir)<0 or absf(delta.cross(dir))>rule.width+e.r: continue
+		_keep(e,origin,limit)
+	if priority!=null: selected.push_front(priority)
 	for e in selected:
 		if e.hp<=0: continue
 		var amount=rule.damage
@@ -84,12 +88,14 @@ func _cut_shots(g,origin,dir,rule):
 		g.fx("cut",b.p,g.GOLD,0.19,25,Vector2.ZERO,dir.angle())
 	selected.clear()
 
-func _blast(g,origin,center,owner,rule,power):
+func _blast(g,origin,center,owner,rule,power,priority):
 	g.fx("ember",origin,g.FLAME,0.19,0,center)
 	g.fx("pulse",center,g.FLAME,0.32,rule.radius)
 	g.burst(center,g.GOLD,9)
+	var limit=int(rule.limit)-int(priority!=null)
 	for e in g.enemies:
-		if e.hp>0 and center.distance_to(e.p)<=rule.radius+e.r: _keep(e,center,int(rule.limit))
+		if e.hp>0 and not is_same(e,priority) and center.distance_to(e.p)<=rule.radius+e.r: _keep(e,center,limit)
+	if priority!=null: selected.push_front(priority)
 	for e in selected:
 		if e.hp<=0: continue
 		# Only the primary impact can start the normal ice/fire reaction.

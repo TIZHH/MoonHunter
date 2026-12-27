@@ -301,6 +301,7 @@ func activate(action,v=0,right=false):
 					hunt_seed=invite.get("seed",randi())
 					queen=invite.queen
 					road_flags=invite.get("roads",ALL_ROADS)
+					bell_enabled=invite.get("bells",true)
 					weighted_draft=invite.get("weighted",true)
 					pool_size=CARDS.size()
 					begin_hunt(true)
