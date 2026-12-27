@@ -86,7 +86,7 @@ func run():
 	key(KEY_SPACE)
 	check(g.dash>0,"dash")
 	click(671,440,true)
-	check(g.hand==1 and g.slot==1,"right click")
+	check(g.hand==0 and g.slot==1,"right click")
 	key(KEY_ESCAPE)
 	check(g.mode=="pause","pause")
 	var before=g.elapsed
@@ -172,7 +172,7 @@ func run():
 			key(KEY_TAB)
 			check(g.pair==[1,0],"reverse starter")
 			var turns=g.preview_chain()
-			check(turns.size()==6 and turns[0][0]==0 and turns[3][0]==1 and turns[0][2]==turns[3][2],"reverse changes both passes")
+			check(turns.size()==2 and turns[0][0]==1 and g.other_deck==[0,1,2],"reverse keeps deck with owner")
 			key(KEY_TAB)
 		key(KEY_ENTER)
 		check(g.mode=="fight","next")

@@ -39,7 +39,7 @@ func run():
 	var p=game.practice
 	p.set_process(false)
 	press(KEY_F)
-	press(KEY_Q)
+	press(KEY_E)
 	for i in 104: p.step(1.0/60)
 	var z=p.live_decoy()
 	check(z!=null and z.caught==3 and p.blocked==3,"catch aimed volleys")
@@ -63,13 +63,16 @@ func run():
 	press(KEY_F)
 	for i in 82: p.step(1.0/60)
 	press(KEY_Q)
+	p.slot=1 # Select Wind for the circular parry.
+	press(KEY_E)
 	check(p.parries==3 and p.hp==8,"parry drill")
 	press(KEY_ESCAPE)
+	game.pair=[game.FOX,game.CROW]
 	game.begin_hunt()
 	game.enemies.clear()
 	game.collection=[game.BAIT,game.WIND]
 	game.awake=0
-	game.switch_mask()
+	game.cast_card()
 	z=game.live_decoy()
 	for i in 4: game.projectile(game.hero,Vector2.RIGHT)
 	game.update_shots(0.01)
@@ -87,7 +90,7 @@ func run():
 	check(game.delayed.is_empty() and target.hp<=0 and game.previous_card==game.BAIT,"aftercast survives")
 	game.begin_hunt()
 	game.collection=[game.BAIT,game.WIND]
-	game.switch_mask()
+	game.cast_card()
 	target=game.spawn(3,game.hero)
 	game.update_zones(2.1)
 	game.do_dash()

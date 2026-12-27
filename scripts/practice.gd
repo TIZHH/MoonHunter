@@ -26,19 +26,21 @@ func _ready():
 func configure(game):
 	if game.mode=="deck":
 		forge_id=game.forge_mask()
-		forge_choice=game.forms[forge_id]
+		forge_choice=game.forge_choices()[forge_id]
 	else:
 		choice=maxi(0,game.focused_choice())
 		insert_at=game.draft_slot()
 
 func equip(game):
+	masteries=game.masteries.duplicate()
 	forms=game.forms.duplicate()
 	power=game.power
 	awake=game.awake
 	collection=game.collection.duplicate()
 	deck=game.deck.duplicate()
 	if forge_id>=0:
-		forms[forge_id]=forge_choice
+		if game.wave==3: masteries[forge_id]=forge_choice
+		else: forms[forge_id]=forge_choice
 	else:
 		if deck.size()==4: deck.remove_at(insert_at)
 		deck.insert(insert_at,collection.size())
@@ -49,15 +51,19 @@ func training_spots():
 	return [Vector2(115,-45),Vector2(155,12),Vector2(217,63),Vector2(285,0),Vector2(-170,0),Vector2(-240,60),Vector2(0,175)]
 
 func training_pair(game):
-	return game.pair.duplicate()
+	return [game.current(),game.pair[1-game.hand]] if game.mode in ["deck","reward"] else game.pair.duplicate()
 
 func restart():
 	var game=get_parent()
 	pair=training_pair(game)
-	if reversed: pair.reverse()
+	if reversed and forge_id<0: pair.reverse()
 	hunt_seed=731
 	begin_hunt(true)
 	equip(game)
+	if game.mode in ["reward","deck"]:
+		other_deck=game.other_deck.duplicate()
+		other_power=game.build_power(game.wave,other_deck,collection)
+		if reversed: exchange_decks()
 	enemies.clear()
 	var spots=training_spots()
 	if live_fire: spots=[Vector2(-235,0),Vector2(235,0),Vector2(0,-227),Vector2(90,196)]
@@ -112,7 +118,10 @@ func handle(event):
 		KEY_F:
 			live_fire=not live_fire
 			restart()
-		KEY_Q: cast_next()
+		KEY_E: cast_next()
+		KEY_Q:
+			switch_mask()
+			if waiting: mask_cd=0
 		KEY_SPACE:
 			if not waiting: do_dash()
 		KEY_TAB:
@@ -132,7 +141,7 @@ func cast_next():
 	waiting=false
 	cursor=get_local_mouse_position()
 	manual=Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
-	request_swap()
+	request_card()
 
 func save_preview(game):
 	if game.mode=="reward":
@@ -168,16 +177,16 @@ func draw_training_header(toggle):
 	button(Rect2(1075,10,181,46),"返回锻造   Esc" if forge_id>=0 else "返回选牌   Esc","back")
 	if forge_id>=0:
 		var style=Armory.styles[forge_choice]
-		mid("试锻   "+weapon(forge_id).name+" · "+style+"式首击"+Armory.openers[forge_id][style].title+"    /    ← → 换武器    Tab 换首发    /    "+toggle,640,26,17,GOLD,true)
+		mid("试锻   "+weapon(forge_id).name+" · "+style+("式专精" if masteries[forge_id] else "式首击")+Armory.openers[forge_id][style].title+"    /    ← → 换武器    Tab 换首发    /    "+toggle,640,26,17,GOLD,true)
 	else:
 		mid("试招   "+str(choice+1)+" · "+CARDS[collection.back()]+"     /     ← → 换牌     Tab 换位     /     "+toggle,640,26,19,GOLD,true)
 	var names=PackedStringArray()
 	for i in deck.size():
 		var name_text=card_name(deck[i])
 		if forge_id>=0:
-			var upcoming=pair[(1-hand+posmod(i-slot,deck.size()))%2]
+			var upcoming=current()
 			if not opener_name(upcoming,collection[deck[i]]).is_empty(): name_text="★"+name_text
-		elif i==insert_at: name_text="【"+name_text+"】"
+		elif i==insert_at and hand==0: name_text="【"+name_text+"】"
 		names.append(("▶ " if slot==i else "")+name_text)
 	mid("    →    ".join(names),640,53,18,WHITE,true)
 
@@ -195,17 +204,17 @@ func draw_hud(slam_left=0.0):
 		mid(stats,640,633,17,MINT,true)
 	if announcement<=0:
 		var c=collection[deck[slot]]
-		var msg=("按 Q   " if swap_cd<=0 else "下一招   ")+CARDS[c]+" · "+TIPS[c]
+		var msg=("按 E   " if card_cd<=0 else "下一招   ")+CARDS[c]+" · "+TIPS[c]
 		var shadow=pending_pincer()
 		if shadow!=null: msg="朝敌人走出蓝圈或冲刺    /    "+pincer_skills(shadow)+" 从两头夹击"
 		elif live_decoy()!=null and post_ready: msg="现在按空格    /    引爆假身，同时穿柱发动"+SURGE_NAMES[current()]
 		elif live_decoy()!=null: msg="空格引爆假身，或等它消失，把吸来的弹留给下一招"
-		elif saved_rounds()>0: msg="假身已存弹    /    "+("按住左键瞄准，让敌人排成一线再按 Q" if Book.techniques.styles[c]=="贯" else "下一次 Q 会从假身原位向四周散射")
+		elif saved_rounds()>0: msg="假身已存弹    /    "+("按住左键瞄准，让敌人排成一线再按 E" if Book.techniques.styles[c]=="贯" else "下一次 E 会从假身原位向四周散射")
 		elif post_ready: msg="空格   "+post_hint+"    /    换"+MASKS[pair[1-hand]]+"冲刺可发动"+SURGE_NAMES[pair[1-hand]]
-		elif live_fire and pair[1-hand]==FOX and swap_cd<=0: msg="等红弹亮起金圈，再按 Q 切赤狐弹反"
-		elif thread_corner!=null: msg="走远按 Q 定下第二点" if thread_anchor==null else "横向移动围成三角    /    按 Q 收网，网内每个目标受击一次"
+		elif live_fire and current()==FOX and card_cd<=0: msg="等红弹亮起金圈，再按 E 让赤狐弹反"
+		elif thread_corner!=null: msg="走远按 E 定下第二点" if thread_anchor==null else "横向移动围成三角    /    按 E 收网，网内每个目标受击一次"
 		elif dash_primed and c==SILK: msg="先按空格冲刺留下青点    /    走远后再用牵丝"
-		elif previous_card==THROW and c==FUSE: msg="按住左键瞄准另一端的敌人    /    Q 点火，引信爆炸时沿线炸回金环"
+		elif previous_card==THROW and c==FUSE: msg="按住左键瞄准另一端的敌人    /    E 点火，引信爆炸时沿线炸回金环"
 		elif next_bonus_kind() in ["crossfire","recall"]: msg=Book.links.drills[next_bonus_kind()]
 		elif previous_card>=0: msg+="     +     "+CARDS[previous_card]+"让这招"+Book.link(previous_card).hint
 		var lesson=coaching()

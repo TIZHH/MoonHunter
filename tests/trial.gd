@@ -68,11 +68,12 @@ func run():
 	g.elapsed=16.1
 	g.enemies.clear()
 	g.spawn(3,g.hero+Vector2.RIGHT*100)
-	g.swap_cd=0.1
 	key(KEY_Q)
+	g.card_cd=0.1
+	key(KEY_E)
 	check(g.lit==1,"no instant capture on cooldown")
-	g.swap_cd=0
-	key(KEY_Q)
+	g.card_cd=0
+	key(KEY_E)
 	check(g.lit==2 and g.combo_hits[g.FOX]>0,"freeze before fox entry")
 	g.finish_wave()
 	var offers=g.choices.duplicate()
@@ -93,12 +94,13 @@ func run():
 	g.start_wave()
 	check(g.boss.maxhp==5400 and g.lit==2,"boss challenge scales")
 	g.collection=[g.FUSE,g.FIRE]
-	g.pair=[g.CROW,g.WOLF]
+	g.pair=[g.WOLF,g.CROW]
+	g.forms=[0,0,0,0]
 	g.power=2.5
-	g.switch_mask()
+	g.cast_card()
 	check(g.boss.stored==100 and g.boss.hp==5300 and g.trial.spent==1,"strike feeds fuse independently of attack")
-	g.trial.on_swap(g)
-	g.trial.on_swap(g)
+	g.trial.on_card(g)
+	g.trial.on_card(g)
 	check(g.trial.spent==2 and g.boss.hp==5200,"no extra strikes")
 	g.damage(g.boss,99999)
 	g.step(DT)
@@ -137,7 +139,7 @@ func run():
 	check(g.pair==[0,3] and g.trial_day==DAY and g.trial.sites==sites and not g.comparing,"retry")
 	g.elapsed=12
 	g.hero=sites[0]
-	g.switch_mask()
+	g.cast_card()
 	g.trial.tick(g,DT)
 	check(g.trial.index==1 and not g.lit,"expired window")
 	g.hp=0

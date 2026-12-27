@@ -38,7 +38,7 @@ func run():
 	g.start_wave()
 	for i in 653:
 		g.walking=Vector2.from_angle(i*0.017+0.6)
-		if i==366 or i==635: g.switch_mask()
+		if i==366 or i==635: g.cast_card()
 		g.step(1.0/60)
 	await snap("fight")
 	g.finish_wave()
@@ -61,7 +61,7 @@ func run():
 	g.wave=4
 	g.start_wave()
 	for i in 208:
-		if i==191: g.switch_mask()
+		if i==191: g.cast_card()
 		g.step(1.0/60)
 	await snap("boss")
 	g.mode="pause"
@@ -97,7 +97,7 @@ func run():
 	g.cursor=Vector2(1190,212)
 	g.choose_aim()
 	g.collection[0]=g.THROW
-	g.switch_mask()
+	g.cast_card()
 	await snap("aim_result")
 	g.wave=4
 	g.start_wave()
@@ -123,7 +123,7 @@ func run():
 		g.projectile(g.hero+Vector2(49+i*23,36+i*6),Vector2.LEFT*185)
 	g.spawn(3,g.hero+Vector2(295,-65))
 	await snap("parry_ready")
-	g.switch_mask()
+	g.cast_card()
 	await snap("parry")
 	g.wave=4
 	g.mode="reward"
@@ -182,7 +182,7 @@ func run():
 	g.hero=Vector2(427,399)
 	g.boss.p=Vector2(727,326)
 	g.boss.cd=0.5
-	g.switch_mask()
+	g.cast_card()
 	g.walking=Vector2.DOWN
 	for i in 40: g.step(1.0/60)
 	await snap("decoy")
@@ -190,7 +190,7 @@ func run():
 		g.collection=[c,g.BAIT]
 		g.start_wave()
 		g.boss.p=Vector2(811,354)
-		g.switch_mask()
+		g.cast_card()
 		for i in 7: g.step(1.0/60)
 		await snap("status"+str(c))
 	g.pair=[g.FOX,g.STAG]
@@ -205,7 +205,7 @@ func run():
 		g.start_warning(enemy,enemy.p.direction_to(g.hero))
 		enemy.windup=0.17
 	await snap("disrupt_before")
-	g.switch_mask()
+	g.cast_card()
 	for i in 5: g.step(1.0/60)
 	await snap("disrupt_after")
 	g.wave=2
@@ -274,6 +274,6 @@ func run():
 	g.elapsed=9
 	g.manual=true
 	g.cursor=g.hero+Vector2(283,0)
-	g.switch_mask()
+	g.cast_card()
 	await snap("throw_slash")
 	quit()

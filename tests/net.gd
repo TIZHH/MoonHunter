@@ -33,18 +33,18 @@ func run():
 		g.enemies.clear()
 		if plus: g.awake=1
 		g.hero=Vector2(250,200)
-		g.switch_mask()
+		g.cast_card()
 		g.hero=Vector2(330,200)
 		g.walking=Vector2.RIGHT
 		g.do_dash()
 		for i in 10: g.step(1.0/60)
 		check(g.thread_corner==Vector2(330,200) and g.pursuit_casts==1,"dash starts net and strikes")
 		g.hero=Vector2(900,200)
-		g.swap_cd=0
-		g.switch_mask()
+		g.card_cd=0
+		g.cast_card()
 		g.tick_effects(1)
 		g.announcement=0
-		g.swap_cd=0
+		g.card_cd=0
 		var center=g.spawn(3,Vector2(575,337))
 		var corner=g.spawn(3,g.thread_corner)
 		var edge=g.spawn(3,Vector2(700,196))
@@ -55,13 +55,16 @@ func run():
 		if plus: await snap("ready")
 		var middle=g.silk_center()
 		if plus: g.reap_thread()
-		else: g.switch_mask()
+		else:
+			g.switch_mask()
+			g.slot=1
+			g.cast_card()
 		check(g.thread_hits==3 and g.dealt[g.CROW]==102 and corner.hp==30,"credit once even at vertex")
 		check(corner.p.distance_to(middle)<=34.1 if plus else corner.p==Vector2(330,200),"awakened center")
 		check(g.thread_corner==null and g.thread_anchor==null,"clear on reap")
-		if not plus: check(g.dash_primed and g.swaps==3,"third Q reaps and prepares next dash")
+		if not plus: check(g.dash_primed and g.swaps==3,"third E reaps and prepares next dash")
 		g.start_wave()
-		g.switch_mask()
+		g.cast_card()
 		g.do_dash()
 		g.start_wave()
 		check(g.thread_corner==null,"no net across waves")

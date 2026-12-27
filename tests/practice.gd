@@ -35,9 +35,9 @@ func run():
 	press(KEY_TAB)
 	check(p.deck==[2,0,1] and p.collection.back()==game.choices[1],"switch order")
 	press(KEY_1)
-	press(KEY_Q)
+	press(KEY_E)
 	for i in 222: p.step(1.0/60)
-	press(KEY_Q)
+	press(KEY_E)
 	check(p.swaps==2 and p.link_notice!="","linked")
 	if DisplayServer.get_name()!="headless":
 		p.queue_redraw()

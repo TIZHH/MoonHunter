@@ -26,9 +26,9 @@ func run():
 				g.deck=[0,1,2]
 				g.awake=0
 				g.spawn(3,g.hero+Vector2(83,3))
-				g.switch_mask()
-				check(g.slot==1 and g.current()==b,"swap")
-				g.switch_mask()
+				g.cast_card()
+				check(g.slot==1 and g.current()==a,"stay on caster")
+				g.cast_card()
 				check(g.slot==1,"cooldown")
 				for t in 150: g.step(1.0/60)
 				check(g.hero.is_finite(),"position")
@@ -59,7 +59,7 @@ func run():
 				if g.mode=="end": break
 				var dest=Vector2(640,354)+Vector2(342,164)*Vector2.from_angle(f/60.0*0.84)
 				g.walking=g.hero.direction_to(dest)
-				if g.swap_cd<=0 and g.elapsed>1.25: g.switch_mask()
+				if g.card_cd<=0 and g.elapsed>1.25: g.cast_card()
 				var e=g.nearest(g.hero,62)
 				if e!=null and g.dash_cd<=0: g.do_dash()
 				g.step(1.0/60)

@@ -14,7 +14,6 @@ func equip(_game):
 	deck=[0,1]
 	turns=preview_chain()
 	slot=turn
-	hand=turn
 	kind=drill_kind(cards[turn],cards[1-turn])
 
 func handle(event):

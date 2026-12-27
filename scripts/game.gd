@@ -109,7 +109,7 @@ func emit_sound(id):
 
 func _notification(what):
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and mode=="fight":
-		queued_swap=false
+		queued_card=false
 		mode="pause"
 		buttons.clear()
 		manual=false
@@ -199,7 +199,7 @@ func activate(action,v=0,right=false):
 				library_from=mode
 				mode="library"
 		"title","pick","settings","help","pause":
-			queued_swap=false
+			queued_card=false
 			if action=="title" or (action=="pick" and mode!="replace"):
 				pending_day=0
 				rematch=false
@@ -257,7 +257,18 @@ func activate(action,v=0,right=false):
 				checkpoint={}
 				mode="title"
 				title_index=0
-		"reverse": pair.reverse()
+		"reverse":
+			pair.reverse()
+			if mode=="deck":
+				hand=1-hand
+				if hand: exchange_decks()
+				selected=-1
+		"edit_mask":
+			if mode not in ["reward","deck","awaken"]: return
+			exchange_decks()
+			selected=-1
+			preview_slot=3
+			save_boundary()
 		"variant": variant_index=(variant_index+1)%variant_count()
 		"mask":
 			if pair.has(v): pair.erase(v)
@@ -309,12 +320,13 @@ func activate(action,v=0,right=false):
 				collection.append(choices[v])
 				if right: deck=order_with_card(collection.size()-1)
 			mode="awaken" if wave==2 and awake<0 else "deck"
-			if forge_mask()>=0: forms[forge_mask()]=1
+			if forge_mask()>=0:
+				for m in pair: forge_choices()[m]=forms[m] if wave==3 and forms[m] else 1
 			preview_slot=3
 			selected=-1
 		"forge":
 			if mode!="deck" or forge_mask()<0 or v not in [1,2]: return
-			forms[forge_mask()]=v
+			forge_choices()[forge_mask()]=v
 			play_fx("ready")
 			save_boundary()
 		"preview_slot": preview_slot=v
@@ -373,7 +385,7 @@ func _input(event):
 		if mode=="fight" and right:
 			cursor=event.position
 			manual=manual_input()
-			request_swap()
+			request_card()
 			return
 		for b in buttons:
 			if b[0].has_point(event.position) and (not right or b[1] in ["card","take","pick_reward"]):
@@ -392,6 +404,9 @@ func _input(event):
 		elif k>=KEY_0 and k<=KEY_Z and Ledger.LETTERS.contains(String.chr(k)):
 			if code_text=="?" or code_text.length()==9: code_text=""
 			code_text+=String.chr(k)
+		return
+	if mode in ["deck","awaken","reward"] and k==KEY_E:
+		activate("edit_mask")
 		return
 	if mode in ["deck","awaken"] and k>=KEY_1 and k<=KEY_7:
 		var order=deck+reserve_cards()
@@ -452,10 +467,11 @@ func _input(event):
 			if k==KEY_ENTER and pair.size()==2: activate("go")
 		"fight":
 			if k==KEY_SPACE: do_dash()
-			if k==KEY_Q:
+			if k==KEY_Q: switch_mask()
+			if k==KEY_E:
 				cursor=get_local_mouse_position()
 				manual=manual_input()
-				request_swap()
+				request_card()
 		"reward":
 			if k==KEY_V: activate("practice")
 			if k==KEY_R: activate("review",review_turn())

@@ -83,7 +83,7 @@ func relay_feedback(feed,post):
 
 func element_reaction(source,freeze,owner):
 	var count=super.element_reaction(source,freeze,owner)
-	if elemental() and count>0 and freeze==(pair[0]==CROW):
+	if elemental() and count>0 and freeze==(pair[0]==WOLF):
 		if freeze not in reactions: reactions.append(freeze)
 		award(("群冻   冻住 %d 个邻敌" if freeze else "飞焰   引燃 %d 个邻敌")%count)
 	return count
@@ -122,10 +122,10 @@ func draw_training_header(toggle):
 	mid(title+"    /    "+progress+"    /    ← → 换起手    Tab 换首发    "+toggle,532,26,17,GOLD,true)
 	var seq=PackedStringArray()
 	for i in 2:
-		var mask=pair[1-i]
-		seq.append(("▶ " if i==slot else "")+MASKS[mask]+" · "+CARDS[collection[i]])
+		var mask=current()
+		seq.append(("▶ " if i==slot else "")+MASKS[mask]+" · "+CARDS[collection[deck[i]]])
 	var goal="    /    "+lessons[variant_index].goal if guided else ""
-	if elemental(): goal="    /    先点燃再冻结，触发群冻" if pair[0]==CROW else "    /    先冻结再点燃，触发飞焰"
+	if elemental(): goal="    /    先点燃再冻结，触发群冻" if pair[0]==WOLF else "    /    先冻结再点燃，触发飞焰"
 	if relay_drill(): goal="    /    让雷杖借火点燃后排"
 	if not success.is_empty(): goal="    /    ★ "+success
 	mid("   →   ".join(seq)+goal,532,53,17,MINT if not success.is_empty() else WHITE,true)
@@ -134,35 +134,35 @@ func draw_training_header(toggle):
 func coaching():
 	if relay_drill() and not live_fire:
 		if not success.is_empty(): return "接力已点火    /    按住左键瞄准雷柱，侧移观察连线颜色"
-		if swaps==0 and pair[0]!=STAG: return "先按 Tab 让鸣鹿首发，第一张牌就能切烬狼铺火"
-		if swaps==0: return "站在原地，松开左键，按 Q 让烬狼横铺火墙"
-		if current()==WOLF: return "等换面就绪按 Q 切鸣鹿，接力线穿过火墙会变橙色"
+		if swaps==0 and current()!=WOLF: return "按 Q 切烬狼，再按 E 铺火"
+		if swaps==0: return "站在原地，松开左键，按 E 让烬狼横铺火墙"
+		if current()==WOLF: return "按 Q 切鸣鹿，再按 E 放柱，接力线穿过火墙会变橙色"
 		return "按住左键瞄准雷柱，移动让接力线穿过火墙    /    R 重试"
 	if elemental():
 		if not success.is_empty():
 			return "冰火两招都已掌握    /    Enter 带回选人页" if reactions.size()==2 else "按 Tab 交换首发，试试另一种冰火顺序"
 		if live_fire: return ""
-		if pair[0]==WOLF:
-			return "按 Q 冻住右侧木桩，烬狼残影会补枪点火" if swaps==0 else "用留身让烬狼补枪    /    R 重试"
-		if swaps==0: return "按 Q 让烬狼铺火径，先点燃右侧木桩"
-		return "等换面就绪按 Q，用霜鸦冰羽扇冻住着火的木桩"
+		if pair[0]==CROW:
+			return "按 E 冻住右侧木桩，烬狼残影会补枪点火" if swaps==0 else "用留身让烬狼补枪    /    R 重试"
+		if swaps==0: return "按 E 让烬狼铺火径，先点燃右侧木桩"
+		return "按 Q 切霜鸦，再按 E 冻住着火的木桩" if current()==WOLF else "按 E 冻住着火的木桩"
 	if not guided: return ""
 	if not success.is_empty(): return "← → 试另一套    /    Enter 带回选人页    /    R 再练一次"
 	if elapsed<retry_until: return retry_hint
 	if live_fire: return ""
-	var c=collection[slot]
-	var cast="按 Q" if swap_cd<=0 else "换面就绪后按 Q"
+	var c=collection[deck[slot]]
+	var cast="按 E" if card_cd<=0 else "出牌就绪后按 E"
 	match variant_index:
 		0:
 			if pending_pincer()!=null: return "按住 D 向右走出蓝圈，或 D + 空格冲出，让两招夹住木桩"
 			if c==SHADE: return cast+" 打出留身，蓝圈出现后向右冲刺"
 			if swaps: return "留身已结束，按 R 重试    /    蓝圈出现后 3 秒内向右出圈"
-			return "按 Q 用聚风把木桩拉到一起，先留在原地"
+			return "按 E 用聚风把木桩拉到一起，先留在原地"
 		1:
 			for e in enemies:
 				if e.has("wire"): return "橙线已点燃，等引信爆炸，观察火光沿线炸回金环"
 			if c==THROW: return "按住左键瞄准最左侧木桩，"+cast+" 远投，记住金环位置"
-			if previous_card!=THROW: return "按 Q 打出引信，下一张远投后再接引信"
+			if previous_card!=THROW: return "按 E 打出引信，下一张远投后再接引信"
 			return "按住左键瞄准最右侧木桩，"+cast+"，让金线穿过多只木桩"
 		2:
 			if thread_anchor!=null:
@@ -170,5 +170,5 @@ func coaching():
 				return "按 S 向下走，圈住至少两只带粉色菱形的木桩，"+cast+" 收网"
 			if dash_primed: return "按住 D 再按空格，向右冲刺留下青点"
 			if thread_corner!=null: return "沿 D 向右走到木桩群右侧，"+cast+" 用牵丝定粉点"
-			return "按 Q 打出"+CARDS[c]+"，准备逐影冲刺"
+			return "按 E 打出"+CARDS[c]+"，准备逐影冲刺"
 	return ""

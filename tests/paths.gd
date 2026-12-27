@@ -146,7 +146,7 @@ func run():
 	g.hunt.lock_trap(g,corner)
 	check(g.hunt.ends[0].distance_to(g.hunt.ends[1])>=50 and corner in g.hunt.ends,"corner fallback")
 	g.finish_wave()
-	check(g.hunt.copy_id==-1 and g.collection.size()==4 and g.hp==8,"timeout no copy")
+	check(g.hunt.copy_id==-1 and g.collection.size()==4 and g.hp==6+g.hunter.camp_heal,"timeout no copy")
 	var daily=camp.duplicate(true)
 	daily.trial_day=20261226
 	daily.hunt_seed=g.Trial.seed_for(daily.trial_day)
@@ -159,7 +159,7 @@ func run():
 	g.hero=g.trial.sites[0]
 	g.hunt.foe.p=g.hero+Vector2.RIGHT*100
 	g.trial.tick(g,DT)
-	g.switch_mask()
+	g.cast_card()
 	check(g.lit==5 and g.hunt.links.is_empty() and g.hunt.silence>0,"lantern drops ward")
 	g.damage(g.hunt.foe,9999)
 	g.elapsed=29.999

@@ -26,13 +26,13 @@ func dummy(offset):
 	return e
 
 func setup(old,active):
-	g.pair=[old,active]
+	g.pair=[active,old]
 	g.begin_hunt(true)
 	g.collection=[g.WIND,g.ECHO,g.ICE]
 	g.deck=[2,0,1]
 	g.start_wave()
 	g.enemies.clear()
-	g.switch_mask()
+	g.cast_card()
 	g.zones.clear()
 	g.tick_effects(1)
 	g.announcement=0
@@ -48,7 +48,7 @@ func run():
 	g.activate("pick")
 	await snap("pick")
 	g.begin_hunt(true)
-	g.switch_mask()
+	g.cast_card()
 	check(g.borrowed.left==1,"starter has one")
 	g.finish_wave()
 	g.preview_choice=0
@@ -96,10 +96,10 @@ func run():
 	for i in 10: g.update_shots(1.0/60)
 	check(g.borrowed.left==2,"shadow cannot spend")
 	g.attack(g.WOLF,g.hero,Vector2.RIGHT,0,1,-1,false,false)
-	g.swap_cd=0
-	g.switch_mask()
+	g.card_cd=0
+	g.cast_card()
 	for i in 10: g.update_shots(1.0/60)
-	check(g.borrowed.source==g.WOLF and g.borrowed.left==1,"old volley cannot spend new charges")
+	check(g.borrowed.source==g.STAG and g.borrowed.left==1,"old volley cannot spend new charges")
 	g.start_wave()
 	check(g.borrowed.left==0 and g.borrowed.source==-1,"wave reset")
 	print("borrow failures: ",errors)

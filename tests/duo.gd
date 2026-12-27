@@ -32,9 +32,9 @@ func run():
 					var dst=g.CENTER+Vector2(356,169)*Vector2.from_angle(theta)
 					g.walking=g.hero.direction_to(dst)
 					var t=g.nearest(g.hero,220)
-					if g.swap_cd<=0 and g.elapsed>1.25:
-						if not patient or (t!=null and (g.current()==g.FOX or t.ice>0 or g.hero.distance_to(t.p)<125 or g.swap_cd< -1.4)):
-							g.switch_mask()
+					if g.card_cd<=0 and g.elapsed>1.25:
+						if not patient or (t!=null and (g.current()==g.FOX or t.ice>0 or g.hero.distance_to(t.p)<125 or g.card_cd< -1.4)):
+							g.cast_card()
 					if g.dash_cd<=0 and g.nearest(g.hero,64)!=null: g.do_dash()
 					var before=g.hp
 					g.step(1.0/60)

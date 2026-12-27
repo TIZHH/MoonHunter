@@ -12,11 +12,12 @@ func _initialize():
 	call_deferred("run")
 
 func setup(mask,card,awake=false):
-	g.pair=[(mask+1)%4,mask]
+	g.pair=[mask,(mask+1)%4]
 	g.variant_index=0
 	g.begin_hunt()
 	g.enemies.clear()
 	g.collection=[card,card]
+	g.other_deck=[0,1]
 	g.awake=0 if awake else -1
 	g.next_spawn=999
 	g.walking=Vector2.RIGHT
@@ -38,7 +39,7 @@ func run():
 	for mask in 4:
 		for plus in [false,true]:
 			setup(mask,g.PURSUIT,plus)
-			g.switch_mask()
+			g.cast_card()
 			check(g.dash_primed and not g.pursuit_casts,"armed")
 			g.attack_cd=100
 			g.dash_cd=0.1
@@ -60,7 +61,7 @@ func run():
 			for i in 9: g.step(DT)
 			check(g.pursuit_casts==1+int(plus),"once per card")
 			setup(mask,g.SILK,plus)
-			g.switch_mask()
+			g.cast_card()
 			var first=g.hero
 			var inside=g.spawn(3,first+Vector2(125,10))
 			var outside=g.spawn(3,first+Vector2(100,65))
@@ -71,10 +72,11 @@ func run():
 			check(g.on_thread(inside) and not g.on_thread(outside) and not g.on_thread(beyond),"finite segment")
 			inside.slam=inside.p
 			inside.windup=0.33
-			g.switch_mask()
+			g.cast_card()
 			check(g.thread_hits==0,"switch on cooldown")
-			g.swap_cd=0
+			g.card_cd=0
 			g.switch_mask()
+			g.cast_card()
 			check(g.thread_hits==2 and g.thread_anchor==g.hero and g.thread_owner==g.current(),"reap then re-anchor")
 			check(g.dealt[mask]==68 and boss.p==boss_start,"owner and immovable boss")
 			check(inside.windup==0 if plus else inside.windup>0,"awakened interrupt")
@@ -83,19 +85,19 @@ func run():
 			check(g.thread_anchor==null and not g.dash_primed and g.thread_hits==2,"reset transient data only")
 	setup(g.CROW,g.PURSUIT)
 	g.collection[1]=g.SILK
-	g.switch_mask()
-	g.swap_cd=0
-	g.switch_mask()
+	g.cast_card()
+	g.card_cd=0
+	g.cast_card()
 	check(not g.dash_primed,"expire on swap")
 	g.enemies.clear()
 	var point=g.spawn(3,g.hero)
 	check(g.on_thread(point),"stationary anchor")
 	setup(g.STAG,g.PURSUIT)
-	g.switch_mask()
+	g.cast_card()
 	g.hero=g.FIELD.end-Vector2(2,2)
 	g.do_dash()
-	g.swap_cd=0
-	g.switch_mask()
+	g.card_cd=0
+	g.cast_card()
 	for i in 9: g.step(DT)
 	check(g.zones.back().p==g.hero and g.hero.x==g.FIELD.end.x and g.dash_primed,"committed dash survives swap, new charge preserved")
 	g.activate("title")
@@ -113,9 +115,9 @@ func run():
 	check(g.draft_slot()==0 and g.preview_chain(9)[0][2]==-1,"front insert")
 	key(KEY_TAB)
 	var plan=g.preview_chain(9)
-	check(g.chain_hint(plan,0)=="循环后 +收线聚怪" and g.chain_hint(plan,3)=="冲刺补招 +收线聚怪","first switch has no old anchor")
+	check(g.chain_hint(plan,0)=="循环后 +收线聚怪" and plan.size()==3,"first switch has no old anchor")
 	g.activate("take",1,true)
-	check(g.deck==[0,2,1] and plan[1]==[0,9,-1] and plan[4]==[1,9,-1],"two-pass preview and applied middle insert")
+	check(g.deck==[0,2,1] and plan[1]==[0,9,-1] and plan[2][0]==0,"single-mask preview and applied middle insert")
 	check(g.Checkpoint.restore(g,save) and g.starter().slice(1)==[8,9],"restore starter")
 	save.erase("pool")
 	check(not g.Checkpoint.valid(save),"legacy rejects modern ids")
@@ -146,8 +148,8 @@ func run():
 					g.lit=8
 					g.start_wave()
 					for j in 4:
-						g.swap_cd=0
-						g.switch_mask()
+						g.card_cd=0
+						g.cast_card()
 						g.walking=Vector2.from_angle(j*PI/2.0)
 						if g.dash_primed:
 							g.dash_cd=0

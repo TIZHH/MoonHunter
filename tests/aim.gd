@@ -11,7 +11,7 @@ func check(ok,message):
 		printerr("FAIL ",message)
 
 func test_cards():
-	g.pair=[g.STAG,g.FOX]
+	g.pair=[g.FOX,g.STAG]
 	for manual in [false,true]:
 		g.begin_hunt()
 		g.collection=[g.FUSE,g.FUSE]
@@ -22,7 +22,7 @@ func test_cards():
 		g.cursor=far.p+Vector2(7,0)
 		var preview=g.fuse_target()
 		check(is_same(preview,far if manual else near),"auto or cursor target")
-		g.switch_mask()
+		g.cast_card()
 		check(preview.mark==3 and preview.fuse_owner==g.FOX,"mark follows preview")
 		check((near if manual else far).mark<=0,"one victim only")
 	g.begin_hunt()
@@ -53,7 +53,7 @@ func test_cards():
 	var center=g.wind_center()
 	var just_in=g.spawn(3,g.hero-Vector2(g.WIND_REACH-1,0))
 	var just_out=g.spawn(3,g.hero-Vector2(g.WIND_REACH,0))
-	g.switch_mask()
+	g.cast_card()
 	check(just_in.p.distance_to(center)<26.01 and just_out.p.distance_to(g.hero)==g.WIND_REACH,"wind radius and clamped center")
 
 func run():
@@ -75,7 +75,7 @@ func run():
 	check(far.hp<far.maxhp,"relay from selected post")
 	for mask in [g.WOLF,g.STAG]:
 		for i in 16:
-			g.pair=[g.CROW,mask]
+			g.pair=[mask,g.CROW]
 			g.begin_hunt()
 			g.manual=true
 			g.collection=[g.THROW,g.BAIT]
@@ -83,7 +83,7 @@ func run():
 			g.hero=Vector2(1160,127)
 			g.cursor=g.hero+Vector2.from_angle(i*TAU/16)*720
 			var expected=g.cast_point(mask,g.THROW,g.cursor)
-			g.switch_mask()
+			g.cast_card()
 			check(g.zones.size()==2,"awakened pair")
 			if mask==g.STAG:
 				check(g.zones[0].p==g.hero and g.zones[1].p==expected,"local and remote post")

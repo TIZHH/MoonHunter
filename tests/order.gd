@@ -33,11 +33,11 @@ func run():
 				if g.mode=="end": break
 				var dest=g.CENTER+Vector2(342,164)*Vector2.from_angle(f/60.0*0.84)
 				g.walking=g.hero.direction_to(dest)
-				if g.swap_cd<=0 and g.elapsed>1.25: g.switch_mask()
+				if g.card_cd<=0 and g.elapsed>1.25: g.cast_card()
 				if g.dash_cd<=0 and g.nearest(g.hero,62)!=null: g.do_dash()
 				var hp=g.hp
 				g.step(1.0/60)
-				if hp>g.hp: injury="%s %s %s %.1f"%[g.last_hit,g.MASKS[g.current()],g.CARDS[g.collection[g.deck[g.slot]]],g.swap_cd]
+				if hp>g.hp: injury="%s %s %s %.1f"%[g.last_hit,g.MASKS[g.current()],g.CARDS[g.collection[g.deck[g.slot]]],g.card_cd]
 			if plan==0: print(sample," candidates ",offer," last hurt ",injury)
 			results.append(("win " if g.win else "lost ")+str(int(g.survived)))
 		print("baseline, first, middle, pick2, pick3, reverse ",results)

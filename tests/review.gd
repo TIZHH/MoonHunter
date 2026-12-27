@@ -33,8 +33,8 @@ func setup(cards,mask=0):
 	g.deck=range(cards.size())
 
 func cast():
-	g.swap_cd=0
-	g.switch_mask()
+	g.card_cd=0
+	g.cast_card()
 
 func run():
 	g=load("res://main.tscn").instantiate()
@@ -49,9 +49,11 @@ func run():
 	g.spawn(3,g.hero+Vector2.RIGHT*58).hp=2000
 	cast()
 	check(g.link_results[1]==g.LANDED,"extra blade")
+	g.other_deck=[0,1,2]
+	g.switch_mask()
 	cast()
 	cast()
-	check(g.link_results[3]==g.LANDED and g.link_results[0]==g.ATTEMPTED,"opposite face")
+	check(g.link_results[4]==g.LANDED and g.link_results[0]==g.ATTEMPTED,"opposite face")
 	g.finish_wave()
 	g.preview_choice=1
 	g.preview_slot=2
@@ -62,15 +64,15 @@ func run():
 	p.set_process(false)
 	check(p.turn==0 and p.deck==g.deck,"prioritize missed")
 	await snap("drill")
-	press(KEY_Q)
+	press(KEY_E)
 	for i in 222: p.step(1.0/60)
-	press(KEY_Q)
-	check(p.link_results[0]==g.LANDED,"real Q sequence")
+	press(KEY_E)
+	check(p.link_results[0]==g.LANDED,"real E sequence")
 	await snap("done")
 	press(KEY_LEFT)
-	check(p.turn==5 and p.hand==1 and p.slot==2,"wrap and reverse")
+	check(p.turn==2 and p.hand==0 and p.slot==2,"wrap and reverse")
 	press(KEY_R)
-	check(p.turn==5 and p.previous_card==-1 and p.link_results[0]==0,"clean restart")
+	check(p.turn==2 and p.previous_card==-1 and p.link_results[0]==0,"clean restart")
 	press(KEY_ESCAPE)
 	check(g.practice==null and g.preview_choice==1 and g.preview_slot==2 and g.Checkpoint.snapshot(g)==before and g.link_results[0]==g.ATTEMPTED,"untouched run")
 	setup([g.FIRE,g.SHADE])

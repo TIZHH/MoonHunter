@@ -12,7 +12,7 @@ func check(ok,note):
 		printerr("FAIL ",note)
 
 func setup(mask,card):
-	g.pair=[(mask+1)%4,mask]
+	g.pair=[mask,(mask+1)%4]
 	g.begin_hunt()
 	g.collection=[card,(card+1)%10]
 	g.enemies.clear()
@@ -46,7 +46,7 @@ func run():
 			g.projectile(back.p,Vector2.RIGHT)
 			g.projectile(far.p,Vector2.LEFT)
 			if mask==g.FOX: await snap("aim"+str(card))
-			g.switch_mask()
+			g.cast_card()
 			g.update_zones(0.01)
 			g.tick_effects(0.055)
 			if mask==g.CROW or mask==g.FOX:
@@ -61,7 +61,7 @@ func run():
 	setup(g.FOX,g.ECHO)
 	g.collection.append(g.ECHO)
 	var dummy=g.spawn(g.BOSS,g.cursor)
-	g.switch_mask()
+	g.cast_card()
 	var initial=g.dealt[g.FOX]
 	check(is_equal_approx(initial,41*1.2),"duplicate in reserve")
 	g.update_zones(0.1)

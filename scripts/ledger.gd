@@ -42,7 +42,7 @@ func collect(r):
 	if r.get("bonus",false) and not elite.has(i):
 		elite.append(i)
 		tags.append("斩将")
-	if r.cards.size()==2 and not duo.has(i):
+	if r.cards.size()==2 and r.get("reserve",r.cards).size()==2 and not duo.has(i):
 		duo.append(i)
 		tags.append("双牌")
 	return " · ".join(tags)

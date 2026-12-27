@@ -21,7 +21,7 @@ func run():
 	g.activate("go")
 	g.walking=Vector2.RIGHT
 	for i in 85: g.step(1.0/60)
-	g.switch_mask()
+	g.cast_card()
 	for i in 17: g.step(1.0/60)
 	await snap("primed")
 	g.do_dash()
@@ -30,12 +30,12 @@ func run():
 	g.walking=Vector2.LEFT
 	for i in 229: g.step(1.0/60)
 	g.awake=1
-	g.switch_mask()
+	g.cast_card()
 	for i in 249:
 		g.walking=Vector2.from_angle(0.8-i/140.0)
 		g.step(1.0/60)
 	await snap("silk")
-	g.switch_mask()
+	g.cast_card()
 	for i in 6: g.step(1.0/60)
 	await snap("cut")
 	g.finish_wave()

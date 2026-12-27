@@ -119,7 +119,7 @@ func light(game):
 	for e in game.enemies:
 		if e.hp>0 and p.distance_to(e.p)<=PULSE: game.chill(e,3,-1)
 
-func on_swap(game):
+func on_card(game):
 	if contains_hero(game):
 		light(game)
 	elif game.boss!=null and game.boss.hp>0 and spent<game.lit:
@@ -132,12 +132,17 @@ func on_swap(game):
 
 static func summary(game):
 	var cards=[]
-	for id in game.deck: cards.append(game.collection[id])
+	var reserve=[]
+	var first=game.deck if game.hand==0 else game.other_deck
+	var second=game.other_deck if game.hand==0 else game.deck
+	for id in first: cards.append(game.collection[id])
+	for id in second: reserve.append(game.collection[id])
 	var result={"day":game.trial_day,"seed":game.hunt_seed,"pool":game.pool_size,"lit":game.lit,"hp":game.hp,"win":game.win,
 		"route":game.hunt.route,"bonus":game.hunt.copy_id>=0,
 		"queen":game.queen,"weighted":game.weighted_draft,
 		"forms":game.forms.duplicate(),
-		"pair":game.pair.duplicate(),"cards":cards,"awake":game.deck.find(game.awake),
+		"masteries":game.masteries.duplicate(),"reserve":reserve,"reserve_awake":second.find(game.awake),
+		"pair":game.pair.duplicate(),"cards":cards,"awake":first.find(game.awake),
 		"time":roundi(game.survived*100),"kills":game.kills,"wave":game.wave}
 	if not game.trial_day:
 		result.opening=game.starting_pair.duplicate()
@@ -161,6 +166,12 @@ static func valid_result(r):
 		if not m is int or m<0 or m>=4: return false
 	if r.pair[0]==r.pair[1] or r.seed>4294967295: return false
 	if r.has("forms") and not preload("res://scripts/armory.gd").valid(r.forms,r.pair): return false
+	if r.has("reserve"):
+		if not preload("res://scripts/armory.gd").valid(r.get("masteries"),r.pair): return false
+		if not r.reserve is Array or r.reserve.size()<2 or r.reserve.size()>4: return false
+		if not r.get("reserve_awake") is int or r.reserve_awake< -1 or r.reserve_awake>=r.reserve.size(): return false
+		for c in r.reserve:
+			if not c is int or c<0 or c>=pool: return false
 	if r.has("opening") or r.has("variant"):
 		if not r.get("variant") is int or r.variant<0 or r.variant>(1 if pool==Book.LEGACY else 2): return false
 		if not r.get("opening") is Array or r.opening.size()!=2: return false

@@ -37,7 +37,7 @@ func run():
 							var gap=g.loom.line[1].lerp(g.loom.line[2],0.5)
 							dest=k.p if g.hero.distance_to(k.p)<135 else gap
 						g.walking=g.hero.direction_to(dest)
-						if g.swap_cd<=0 and g.elapsed>0.9: g.switch_mask()
+						if g.card_cd<=0 and g.elapsed>0.9: g.cast_card()
 						if g.dash_cd<=0 and ((dodge and not g.loom.line.is_empty() and g.loom.left<0.2 and g.loom.danger(g,g.hero+g.walking*39)) or g.hero.distance_to(g.boss.p)<68): g.do_dash()
 						g.step(1.0/60)
 					if g.mode!="end": errors+=1

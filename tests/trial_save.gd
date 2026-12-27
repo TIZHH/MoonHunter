@@ -26,7 +26,7 @@ func run():
 	if g.mode=="replace": g.activate("replace")
 	g.elapsed=3.1
 	g.hero=g.trial.sites[0]
-	g.switch_mask()
+	g.cast_card()
 	g.impact_time=0
 	g.elapsed=29.99
 	g._process(0.02)

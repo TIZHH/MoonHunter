@@ -31,7 +31,7 @@ func run():
 	g.set_process(false)
 	g.sound_on=false
 	g.activate("pick")
-	g.pair=[g.CROW,g.WOLF]
+	g.pair=[g.WOLF,g.CROW]
 	await snap("pick")
 	arena()
 	var center=Vector2(620,346)
@@ -79,7 +79,7 @@ func run():
 	arena()
 	target=g.spawn(0,g.hero+Vector2(75,0))
 	outer=g.spawn(0,g.hero+Vector2(280,0))
-	g.switch_mask()
+	g.cast_card()
 	g.update_zones(0.01)
 	check(target.hp>0 and target.burn>0 and target.mark>0,"fire wall primes sturdier pursuer")
 	g.update_enemy(target,0.18,null)

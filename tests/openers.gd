@@ -41,18 +41,18 @@ func run():
 	p.set_process(false)
 	key(KEY_RIGHT)
 	check(p.forms[0]==2 and p.deck==g.deck and p.collection==g.collection,"try existing deck")
-	key(KEY_Q)
+	key(KEY_E)
 	for i in 220: p.step(1.0/60)
-	key(KEY_Q)
+	key(KEY_E)
 	check(p.next_weapon().get("frost",0)==3,"starter shade triggers piercing freeze")
 	await snap(p,"practice")
 	key(KEY_TAB)
-	check(p.pair==[1,0] and p.swaps==0,"try reversed")
+	check(p.current()==1 and p.swaps==0,"try reversed")
 	key(KEY_ESCAPE)
 	check(g.practice==null and g.mode=="deck" and saved==g.Checkpoint.snapshot(g),"leave unchanged")
 	for m in 4:
 		for form in [1,2]:
-			g.pair=[(m+1)%4,m]
+			g.pair=[m,(m+1)%4]
 			g.begin_hunt()
 			g.forms[m]=form
 			g.collection=[g.ICE if form==1 else g.FIRE,g.THROW]
@@ -61,7 +61,7 @@ func run():
 			g.hero=Vector2(270,355)
 			g.cursor=g.hero+Vector2.RIGHT*650
 			check(g.opener_name(m,g.FIRE if form==1 else g.ICE)=="","mismatch")
-			g.switch_mask()
+			g.cast_card()
 			g.zones.clear()
 			g.tick_effects(1)
 			g.attack_cd=0

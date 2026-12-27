@@ -47,7 +47,7 @@ func pilot(capture=false):
 		var seek=g.trial.open(g.elapsed)
 		if seek: dest=g.trial.sites[g.trial.index]
 		g.walking=g.hero.direction_to(dest) if g.hero.distance_to(dest)>4 else Vector2.ZERO
-		if g.swap_cd<=0 and g.elapsed>1.25 and (not seek or g.trial.contains_hero(g)): g.switch_mask()
+		if g.card_cd<=0 and g.elapsed>1.25 and (not seek or g.trial.contains_hero(g)): g.cast_card()
 		if g.nearest(g.hero,62)!=null and g.dash_cd<=0: g.do_dash()
 		g.step(1.0/60)
 		if capture and not shot and g.mode=="fight" and g.wave==3 and g.elapsed>16.5:

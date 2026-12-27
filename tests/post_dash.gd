@@ -79,8 +79,12 @@ func run():
 	p.manual=true
 	p.cursor=p.hero+Vector2(115,0)
 	p.switch_mask()
-	for i in 220: p.step(1.0/60)
+	p.other_slot=1
+	p.slot=1
+	p.cast_card()
+	for i in 245: p.step(1.0/60)
 	p.switch_mask()
+	p.cast_card()
 	p.tick_effects(0.5)
 	p.announcement=0
 	check(p.current()==game.CROW and p.dash_post(Vector2.RIGHT)!=null,"swap then discharge")

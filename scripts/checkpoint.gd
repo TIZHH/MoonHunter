@@ -17,6 +17,9 @@ static func snapshot(game):
 	state.thread_hits=game.thread_hits
 	state.ember_bursts=game.ember_bursts
 	state.forms=game.forms
+	state.masteries=game.masteries
+	state.other_deck=game.other_deck
+	state.edit_hand=game.hand
 	if game.mode=="reward" and game.reviewed_wave:
 		state.review=Array(game.link_results)
 	for field in FIELDS: state[field]=game.get(field)
@@ -32,7 +35,8 @@ static func valid_ids(values,minimum,maximum,limit,unique=true):
 static func valid(s):
 	if not s is Dictionary or s.get("version")!=1 or not s.has_all(FIELDS): return false
 	if not s.mode is String or not s.mode in ["fight","reward","awaken","deck"]: return false
-	if s.has("review") and (s.mode!="reward" or not valid_ids(s.review,6,6,3,false)): return false
+	var slots=8 if s.has("other_deck") else 6
+	if s.has("review") and (s.mode!="reward" or not valid_ids(s.review,slots,slots,3,false)): return false
 	for k in ["wave","hunt_seed","starting_variant","hp","healed","gems","kills","swaps","parries"]:
 		if not s[k] is int or s[k]<0 or s[k]>4294967295: return false
 	var pool=s.get("pool",Book.LEGACY)
@@ -52,7 +56,7 @@ static func valid(s):
 	if s.has("forms"):
 		if not preload("res://scripts/armory.gd").valid(s.forms,s.pair): return false
 		for i in 2:
-			var unlock=1+2*i
+			var unlock=1 if s.has("other_deck") else 1+2*i
 			if s.forms[s.starting_pair[i]] and (s.wave<unlock or (s.wave==unlock and s.mode=="reward")): return false
 	if not s.pair.has(s.starting_pair[0]) or not s.pair.has(s.starting_pair[1]): return false
 	if not valid_ids(s.collection,2,3+s.wave,pool,false): return false
@@ -60,6 +64,12 @@ static func valid(s):
 	var bonus=int(s.get("hunt",[0,-1,-1])[2]>=0)
 	if s.collection.size()>2+s.wave+bonus: return false
 	if not valid_ids(s.deck,2,4,s.collection.size()): return false
+	if s.has("other_deck"):
+		if not valid_ids(s.other_deck,2,4,s.collection.size()): return false
+		if not s.get("edit_hand") is int or s.edit_hand not in [0,1]: return false
+		if not preload("res://scripts/armory.gd").valid(s.get("masteries"),s.pair): return false
+		if s.wave<3 or (s.wave==3 and s.mode=="reward"):
+			if s.masteries.max()>0: return false
 	if not valid_ids(s.choices,3 if s.mode=="reward" else 0,3,pool): return false
 	if s.mode=="reward" and s.collection.size()>1+s.wave+bonus: return false
 	if not s.awake is int or s.awake< -1 or s.awake>=s.collection.size(): return false
@@ -116,6 +126,15 @@ static func restore(game,data):
 	game.thread_hits=copy.get("thread_hits",0)
 	game.ember_bursts=copy.get("ember_bursts",0)
 	game.forms=game.Armory.recovered(copy)
+	game.masteries=copy.get("masteries",[0,0,0,0])
+	game.other_deck=copy.get("other_deck",game.deck.duplicate())
+	game.hand=copy.get("edit_hand",0)
+	if not copy.has("other_deck"):
+		for m in game.pair:
+			if copy.wave>1 or (copy.wave==1 and copy.mode!="reward"):
+				if not game.forms[m]: game.forms[m]=1
+			if copy.wave>3 or (copy.wave==3 and copy.mode!="reward"):
+				game.masteries[m]=game.forms[m]
 	game.variant_index=game.starting_variant
 	game.selected=-1
 	game.preview_slot=3
@@ -124,7 +143,10 @@ static func restore(game,data):
 	game.last_hit=""
 	game.start_wave()
 	game.mode=copy.mode
+	if copy.get("edit_hand",0) and copy.mode!="fight": game.exchange_decks()
 	if copy.has("review"):
-		game.link_results=PackedByteArray(copy.review)
+		if copy.review.size()==8: game.link_results=PackedByteArray(copy.review)
+		else:
+			for i in game.deck.size(): game.link_results[i]=copy.review[i]
 		game.reviewed_wave=true
 	return true

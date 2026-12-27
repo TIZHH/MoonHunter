@@ -24,9 +24,9 @@ func plant():
 	g.manual=true
 	g.hero=Vector2(640,350)
 	g.cursor=Vector2(80,350)
-	g.switch_mask()
+	g.cast_card()
 	check(g.next_wire() and g.throw_site==Vector2(340,350),"actual throw landing")
-	g.swap_cd=0
+	g.card_cd=0
 	g.announcement=0
 	g.tick_effects(1)
 
@@ -47,7 +47,7 @@ func run():
 	var side=g.spawn(3,Vector2(347,451))
 	g.cursor=target.p
 	await snap("aim")
-	g.switch_mask()
+	g.cast_card()
 	check(target.has("wire") and target.burn>0 and middle.burn>0 and off.burn==0,"manual lock ignites along line")
 	check(landing.hp<64,"rear cast preserved")
 	check(g.swaps==2 and g.previous_card==g.FUSE,"regular cycle")
@@ -67,19 +67,19 @@ func run():
 	g.manual=false
 	var near=g.spawn(3,g.hero+Vector2.RIGHT*100)
 	g.awake=1
-	g.switch_mask()
+	g.cast_card()
 	var next=g.spawn(3,g.hero+Vector2.RIGHT*260)
 	check(near.has("wire") and near.stored>0,"auto lock")
 	near.mark=0.01
 	g.update_enemy(near,0.02,null)
 	check(not near.has("wire") and next.mark>0 and not next.has("wire"),"timeout and no transfer of wire")
 	plant()
-	g.switch_mask()
+	g.cast_card()
 	check("无目标" in g.link_notice and not g.next_wire(),"empty field")
 	plant()
 	var coincident=g.spawn(3,g.throw_site)
 	g.cursor=coincident.p
-	g.switch_mask()
+	g.cast_card()
 	var hp=coincident.hp
 	coincident.stored=0
 	g.explode(coincident)

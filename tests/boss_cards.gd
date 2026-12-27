@@ -8,14 +8,14 @@ func check(ok,label):
 		printerr("FAIL ",label)
 
 func setup(mask,card,strong):
-	g.pair=[(mask+1)%4,mask]
+	g.pair=[mask,(mask+1)%4]
 	g.begin_hunt()
 	g.wave=4
 	g.start_wave()
 	g.collection=[card,g.BAIT]
 	g.awake=0 if strong else -1
 	g.boss.p=g.hero+Vector2(100,0)
-	g.switch_mask()
+	g.cast_card()
 	return g.boss
 
 func _initialize():
@@ -44,7 +44,7 @@ func run():
 					g.FIRE: check(e.burn>0,"entry ignites")
 					g.ICE:
 						if plus and m==g.CROW:
-							check(e.immune>0 and e.ice<=0 and e.maxhp-e.hp==43,"awakened crow freezes and shatters")
+							check(e.immune>0 and e.ice<=0 and is_equal_approx(e.maxhp-e.hp,43*g.power),"awakened crow freezes and shatters")
 						else: check(e.frost>0 or e.ice>0,"entry chills")
 					g.BAIT: check(g.zones[0].k=="bait" and g.delayed.size()==int(plus),"decoy and aftercast")
 					g.FUSE:

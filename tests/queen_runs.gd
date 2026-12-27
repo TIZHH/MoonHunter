@@ -37,7 +37,7 @@ func run():
 					if g.mode=="end": break
 					var dest=g.CENTER+Vector2(342,164)*Vector2.from_angle(f/60.0*0.84)
 					g.walking=g.hero.direction_to(dest)
-					if g.swap_cd<=0 and g.elapsed>1.25: g.switch_mask()
+					if g.card_cd<=0 and g.elapsed>1.25: g.cast_card()
 					var web=not g.loom.line.is_empty() and g.loom.left<0.2 and g.loom.danger(g,g.hero+g.walking*35)
 					if g.dash_cd<=0 and (web or g.dash_primed or g.nearest(g.hero,62)!=null): g.do_dash()
 					g.step(1.0/60)

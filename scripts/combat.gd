@@ -7,6 +7,15 @@ const Book=preload("res://scripts/card_book.gd")
 const Armory=preload("res://scripts/armory.gd")
 const MaskPass=preload("res://scripts/mask_pass.gd")
 var borrowed=MaskPass.new()
+var other_borrowed=MaskPass.new()
+var other_deck=[1,0]
+var other_slot=0
+var other_power=1.0
+var mask_cd=0.0
+var masteries=[0,0,0,0]
+var strikes=[0,0,0,0]
+var opener_pending=[false,false,false,false]
+var other_combo=0
 var forms=[0,0,0,0]
 var hunter=Book.balance.hunter
 const CARDS=Book.NAMES
@@ -82,7 +91,7 @@ const RAID_LABELS = ["兽群奔袭","两翼夹击","重甲推进","暗影合围"
 const BANNER=6
 var banner=Book.balance.banner
 var banner_won=false
-var free_swap=false
+var free_card=false
 var banner_notice=""
 var banner_until=0.0
 const MOB_LIMIT = 72
@@ -111,7 +120,7 @@ var pair = [0,1]
 var variant_index = 0
 const BUILDS = {
 	1: [["贴身碎冰",WIND,SHADE],["隔空斩首",THROW,FUSE],["踏雪双斩",PURSUIT,SILK]],
-	2: [["贴脸狙击",FUSE,SHADE],["守火墙",WIND,BAIT],["冰火双墙",PURSUIT,ICE]],
+	2: [["贴脸狙击",SHADE,FUSE],["守火墙",WIND,BAIT],["冰火双墙",PURSUIT,ICE]],
 	3: [["守双塔",ECHO,BAIT],["移动长廊",THROW,FIRE],["牵雷穿林",SILK,WIND]],
 	12: [["引信爆破",FUSE,SHADE],["冰弹飞刀",ICE,THROW],["火线收刀",SILK,PURSUIT]],
 	13: [["雷影斩",ECHO,BAIT],["绕柱割草",BAIT,WIND],["跃雷阵",PURSUIT,THROW]],
@@ -139,9 +148,9 @@ var manual = false
 var cursor = CENTER
 var walking = Vector2.ZERO
 var invul = 0.0
-var swap_cd = 0.0
+var card_cd = 0.0
 const BUFFER=0.20
-var queued_swap=false
+var queued_card=false
 var hit_dir=Vector2.ZERO
 var hit_left=0.0
 var subtle=false
@@ -169,7 +178,7 @@ const Loom=preload("res://scripts/loom.gd")
 var loom=Loom.new()
 var queen=false
 var win = false
-var swaps = 0
+var swaps = 0 # Card casts. Keep the original field name for v1 saves.
 var parries = 0
 var dealt = [0.0,0.0,0.0,0.0]
 var final_hits = [0,0,0,0]
@@ -186,7 +195,7 @@ var fresh_link=-1
 var shown_link=-1
 # Per starting turn, including the opposite masks on a three-card loop.
 enum { UNPLAYED, ATTEMPTED, LANDED }
-var link_results=PackedByteArray([0,0,0,0,0,0])
+var link_results=PackedByteArray([0,0,0,0,0,0,0,0])
 var previous_turn=-1
 var bonus_turn=-1
 var net_turn=-1
@@ -215,6 +224,9 @@ func starter():
 	return build
 
 func begin_hunt(repeat_seed=false):
+	masteries=[0,0,0,0]
+	hand=0
+	other_deck=[1,0]
 	forms=[0,0,0,0]
 	hunt=Hunt.new()
 	if not repeat_seed: queen=false
@@ -248,12 +260,49 @@ func begin_hunt(repeat_seed=false):
 	win = false
 	start_wave()
 
+# Both masks draw from the same collection, but keep their own order and cursor.
+func exchange_decks():
+	hand=1-hand
+	var saved=deck
+	deck=other_deck
+	other_deck=saved
+	var pos=slot
+	slot=other_slot
+	other_slot=pos
+	var strength=power
+	power=other_power
+	other_power=strength
+	var count=combo
+	combo=other_combo
+	other_combo=count
+	var gift=borrowed
+	borrowed=other_borrowed
+	other_borrowed=gift
+
+func switch_mask():
+	if mask_cd>0: return
+	exchange_decks()
+	mask_cd=MaskPass.rules.switch_seconds
+	queued_card=false
+	attacking=0
+	announcement=0
+	fx("ring",hero,HUES[current()],0.22,48)
+	play_fx("swap")
+
 func start_wave():
+	if hand: exchange_decks()
+	other_slot=0
+	other_borrowed=MaskPass.new()
+	other_power=build_power(wave,other_deck)
+	mask_cd=0.0
+	opener_pending.fill(false)
+	other_combo=0
+	strikes.fill(0)
 	borrowed=MaskPass.new()
 	power=build_power(wave)
 	hare=MoonHare.new()
 	banner_won=false
-	free_swap=false
+	free_card=false
 	banner_until=0.0
 	banner_notice=""
 	crossing_notice_at=0.0
@@ -302,8 +351,8 @@ func start_wave():
 	stride_distance=0.0
 	moving=false
 	invul = 0
-	swap_cd = 0
-	queued_swap=false
+	card_cd = 0
+	queued_card=false
 	hit_left=0.0
 	hit_dir=Vector2.ZERO
 	dash_cd = 0
@@ -351,11 +400,13 @@ func build_power(stage,order=deck,cards=collection):
 	return value
 
 func finish_wave():
+	if hand: exchange_decks()
 	reviewed_wave=true
 	hunt.claim(self)
 	gems += drops.size()
 	drops.clear()
 	power=build_power(wave+1)
+	other_power=build_power(wave+1,other_deck)
 	healed = mini(8-hp,hunter.camp_heal)
 	hp += healed
 	wave += 1
@@ -942,11 +993,11 @@ func in_technique(move,origin,dir,p,extra=0):
 	var d=origin.distance_to(p)
 	return d<=move.radius+extra and (not move.has("half_angle") or d<24 or origin.direction_to(p).dot(dir)>=cos(move.half_angle))
 
-func request_swap():
-	if swap_cd<=0: switch_mask()
-	elif swap_cd<=BUFFER: queued_swap=true
+func request_card():
+	if card_cd<=0: cast_card()
+	elif card_cd<=BUFFER: queued_card=true
 
-# A card only passes its effect to the next actual swap. Replays call entry directly.
+# A card only passes its effect to the next actual card. Replays call entry directly.
 func link_site(mask,card,point):
 	if card==THROW or mask==STAG: return point
 	return wind_center()
@@ -1006,7 +1057,7 @@ func apply_link(card,point,wired=false,rounds=0):
 		link_notice="远投 → 引信    无目标，仅身后补招"
 	if previous_card==PURSUIT and card==SILK:
 		net_turn=previous_turn
-		link_notice="逐影 → 牵丝    侧移围怪，再换面收网" if thread_corner!=null else "未冲刺，保留直线牵丝与原地补招"
+		link_notice="逐影 → 牵丝    侧移围怪，再出牌收网" if thread_corner!=null else "未冲刺，保留直线牵丝与原地补招"
 	match kind:
 		"recall":
 			var gate=zone("recall",point,effect.delay+1.0)
@@ -1047,34 +1098,40 @@ func apply_link(card,point,wired=false,rounds=0):
 			bonus_turn=-1
 			play_fx("pursuit")
 
-func switch_mask():
-	if swap_cd>0: return
+func cast_card():
+	if card_cd>0: return
 	fresh_link=-1
 	shown_link=previous_turn
-	# A kill by this very swap awards the NEXT two swaps, including a thread kill.
+	# A kill by this cast awards the NEXT two cards, including a thread kill.
 	var duet=hare.charges>0
 	hare.joint_cast=duet
 	if duet: hare.charges-=1
 	if banner_won: banner_until=0
-	queued_swap=false
+	queued_card=false
 	dash_primed=false
 	if thread_anchor!=null: reap_thread()
 	var target = choose_aim()
-	var old = current()
-	var turn=slot+3 if deck.size()==3 and slot%2!=hand else slot
-	hand = 1-hand
-	var id = deck[slot]
+	var old=pair[1-hand]
+	var turn=hand*4+slot
+	var id=deck[slot]
+	# A cross-mask link still resolves. Only credit a rehearsed seam if the cards match.
+	if previous_turn>=0 and int(previous_turn/4)!=hand:
+		var expected=other_deck[(previous_turn%4+1)%other_deck.size()]
+		if collection[expected]!=collection[id]:
+			previous_turn=-1
+			shown_link=-1
 	var card = collection[id]
 	var plus = id==awake
+	opener_pending[current()]=not opener_name(current(),card).is_empty()
 	borrowed.begin(self,old,id)
-	# A free swap may cash out a live decoy. Never let the same shots pay for a dash too.
+	# A free cast may cash out a live decoy. Never let the same shots pay for a dash too.
 	var rounds=saved_rounds()
 	if rounds>0: zones.erase(reserve_bait)
 	reserve_bait=null
 	slot = (slot+1)%deck.size()
-	swap_cd = 0.0 if free_swap else cooldown()
-	if free_swap and banner_until>elapsed: banner_notice="破旗停射    /    再按 Q 追击"
-	free_swap=false
+	card_cd = 0.0 if free_card else cooldown()
+	if free_card and banner_until>elapsed: banner_notice="破旗停射    /    再按 E 追击"
+	free_card=false
 	swaps += 1
 	combo = 0
 	attack_cd = 0.1
@@ -1140,7 +1197,7 @@ func switch_mask():
 	if current()==FOX:
 		swing_dir=dir
 		attacking=SWING_TIME
-	if trial_day: trial.on_swap(self)
+	if trial_day: trial.on_card(self)
 	apply_link(card,point,wired,rounds)
 	if rounds>0:
 		# Preserve the shot count in the announcement, including a late wall/post hit.
@@ -1152,8 +1209,8 @@ func switch_mask():
 		if old==CROW: entry(old,origin,dir,point,hare.config.entry_share,card,buff,plus)
 	entry(current(),origin,dir,origin if card==THROW else point,0.7 if plus and card==THROW else 1.0,card,buff,plus)
 	if duet and old!=CROW: entry(old,origin,dir,point,hare.config.entry_share,card,buff,plus)
-	# Reaping a thread can defeat the hare before this swap starts its cooldown.
-	if not duet and hare.charges>0: swap_cd=0
+	# Reaping a thread can defeat the hare before this cast starts its cooldown.
+	if not duet and hare.charges>0: card_cd=0
 	previous_card=card
 	previous_turn=turn
 	previous_site=hero
@@ -1365,7 +1422,13 @@ func ground_shot(p,post):
 
 func forge_mask():
 	if wave not in [1,3] or starting_pair.size()!=2: return -1
-	return starting_pair[0 if wave==1 else 1]
+	return current()
+
+func forge_choices():
+	return masteries if wave==3 else forms
+
+func mastery_ready():
+	return masteries[current()]>0 and strikes[current()]>=int(MaskPass.rules.mastery_interval)-1
 
 func weapon(mask):
 	return Armory.profiles[mask][forms[mask]]
@@ -1378,7 +1441,8 @@ func opener_name(mask,card):
 
 func next_weapon():
 	var m=current()
-	if combo==0 and not opener_name(m,previous_card).is_empty():
+	if mastery_ready(): return Armory.boosted(m,masteries[m])
+	if opener_pending[m]:
 		return Armory.boosted(m,forms[m])
 	return weapon(m)
 
@@ -1397,7 +1461,7 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 		if not controlled and p.distance_to(target.p)>w.reach-2+target.r: return 0.04
 		if w.get("parry",false): deflect(p,1.0,{"radius":w.reach},dir)
 		borrowed.armed=mult==1.0 and current()==mask
-		slash(p,dir,w.reach,TAU if index%3==2 or forms[FOX]==1 else w.arc,w.damage*mult,element,plus,index%3==1)
+		slash(p,dir,w.reach,TAU if index%3==2 and not w.has("title") else w.arc,w.damage*mult,element,plus,index%3==1)
 		borrowed.armed=false
 	elif mask==STAG:
 		var from = p
@@ -1455,7 +1519,7 @@ func bound(p):
 	return p.clamp(FIELD.position,FIELD.end)
 
 func pincer(z):
-	# Keep the original pair and starting point even after a free swap or awakened follow.
+	# Keep the original pair and starting point even after a free cast or awakened follow.
 	z.armed=false
 	var dir=z.anchor.direction_to(hero)
 	var middle=(hero+z.anchor)*0.5
@@ -1628,7 +1692,7 @@ func update_shots(dt):
 				if b.mask==CROW and e in group: continue
 				if b.weapon.has("hit_cap") and group.count(e)>=b.weapon.hit_cap: continue
 				b.seen.append(e)
-				borrowed.armed=group.is_empty() and b.volley.get("swap",-1)==swaps
+				borrowed.armed=group.is_empty() and b.mask==current() and b.volley.get("swap",-1)==swaps
 				group.append(e)
 				var el = b.element
 				if b.heated: ignite(e,0,b.mask)
@@ -1665,9 +1729,9 @@ func update_shots(dt):
 func reward_banner(reason):
 	if banner_won: return
 	banner_won=true
-	free_swap=swap_cd<=0
-	swap_cd=0
-	banner_notice=reason+("    /    接下来可连按两次 Q" if free_swap else "    /    换面已就绪，按 Q 追击")
+	free_card=card_cd<=0
+	card_cd=0
+	banner_notice=reason+("    /    接下来可连按两次 E" if free_card else "    /    出牌已就绪，按 E 追击")
 	banner_until=elapsed+1.6
 	fx("ring",hero,GOLD,0.34,72)
 	play_fx("ready")
@@ -1781,7 +1845,7 @@ func direct_wave(dt):
 		var foe=spawn(mark[1],mark[0])
 		if raid.style==BANNER:
 			order_salvo(foe,mark[0]==raid.entries[0][0],hero)
-			banner_notice="击杀、冻结或打断旗手    /    阻止齐射，刷新换面"
+			banner_notice="击杀、冻结或打断旗手    /    阻止齐射，刷新出牌"
 			banner_until=elapsed+banner.windup
 		if foe.k==0: foe.speed*=1.34
 		if foe.k==1: foe.cd=0.65
@@ -1907,7 +1971,7 @@ func update_enemy(e,dt,lure):
 				e.charge=charge_length(e.p,e.dir)
 			else:
 				if e.get("standard",false):
-					banner_notice="侧移躲开齐射    /    弹反、假身或雷柱拦下金尾弹可刷新换面"
+					banner_notice="侧移躲开齐射    /    弹反、假身或雷柱拦下金尾弹可刷新出牌"
 					banner_until=elapsed+1.5
 				for ray in e.rays:
 					projectile(e.p,ray)
@@ -1950,7 +2014,8 @@ func step(dt):
 		elif d<160 or elapsed>27: drops[i]=drops[i].move_toward(hero,480*dt)
 	invul-=dt
 	dash_cd-=dt
-	swap_cd-=dt
+	card_cd-=dt
+	mask_cd-=dt
 	hit_left-=dt
 	shaken-=dt
 	flash-=dt
@@ -1974,7 +2039,7 @@ func step(dt):
 		dash_cast={}
 	moving=hero.distance_squared_to(old_pos)>0.001
 	if moving: stride_distance+=hero.distance_to(old_pos)
-	if queued_swap and swap_cd<=0: switch_mask()
+	if queued_card and card_cd<=0: cast_card()
 	if trial_day: trial.tick(self,dt)
 	if hunt.route: hunt.tick(self,dt)
 	direct_wave(dt)
@@ -1983,6 +2048,11 @@ func step(dt):
 	if attack_cd<=0:
 		attack_cd=attack(current(),hero,aim,combo,1.0,buff if elapsed<buff_end else -1,buff_plus,manual,next_weapon())
 		if attack_cd>0.1:
+			var m=current()
+			# If a different third strike takes this shot, keep the opener for the next one.
+			if not mastery_ready() or masteries[m]==forms[m]: opener_pending[m]=false
+			if masteries[m]:
+				strikes[m]=(strikes[m]+1)%int(MaskPass.rules.mastery_interval)
 			combo+=1
 			attacking=SWING_TIME
 			swing_dir=aim

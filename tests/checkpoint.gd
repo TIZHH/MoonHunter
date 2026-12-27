@@ -54,6 +54,7 @@ func run():
 		check(fresh.mode=="reward" and fresh.choices==g.choices and fresh.wave==i+1,"draft survives restart")
 		g.free()
 		g=fresh
+		if i%2: g.activate("edit_mask")
 		if i==3: g.activate("preview_slot",2)
 		g.activate("take",0,i==3)
 		if i==3:
@@ -65,6 +66,7 @@ func run():
 			g.activate("confirm_awake")
 		if i<2: g.activate("card",i+2)
 		g.activate("reverse")
+		if i%2==0: g.activate("edit_mask")
 		s=Save.read_state(FILE)
 		check(s.deck==g.deck and s.pair==g.pair and s.awake==g.awake and s.mode=="deck","draft edits committed")
 		var broken=s.duplicate(true)

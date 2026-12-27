@@ -14,7 +14,7 @@ func run():
 	g=load("res://main.tscn").instantiate()
 	root.add_child(g)
 	g.set_process(false)
-	g.pair=[g.WOLF,g.FOX]
+	g.pair=[g.FOX,g.WOLF]
 	g.begin_hunt()
 	g.enemies.clear()
 	var p=g.hero
@@ -32,7 +32,7 @@ func run():
 	g.cursor=p+Vector2(300,0)
 	g.projectile(p+Vector2(300,90),Vector2.UP*155)
 	g.projectile(p+Vector2(41,0),Vector2.LEFT*155)
-	g.switch_mask()
+	g.cast_card()
 	check(g.parries==5 and g.shots.size()==7,"thrown blade parries at destination")
 	g.shots.clear()
 	g.enemies.clear()

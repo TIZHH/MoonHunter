@@ -41,7 +41,7 @@ func cast(p,point):
 	p.waiting=false
 	p.cursor=point
 	p.manual=true
-	p.request_swap()
+	p.request_card()
 
 func run():
 	g=load("res://main.tscn").instantiate()
@@ -72,7 +72,7 @@ func run():
 	p.tick_effects(0.09)
 	await snap("attack")
 	press(KEY_RIGHT)
-	check(p.kind=="recall" and p.hand==1,"reverse order")
+	check(p.kind=="recall" and p.hand==0 and p.slot==1,"reverse order")
 	cast(p,home+Vector2.LEFT*180)
 	for i in 246:
 		p.walking=Vector2.LEFT if i<35 else Vector2.ZERO
@@ -103,10 +103,10 @@ func run():
 	g.collection=[g.ECHO,g.THROW]
 	g.manual=true
 	g.cursor=goal
-	g.switch_mask()
+	g.cast_card()
 	g.delayed.clear()
-	g.swap_cd=0
-	g.switch_mask()
+	g.card_cd=0
+	g.cast_card()
 	g.hand=1
 	var dummy=g.spawn(1,goal)
 	dummy.hp=500

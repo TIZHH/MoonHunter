@@ -19,7 +19,7 @@ func run():
 	g.hero=g.trial.sites[0]+Vector2.RIGHT*45
 	for f in 29: g.step(1.0/60)
 	await snap("glow")
-	g.switch_mask()
+	g.cast_card()
 	for f in 10: g.step(1.0/60)
 	await snap("pulse")
 	g.finish_wave()

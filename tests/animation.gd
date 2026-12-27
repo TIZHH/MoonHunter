@@ -21,7 +21,7 @@ func run():
 	g.collection=[g.SHADE,g.WIND]
 	g.do_dash()
 	g.step(1.0/60)
-	g.switch_mask()
+	g.cast_card()
 	check(g.effects.any(func(f):return f.k=="trail" and f.mask==g.CROW),"previous dash mask")
 	g.manual=true
 	g.cursor=g.hero+Vector2.UP*310
@@ -48,16 +48,17 @@ func run():
 		g.attack(g.FOX,g.hero,Vector2.RIGHT,i,1.0,-1,false,false)
 		check(g.effects[0].stroke==(i+1)%3,"backhand and spin")
 	check(g.blade_angle(1,0.2)==-g.blade_angle(2,0.2),"mirrored swings")
-	g.pair=[g.CROW,g.FOX]
+	g.pair=[g.FOX,g.CROW]
 	g.begin_hunt()
 	g.collection=[g.THROW,g.SHADE]
 	g.manual=true
 	g.cursor=g.hero+Vector2(270,0)
-	g.switch_mask()
+	g.cast_card()
 	var cast=g.effects.filter(func(f):return f.k=="blade")[0]
 	check(cast.p==g.cursor and cast.r==136 and cast.stroke==0 and g.attacking>0,"remote ring and actor")
-	g.swap_cd=0
+	g.card_cd=0
 	g.switch_mask()
+	g.cast_card()
 	g.effects.clear()
 	g.enemies.clear()
 	g.spawn(3,g.hero+Vector2(82,0))

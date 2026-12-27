@@ -30,7 +30,7 @@ func drill(second):
 	var p=g.practice
 	p.set_process(false)
 	check(p.live_fire and p.waiting,"safe start")
-	press(KEY_Q)
+	press(KEY_E)
 	for i in 104: p.step(1.0/60)
 	check(p.saved_rounds()>0,"catch")
 	return p
@@ -47,7 +47,7 @@ func run():
 	for i in 144: p.step(1.0/60)
 	check(p.saved_rounds()==3 and p.live_decoy()==null,"store three")
 	await snap("stored")
-	press(KEY_Q)
+	press(KEY_E)
 	check(p.saved_rounds()==0 and p.link_notice.contains("散射命中 3 / 3"),"fan")
 	p.tick_effects(0.08)
 	await snap("fan")
@@ -65,7 +65,7 @@ func run():
 	p.manual=true
 	p.cursor=p.hero+Vector2.RIGHT*350
 	await snap("aim")
-	p.switch_mask()
+	p.cast_card()
 	check(p.link_notice.contains("穿射命中 3 / 3") and p.saved_rounds()==0,"ray")
 	p.tick_effects(0.08)
 	await snap("ray")
@@ -74,10 +74,10 @@ func run():
 	g.begin_hunt(true)
 	g.enemies.clear()
 	g.collection=[g.BAIT,g.FUSE]
-	g.switch_mask()
+	g.cast_card()
 	for i in 3: g.projectile(g.hero,Vector2.ZERO)
 	g.update_shots(0.01)
-	g.switch_mask()
+	g.cast_card()
 	check(g.saved_rounds()==3,"cooldown keeps ammo")
 	var b=g.spawn(3,g.hero+Vector2.RIGHT*520)
 	var a=g.spawn(3,g.hero+Vector2.RIGHT*500)
@@ -88,8 +88,8 @@ func run():
 	wall.axis=Vector2.DOWN*120
 	g.manual=true
 	g.cursor=a.p
-	g.swap_cd=0
-	g.switch_mask()
+	g.card_cd=0
+	g.cast_card()
 	check(g.live_decoy()==null and g.saved_rounds()==0,"early Q cannot double spend")
 	check(a.stored==18 and a.burn>0 and c.burn>0,"mark charge and fire crossing")
 	check(a.hp==46 and b.hp==46 and c.hp==46 and d.hp==64 and side.hp==64,"closest three along line")

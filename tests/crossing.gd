@@ -84,10 +84,12 @@ func run():
 	p.manual=true
 	p.cursor=p.hero+Vector2(420,0)
 	p.switch_mask()
+	p.cast_card()
 	for i in 220: p.step(1.0/60)
 	check(p.current()==g.WOLF and p.crossing_notice_at>0,"shotgun from the starting fire lane")
 	p.crossing_notice_at=0
 	p.switch_mask()
+	p.cast_card()
 	# Pellet knockback moves the dummies, so wait for the arrow to reach them.
 	for i in 60:
 		p.step(1.0/60)

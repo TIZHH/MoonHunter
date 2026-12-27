@@ -51,14 +51,14 @@ func run():
 		g.step(1.0/60)
 	check(g.hare.charges==2,"intercept on lane with manual bow")
 	await snap("caught")
-	g.switch_mask()
+	g.cast_card()
 	g.tick_effects(0.1)
 	check(g.hare.charges==1 and g.slot==1 and g.swaps==1,"one charge, one card")
 	await snap("duet")
-	g.switch_mask()
+	g.cast_card()
 	check(g.hare.charges==1,"failed swap preserved")
-	g.swap_cd=0
-	g.switch_mask()
+	g.card_cd=0
+	g.cast_card()
 	check(g.hare.charges==0 and g.zones.filter(func(z):return z.k=="shade").size()==1,"no extra shade")
 	g.hunt_seed=6
 	var rabbit=spawn_hare()
@@ -73,18 +73,18 @@ func run():
 	check(rabbit.p==start,"seeded route")
 	rabbit.p=g.hero+Vector2.RIGHT*80
 	rabbit.hp=1
-	g.switch_mask()
-	check(g.hare.charges==2 and g.swap_cd==0 and g.kills==1,"killing swap cannot spend reward")
+	g.cast_card()
+	check(g.hare.charges==2 and g.card_cd==0 and g.kills==1,"killing swap cannot spend reward")
 	g.collection=[g.WIND,g.WIND]
 	var foe=g.spawn(3,g.hero+Vector2.RIGHT*90)
-	g.switch_mask()
+	g.cast_card()
 	check(g.hare.charges==1 and g.combo_hits[g.FOX]>0 and foe.hp<=0,"crow then fox")
 	rabbit=spawn_hare()
 	g.thread_anchor=rabbit.p
 	g.thread_owner=g.CROW
 	rabbit.hp=1
-	g.switch_mask()
-	check(g.hare.charges==2 and g.swap_cd==0,"thread kill before cooldown")
+	g.cast_card()
+	check(g.hare.charges==2 and g.card_cd==0,"thread kill before cooldown")
 	g.wave=1
 	g.start_wave()
 	check(g.hare.charges==0 and not g.hare.announced,"wave reset")

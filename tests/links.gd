@@ -36,18 +36,18 @@ func run():
 		g.hero=Vector2(180,340)
 		g.manual=true
 		g.cursor=Vector2(940,340)
-		g.switch_mask()
+		g.cast_card()
 		check(g.link_notice=="" and g.previous_card==first,"opening")
 		g.tick_effects(1)
 		g.hero=Vector2(860,340)
-		g.swap_cd=0
+		g.card_cd=0
 		g.announcement=0
 		var right=g.spawn(3,g.hero+Vector2(95,0))
 		var side=g.spawn(3,g.hero+Vector2(95,115))
 		var behind=g.spawn(3,g.hero-Vector2(208,0))
 		var distant=g.spawn(3,g.previous_site+Vector2(72,0))
 		if first==g.SHADE: await snap("ready")
-		g.switch_mask()
+		g.cast_card()
 		check(g.previous_card==second and g.CARDS[first] in g.link_notice,"pass once")
 		match g.Book.links.by_card[first]:
 			"pull": check(side.hp<64 and side.p.distance_to(g.wind_center())<=27,"pull then slice")

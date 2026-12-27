@@ -19,12 +19,12 @@ func snap(id):
 	root.get_texture().get_image().save_png("res://.build/pincer_"+id+".png")
 
 func ready_shadow(old,new_mask,follow=false):
-	g.pair=[old,new_mask]
+	g.pair=[new_mask,old]
 	g.begin_hunt()
 	g.enemies.clear()
 	g.collection=[g.SHADE,g.WIND]
 	if follow: g.awake=0
-	g.switch_mask()
+	g.cast_card()
 	g.tick_effects(1)
 	var z=g.pending_pincer()
 	# Isolate the two entry techniques from normal attacks.
@@ -41,9 +41,9 @@ func run():
 	g.activate("pick")
 	await snap("picker")
 	g.begin_hunt()
-	g.switch_mask()
+	g.cast_card()
 	for i in 244: g.step(1.0/60)
-	g.switch_mask()
+	g.cast_card()
 	g.walking=Vector2.RIGHT
 	for i in 20: g.step(1.0/60)
 	await snap("starter")

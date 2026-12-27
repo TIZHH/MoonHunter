@@ -11,7 +11,7 @@ func check(ok,desc):
 		errors+=1
 
 func setup_pair(card,mask,strong=false):
-	g.pair=[(mask+1)%4,mask]
+	g.pair=[mask,(mask+1)%4]
 	g.begin_hunt()
 	g.collection=[card,card]
 	g.awake=0 if strong else -1
@@ -37,30 +37,30 @@ func run():
 				g.pair.reverse()
 	var e=setup_pair(g.WIND,g.FOX,true)
 	var mob=g.spawn(3,g.hero+Vector2(180,0))
-	g.switch_mask()
+	g.cast_card()
 	check(e.weak>0 and mob.hp<64 and g.zones[0].k=="wind","pull before slash")
 	e=setup_pair(g.THROW,g.FOX)
-	g.switch_mask()
+	g.cast_card()
 	check(e.hp<e.maxhp and g.hero==g.CENTER,"remote strike")
 	e=setup_pair(g.ECHO,g.STAG,true)
-	g.switch_mask()
+	g.cast_card()
 	for i in 65: g.step(1.0/60)
 	check(g.zones.size()==3,"triple posts")
 	e=setup_pair(g.SHADE,g.CROW,true)
-	g.switch_mask()
+	g.cast_card()
 	check(g.zones[0].mask==g.FOX and g.zones[0].follow,"departing mask")
 	e=setup_pair(g.FIRE,g.CROW,true)
-	g.switch_mask()
+	g.cast_card()
 	check(e.burn>0 and e.gen==2,"fire propagation")
 	e=setup_pair(g.ICE,g.FOX,true)
 	e.p=g.hero+Vector2(87,0)
-	g.switch_mask()
+	g.cast_card()
 	check(e.frost==1,"ice on entry")
 	e=setup_pair(g.BAIT,g.WOLF,true)
-	g.switch_mask()
+	g.cast_card()
 	check(g.zones[0].k=="bait" and g.delayed.size()==1,"delayed bait")
 	e=setup_pair(g.FUSE,g.CROW)
-	g.switch_mask()
+	g.cast_card()
 	check(e.mark>0 and e.stored>0,"fuse entry")
 	var before=e.hp
 	var stored=e.stored
@@ -71,24 +71,24 @@ func run():
 	g.slot=0
 	var actions=[]
 	for i in 6:
-		g.swap_cd=0
+		g.card_cd=0
 		var card=g.collection[g.deck[g.slot]]
-		g.switch_mask()
+		g.cast_card()
 		actions.append([g.current(),card])
-	check(actions==[[1,0],[0,1],[1,2],[0,0],[1,1],[0,2]],"three-card rotation")
+	check(actions==[[0,0],[0,1],[0,2],[0,0],[0,1],[0,2]],"three-card rotation")
 	g.pair=[0,1]
 	g.deck=[0,1]
 	g.collection=[0,1]
 	g.awake=0
 	var proposed=g.preview_chain(0)
-	check(proposed.size()==6 and proposed[2]==[1,0,-1] and proposed[5]==[0,0,-1],"candidate appears twice in three-card cycle")
+	check(proposed.size()==3 and proposed[2]==[0,0,-1],"candidate appears once in three-card cycle")
 	check(g.deck==[0,1] and g.collection==[0,1] and g.awake==0,"hover does not edit active or awake cards")
 	g.collection=[0,1,0,3]
 	g.deck=[0,1,2,3]
 	for i in 4:
 		g.preview_slot=i
 		proposed=g.preview_chain(7)
-		check(proposed.size()==4 and proposed[i]==[g.pair[(i+1)%2],7,-1],"swap preview")
+		check(proposed.size()==4 and proposed[i]==[g.current(),7,-1],"swap preview")
 		check(proposed[(i+1)%4][2]==(i+1)%4,"unchanged identity")
 	g.mode="reward"
 	g.wave=4
@@ -115,6 +115,6 @@ func run():
 			check(g.awake==0 and g.deck.has(0)==(size<4 or pos!=0),"same-name copy never steals awakening")
 			if size==4 and pos==1:
 				var uses=g.draft_uses(applied,0)
-				check(uses.contains("赤狐 2 次") and uses.contains("霜鸦 1 次"),"duplicate card counts by mask")
+				check(not uses.contains("赤狐") and uses.contains("霜鸦 3 次"),"duplicate card counts by mask")
 	print("card checks failed: ",errors)
 	quit(1 if errors else 0)

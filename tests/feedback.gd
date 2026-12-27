@@ -32,31 +32,31 @@ func run():
 			g.begin_hunt()
 			g.elapsed=3
 			var prompt=g.opening_tip()
-			check(g.MASKS[p[1]] in prompt and g.CARDS[g.collection[0]] in prompt,"preview")
+			check(g.MASKS[p[0]] in prompt and g.CARDS[g.collection[0]] in prompt,"preview")
 			if p==[0,1] and i==0: await snap("first")
-			g.request_swap()
+			g.request_card()
 			if g.dash_primed: g.do_dash()
 			check(g.MASKS[p[0]] in g.opening_tip(),"second preview")
-			g.swap_cd=0.22
-			g.request_swap()
-			check(not g.queued_swap,"too early")
-			g.swap_cd=0.18
-			g.request_swap()
-			g.request_swap()
-			check(g.queued_swap and g.swaps==1,"debounce")
+			g.card_cd=0.22
+			g.request_card()
+			check(not g.queued_card,"too early")
+			g.card_cd=0.18
+			g.request_card()
+			g.request_card()
+			check(g.queued_card and g.swaps==1,"debounce")
 			for f in 12: g.step(1.0/60)
-			check(g.swaps==2 and not g.queued_swap and g.slot==0 and g.opening_tip().is_empty(),"fire once")
+			check(g.swaps==2 and not g.queued_card and g.slot==0 and g.opening_tip().is_empty(),"fire once")
 	g.begin_hunt()
-	g.swap_cd=0.15
-	g.request_swap()
+	g.card_cd=0.15
+	g.request_card()
 	g.activate("pause")
 	g.activate("resume")
 	for f in 12: g.step(1.0/60)
 	check(not g.swaps,"cancel on pause")
-	g.swap_cd=0.12
-	g.request_swap()
+	g.card_cd=0.12
+	g.request_card()
 	g.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
-	check(not g.queued_swap,"cancel focus loss")
+	check(not g.queued_card,"cancel focus loss")
 	g.start_wave()
 	g.elapsed=7
 	g.projectile(g.hero+Vector2(10,0),Vector2(-200,0))
@@ -73,9 +73,9 @@ func run():
 	check(g.opening_tip().is_empty(),"daily not covered")
 	g.trial_day=0
 	g.begin_hunt()
-	g.request_swap()
-	g.swap_cd=0
-	g.request_swap()
+	g.request_card()
+	g.card_cd=0
+	g.request_card()
 	g._process(0.02)
 	check(g.trained,"completed")
 	g.activate("guide")

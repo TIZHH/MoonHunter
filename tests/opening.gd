@@ -26,7 +26,7 @@ func sample(mask,stage,walking):
 		if walking:
 			var dest=g.CENTER+Vector2(342,164)*Vector2.from_angle(f*0.014)
 			g.walking=g.hero.direction_to(dest)
-		if g.elapsed>2.5 and g.swap_cd<=0: g.switch_mask()
+		if g.elapsed>2.5 and g.card_cd<=0: g.cast_card()
 		g.step(1.0/60)
 		if g.dealt[mask]>0 and not first: first=f+1
 		if g.enemies.is_empty(): idle+=1

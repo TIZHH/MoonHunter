@@ -39,7 +39,7 @@ func run():
 					if g.mode=="end": break
 					var dest=Vector2(640,354)+Vector2(342,164)*Vector2.from_angle(f/60.0*0.84)
 					g.walking=g.hero.direction_to(dest)
-					if g.swap_cd<=0 and g.elapsed>1.25: g.switch_mask()
+					if g.card_cd<=0 and g.elapsed>1.25: g.cast_card()
 					if g.dash_cd<=0 and g.nearest(g.hero,62)!=null: g.do_dash()
 					g.step(1.0/60)
 				if g.mode!="end":
