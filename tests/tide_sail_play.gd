@@ -25,7 +25,7 @@ func camp():
 		key(KEY_1)
 	finish_act()
 	check(g.wave==1 and g.reed_selected,"default reeds")
-	for i in 2: previous_road()
+	for i in 3: previous_road()
 	check(g.free_road_name()=="潮帆港" and g.free_build.roads[1]==4 and g.sail_selected,"port selection")
 	await snap("sail_menu")
 	key(KEY_ESCAPE)
@@ -131,7 +131,7 @@ func evade():
 	g.new_hunt()
 	g.free_build.advance()
 	g.wave=1
-	for i in 2: previous_road()
+	for i in 3: previous_road()
 	key(KEY_ENTER)
 	g.enemies.clear()
 	g.next_spawn=INF

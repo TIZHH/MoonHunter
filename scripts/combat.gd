@@ -145,6 +145,9 @@ var brute=preload("res://scripts/crystal_brute.gd").new()
 var cave_selected=false
 var puppet_selected=false
 var puppet=preload("res://scripts/puppeteer.gd").new()
+var honey_selected=false
+var honey=preload("res://scripts/honey.gd").new()
+var honey_sting=preload("res://scripts/honey_sting.gd").new()
 var twin_selected=false
 var twin=preload("res://scripts/twin_scythe.gd").new()
 var sail_selected=false
@@ -371,6 +374,7 @@ func begin_hunt(repeat_seed=false,first_ferry=true,first_glade=false):
 		cave_selected=false
 		sail_selected=false
 		twin_selected=false
+		honey_selected=false
 		puppet_selected=false
 		reed_selected=false
 		pendulum_selected=false
@@ -640,6 +644,8 @@ func start_wave():
 	cave.begin(self,road_id()==CAVE)
 	sail.begin(free_build.active and wave==1 and sail_selected)
 	twin.begin(free_build.active and wave==1 and twin_selected)
+	honey.begin(free_build.active and wave==1 and honey_selected and not trial_day)
+	honey_sting.clear()
 	puppet.begin(free_build.active and wave==1 and puppet_selected)
 	brute.begin(cave.active and brute_enabled)
 	star.begin(self,road_id()==STAR and not hunt.route)
@@ -1022,6 +1028,7 @@ func damage(e,amount,direct=true,owner=-1,origin=null):
 	if e.has("chime"): cave.defeat(self,e)
 	if e.has("tide_archer"): sail.defeat(self,e)
 	if e.has("twin_scythe"): twin.defeat(self,e)
+	if e.has("beekeeper"): honey.defeat(self,e)
 	# Break the tether before a frozen death can trigger an ice blast.
 	if e.has("puppeteer") or e.has("paper_guard"): puppet.defeat(self,e,owner)
 	if e.has("valve"): valve.defeat(self,e,owner)
@@ -1051,6 +1058,8 @@ func damage(e,amount,direct=true,owner=-1,origin=null):
 func hit(e,base,mask,element=-1,plus=false,origin=null,weapon_shot=false):
 	if e.hp<=0: return
 	# E and echoes share hit(), but only weapon contacts count for interception.
+	if honey.active and weapon_swing and honey_sting.swing>0:
+		honey_sting.contact(self,e,honey_sting.swing,pair[1-hand])
 	if weapon_swing and e.has("warded") and hunt.route==1:
 		hunt.lantern.contact(self,e,mask,pair[1-hand],hunt.swing)
 	if e.has("ice_beast") and weapon_swing and lake_swing:
@@ -1686,6 +1695,7 @@ func cast_card():
 		WIND:
 			var center = wind_center()
 			destination=center
+			if honey.active: honey.gust(self,hero,WIND_REACH,pair[1-hand])
 			pull(center,hero)
 			if can_drag_burrow(): burrow.drag(self,center)
 			# Only the real card can return bullets. Pull pulses and repeat casts cannot.
@@ -2156,6 +2166,7 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 		build_swing(mask,mult,p,dir,w)
 		if w.get("parry",false): deflect(p,1.0,{"radius":w.reach},dir)
 		borrowed.armed=mult==1.0 and current()==mask
+		if honey.active and controlled and mult==1.0 and current()==mask: honey_sting.swing=honey_sting.launch(self)
 		lake_swing=controlled and lake.active
 		weapon_swing=borrowed.armed
 		var arc=blade_arc(w,index)
@@ -2165,6 +2176,7 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 			grass.slash(self,p,dir,w.reach,arc,pair[1-hand])
 		slash(p,dir,w.reach,arc,w.damage*mult,element,plus,index%3==1,paired and not returning)
 		lake_swing=false
+		honey_sting.swing=0
 		weapon_swing=false
 		borrowed.armed=false
 		weapon_landed(mask,weapon_contact,p,dir,w.reach)
@@ -2189,6 +2201,7 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 		if target!=null and from.distance_to(target.p)<w.get("reach",ARC_REACH):
 			build_swing(mask,mult,from,dir,w)
 			borrowed.armed=mult==1.0 and current()==mask
+			if honey.active and controlled and mult==1.0 and current()==mask: honey_sting.swing=honey_sting.launch(self)
 			lake_swing=controlled and lake.active
 			weapon_swing=borrowed.armed
 			var feed=null
@@ -2212,6 +2225,7 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 			elif w.beam: thunder_beam(from,target,w,mult,element,plus,feed)
 			else: chain(from,target,w.damage*mult,int(w.count),element,plus,feed)
 			lake_swing=false
+			honey_sting.swing=0
 			weapon_swing=false
 			borrowed.armed=false
 			if feed!=null: relay_feedback(feed,from)
@@ -2244,6 +2258,9 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 			if gate!=null:
 				volley.forge_event=gate.serial
 				volley.forge_partner=pair[1-hand]
+			if controlled and honey.active and honey.marked():
+				volley.pollen=honey_sting.launch(self)
+				volley.bee_partner=pair[1-hand]
 			if controlled and bamboo.phase=="rustle":
 				volley.bamboo_partner=pair[1-hand]
 				volley.grove=bamboo.index
@@ -2508,6 +2525,8 @@ func update_shots(dt):
 				group.append(e)
 				if e.has("warded") and b.volley.has("ward_partner"):
 					hunt.lantern.contact(self,e,b.mask,b.volley.ward_partner,b.volley)
+				if honey.active and b.volley.has("pollen"):
+					honey_sting.contact(self,e,b.volley.pollen,b.volley.bee_partner)
 				if e.has("ice_beast") and b.volley.get("aimed",false): lake.contact(self,e,b.mask)
 				if e.has("loom_spider") and b.mult==1.0: spiders.contact(self,e,b.mask,b.volley)
 				var el = b.element
@@ -2661,7 +2680,7 @@ func fixed_caster(e):
 	# Keep the pulled group on the announced knot through the incoming tide.
 	if reversal.active and e.get("towed_until",0.0)>elapsed and e.ice<=0: return true
 	if e.has("loom_spider"): return true
-	if e.has("bamboo_foe") or e.has("kite") or e.has("twin_scythe") or e.has("quarry") or e.has("ice_beast"): return true
+	if e.has("beekeeper") or e.has("bamboo_foe") or e.has("kite") or e.has("twin_scythe") or e.has("quarry") or e.has("ice_beast"): return true
 	if e.has("puppeteer") or e.has("paper_guard"): return true
 	if e.has("cart_escort") or e.has("fire_cart") or e.has("tide_archer") or e.has("wisp") or e.has("pendulum") or e.has("mirror_guard") or e.has("lancer"): return true
 	if e.has("panther"): return glade.anchored(e)
@@ -2705,6 +2724,9 @@ func direct_wave(dt):
 		if relic.active: relic.tick(self,dt)
 		star.tick(self,dt)
 		if burrow.active: burrow.tick(self,dt)
+		return
+	if honey.active:
+		honey.tick(self,dt)
 		return
 	if twin.active:
 		twin.tick(self,dt)
@@ -2780,7 +2802,7 @@ func spawn_pack():
 	next_spawn = elapsed + (2.7 if boss!=null else rate)
 	if enemies.size()>=MOB_LIMIT: return
 	var n = 2 + int(wave>=2) + int(elapsed>17)
-	if stage.id or reed.active or cave.active or sail.active or twin.active or star.active or wire.active or cart.active or lance.active or guard.active or quarry.active or lake.active: n-=1
+	if stage.id or reed.active or cave.active or sail.active or twin.active or honey.active or star.active or wire.active or cart.active or lance.active or guard.active or quarry.active or lake.active: n-=1
 	if hunt.reserved>0:
 		var paid=mini(n,hunt.reserved)
 		hunt.reserved-=paid
@@ -2955,7 +2977,7 @@ func update_enemy(e,dt,lure):
 	if e.mark>0:
 		e.mark-=dt
 		if e.mark<=0: explode(e)
-	if e.has("loom_spider") or e.has("puppeteer") or e.has("paper_guard"): return
+	if e.has("beekeeper") or e.has("loom_spider") or e.has("puppeteer") or e.has("paper_guard"): return
 	if e.hp<=0 or e.has("bamboo_foe") or e.has("ice_beast") or e.has("quarry") or e.has("knot") or e.has("kite") or e.has("twin_scythe") or e.has("cart_escort") or e.has("fire_cart") or e.has("tide_archer") or e.has("pendulum") or e.has("mirror_guard") or e.has("lancer"): return
 	if e.has("lamplighter"):
 		ferry.enemy(self,e,dt)
