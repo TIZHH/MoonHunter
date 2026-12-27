@@ -271,7 +271,12 @@ func menu(g):
 	var f=g.free_build
 	if f.stage==0:
 		var combo=g.bond.combo(g)
-		g.label("援助后按空格冲刺   ·   "+combo.name+"    "+combo.tip,56,616,20,g.MINT,true)
+		if g.mill_selected:
+			var sub=g.pair[1-f.edit]
+			var tip="踏进亮圈让"+g.MASKS[sub]+g.mill.rules.masks[sub].tip+"。风到对岸后，在暗圈按 E 再吹一次。"
+			g.label(tip,56,616,19,g.GOLD,true)
+		else:
+			g.label("援助后按空格冲刺   ·   "+combo.name+"    "+combo.tip,56,616,20,g.MINT,true)
 		g.label("无牌开局    Q 只换面    E 释放基础技    两副面具独立冷却",56,652,18,g.WHITE,true)
 		g.label("初始 %d 点，每幕再得 %d 点。战斗中另选 6 次面具专属强化。"%[f.budget(),int(f.rules.points_per_stage)],56,686,17,g.PALE)
 	else:

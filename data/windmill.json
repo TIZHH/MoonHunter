@@ -1,0 +1,27 @@
+{
+  "name": "纸鸢妖",
+  "source": "纸鸢妖 · 散射",
+  "mills": [[380, 354], [900, 354]],
+  "radius": 70,
+  "duration": 0.8,
+  "width": 58,
+  "limit": 6,
+  "notice": 1.15,
+  "events": [1.15, 11, 22],
+  "perches": [[520, 320], [760, 320]],
+  "kite_radius": 20,
+  "hp": 165,
+  "track": 1.05,
+  "lock": 0.65,
+  "life": 4.0,
+  "weak": 1.6,
+  "angles": [-0.42, -0.21, 0, 0.21, 0.42],
+  "shot_speed": 220,
+  "shot_life": 2.5,
+  "masks": [
+    {"tip":"沿路冻结","damage":38,"layers":3,"cue":"frost"},
+    {"tip":"宽刃横扫","damage":52,"width":88,"cue":"slash"},
+    {"tip":"沿路点燃","damage":40,"cue":"ember"},
+    {"tip":"命中跳雷","damage":38,"jump":170,"cue":"zap"}
+  ]
+}

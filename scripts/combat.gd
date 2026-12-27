@@ -87,6 +87,8 @@ var hare=MoonHare.new()
 var ferry=preload("res://scripts/ferry.gd").new()
 var ferry_enabled=false
 var glade_selected=false
+var mill=preload("res://scripts/windmill.gd").new()
+var mill_selected=false
 var glade=preload("res://scripts/glade.gd").new()
 var grass=preload("res://scripts/grass_fire.gd").new()
 var grass_fire=grass.left
@@ -357,6 +359,7 @@ func begin_hunt(repeat_seed=false,first_ferry=true,first_glade=false):
 		star_selected=false
 		wire_selected=false
 		ferry_enabled=not trial_day and first_ferry
+		mill_selected=false
 		glade_selected=not trial_day and not first_ferry and first_glade
 	starting_pair=pair.duplicate()
 	starting_variant=variant_index
@@ -500,6 +503,7 @@ func start_wave():
 	power=build_power(wave)
 	hare=MoonHare.new()
 	ferry.begin(ferry_enabled and not trial_day and wave==0)
+	mill.begin(free_build.active and mill_selected and not trial_day and wave==0)
 	lamp.begin(ferry.active and lamp_enabled)
 	glade.begin(glade_selected and not ferry.active and not trial_day and wave==0)
 	grass.clear()
@@ -959,6 +963,7 @@ func damage(e,amount,direct=true,owner=-1,origin=null):
 	if e.has("coil"): coil.defeat(self,e)
 	if e.has("lamp_moth"): lamp.defeat(self,e)
 	if e.has("panther"): glade.defeat(self,e)
+	if e.has("kite"): mill.defeat(self,e)
 	if e.has("wisp"): wisp.defeat(self,e,owner)
 	if e.has("pendulum"): pendulum.defeat(self,e)
 	if e.has("mirror_guard"): guard.defeat(self,e)
@@ -1527,6 +1532,7 @@ func apply_link(card,point,wired=false,rounds=0):
 func cast_card():
 	if card_cd>0: return
 	# Capture the reserve on the committed E, before the main skill hits.
+	if mill.active: mill.cast(self)
 	if sail.active: sail.brace(self,pair[1-hand])
 	if bell_kind==SAIL: bell_sail.brace(self,pair[1-hand])
 	fresh_link=-1
@@ -2264,6 +2270,7 @@ func update_shots(dt):
 				pass
 			elif b.p.distance_to(hero)<SHOT_HIT_RADIUS:
 				var source="月弩齐射" if b.get("outpost_arrow",false) else "敌方弹幕"
+				if b.has("kite"): source=mill.rules.source
 				hurt(lamp.rules.source if b.has("lamp_spark") else source,-b.v)
 				b.t=0
 		else:
@@ -2433,6 +2440,7 @@ func trip_glade(e,patch_index):
 func fixed_caster(e):
 	# Keep the pulled group on the announced knot through the incoming tide.
 	if reversal.active and e.get("towed_until",0.0)>elapsed and e.ice<=0: return true
+	if e.has("kite"): return true
 	if e.has("cart_escort") or e.has("fire_cart") or e.has("tide_archer") or e.has("wisp") or e.has("pendulum") or e.has("mirror_guard") or e.has("lancer"): return true
 	if e.has("panther"): return glade.anchored(e)
 	return e.has("reed_archer") or e.has("chime") or e.has("oracle") or e.has("wirer") or (e.has("coil") and coil.anchored(e)) or (e.has("lamp_moth") and lamp.anchored(e))
@@ -2481,6 +2489,9 @@ func direct_wave(dt):
 		stage.tick(self,dt)
 		return
 	if wave==0 and not trial_day and not free_build.active: hare.tick(self)
+	if mill.active:
+		mill.tick(self,dt)
+		return
 	if glade.active:
 		grass.tick(self,dt)
 		glade.tick(self,dt)
@@ -2685,7 +2696,7 @@ func update_enemy(e,dt,lure):
 	if e.mark>0:
 		e.mark-=dt
 		if e.mark<=0: explode(e)
-	if e.hp<=0 or e.has("knot") or e.has("cart_escort") or e.has("fire_cart") or e.has("tide_archer") or e.has("pendulum") or e.has("mirror_guard") or e.has("lancer"): return
+	if e.hp<=0 or e.has("knot") or e.has("kite") or e.has("cart_escort") or e.has("fire_cart") or e.has("tide_archer") or e.has("pendulum") or e.has("mirror_guard") or e.has("lancer"): return
 	if e.has("lamplighter"):
 		ferry.enemy(self,e,dt)
 		return

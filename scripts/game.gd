@@ -161,6 +161,7 @@ func update_roads():
 	for i in f.roads.size():
 		selected_roads.append(f.rules.roads[i][f.roads[i]])
 	glade_selected=selected_roads[0]=="glade"
+	mill_selected=selected_roads[0]=="mill"
 	ferry_enabled=selected_roads[0]=="ferry"
 	reed_selected=selected_roads[1]=="reed"
 	cave_selected=selected_roads[1]=="cave"
