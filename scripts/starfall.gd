@@ -120,6 +120,8 @@ func _impact(g):
 	_enter("impact",rules.impact,"")
 	impacts+=1
 	_collect(g)
+	# A buried beast has its own counter hit. Spawn it after selecting ground targets.
+	if g.burrow.active: g.burrow.strike(g,p,radius,owner)
 	g.fx("pulse",p,g.GOLD,rules.impact,radius)
 	g.burst(p,g.FLAME,12)
 	g.play_fx("boom")

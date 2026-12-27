@@ -3,6 +3,7 @@ const Trial=preload("res://scripts/trial.gd")
 const Book=preload("res://scripts/card_book.gd")
 const PAIRS=[[0,1],[0,2],[0,3],[1,2],[1,3],[2,3]]
 const LETTERS="23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
+const MAX_LENGTH=13
 const EXTENDED=48
 const SHELL=1
 const THIEF=2
@@ -12,6 +13,7 @@ const NO_BRUTE=16
 const CAVE_GROUP=21
 const BRUTE_CAVE_GROUP=24
 const BRUTE_OTHER_GROUP=27
+const BURROW_GROUP=30
 var records={}
 var elite=[]
 var duo=[]
@@ -81,10 +83,13 @@ static func encode(r):
 	var cave=r.get("cave",false)
 	var brute=r.get("brute",false)
 	var star=r.get("star",false)
-	if not cave is bool or not brute is bool or (cave and (r.get("roads",0)&1)): return ""
-	if not star is bool or (star and (r.get("roads",0)&4)): return ""
+	var burrow=r.get("burrow",false)
+	var flags=r.get("roads",0)
+	if not flags is int or flags<0 or flags>7: return ""
+	if not cave is bool or not brute is bool or (cave and (flags&1)): return ""
+	if not star is bool or not burrow is bool or (star and (flags&4)): return ""
 	var long_code=cave or brute or star
-	var prefix_build=(EXTENDED | (build&15)) if encounters or long_code else build
+	var prefix_build=(EXTENDED | (build&15)) if encounters or long_code or burrow else build
 	var value=(int(r.get("weighted",false))<<39)|(r.seed<<7)|(prefix_build<<1)|int(r.get("queen",false))
 	var raw=""
 	var check=1
@@ -93,9 +98,17 @@ static func encode(r):
 		raw+=LETTERS[digit]
 		check=(check*3+digit)%32
 	var prefix=raw.substr(0,4)+"-"+raw.substr(4)+"-"
-	var flags=r.get("roads",0)
 	if r.get("bells",false): flags|=8
 	if r.get("ferry",false): flags|=16
+	if burrow:
+		# The 13-character format has its own marker. Keep both alternate
+		# roads separate from the four previous encounter toggles.
+		var routes=(build>>4)|(int(cave)<<2)|(int(star)<<3)
+		encounters|=int(brute)<<3
+		for digit in [BURROW_GROUP,flags,routes,encounters]:
+			prefix+=LETTERS[digit]
+			check=(check*3+digit)%32
+		return prefix+LETTERS[check]
 	if encounters or long_code:
 		# 0..20 retain the 11-character codes. Groups 21..23 and 24..26
 		# select the cave without and with the brute, 27..29 other roads.
@@ -122,7 +135,7 @@ static func clean(text):
 
 static func decode(text):
 	var raw=clean(text)
-	if raw.length() not in [9,10,11,12]: return {}
+	if raw.length()<9 or raw.length()>MAX_LENGTH: return {}
 	var value=0
 	var check=1
 	for n in 8:
@@ -135,10 +148,24 @@ static func decode(text):
 	var cave=false
 	var brute=false
 	var star=false
+	var burrow=raw.length()==13
 	if extended!=(build>=EXTENDED): return {}
 	var flags=0
 	var encounters=0
-	if extended:
+	if burrow:
+		if raw[8]!=LETTERS[BURROW_GROUP]: return {}
+		flags=LETTERS.find(raw[9])
+		var routes=LETTERS.find(raw[10])
+		encounters=LETTERS.find(raw[11])
+		if flags<0 or routes<0 or routes>15 or (routes&3)==3 or encounters<0 or encounters>15: return {}
+		build=((routes&3)<<4)|(build&15)
+		cave=bool(routes&4)
+		star=bool(routes&8)
+		brute=bool(encounters&8)
+		if (cave and (flags&1)) or (star and (flags&4)): return {}
+		for digit in [BURROW_GROUP,flags,routes,encounters]:
+			check=(check*3+digit)%32
+	elif extended:
 		var high=LETTERS.find(raw[8])
 		flags=LETTERS.find(raw[9])
 		if high<0 or high>=BRUTE_OTHER_GROUP+3 or flags<0: return {}
@@ -169,4 +196,4 @@ static func decode(text):
 	if order%2: p.reverse()
 	return {"roads":flags&7,"cave":cave,"star":star,"bells":bool(flags&8),"ferry":bool(flags&16),"weighted":bool(value>>39),
 		"shell":bool(encounters&SHELL),"thief":bool(encounters&THIEF),"valve":bool(encounters&VALVE),"brute":brute,
-		"seed":(value>>7)&0xffffffff,"pair":p,"variant":Book.BARE if build>=36 else build%3,"queen":bool(value&1)}
+		"burrow":burrow,"seed":(value>>7)&0xffffffff,"pair":p,"variant":Book.BARE if build>=36 else build%3,"queen":bool(value&1)}

@@ -1,0 +1,15 @@
+{
+  "event_index": 2,
+  "start_distance": 260,
+  "track_speed": 185,
+  "extra_wait": 1.8,
+  "after_star": 0.25,
+  "radius": 74,
+  "hp": 170,
+  "enemy_radius": 22,
+  "speed": 92,
+  "damage": 100,
+  "stun": 1.5,
+  "rest": 0.85,
+  "source": "沙潜兽 · 破土"
+}

@@ -77,6 +77,8 @@ var ferry_enabled=false
 var shell_enabled=false
 const STAR=16
 var star_selected=false
+var burrow_enabled=false
+var burrow=preload("res://scripts/burrow.gd").new()
 var star=preload("res://scripts/starfall.gd").new()
 var bell_star=preload("res://scripts/bell_star.gd").new()
 const CAVE=8
@@ -291,6 +293,7 @@ func begin_hunt(repeat_seed=false,first_ferry=true):
 		thief_enabled=not trial_day
 		valve_enabled=not trial_day
 		brute_enabled=not trial_day
+		burrow_enabled=not trial_day
 		cave_selected=false
 		star_selected=false
 		ferry_enabled=not trial_day and first_ferry
@@ -509,6 +512,7 @@ func start_wave():
 	cave.begin(self,road_id()==CAVE)
 	brute.begin(cave.active and brute_enabled)
 	star.begin(self,road_id()==STAR and not hunt.route)
+	burrow.begin(star.active and burrow_enabled)
 	stage.begin(self,0 if outpost.active or cave.active or road_id()==STAR else road_id())
 	valve.begin(valve_enabled and not trial_day and stage.id==2)
 	crab.begin(shell_enabled and not trial_day and stage.id==1)
@@ -831,6 +835,7 @@ func damage(e,amount,direct=true,owner=-1,origin=null):
 	if e.hp>0: return
 	if e.has("crystal"): brute.defeat(self,e)
 	if e.has("oracle"): star.defeat(self,e)
+	if e.has("burrow"): burrow.defeat(self,e)
 	if e.has("chime"): cave.defeat(self,e)
 	if e.has("valve"): valve.defeat(self,e,owner)
 	if e.has("thief"): thief.defeat(self,e)
@@ -1175,6 +1180,10 @@ func cast_point(mask,card,mark):
 func wind_on_star():
 	return star.active and star.phase=="lock" and hero.distance_to(star.p)<=WIND_REACH
 
+# Only a real cast redirects a buried target. Both ends must be within reach.
+func can_drag_burrow():
+	return burrow.active and burrow.star_first(self) and not burrow.aligned and wind_on_star() and hero.distance_to(burrow.p)<=WIND_REACH
+
 func wind_center(snap_to_star=true):
 	if snap_to_star and wind_on_star(): return star.p
 	return bound(hero+aim*86)
@@ -1382,6 +1391,7 @@ func cast_card():
 			var center = wind_center()
 			destination=center
 			pull(center,hero)
+			if can_drag_burrow(): burrow.drag(self,center)
 			# Only the real card can return bullets. Pull pulses and repeat casts cannot.
 			wind_counter.resolve(self)
 			if plus: zone("wind",center,1.5)
@@ -1490,6 +1500,7 @@ func entry(mask,origin,dir,point,mult,card=WIND,element=-1,plus=false):
 	if ranked(card): mult*=Book.techniques.duplicate_multiplier
 	match mask:
 		CROW:
+			if burrow.phase=="lock" and in_technique(move,origin,dir,burrow.p): burrow.seal(self)
 			if wide: fx("frost_ring",origin,HUES[0],0.32,move.radius)
 			else:
 				fx("fan",origin,HUES[0],0.25,move.radius,Vector2.ZERO,dir.angle(),2*move.half_angle)
@@ -2095,6 +2106,7 @@ func plan_raid(style):
 func direct_wave(dt):
 	if star.active:
 		star.tick(self,dt)
+		if burrow.active: burrow.tick(self,dt)
 		return
 	if cave.active:
 		cave.tick(self,dt)
@@ -2305,6 +2317,8 @@ func update_enemy(e,dt,lure):
 	if e.has("crystal"):
 		brute.enemy(self,e,dt,lure)
 		return
+	# Recovery and weakness share the same clock, even while frozen.
+	if e.has("burrow") and burrow.enemy(self,e,dt): return
 	if e.get("bound_until",0)>elapsed or (e.ice>0 and e.k!=BOSS): return
 	if e.has("oracle"):
 		star.enemy(self,e,dt)

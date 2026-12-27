@@ -24,6 +24,7 @@ func codes():
 	# Rotate route bits across the 48 ordered starts, testing each encounter
 	# combination without advancing combat.
 	var r=g.Trial.summary(g)
+	r.erase("burrow")
 	r.erase("brute")
 	for i in 48:
 		r.opening=Ledger.PAIRS[int((i%12)/2)].duplicate()
@@ -95,6 +96,7 @@ func saves():
 	restore(forest,true,false)
 	state.erase("valve")
 	state.erase("brute")
+	state.erase("burrow")
 	restore(state,false,false)
 	check(Ledger.encode(g.Trial.summary(g))=="J222-2452-8ZX","old workshop retains old code")
 	state.valve=1

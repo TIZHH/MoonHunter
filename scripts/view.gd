@@ -11,6 +11,7 @@ var mirror_art=null
 var cave_parry_ready=false
 var brute_art=preload("res://scripts/brute_art.gd").new()
 var cave_art=preload("res://scripts/cave_art.gd").new()
+var burrow_art=preload("res://scripts/burrow_art.gd").new()
 var star_art=preload("res://scripts/star_art.gd").new()
 const BELL_NAMES={16:"落星",8:"石窟",1:"涌潮",4:"月弩",2:"炉火"}
 var post_art=preload("res://scripts/outpost_art.gd").new()
@@ -259,10 +260,10 @@ func draw_code():
 	heading("好 友 同 局","输入朋友在普通狩猎结算页分享的同局码。只需相同版本，各自离线游玩。")
 	box(Rect2(177,201,926,313),PANEL,GOLD)
 	var info=Ledger.decode(code_text)
-	var bad=code_text=="?" or (code_text.length()==12 and info.is_empty())
-	var slots=12 if info.is_empty() else code_text.length()
+	var bad=code_text=="?" or (code_text.length()>=Ledger.MAX_LENGTH and info.is_empty())
+	var slots=Ledger.MAX_LENGTH if info.is_empty() else code_text.length()
 	for i in slots:
-		var x=roundi(640-35.5*(slots-1)-19)+71*i+19*int(i/4)
+		var x=640-33*(slots-1)-18+66*i+18*mini(2,int(i/4))
 		box(Rect2(x-29,250,58,68),Color("162444"),RED if bad else (GOLD if i==code_text.length() else BLUE))
 		if i<code_text.length(): mid(code_text[i],x,296,31,WHITE,true)
 	if info.is_empty():
@@ -270,7 +271,7 @@ func draw_code():
 	else:
 		var p=info.pair
 		mid(MASKS[p[0]]+" → "+MASKS[p[1]]+"    /    "+("无牌开局" if info.variant==Book.BARE else BUILDS[p.min()*10+p.max()][info.variant][0])+"    /    "+("织夜女王" if info.queen else "守钟者"),640,381,23,GOLD,true)
-	if info.is_empty(): mid("新码 12 位，旧版 9～12 位仍可使用。起手、分路、候选牌和首领会一同带入。",640,451,18,PALE)
+	if info.is_empty(): mid("新码 13 位，旧版 9～12 位仍可使用。起手、分路、候选牌和首领会一同带入。",640,451,18,PALE)
 	else:
 		var first="芦灯渡" if info.ferry else WAVE_NAMES[0]
 		var second=stage.title_for(1) if info.roads&1 else WAVE_NAMES[1]
@@ -279,7 +280,7 @@ func draw_code():
 		var fourth=stage.title_for(2) if info.roads&2 else WAVE_NAMES[3]
 		if info.roads&2 and info.valve: fourth+="·断火"
 		var third=outpost.rules.name if info.roads&Outpost.FLAG else WAVE_NAMES[2]
-		if info.star: third="落星荒原"
+		if info.star: third="落星荒原·沙潜兽" if info.burrow else "落星荒原"
 		if info.roads&Outpost.FLAG and info.thief: third+="·弩贼"
 		var last="钟声回响" if info.bells and (info.roads or info.cave or info.star) and not info.queen else "整牌按 G 改道"
 		mid(first+"   →   "+second+"   →   "+third+"   →   "+fourth+"      /      "+last,640,451,18,PALE)
@@ -769,6 +770,8 @@ func draw_reward():
 		if copies==1: mid("升至Ⅱ级   ·   " + Book.rank_tip(c),x,321,16,GOLD,true)
 		elif copies>1: mid("已达Ⅱ级   ·   可另排一格",x,321,15,GOLD)
 		elif brute_enabled and road_id()==CAVE and c==SHADE: mid("石窟   ·   留身夹击晶甲兽的背面",x,321,16,GOLD,true)
+		elif burrow_enabled and road_id()==STAR and c in [WIND,BAIT]:
+			mid("荒原   ·   "+("把沙脊卷进落星红圈" if c==WIND else "假身把沙潜兽和落星引到一处"),x,321,16,GOLD,true)
 		elif road_id()==STAR and c in [WIND,BAIT]:
 			mid("荒原   ·   "+("红圈锁定后聚怪入圈" if c==WIND else "留假身引星，提前撤离"),x,321,16,GOLD,true)
 		elif road_id()==CAVE and c==BAIT: mid("石窟   ·   留假身引导声波撞柱",x,321,16,GOLD,true)
@@ -995,6 +998,7 @@ func draw_deck():
 			if star_selected: alt=outpost.rules.name
 			button(Rect2(44,31,230,46),"改走"+alt+"   G","destination")
 			var guide=road_tip(road_id()) if road_id() else scout_report()
+			if star_selected and burrow_enabled: guide="第三颗落星可震出沙潜兽，变红后离圈"
 			mid(guide+"    /    G 轮换哨关、荆棘围城、荒原",780,702,16,GOLD)
 		elif road_option():
 			var alt=WAVE_NAMES[wave] if road_id() else stage.title_for(road_option())
@@ -1067,6 +1071,9 @@ func draw_outcome():
 		label(hint,55,83,16,MINT,true)
 	elif star.active:
 		label("落星荒原   ·   "+road_tip(STAR),55,56,17,MINT,true)
+		if paused and burrow.active:
+			label("沙潜兽  ·  等沙脊进入金圈，变红就离开。没引到落星时避开紫色裂地。",55,84,16,GOLD,true)
+			label("霜鸦霜环能冰封裂地。蝉蜕引沙引星，聚风把附近沙脊拖进红圈。",55,112,16,MINT,true)
 	elif cave.active:
 		label("回声石窟   ·   "+road_tip(CAVE),55,56,17,MINT,true)
 		if paused: label("石柱可穿过   /   赤狐可弹反声波，蝉蜕可诱导锁定",55,84,16,GOLD,true)
@@ -1115,6 +1122,7 @@ func draw_stats(paused):
 	if crab.active:
 		advice["冰蟹冲撞"]="退潮后离开红线。冻结和聚风都能打断冲撞。"
 		advice["冰蟹追击"]="趁它冲过头时反击，或在涨潮前主动碎壳。"
+	if burrow.active: advice[burrow.rules.source]="沙脊停住就离开紫圈。把落星引到沙脊上能打断破土。"
 	if star.active: advice[star.rules.source]=road_tip(STAR)
 	if cave.active: advice[cave.rules.source]=road_tip(CAVE)
 	if brute.active: advice[brute.rules.source]="等它锁定方向，侧移躲开再打背部，或迎面冲刺穿过它。"
@@ -1392,6 +1400,7 @@ func draw_monster(e):
 		draw_knot(e)
 		return
 	if e.has("crystal"): brute_art.monster(self,e,p,tint)
+	elif e.has("burrow"): burrow_art.monster(self,e,p,tint)
 	elif e.has("oracle"): star_art.monster(self,e,p,tint)
 	elif e.has("chime"): cave_art.monster(self,e,p,tint)
 	elif e.has("valve"): valve_art.monster(self,e,p,tint)
@@ -1960,6 +1969,7 @@ func draw_fight():
 	if bell_kind==CAVE: bell_echo.draw(self)
 	if valve.active: valve_art.floor_art(self)
 	if shaken>0 and shake_on: draw_set_transform(Vector2(3*sin(elapsed*187),3*cos(elapsed*129)))
+	if burrow.active: burrow_art.ground(self)
 	if crab.shelled: crab_art.shelter(self)
 	if bell_post.active: post_art.machine(self,bell_post)
 	elif outpost.active: post_art.machine(self)
@@ -2049,6 +2059,7 @@ func draw_fight():
 			if route[0]!=hero: draw_dashed_line(route[0],enemy.p,HUES[STAG],2,5)
 	card_art.draw(self)
 	if brute.foe!=null: brute_art.overlay(self)
+	if burrow.active: burrow_art.overlay(self)
 	if star.active: star_art.overlay(self)
 	if bell_kind==STAR: star_art.meteor(self,bell_star.p,bell_star.radius,bell_star.progress,bell_star.locked)
 	if cave.active: cave_art.overlay(self)
@@ -2468,10 +2479,8 @@ func draw_hud(slam_left=0.0):
 		mid("−1    "+last_hit,x+88,99,17,WHITE,true)
 	if ferry.active and not ferry.hint.is_empty() and announcement<=0:
 		ferry_art.hud(self)
-	elif star.active and not star.hint.is_empty():
-		var msg=star.hint
-		if wind_on_star() and next_card()==WIND and card_cd<=0: msg+="   /   E 聚怪入圈"
-		draw_encounter_label(msg,RED if star.phase=="lock" else GOLD)
+	elif star.active and (not star.hint.is_empty() or not burrow.hint.is_empty()):
+		draw_star_hint()
 	elif cave.active and (not cave.hint.is_empty() or not brute.hint.is_empty()):
 		draw_cave_hint()
 	elif bell_kind or preparing_lane():
@@ -2556,6 +2565,26 @@ func draw_hud(slam_left=0.0):
 
 func preparing_lane():
 	return bell_kind==0 and next_bell() in [1,2] and boss!=null and boss.pattern%3==2 and boss.windup<=0
+
+func draw_star_hint():
+	var msg=star.hint
+	var color=RED if star.phase=="lock" else GOLD
+	if not burrow.hint.is_empty():
+		msg=burrow.hint
+		if burrow.phase=="lock": color=RED
+		elif burrow.phase in ["rest","stun"]:
+			if star.phase=="lock": msg=star.hint
+			else: color=MINT
+		elif burrow.phase=="track" and star.phase=="track" and not burrow.lured and next_card()==BAIT and card_cd<=0:
+			msg="E 留假身引沙引星 · 远离假身"
+	if burrow.phase=="lock" and not burrow.aligned:
+		if burrow.sealed and star.phase!="lock": color=HUES[CROW]
+		elif not burrow.sealed and current()==CROW and deck.is_empty() and card_cd<=0 and in_technique(Book.technique(CROW,-1),hero,aim,burrow.p):
+			msg="E 霜环封住破土 · "+("仍要躲红圈" if star.phase=="lock" else "或走出紫圈")
+	if wind_on_star() and next_card()==WIND and card_cd<=0:
+		if can_drag_burrow(): msg="E 卷沙入红圈 · 立即离圈"
+		else: msg+="   /   E 聚怪入圈"
+	draw_encounter_label(msg,color)
 
 func draw_cave_hint():
 	var y=593 if hero.y<162 else 105

@@ -323,6 +323,7 @@ func activate(action,v=0,right=false):
 					cave_selected=invite.get("cave",false)
 					star_selected=invite.get("star",false)
 					brute_enabled=invite.get("brute",true)
+					burrow_enabled=invite.get("burrow",true)
 					ferry_enabled=pending_ferry
 					weighted_draft=invite.get("weighted",true)
 					pool_size=CARDS.size()
@@ -454,7 +455,7 @@ func _input(event):
 		elif k==KEY_BACKSPACE and not code_text.is_empty(): code_text=code_text.left(-1)
 		elif k==KEY_DELETE: code_text=""
 		elif k>=KEY_0 and k<=KEY_Z and Ledger.LETTERS.contains(String.chr(k)):
-			if code_text=="?" or code_text.length()==12 or not Ledger.decode(code_text).is_empty(): code_text=""
+			if code_text=="?" or code_text.length()>=Ledger.MAX_LENGTH or not Ledger.decode(code_text).is_empty(): code_text=""
 			code_text+=String.chr(k)
 		return
 	if mode in ["deck","awaken","reward"] and k==KEY_E:
