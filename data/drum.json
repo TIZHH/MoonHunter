@@ -1,0 +1,20 @@
+{
+  "name": "战鼓手",
+  "source": "战鼓手 · 齐冲",
+  "events": [2, 11, 22.5],
+  "distance": 145,
+  "radius": 23,
+  "hp": 280,
+  "limit": 3,
+  "runner_radius": 15,
+  "runner_hp": 68,
+  "runner_distance": 265,
+  "spacing": 146,
+  "overrun": 130,
+  "raise": 1.7,
+  "lock": 0.8,
+  "rush": 0.52,
+  "flash": 0.43,
+  "recovery": 0.6,
+  "notice": 1.2
+}

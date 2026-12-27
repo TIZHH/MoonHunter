@@ -1,0 +1,8 @@
+{
+  "masks": [
+    {"name":"霜封阵","tip":"冻结整队冲锋兵","damage":12,"layers":3,"cue":"crack"},
+    {"name":"牵月斩","tip":"把冲锋兵拉到鼓旁","damage":19,"gather":41,"shatter":16,"cue":"slash"},
+    {"name":"烽火鼓","tip":"引爆冲锋兵并点燃周围敌人","damage":14,"radius":106,"extra":3,"cue":"ember"},
+    {"name":"传雷令","tip":"从冲锋队向附近敌人传雷","damage":21,"reach":265,"extra":3,"stun":0.85,"cue":"zap"}
+  ]
+}

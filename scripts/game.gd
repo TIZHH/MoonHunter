@@ -163,6 +163,7 @@ func update_roads():
 	glade_selected=selected_roads[0]=="glade"
 	mill_selected=selected_roads[0]=="mill"
 	bamboo_selected=selected_roads[0]=="bamboo"
+	drum_selected=selected_roads[0]=="drum"
 	ferry_enabled=selected_roads[0]=="ferry"
 	reed_selected=selected_roads[1]=="reed"
 	cave_selected=selected_roads[1]=="cave"

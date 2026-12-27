@@ -93,6 +93,9 @@ var mill_selected=false
 var bamboo=preload("res://scripts/bamboo.gd").new()
 const BambooStrike=preload("res://scripts/bamboo_strike.gd")
 var bamboo_selected=false
+var drum_selected=false
+var drum=preload("res://scripts/drum.gd").new()
+var drum_beat=preload("res://scripts/drum_beat.gd").new()
 var glade=preload("res://scripts/glade.gd").new()
 var grass=preload("res://scripts/grass_fire.gd").new()
 var grass_wire=preload("res://scripts/grass_wire.gd").new()
@@ -117,7 +120,7 @@ var guard=preload("res://scripts/mirror_guard.gd").new()
 var guard_selected=false
 var lake=preload("res://scripts/thin_ice.gd").new()
 var lake_selected=false
-var lake_swing=false
+var aimed_swing=false
 var quarry=preload("res://scripts/quarry.gd").new()
 var quarry_selected=false
 const LANCE=64
@@ -392,6 +395,7 @@ func begin_hunt(repeat_seed=false,first_ferry=true,first_glade=false):
 		ferry_enabled=not trial_day and first_ferry
 		mill_selected=false
 		bamboo_selected=false
+		drum_selected=false
 		glade_selected=not trial_day and not first_ferry and first_glade
 	starting_pair=pair.duplicate()
 	starting_variant=variant_index
@@ -545,6 +549,7 @@ func start_wave():
 	spiders.begin(forest_route())
 	mill.begin(free_build.active and mill_selected and not trial_day and wave==0)
 	bamboo.begin(free_build.active and bamboo_selected and not trial_day and wave==0)
+	drum.begin(free_build.active and drum_selected and not trial_day and wave==0)
 	lamp.begin(ferry.active and lamp_enabled)
 	glade.begin(glade_selected and not ferry.active and not trial_day and wave==0)
 	grass.clear()
@@ -1022,6 +1027,7 @@ func damage(e,amount,direct=true,owner=-1,origin=null):
 	if e.has("loom_spider"): spiders.defeat(self,e)
 	if e.has("kite"): mill.defeat(self,e)
 	if e.has("bamboo_foe"): bamboo.defeat(self,e)
+	if e.has("drummer"): drum.defeat(self,e)
 	if e.has("wisp"): wisp.defeat(self,e,owner)
 	if e.has("pendulum"): pendulum.defeat(self,e)
 	if e.has("mirror_guard"): guard.defeat(self,e)
@@ -1070,7 +1076,9 @@ func hit(e,base,mask,element=-1,plus=false,origin=null,weapon_shot=false):
 		honey_sting.contact(self,e,honey_sting.swing,pair[1-hand])
 	if weapon_swing and e.has("warded") and hunt.route==1:
 		hunt.lantern.contact(self,e,mask,pair[1-hand],hunt.swing)
-	if e.has("ice_beast") and weapon_swing and lake_swing:
+	if e.has("drummer") and weapon_swing and aimed_swing:
+		drum.steal(self,pair[1-hand])
+	if e.has("ice_beast") and weapon_swing and aimed_swing:
 		lake.contact(self,e,mask)
 	if e.has("loom_spider") and weapon_swing:
 		spiders.contact(self,e,mask,spiders.swing)
@@ -1620,6 +1628,7 @@ func apply_link(card,point,wired=false,rounds=0):
 func cast_card():
 	if card_cd>0: return
 	# Capture the reserve on the committed E, before the main skill hits.
+	if drum.active: drum.cast(self)
 	if mill.active: mill.cast(self)
 	if sail.active: sail.brace(self,pair[1-hand])
 	if twin.active: twin.cast(self)
@@ -2129,6 +2138,9 @@ func blade_arc(w,index):
 	if index%3==2 and not w.has("title") and not w.get("focused",false): return TAU
 	return w.arc
 
+func drum_aim():
+	return manual and drum_beat.preview(self)
+
 func bamboo_aim():
 	return BambooStrike.preview(self) if manual and bamboo.phase=="rustle" else 0
 
@@ -2187,7 +2199,7 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 		if w.get("parry",false): deflect(p,1.0,{"radius":w.reach},dir)
 		borrowed.armed=mult==1.0 and current()==mask
 		if honey.active and controlled and mult==1.0 and current()==mask: honey_sting.swing=honey_sting.launch(self)
-		lake_swing=controlled and lake.active
+		aimed_swing=controlled
 		weapon_swing=borrowed.armed
 		var arc=blade_arc(w,index)
 		if weapon_swing and controlled and reversal.valid():
@@ -2195,7 +2207,7 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 		if weapon_swing and glade.active and free_build.active:
 			grass.slash(self,p,dir,w.reach,arc,pair[1-hand])
 		slash(p,dir,w.reach,arc,w.damage*mult,element,plus,index%3==1,paired and not returning)
-		lake_swing=false
+		aimed_swing=false
 		honey_sting.swing=0
 		weapon_swing=false
 		borrowed.armed=false
@@ -2222,7 +2234,7 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 			build_swing(mask,mult,from,dir,w)
 			borrowed.armed=mult==1.0 and current()==mask
 			if honey.active and controlled and mult==1.0 and current()==mask: honey_sting.swing=honey_sting.launch(self)
-			lake_swing=controlled and lake.active
+			aimed_swing=controlled
 			weapon_swing=borrowed.armed
 			var feed=null
 			if from!=p:
@@ -2244,7 +2256,7 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 					staff_hit(victim,w.damage*mult,element,plus,feed,from)
 			elif w.beam: thunder_beam(from,target,w,mult,element,plus,feed)
 			else: chain(from,target,w.damage*mult,int(w.count),element,plus,feed)
-			lake_swing=false
+			aimed_swing=false
 			honey_sting.swing=0
 			weapon_swing=false
 			borrowed.armed=false
@@ -2281,6 +2293,9 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 			if controlled and honey.active and honey.marked():
 				volley.pollen=honey_sting.launch(self)
 				volley.bee_partner=pair[1-hand]
+			if controlled and drum.phase in ["raise","lock"] and drum.owner<0:
+				volley.drum_event=drum.index
+				volley.drum_partner=pair[1-hand]
 			if controlled and bamboo.phase=="rustle":
 				volley.bamboo_partner=pair[1-hand]
 				volley.grove=bamboo.index
@@ -2549,6 +2564,8 @@ func update_shots(dt):
 					hunt.lantern.contact(self,e,b.mask,b.volley.ward_partner,b.volley)
 				if honey.active and b.volley.has("pollen"):
 					honey_sting.contact(self,e,b.volley.pollen,b.volley.bee_partner)
+				if e.has("drummer") and b.volley.get("drum_event",-1)==drum.index:
+					drum.steal(self,b.volley.drum_partner)
 				if e.has("ice_beast") and b.volley.get("aimed",false): lake.contact(self,e,b.mask)
 				if e.has("loom_spider") and b.mult==1.0: spiders.contact(self,e,b.mask,b.volley)
 				var el = b.element
@@ -2702,6 +2719,7 @@ func fixed_caster(e):
 	# Keep the pulled group on the announced knot through the incoming tide.
 	if reversal.active and e.get("towed_until",0.0)>elapsed and e.ice<=0: return true
 	if e.has("loom_spider"): return true
+	if e.has("drummer") or e.has("drum_runner"): return true
 	if e.has("scribe") or e.has("beekeeper") or e.has("bamboo_foe") or e.has("kite") or e.has("twin_scythe") or e.has("quarry") or e.has("ice_beast"): return true
 	if e.has("puppeteer") or e.has("paper_guard"): return true
 	if e.has("cart_escort") or e.has("fire_cart") or e.has("tide_archer") or e.has("wisp") or e.has("pendulum") or e.has("mirror_guard") or e.has("lancer"): return true
@@ -2775,6 +2793,9 @@ func direct_wave(dt):
 	if wave==0 and not trial_day and not free_build.active: hare.tick(self)
 	if spiders.active:
 		spiders.tick(self,dt)
+		return
+	if drum.active:
+		drum.tick(self,dt)
 		return
 	if bamboo.active:
 		bamboo.tick(self,dt)
@@ -3009,6 +3030,7 @@ func update_enemy(e,dt,lure):
 	if e.mark>0:
 		e.mark-=dt
 		if e.mark<=0: explode(e)
+	if e.has("drummer") or e.has("drum_runner"): return
 	if e.has("scribe") or e.has("beekeeper") or e.has("loom_spider") or e.has("puppeteer") or e.has("paper_guard"): return
 	if e.hp<=0 or e.has("bamboo_foe") or e.has("ice_beast") or e.has("quarry") or e.has("knot") or e.has("kite") or e.has("twin_scythe") or e.has("cart_escort") or e.has("fire_cart") or e.has("tide_archer") or e.has("pendulum") or e.has("mirror_guard") or e.has("lancer"): return
 	if e.has("lamplighter"):

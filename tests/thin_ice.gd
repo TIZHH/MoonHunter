@@ -142,7 +142,7 @@ func melee_and_staff():
 		g.manual=true
 		g.attack(mask,g.hero,Vector2.LEFT,1,1.0,-1,false,true)
 		g.manual=false
-		check(f.pending and not g.lake_swing,"aimed swing queues once")
+		check(f.pending and not g.aimed_swing,"aimed swing queues once")
 		advance(DT)
 		check(f.impacts==1 and f.owner==mask and f.reason=="manual","blade or staff shatters ice")
 

@@ -11,8 +11,8 @@ func wait_for(phase,limit=240):
 func camp_grove():
 	g.new_hunt()
 	g.hunt_seed=9004
-	previous_road()
-	check(g.free_build.roads[0]==4 and g.bamboo_selected and g.free_road_name()=="听风竹林","last road")
+	for i in 2: previous_road()
+	check(g.free_build.roads[0]==4 and g.bamboo_selected and g.free_road_name()=="听风竹林","grove road")
 	await snap("bm_camp")
 	key(KEY_ENTER)
 	check(f.active and not g.glade.active and not g.mill.active and not g.spiders.active and not g.ferry.active,"separate first act")

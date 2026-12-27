@@ -283,6 +283,10 @@ func menu(g):
 		if g.forest_route():
 			var sub=g.pair[1-f.edit]
 			g.label("牵网蛛    普攻打中两只蛛，让"+g.MASKS[sub]+"接管蛛网扫敌。来不及时上下躲。",56,616,19,g.GOLD,true)
+		elif g.drum_selected:
+			var sub=g.pair[1-f.edit]
+			var tip="左键瞄准鼓手，"+g.MASKS[sub]+g.drum_beat.rules.masks[sub].tip+"。按 E 提前落槌。"
+			g.label(tip,56,616,19,g.GOLD,true)
 		elif g.bamboo_selected:
 			g.label("听风竹林    手瞄打摇晃的竹丛，或进青影躲音波。狸现身后在青影按 E 传招。",56,616,19,g.GOLD,true)
 		elif g.mill_selected:
