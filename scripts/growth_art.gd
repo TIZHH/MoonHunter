@@ -283,8 +283,12 @@ func _choice(g,last):
 	if mask==g.WOLF:
 		if id==g.growth.WIDE: text+="    ·    贴近敌人，让多弹命中同一目标"
 		if id==g.growth.FOCUSED: text+="    ·    瞄准纵列，从第三敌向第一敌回燃"
-	if mask==g.STAG and id==g.growth.FOCUSED:
-		text+="    ·    借柱或假身直击 %d 敌也能折向旁敌"%int(g.stag_links.rules.relay_count)
+	if mask==g.STAG:
+		if g.grass_wire.active:
+			if id==g.growth.WIDE: text+="    ·    萤草雷网可向两侧跳雷"
+			if id==g.growth.FOCUSED: text+="    ·    借草也能折射，雷网向两端延长"
+		elif id==g.growth.FOCUSED:
+			text+="    ·    借柱或假身直击 %d 敌也能折向旁敌"%int(g.stag_links.rules.relay_count)
 	g.mid(text,640,641,19,g.GOLD,true)
 
 func draw(g):

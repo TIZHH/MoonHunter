@@ -91,6 +91,7 @@ var mill=preload("res://scripts/windmill.gd").new()
 var mill_selected=false
 var glade=preload("res://scripts/glade.gd").new()
 var grass=preload("res://scripts/grass_fire.gd").new()
+var grass_wire=preload("res://scripts/grass_wire.gd").new()
 var grass_fire=grass.left
 var wisp_enabled=false
 var wisp=preload("res://scripts/wisp.gd").new()
@@ -507,6 +508,7 @@ func start_wave():
 	lamp.begin(ferry.active and lamp_enabled)
 	glade.begin(glade_selected and not ferry.active and not trial_day and wave==0)
 	grass.clear()
+	grass_wire.begin(glade.active and free_build.active and STAG in pair)
 	wisp.begin(self,glade.active and wisp_enabled)
 	banner_won=false
 	free_card=false
@@ -1687,6 +1689,9 @@ func cast_card():
 		fx("duet",hero,GOLD,0.62,old,Vector2.ZERO,current())
 		if old==CROW: entry(old,origin,dir,point,hare.config.entry_share,card,buff,plus)
 	if instant: entry(current(),origin,dir,origin if card==THROW else point,0.7 if plus and card==THROW else 1.0,card,buff,plus)
+	if instant and current()==STAG and grass_wire.active:
+		var patch=grass_conduit(point)
+		if patch>=0: grass_wire.charge(self,patch)
 	if duet and old!=CROW: entry(old,origin,dir,point,hare.config.entry_share,card,buff,plus)
 	# Reaping a thread can defeat the hare before this cast starts its cooldown.
 	if not duet and hare.charges>0: card_cd=0
@@ -1848,7 +1853,19 @@ func chain(p,first,amount,count,element,plus,feed=null):
 func is_relay(z):
 	return z.k=="post" or (z.k=="bait" and z.mask==STAG)
 
+func grass_conduit(point) -> int:
+	if grass_wire.active:
+		for i in glade.patches.size():
+			if point.distance_squared_to(glade.patches[i])<=glade.rules.radius**2: return i
+	return -1
+
 func manual_arc(p,dir,reach=ARC_REACH):
+	# Preview and attack use the same source. Aiming at an empty plant
+	# is intentional, so the hunter can lay a trap between packs.
+	var patch=grass_conduit(cursor)
+	if patch>=0:
+		var plant=glade.patches[patch]
+		return [plant,nearest(plant,reach)]
 	var post=null
 	var best=50.0
 	for z in zones:
@@ -1877,6 +1894,10 @@ func auto_relay(p,target):
 	var source=p
 	# A resonating cave pillar can conduct staff attacks. It has no dash
 	# charge of its own and does not take up one of the three post slots.
+	if grass_wire.active and grass_wire.left>0:
+		for plant in glade.patches:
+			if plant.distance_squared_to(target.p)<source.distance_squared_to(target.p):
+				source=plant
 	if cave.charge_left>0 and cave.pillar.distance_squared_to(target.p)<p.distance_squared_to(target.p):
 		source=cave.pillar
 	for z in zones:
@@ -2013,6 +2034,9 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 			var route=manual_arc(p,dir,w.get("reach",ARC_REACH))
 			from=route[0]
 			target=route[1]
+			if grass_wire.active and mult==1.0 and current()==STAG:
+				var patch=grass_conduit(cursor)
+				if patch>=0: grass_wire.charge(self,patch)
 		else:
 			from=auto_relay(p,target)
 		if target!=null and from.distance_to(target.p)<w.get("reach",ARC_REACH):
@@ -2052,7 +2076,9 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 					var caption=stag_links.rule(sub,stag_links.last_form).name
 					if stag_links.last_relay: caption="借力 · "+caption
 					fx("stag_link",stag_links.last_end,HUES[sub],rules.life,sub,stag_links.last_points[0],stag_links.last_form,0,caption)
-		elif controlled and not w.has("title"): fx("bolt",p,HUES[3],0.13,1,p+dir*365)
+		elif controlled and not w.has("title"):
+			var tip=from if grass_conduit(cursor)>=0 else p+dir*365
+			if p!=tip: fx("bolt",p,HUES[STAG],0.13,1,tip)
 		else: return 0.06
 	else:
 		if mask==WOLF and not controlled and p.distance_to(target.p)>w.reach+target.r:
@@ -2494,6 +2520,7 @@ func direct_wave(dt):
 		return
 	if glade.active:
 		grass.tick(self,dt)
+		if grass_wire.active: grass_wire.tick(self,dt)
 		glade.tick(self,dt)
 		if wisp.active: wisp.tick(self,dt)
 		return

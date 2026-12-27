@@ -103,6 +103,11 @@ func bolt(g,mask,a,b):
 		if _cross(g,i,a,b): _charge(g,i,mask)
 
 func slash(g,p,dir,reach,arc,sub):
+	if sub==g.STAG and g.grass_wire.active:
+		for i in g.glade.patches.size():
+			if _arc(g,i,p,dir,reach,arc):
+				g.grass_wire.charge(g,i)
+				return
 	if sub not in [g.CROW,g.WOLF]: return
 	for i in g.glade.patches.size():
 		if _arc(g,i,p,dir,reach,arc): _charge(g,i,sub)

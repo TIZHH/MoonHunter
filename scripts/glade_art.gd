@@ -4,7 +4,8 @@ const INK={
 	"#":"06091b","d":"1d1b3a","p":"393168","v":"6350a4","i":"9690e8",
 	"b":"3e6294","c":"5cb9c8","w":"fff5cc","y":"ffb444","r":"ff5562",
 	"h":"12415b","s":"167574","l":"40cb9e","g":"c1f98c",
-	"a":"3678c7","f":"71d6ff","k":"e5feff","o":"fc813a"
+	"a":"3678c7","f":"71d6ff","k":"e5feff","o":"fc813a",
+	"m":"aa6ff1","n":"dfb4ff"
 }
 const CAT=[
 	"..............i.....i...",
@@ -38,6 +39,12 @@ const PAW=[
 	"##yy##yy#y#","#w##oo###w#","#y#oyyo###.",
 	".#oywwyo#..",".#ywwwwy#..",".#yy##yy#..","..##..##..."
 ]
+const VOLT=Color("c991ff")
+const BOLT=[
+	".....####","....#nkn#","...#nkn#.","..#nkn#..",
+	".#mkk###.","#mnkkknm#",".###kkn#.","..#nkn#..",
+	".#nkn#...",".#mn#....",".###....."
+]
 var stamps={}
 var grove
 
@@ -46,6 +53,7 @@ func _tex(id):
 	var rows=CAT if id=="cat" else GRASS
 	if id=="ice": rows=SHARDS
 	if id=="paw": rows=PAW
+	if id=="bolt": rows=BOLT
 	var img=Image.create(rows[0].length(),rows.size(),false,Image.FORMAT_RGBA8)
 	for y in rows.size():
 		for x in rows[y].length():
@@ -54,6 +62,8 @@ func _tex(id):
 			var color=INK[k]
 			if id=="lit":
 				color={"g":"fff2ac","l":"ffb036","s":"d35e28","c":"ffdd69","h":"723335"}[k]
+			if id=="spark":
+				color={"g":"fff3ff","l":"d8abff","s":"8e5eca","c":"cf95fa","h":"462e70"}[k]
 			img.set_pixel(x,y,Color(color))
 	stamps[id]=ImageTexture.create_from_image(img)
 	return stamps[id]
@@ -156,6 +166,7 @@ func _patch(g,p,i):
 	var r=f.patch_radius(g,i)
 	var burning=g.grass.left[i]>0
 	var frozen=g.grass.frost[i]>0 or r>base_radius
+	var live=g.grass_wire.active and g.grass_wire.left>0
 	var hue=g.GOLD if burning else (ICE if frozen else g.MINT)
 	var active=f.aligned and f.patch_index==i and f.phase in ["flank","track","lock","rush"]
 	var time=0 if g.subtle else g.elapsed
@@ -166,6 +177,7 @@ func _patch(g,p,i):
 		g.draw_arc(p,base_radius,0,TAU,40,g.INK,6)
 		g.draw_arc(p,base_radius,0,TAU,40,hue,3 if active else 2)
 	var leaves="lit" if burning else ("ice" if frozen else "grass")
+	if live and not burning and not frozen: leaves="spark"
 	for j in 6:
 		var a=TAU*j/6
 		var at=p+Vector2(cos(a)*24,sin(a)*22)
@@ -186,6 +198,84 @@ func _patch(g,p,i):
 			var d=Vector2.from_angle(PI*j/2)
 			g.diamond(p+d*(r+6),7,g.INK)
 			g.diamond(p+d*(r+6),5,g.WHITE)
+	if g.grass_wire.active: _node(g,p,i,base_radius,active)
+
+func _node(g,p,i,r,grass_target):
+	var wire=g.grass_wire
+	var live=wire.left>0
+	var aiming=g.manual and g.current()==g.STAG and g.grass_conduit(g.cursor)==i
+	var hue=VOLT if wire.rest<=0 else Color("857b9f")
+	if live:
+		var fraction=clampf(wire.left/wire.rules.duration,0,1)
+		g.draw_arc(p,r-6,-PI/2,TAU*fraction-PI/2,40,g.INK,6)
+		g.draw_arc(p,r-6,-PI/2,TAU*fraction-PI/2,40,VOLT,3)
+		for j in [-1,1]:
+			g.sprite(_tex("spark"),p+Vector2(21*j,6),2,Color.WHITE,j==1)
+	if aiming and wire.rest<=0:
+		for j in 4:
+			var a=PI*j/2+PI/4
+			g.draw_arc(p,r+5,a-0.25,a+0.25,7,g.INK,8)
+			g.draw_arc(p,r+5,a-0.25,a+0.25,7,VOLT,4)
+	if grass_target or p.distance_to(g.hero)<27: return
+	if not live and not aiming and g.current() not in [g.STAG,g.FOX]: return
+	g.diamond(p,17,g.INK)
+	g.diamond(p,15,hue)
+	g.diamond(p,12,g.INK)
+	g.sprite(_tex("bolt"),p,2,Color.WHITE if wire.rest<=0 else Color("9283a0"))
+
+func _conductor(g,a,b,width,extension=false):
+	var d=a.direction_to(b)
+	if d==Vector2.ZERO: return
+	var n=d.orthogonal()
+	var hue=Color("a692ec") if extension else VOLT
+	g.draw_line(a,b,Color(hue,0.10 if extension else 0.14),width*2)
+	for side in [-1,1]:
+		var offset=n*side*width
+		g.draw_dashed_line(a+offset,b+offset,Color(hue,0.55),2,8)
+	var path=PackedVector2Array([a])
+	var steps=ceili(a.distance_to(b)/18)
+	var t=0.0 if g.subtle else floorf(g.elapsed*8)
+	for i in range(1,steps):
+		var weight=0.4+sin(i*5+t)*0.15
+		var at=a.lerp(b,float(i)/steps)+n*width*weight*(1 if i%2 else -1)
+		path.append(at.round())
+	path.append(b)
+	g.draw_polyline(path,Color(g.INK,0.72),7)
+	g.draw_polyline(path,hue,4)
+	g.draw_polyline(path,Color("fff4ff"),1)
+	if extension:
+		for side in [-1,1]:
+			var tip=b-d.rotated(side*0.62)*15
+			g.draw_line(b,tip,g.INK,6)
+			g.draw_line(b,tip,hue,3)
+	elif not g.subtle:
+		for j in 3:
+			var pos=a.lerp(b,fposmod(g.elapsed*0.63+j/3.0,1.0))
+			g.diamond(pos,5,g.WHITE)
+
+func _wire(g):
+	var wire=g.grass_wire
+	var patches=g.glade.patches
+	if not wire.active or wire.left<=0 or patches.size()<2: return
+	var a=patches[0]
+	var b=patches[1]
+	var width=wire.rules.width
+	_conductor(g,a,b,width)
+	if wire.form==g.growth.FOCUSED:
+		# Only the section between the grass patches stops a pounce.
+		for endpoint in [wire.a,wire.b]:
+			var near=a if endpoint.distance_squared_to(a)<endpoint.distance_squared_to(b) else b
+			_conductor(g,near,endpoint,width,true)
+	elif wire.form==g.growth.WIDE:
+		var d=a.direction_to(b)
+		for signum in [-1,1]:
+			var n=d.orthogonal()*signum
+			var base=a.lerp(b,0.5+signum*0.19)
+			var tip=base+n*(width+19)
+			var path=PackedVector2Array([base,base+n*16+d*6,tip-n*10-d*3,tip])
+			g.draw_polyline(path,g.INK,6)
+			g.draw_polyline(path,VOLT,3)
+			g.diamond(tip,4,g.WHITE)
 
 func floor_art(g):
 	if grove==null: grove=_understory()
@@ -196,6 +286,7 @@ func floor_art(g):
 			var x=640+sin(i*73)*602+11*cos(TAU*t)
 			var y=108+(i*137)%510-22*t+8*sin(TAU*t)
 			_glow(g,Vector2(x,y),Color("b1f2a4",0.65*sin(PI*t)),1)
+	_wire(g)
 	for i in g.glade.patches.size():
 		_patch(g,g.glade.patches[i],i)
 
@@ -245,11 +336,11 @@ func monster(g,e,p,tint):
 			var a=TAU*j/3+time*5
 			var star=p+Vector2(23*cos(a),-42+5*sin(a))
 			g.diamond(star,6,g.INK)
-			g.diamond(star,4,ICE if f.frozen_trip else g.MINT)
+			g.diamond(star,4,VOLT if f.wire_trip else (ICE if f.frozen_trip else g.MINT))
 			g.diamond(star,2,g.WHITE)
 
 func _guide(g,f):
-	if f.guide_index<0 or f.aligned or f.lured or f.fire_target>=0: return
+	if f.wire_trip or f.guide_index<0 or f.aligned or f.lured or f.fire_target>=0: return
 	var q=f.guide
 	var dist=g.hero.distance_to(q)
 	if dist<=30: return
@@ -294,6 +385,25 @@ func _claws(g,p,col):
 		g.draw_line(at+Vector2(-5,10),at+Vector2(5,-10),g.INK,6)
 		g.draw_line(at+Vector2(-5,10),at+Vector2(5,-10),col,3)
 
+func _stop(g,f):
+	# Mark the predicted centre of the stopped cat. Leave the red capsule
+	# visible if the hunter is still in its path, even for a zero-length leap.
+	var p=f.end
+	var contact=Geometry2D.get_closest_point_to_segment(p,f.patches[0],f.patches[1])
+	if p.distance_to(contact)>3:
+		g.draw_line(contact,p,g.INK,6)
+		g.draw_line(contact,p,VOLT,3)
+	if p.distance_to(g.hero)>31 and p.distance_to(f.p)>27:
+		g.diamond(p,18,g.INK)
+		g.diamond(p,15,VOLT)
+		g.diamond(p,12,g.INK)
+		g.sprite(_tex("bolt"),p,2)
+	else:
+		for side in [-1,1]:
+			var at=p+Vector2.RIGHT*26*side
+			g.diamond(at,7,g.INK)
+			g.diamond(at,5,VOLT)
+
 func _lane(g,f):
 	var tracking=f.phase=="track"
 	var col=g.GOLD if tracking else g.RED
@@ -324,6 +434,7 @@ func _lane(g,f):
 			if tip.distance_to(g.hero)<27: continue
 			for side in [-1,1]:
 				g.draw_line(tip,tip-dir.rotated(side*0.62)*12,col,3)
+	if f.wire_trip: return
 	if f.aligned and f.patch_index>=0:
 		var grass=f.patches[f.patch_index]
 		var icy=f.patch_radius(g,f.patch_index)>f.rules.radius
@@ -361,4 +472,6 @@ func overlay(g):
 				for dy in [-1,1]:
 					var tip=at+Vector2(side*8,dy*8)
 					g.draw_line(at,tip,g.INK,6)
-					g.draw_line(at,tip,g.MINT,3)
+					g.draw_line(at,tip,VOLT if f.wire_trip else g.MINT,3)
+	if f.wire_trip and f.phase in ["flank","track","lock","rush"]:
+		_stop(g,f)

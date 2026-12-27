@@ -1746,7 +1746,7 @@ func draw_hud(slam_left=0.0):
 	elif glade.active and not glade.hint.is_empty():
 		var message=glade.hint
 		var color=MINT if glade.aligned or glade.phase=="stun" else GOLD
-		if glade.aligned and glade.phase in ["track","lock"]:
+		if glade.aligned and glade.patch_index>=0 and glade.phase in ["track","lock"]:
 			var i=glade.patch_index
 			var ice=glade.frozen_trip if glade.phase=="lock" else grass.frost[i]>0
 			if grass_fire[i]>0 and ice: message="冰火萤草 · 撞草群冻后爆燃"
@@ -1757,12 +1757,14 @@ func draw_hud(slam_left=0.0):
 			var foot=Geometry2D.get_closest_point_to_segment(hero,glade.p,glade.end) if glade.p!=glade.end else glade.p
 			if foot.distance_to(hero)<=glade.width and not glade.hit:
 				if glade.phase=="track" and glade.aligned:
-					message="你在萤草前面 · 退到草后"
+					message="退到雷网后方 · 避开爪痕" if glade.wire_trip else "你在萤草前面 · 退到草后"
 					color=GOLD
 				if glade.phase!="track":
 					message="扑击锁定 · 侧移避开红线"
 					color=RED
 		draw_encounter_label(message,color)
+	elif grass_wire.active and (grass_wire.left>0 or grass_wire.rest>0 or current()==STAG or (current()==FOX and elapsed<4.0)):
+		draw_grass_wire_hint()
 	elif glade.active and (elapsed<2.6 or grass.lure_reminder(self)):
 		var tip="让萤草挡在你和影豹之间"
 		if current()==CROW: tip="冰箭射过萤草或按 E 冻草 · 扩大拦截范围"
@@ -2117,6 +2119,21 @@ func draw_bell_hint():
 		msg="已对准守钟者，变橙后离开" if aligned else "走进青色区域，变橙后离开"
 		if bait!=null: msg="假身已对准守钟者，远离假身" if aligned else "钟声会锁定假身所在的区域"
 		msg+="   %.1f 秒"%maxf(0,boss.cd)
+	draw_encounter_label(msg,hue)
+
+func draw_grass_wire_hint():
+	var msg="按住左键瞄准草心借雷 · 雷柱落草也能架网"
+	var hue=HUES[STAG]
+	if grass_wire.rest>0:
+		msg="雷网恢复中  %.1f 秒"%(ceilf(grass_wire.rest*10)/10)
+		hue=PALE
+	elif grass_wire.left>0:
+		var effect="沿线放电"
+		if grass_wire.form==growth.WIDE: effect="分岔雷 · 向网外跳雷"
+		elif grass_wire.form==growth.FOCUSED: effect="贯雷束 · 两端延长"
+		msg="雷网 %.1f 秒 · "%(ceilf(grass_wire.left*10)/10)+effect+" · 引影豹穿网"
+		hue=MINT
+	elif current()==FOX: msg="刀刃扫过萤草 · 后备鸣鹿架起雷网"
 	draw_encounter_label(msg,hue)
 
 func draw_encounter_label(msg,hue,below=false):

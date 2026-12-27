@@ -17,6 +17,7 @@ var guide_index=-1
 var patch_index=-1
 var fire_target=-1
 var frozen_trip=false
+var wire_trip=false
 var aligned=false
 var lured=false
 var width=0.0
@@ -62,6 +63,7 @@ func _clear():
 	guide_index=-1
 	fire_target=-1
 	frozen_trip=false
+	wire_trip=false
 	lured=false
 	aligned=false
 	hit=false
@@ -184,12 +186,20 @@ func _aim(g):
 		if entry>=0 and entry<=reach:
 			reach=entry
 			patch_index=i
+	# A real patch always wins, even if the wire crosses the ray first.
+	wire_trip=false
+	if patch_index<0:
+		var contact=g.grass_wire.entry(g,origin,dir,reach,foe.r)
+		if contact>=0:
+			wire_trip=true
+			reach=contact
 	end=g.bound(origin+dir*reach)
-	aligned=patch_index>=0
+	aligned=patch_index>=0 or wire_trip
 	_guide(g)
-	if lured: hint="假身已引它扑向萤草" if aligned else "假身诱扑 · 离开爪痕"
+	if wire_trip: hint="假身引向雷网 · 等红线锁定" if lured else "雷网能截住影豹 · 等红线锁定"
+	elif lured: hint="假身已引它扑向萤草" if aligned else "假身诱扑 · 离开爪痕"
 	elif fire_target>=0: hint="火草诱扑 · 等红线锁定再离开"
-	elif aligned and g.grass.frost[patch_index]>0: hint="冰草能截住影豹 · 等红线锁定"
+	elif patch_index>=0 and g.grass.frost[patch_index]>0: hint="冰草能截住影豹 · 等红线锁定"
 	elif aligned: hint="对准萤草了 · 等红线锁定"
 	elif guide_index<0: hint="留意影豹 · 等红线锁定后侧移"
 	elif phase=="flank": hint="影豹绕侧 · 走向青色脚印"
@@ -200,6 +210,7 @@ func _rest(message):
 	foe.lured=false
 	fire_target=-1
 	frozen_trip=false
+	wire_trip=false
 	aligned=false
 	patch_index=-1
 	_enter("rest",rules.rest,message)
@@ -221,6 +232,11 @@ func _trip(g):
 	lured=false
 	e.lured=false
 	e.push=Vector2.ZERO
+	if wire_trip:
+		owner=g.STAG
+		_enter("stun",rules.stun,"雷网截停影豹 · 趁易伤追击")
+		g.grass_wire.trip(g,e)
+		return
 	_enter("stun",rules.stun,"萤草绊倒影豹 · 趁易伤追击")
 	g.fx("pulse",patches[patch],g.MINT,0.3,rules.frost_radius if icy else rules.radius)
 	if not icy and g.grass.left[patch]<=0:
@@ -282,8 +298,9 @@ func tick(g,dt):
 		"track":
 			_aim(g)
 			if left<=0.000001:
-				frozen_trip=aligned and g.grass.frost[patch_index]>0
-				_enter("lock",rules.lock,"影豹将撞草 · 避开红线" if aligned else "扑击锁定 · 侧移避开")
+				frozen_trip=patch_index>=0 and g.grass.frost[patch_index]>0
+				var warning="影豹将撞草 · 避开红线" if aligned else "扑击锁定 · 侧移避开"
+				_enter("lock",rules.lock,"影豹将撞网 · 避开红线" if wire_trip else warning)
 				g.fx("ring",origin,g.GOLD,0.21,34)
 				g.play_fx("raise")
 		"lock":
@@ -296,6 +313,7 @@ func tick(g,dt):
 				aligned=false
 				patch_index=-1
 				frozen_trip=false
+				wire_trip=false
 				_enter("chase",0.0,"")
 
 func enemy(g,e,_dt) -> bool:

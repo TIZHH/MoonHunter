@@ -275,6 +275,11 @@ func menu(g):
 			var sub=g.pair[1-f.edit]
 			var tip="踏进亮圈让"+g.MASKS[sub]+g.mill.rules.masks[sub].tip+"。风到对岸后，在暗圈按 E 再吹一次。"
 			g.label(tip,56,616,19,g.GOLD,true)
+		elif g.glade_selected and g.STAG in g.pair:
+			var tip="按住左键瞄准萤草借雷，或用 E 把雷柱放在草上，架网截住影豹。"
+			if g.pair[f.edit]==g.FOX: tip="赤狐普攻扫过萤草，后备鸣鹿就能架网拦住影豹。"
+			elif g.pair[f.edit]!=g.STAG: tip="Q 换鸣鹿，按住左键瞄准萤草。雷网能拦住飞扑的影豹。"
+			g.label(tip,56,616,19,g.GOLD,true)
 		else:
 			g.label("援助后按空格冲刺   ·   "+combo.name+"    "+combo.tip,56,616,20,g.MINT,true)
 		g.label("无牌开局    Q 只换面    E 释放基础技    两副面具独立冷却",56,652,18,g.WHITE,true)
