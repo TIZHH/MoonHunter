@@ -1,0 +1,14 @@
+{
+  "arrow": 82,
+  "full_bonus": 56,
+  "full_weak": 2.4,
+  "focus_bonus": 42,
+  "focus_weak": 1.1,
+  "split": 2,
+  "freeze": 2,
+  "fire_life": 2.6,
+  "fire_share": 0.65,
+  "zap": 15,
+  "notice": 0.96,
+  "support": ["冰碎", "弹反", "火道", "引雷"]
+}

@@ -389,7 +389,9 @@ func menu(g):
 		if f.stage==3 and g.guard_selected: tip="藏锋庭    正面打盾蓄能，绕后或远投到盾后，借力扫敌。"
 		if f.stage==3 and g.pendulum_selected: tip="悬灯锁定后，冲刺穿过金芯反击。远投、回刃、剑气或雷索也能截灯。"
 		if f.stage==4: tip="联动强化    回响追加两次，余火传火，留身随行。"
-		if f.stage==4 and not g.queen and g.ROLLER in g.bell_itinerary():
+		if f.stage==4 and not g.queen and g.river_selected:
+			tip="浮灯回响    避开两翼，从船后穿过。左键瞄船提前反射，或攒满三弹让守钟者易伤。"
+		elif f.stage==4 and not g.queen and g.ROLLER in g.bell_itinerary():
 			tip="回岩回响    躲开红道，撞墙后瞄准墙靶。按住左键或按 E，让滚石弹回金色岩心。"
 		elif f.stage==4 and g.well_selected and not g.queen:
 			tip="引星回响    离开红心，躲两侧弹。左键瞄青井或 E 齐射，三发命中后追击。"

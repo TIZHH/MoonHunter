@@ -55,9 +55,10 @@ var pendulum_art=preload("res://scripts/pendulum_art.gd").new()
 var lance_art=preload("res://scripts/lance_art.gd").new()
 var cart_art=preload("res://scripts/fire_cart_art.gd").new()
 var wire_art=preload("res://scripts/wire_art.gd").new()
+var bell_river_art=preload("res://scripts/bell_river_art.gd").new()
 var bell_well_art=preload("res://scripts/bell_well_art.gd").new()
 var bell_roller_art=preload("res://scripts/bell_roller_art.gd").new()
-const BELL_NAMES={2048:"回岩",1024:"引星",512:"照影",256:"矿场",128:"潮帆",64:"铁骑",32:"电索",16:"落星",8:"石窟",1:"涌潮",4:"月弩",2:"炉火"}
+const BELL_NAMES={4096:"浮灯",2048:"回岩",1024:"引星",512:"照影",256:"矿场",128:"潮帆",64:"铁骑",32:"电索",16:"落星",8:"石窟",1:"涌潮",4:"月弩",2:"炉火"}
 var post_art=preload("res://scripts/outpost_art.gd").new()
 var tow_art=preload("res://scripts/tide_tow_art.gd").new()
 var route_art=preload("res://scripts/route_art.gd").new()
@@ -1296,6 +1297,7 @@ func draw_fight():
 		if route[0]!=hero: draw_relay(route[0])
 	if glint.active: glint_art.fire_guide(self,route[1])
 	if not raid.is_empty(): draw_raid()
+	if bell_kind==RIVER: bell_river_art.world(self)
 	if bell_kind==WELL:
 		bell_well_art.draw(self)
 		return_stars.draw(self)
@@ -1401,6 +1403,7 @@ func draw_fight():
 	if brute.foe!=null: brute_art.overlay(self)
 	if burrow.active: burrow_art.overlay(self)
 	if hunt.route==1 and hunt.active(): ward_art.overlay(self)
+	if bell_kind==RIVER: bell_river_art.overlay(self)
 	if bell_kind==WELL:
 		bell_well_art.overlay(self)
 	if return_stars.flash>0: return_stars.overlay(self)
@@ -1512,6 +1515,12 @@ func draw_fight():
 					coil_warning="重弹袭来 · 横移躲开"
 					if current()==WOLF and card_cd<=0 and deck.is_empty(): coil_warning="朝来弹按 E 立火墙 · 或横移躲开"
 				continue
+			if b.has("river_event"):
+				var tail=b.p-b.v.normalized()*22
+				draw_line(tail,b.p,INK,9)
+				draw_line(tail,b.p,Color("ff7a64"),4)
+				diamond(tail,5,INK)
+				diamond(tail,3,GOLD)
 			if b.has("maw_spit"):
 				var tail=b.p-b.v.normalized()*23
 				draw_line(b.p,tail,INK,10)
@@ -1791,7 +1800,7 @@ func draw_hud(slam_left=0.0):
 		elif bell_forge.active: bell_forge_art.clock(self)
 		elif bell_kind:
 			# The shared imprint HUD owns both the form clock and its warning.
-			if bell_kind not in [IMPRINT,WELL,ROLLER]:
+			if bell_kind not in [IMPRINT,WELL,ROLLER,RIVER]:
 				var hue=bell_art.TINT[bell_kind]
 				mid(BELL_NAMES[bell_kind]+"回响",892,39,18,hue,true)
 				draw_rect(Rect2(844,48,94*boss.windup/bell_windup,3),hue)
@@ -1921,6 +1930,7 @@ func draw_hud(slam_left=0.0):
 		quarry_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif guard.active and (guard.phase!="idle" or guard.notice_left>0 or guard.index==0): guard_art.hud(self)
 	elif bell_kind==ROLLER or (bell_kind==0 and bell_roller.notice_left>0): bell_roller_art.hud(self)
+	elif bell_kind==RIVER or (bell_kind==0 and bell_river.notice_left>0): bell_river_art.hud(self)
 	elif bell_kind==WELL or (bell_kind==0 and bell_well.notice_left>0): bell_well_art.hud(self)
 	elif bell_kind==IMPRINT or (bell_kind==0 and imprint.echo and imprint.notice_left>0):
 		imprint_art.hud(self,bell_kind==IMPRINT or (boss.cd>0 and next_card()!=BAIT))

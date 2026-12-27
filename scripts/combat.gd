@@ -138,6 +138,9 @@ const QUARRY=256
 const IMPRINT=512
 const WELL=1024
 const ROLLER=2048
+const RIVER=4096
+var bell_river=preload("res://scripts/bell_river.gd").new()
+var river_echo=preload("res://scripts/river_echo.gd").new()
 var bell_roller=preload("res://scripts/bell_roller.gd").new()
 var bell_well=preload("res://scripts/bell_well.gd").new()
 var return_stars=preload("res://scripts/return_stars.gd").new()
@@ -515,7 +518,8 @@ func road_id():
 func bell_itinerary():
 	var result=[]
 	if bell_enabled and not trial_day and not queen:
-		if free_build.active and sail_selected: result.append(SAIL)
+		if free_build.active and river_selected: result.append(RIVER)
+		elif free_build.active and sail_selected: result.append(SAIL)
 		elif cave_selected: result.append(CAVE)
 		for flag in [1,Outpost.FLAG,2]:
 			if flag==Outpost.FLAG and free_build.active and roller_selected: result.append(ROLLER)
@@ -534,7 +538,13 @@ func clear_roller_echo():
 		bank.clear()
 	bell_roller.clear()
 
+func clear_river_echo():
+	bell_river.clear(self)
+	river_echo.clear()
+	lantern.clear()
+
 func reset_bells():
+	clear_river_echo()
 	clear_roller_echo()
 	bell_well.clear(self)
 	return_stars.clear()
@@ -1766,7 +1776,7 @@ func cast_card():
 	# Use the resolved point, not the cursor beyond maximum throw range.
 	if reed.active and card in [WIND,THROW]:
 		reed.route(self,card,wind_center() if card==WIND else point,current())
-	if river.active: lantern.cast(self)
+	if river.active or bell_kind==RIVER: lantern.cast(self)
 	if shoal.active and card in [WIND,THROW]: ripple.cast(self,card,point)
 	if crab.active: crab.cast(self,current(),card)
 	if card==THROW and thief.foe!=null: thief.cast(self,card,point)
@@ -2253,7 +2263,7 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 	if roller.phase=="stun" and controlled and mult==1.0 and mask==current(): bank.launch(self,false)
 	if controlled and mult==1.0 and current()==mask and mask in [FOX,STAG]:
 		if mist.active: bloom.melee(self,mask,p,dir,w,index)
-		if river.active: lantern.melee(self,mask,p,dir,w,index)
+		if river.active or bell_kind==RIVER: lantern.melee(self,mask,p,dir,w,index)
 		if shoal.active: ripple.melee(self,mask,p,dir,w,index)
 		if well.phase=="open": sling.melee(self,mask,p,dir,w,index)
 		if bell_well.phase=="open": return_stars.melee(self,mask,p,dir,w,index)
@@ -2373,8 +2383,8 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 			if controlled and mist.phase in ["grow","lock"]:
 				volley.mist_event=mist.index
 				volley.mist_partner=pair[1-hand]
-			if controlled and river.active and lantern.stock>0:
-				volley.river_index=river.index
+			if controlled and (river.active or bell_kind==RIVER) and lantern.stock>0:
+				volley.river_index=lantern.scene(self).index
 				volley.river_batch=lantern.releases
 			if controlled and shoal.phase in ["stalk","lock"]:
 				volley.shoal_index=shoal.index
@@ -2612,6 +2622,8 @@ func update_shots(dt):
 				b.t=0
 			elif b.has("heavy_coil"):
 				coil_round.travel(self,b,old)
+			elif bell_kind==RIVER and bell_river.block(self,b,old,dt):
+				b.t=0
 			elif bell_kind==WELL and bell_well.block(self,b,old):
 				b.t=0
 			elif bell_kind==QUARRY and bell_quarry.block(self,b,old):
@@ -2627,6 +2639,7 @@ func update_shots(dt):
 				if b.has("maw_spit"): source=maw.rules.source
 				if b.has("mist_spore"): source=mist.rules.source
 				if b.has("kite"): source=mill.rules.source
+				if b.has("river_event"): source=bell_river.rules.source
 				if b.has("well_event"): source="守钟者 · 飞星"
 				hurt(lamp.rules.source if b.has("lamp_spark") else source,-b.v)
 				b.t=0
@@ -2640,7 +2653,7 @@ func update_shots(dt):
 			var lifted=null
 			if mist.active and b.volley.get("mist_event",-1)==mist.index:
 				bloom.projectile(self,b,old)
-			if river.active and b.volley.get("river_index",-1)==river.index:
+			if (river.active or bell_kind==RIVER) and b.volley.get("river_index",-1)==lantern.scene(self).index:
 				lantern.projectile(self,b,old)
 			if shoal.active and b.volley.get("shoal_index",-1)==shoal.index:
 				lifted=ripple.projectile(self,b,old)
@@ -2840,6 +2853,8 @@ func fixed_caster(e):
 	return e.has("reed_archer") or e.has("chime") or e.has("oracle") or e.has("wirer") or (e.has("coil") and coil.anchored(e)) or (e.has("lamp_moth") and lamp.anchored(e))
 
 func direct_wave(dt):
+	if bell_kind==RIVER: lantern.tick(dt)
+	elif bell_river.notice_left>0: bell_river.fade(dt)
 	if bell_roller.notice_left>0: bell_roller.fade(dt)
 	if return_stars.flash>0: return_stars.flash=maxf(0.0,return_stars.flash-dt)
 	if bell_kind!=WELL and bell_well.notice_left>0: bell_well.fade(dt)
@@ -3050,6 +3065,10 @@ func start_bell(e,target):
 		bank.clear()
 		var turn=floori(float(bell_index-1)/maxi(1,bell_roads.size()))
 		bell_windup=roller.begin_echo(self,turn)
+	elif bell_kind==RIVER:
+		lantern.clear()
+		river_echo.clear()
+		bell_windup=bell_river.begin(self,target)
 	elif bell_kind==WELL:
 		return_stars.clear()
 		bell_windup=bell_well.begin(self,target)
@@ -3098,6 +3117,9 @@ func tick_bell(e,dt):
 				bell_roller.clear()
 				bell_roller.notice="错过反击 · 留意下次墙靶"
 				bell_roller.notice_left=bell_roller.rules.notice
+	elif bell_kind==RIVER:
+		done=bell_river.tick(self,dt)
+		resolved=done
 	elif bell_kind==WELL:
 		return_stars.tick(self,dt)
 		done=bell_well.tick(self,dt)
@@ -3429,6 +3451,13 @@ func step(dt):
 	if (bell_kind==ROLLER or bell_roller.notice_left>0 or bell_roller.broken) and (hp<=0 or boss==null or boss.hp<=0):
 		clear_roller_echo()
 		if bell_kind==ROLLER:
+			bell_kind=0
+			if boss!=null:
+				boss.windup=0.0
+				boss.lured=false
+	if (bell_kind==RIVER or bell_river.notice_left>0) and (hp<=0 or boss==null or boss.hp<=0):
+		clear_river_echo()
+		if bell_kind==RIVER:
 			bell_kind=0
 			if boss!=null:
 				boss.windup=0.0

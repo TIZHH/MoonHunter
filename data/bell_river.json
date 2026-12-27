@@ -1,0 +1,20 @@
+{
+  "name": "浮灯回响",
+  "source": "守钟者 · 浮灯箭雨",
+  "track": 1.0,
+  "lock": 0.8,
+  "rain": 2.4,
+  "open": 1.6,
+  "radius": 30,
+  "crossing": 0.60,
+  "span": 96,
+  "boat_inset": 42,
+  "source_inset": 18,
+  "min_range": 196,
+  "max_range": 440,
+  "projection": 410,
+  "clearance": 89,
+  "arrival": [1.2, 1.2, 0.74, 1.2, 1.66, 1.2, 1.2],
+  "offsets": [-158, -110, null, null, null, 110, 158],
+  "notice": 0.9
+}

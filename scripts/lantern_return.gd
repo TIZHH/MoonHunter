@@ -25,14 +25,17 @@ func clear():
 func tick(dt):
 	notice_left=maxf(0.0,notice_left-dt)
 
+func scene(g):
+	return g.bell_river if g.bell_kind==g.RIVER else g.river
+
 func in_range(g):
-	if g.river.foe==null: return false
+	if scene(g).foe==null: return false
 	var w=g.next_weapon()
 	var extra=g.SHOT_RADIUS if g.current() in [g.CROW,g.WOLF] else 0
-	return g.hero.distance_to(g.river.boat)<=w.get("reach",g.ARC_REACH)+rules.radius+extra
+	return g.hero.distance_to(scene(g).boat)<=w.get("reach",g.ARC_REACH)+rules.radius+extra
 
 func aimed(g):
-	return g.manual and in_range(g) and g.sling.aim_at(g,g.river.boat,rules.radius,g.current(),g.hero,g.aim,g.next_weapon(),g.combo)
+	return g.manual and in_range(g) and g.sling.aim_at(g,scene(g).boat,rules.radius,g.current(),g.hero,g.aim,g.next_weapon(),g.combo)
 
 func catch_arrow(g):
 	stock+=1
@@ -40,19 +43,20 @@ func catch_arrow(g):
 	if stock>=rules.capacity:
 		_release(g,g.current(),g.pair[1-g.hand],"满载")
 	else:
-		g.fx("note",g.river.boat,g.GOLD,0.44,0,Vector2.ZERO,0,0,"接箭 +1")
+		var text="收弹 +1" if g.bell_kind==g.RIVER else "接箭 +1"
+		g.fx("note",scene(g).boat,g.GOLD,0.44,0,Vector2.ZERO,0,0,text)
 
 func cast(g):
 	if stock>0: _release(g,g.current(),g.pair[1-g.hand],"借招")
 
 func melee(g,mask,p,dir,w,index):
-	if stock<=0 or not g.sling.aim_at(g,g.river.boat,rules.radius,mask,p,dir,w,index): return
-	if mask==g.STAG: g.fx("bolt",p,g.HUES[mask],0.18,1,g.river.boat)
+	if stock<=0 or not g.sling.aim_at(g,scene(g).boat,rules.radius,mask,p,dir,w,index): return
+	if mask==g.STAG: g.fx("bolt",p,g.HUES[mask],0.18,1,scene(g).boat)
 	_release(g,mask,-1,"普攻")
 
 func projectile(g,b,old):
 	if stock<=0 or b.volley.river_batch!=releases: return
-	if not g.sling.crosses(g.river.boat,rules.radius,old,b.p,g.SHOT_RADIUS): return
+	if not g.sling.crosses(scene(g).boat,rules.radius,old,b.p,g.SHOT_RADIUS): return
 	b.volley.erase("river_index")
 	_release(g,b.mask,-1,"普攻")
 
@@ -78,7 +82,7 @@ func _conduction(g,start,finish,n):
 		g.damage(target,rules.arc_damage*g.other_power,false,g.STAG)
 
 func _release(g,mask,sub,reason):
-	var f=g.river
+	var f=scene(g)
 	if stock<=0 or f.foe==null or f.foe.hp<=0: return
 	var n=stock
 	stock=0
@@ -87,6 +91,9 @@ func _release(g,mask,sub,reason):
 	owner=mask
 	partner=sub
 	var power=g.power if owner==g.current() else g.other_power
+	if g.bell_kind==g.RIVER:
+		g.river_echo.release(g,n,mask,sub,reason,power)
+		return
 	var archer=f.foe
 	var end=f.source
 	var start=Vector2(g.FIELD.position.x if f.dir.x<0 else g.FIELD.end.x,f.boat.y)

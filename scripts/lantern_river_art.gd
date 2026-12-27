@@ -130,7 +130,7 @@ func counter(g,fx,t):
 	var a=clampf((1-t)*2.5,0.0,1.0)
 	var n=int(fx.r)
 	for i in n:
-		var side=Vector2.DOWN*(i-(n-1)*0.5)
+		var side=-d.orthogonal()*(i-(n-1)*0.5)
 		var origin=fx.p+side*20
 		var tip=origin.lerp(fx.to,u)+side*24*sin(PI*u)
 		var axis=(d+side*0.18*cos(PI*u)).normalized()
