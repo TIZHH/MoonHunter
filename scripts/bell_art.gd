@@ -1,9 +1,16 @@
 extends RefCounted
 
-# Wave, crossbow and furnace glyphs. Only visited roads leave an imprint.
-const TINT={32:Color("7aeaff"),16:Color("ffcd77"),8:Color("ac9aff"),1:Color("51dcec"),4:Color("ffc962"),2:Color("ff7744")}
-const ANGLES={32:PI/12,16:PI/2,8:PI*11/12,1:PI*11/12,4:PI/2,2:PI/12}
+# Only visited roads leave an imprint. Alternatives share their chapter's slot.
+const TINT={64:Color("ff937c"),32:Color("7aeaff"),16:Color("ffcd77"),8:Color("ac9aff"),1:Color("51dcec"),4:Color("ffc962"),2:Color("ff7744")}
+const ANGLES={64:PI/2,32:PI/12,16:PI/2,8:PI*11/12,1:PI*11/12,4:PI/2,2:PI/12}
 const GLYPHS={
+	64:[
+		"......w......",".....wcw.....","..w..wcw..w..",
+		".wcw.wcw.wcw.",".wcw..c..wcw.","..c..dcd..c..",
+		".dcd..c..dcd.","..c...c...c..","..c...c...c..",
+		"..ccccccccc..","..d...c...d..","......c......",
+		"......d......"
+	],
 	32:[
 		"........w....",".......wc....","......wcc....",
 		".....wccd....","....wccd.....","...wcccwwww..",
@@ -138,7 +145,7 @@ func warning(g):
 	var kind=g.bell_kind
 	var charge=clampf(1-g.boss.windup/maxf(0.001,g.bell_windup),0,1)
 	var lanes=g.bell_lanes
-	var clean=kind!=4 and lanes.resonant and lanes.escaped
+	var clean=kind in [1,2] and lanes.resonant and lanes.escaped
 	var color=g.MINT if clean else TINT[kind]
 	var center=g.boss.p-Vector2(0,15)
 	# Sound builds at the sides of the hood. Leave the face and bell uncovered.

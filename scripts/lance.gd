@@ -2,6 +2,7 @@ extends RefCounted
 
 static var rules=JSON.parse_string(FileAccess.get_file_as_string("res://data/lance.json"))
 var active=false
+var echo=false
 var phase="idle"
 var members=[]
 var marked=[false,false,false]
@@ -17,6 +18,7 @@ var notice=""
 var notice_left=0.0
 var breaks=0
 var index=0
+var owner=-1
 
 func _enter(state,seconds):
 	phase=state
@@ -29,7 +31,7 @@ func _clear(retire:bool):
 	for e in members:
 		e.erase("lancer")
 		e.lured=false
-		if retire: e.hp=0
+		if retire and e.hp>0: e.hp=0
 	members.clear()
 	marked.fill(false)
 	marked_count=0
@@ -38,6 +40,7 @@ func _clear(retire:bool):
 func begin(enabled:bool):
 	_clear(true)
 	active=enabled
+	echo=false
 	dir=Vector2.ZERO
 	end=Vector2.ZERO
 	hit=false
@@ -45,6 +48,13 @@ func begin(enabled:bool):
 	notice_left=0.0
 	breaks=0
 	index=0
+	owner=-1
+
+func begin_bell(g) -> float:
+	begin(true)
+	echo=true
+	_spawn(g)
+	return rules.track+rules.lock
 
 func _aim(g):
 	var bait=g.live_decoy()
@@ -83,34 +93,38 @@ func _spawn(g):
 func _open() -> bool:
 	return active and (phase=="track" or phase=="lock")
 
-func touch(g,e) -> bool:
+func touch(g,e,mask=-1) -> bool:
 	if not _open() or e==null or not e.has("lancer"): return false
 	var slot=int(e.lancer)
 	if slot<0 or slot>=members.size() or not is_same(e,members[slot]): return false
-	if e.hp<=0: return break_rank(g,"击杀")
+	if e.hp<=0: return break_rank(g,"击杀",mask)
 	if marked[slot]: return false
 	marked[slot]=true
 	marked_count+=1
 	g.fx("ring",e.p,g.MINT,0.21,e.r+12)
 	g.burst(e.p,g.MINT,4)
-	if marked_count==marked.size(): return break_rank(g,"合击")
+	if marked_count==marked.size(): return break_rank(g,"合击",mask)
 	g.play_fx("pluck")
 	return true
 
-func break_rank(g,reason:String) -> bool:
+func break_rank(g,reason:String,mask=-1) -> bool:
 	if not _open(): return false
+	owner=mask if mask>=0 else g.current()
 	breaks+=1
-	# Keep the live enemy dictionaries, including ice, burn, marks and HP.
-	# The ordinary movement path already respects bound_until and weakness.
+	# Echo riders vanish without extra kill callbacks. The rider whose death
+	# broke the rank still contributes its bolt, but is already being retired.
 	for e in members:
+		if echo and g.boss!=null:
+			g.fx("bolt",e.p,g.MINT,0.31,1,g.boss.p)
 		if e.hp<=0: continue
-		e.dismounted=e.lancer
-		e.bound_until=maxf(e.get("bound_until",0.0),g.elapsed+rules.stun)
-		e.weak=maxf(e.weak,rules.weak)
+		if not echo:
+			e.dismounted=e.lancer
+			e.bound_until=maxf(e.get("bound_until",0.0),g.elapsed+rules.stun)
+			e.weak=maxf(e.weak,rules.weak)
 		g.fx("interrupt",e.p,g.MINT,0.28)
 		g.burst(e.p,g.GOLD,5)
-	_clear(false)
-	notice=reason+"破阵 · 落马易伤"
+	_clear(echo)
+	notice=reason+("破阵 · 回击守钟者" if echo else "破阵 · 落马易伤")
 	# One shared charge, no reserve attacks, extra casts or reset of either E timer.
 	if g.bond.enabled:
 		g.bond.ready=true
@@ -143,12 +157,12 @@ func _rush(g,travel):
 	if not alive or left<=0: _clear(true)
 
 func tick(g,dt):
-	if not active: return
 	if notice_left>0:
 		notice_left=maxf(0.0,notice_left-dt)
 		if notice_left<=0: notice=""
+	if not active: return
 	var due=false
-	while index<rules.events.size() and g.elapsed+0.000001>=rules.events[index]:
+	while not echo and index<rules.events.size() and g.elapsed+0.000001>=rules.events[index]:
 		index+=1
 		due=true
 	if phase=="idle":

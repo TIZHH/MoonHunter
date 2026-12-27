@@ -11,5 +11,7 @@
   "speed": 700,
   "stun": 1.30,
   "weak": 1.60,
+  "echo_damage": 170,
+  "echo_weak": 2.0,
   "notice": 1.45
 }

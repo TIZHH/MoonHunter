@@ -282,6 +282,16 @@ func draw(g):
 	if not tracking and not (rushing and l.hit) and absf(g.hero.y-y)<=r and (g.hero.x-x)*d.x>=0:
 		_escape(g,y,r)
 
+func clock(g):
+	var l=g.lance
+	var tracking=l.phase=="track"
+	var title="假身引骑" if l.lured else ("铁骑回响" if l.echo else "铁骑列阵")
+	if l.phase=="lock": title="冲锋锁定"
+	elif l.phase=="rush": title="铁骑冲锋"
+	elif not tracking: return
+	g.mid(title,896,25,17,g.GOLD if tracking else g.RED,true)
+	g.mid("%.1f 秒"%(ceilf(maxf(0,l.left)*10)/10),896,48,16,g.WHITE,true)
+
 func hud(g):
 	var l=g.lance
 	var msg=""
@@ -292,16 +302,13 @@ func hud(g):
 			msg=l.notice
 			if g.bond.enabled and g.bond.ready: msg+=" · 空格追击 "+g.bond.combo(g).name
 			color=g.MINT
-		elif l.index==0: msg="铁骑将至 · 普攻分别打中三骑可破阵"
+		elif l.index==0 and not l.echo: msg="铁骑将至 · 普攻分别打中三骑可破阵"
 	elif l.phase=="track" or l.phase=="lock":
 		var marked=l.marked.count(true)
 		var tracking=l.phase=="track"
-		var title="假身引骑" if l.lured else "铁骑列阵"
-		if not tracking: title="冲锋锁定"
-		g.mid(title,896,25,17,g.GOLD if tracking else g.RED,true)
-		g.mid("%.1f 秒"%(ceilf(maxf(0,l.left)*10)/10),896,48,16,g.WHITE,true)
+		if not l.echo: clock(g)
 		var y=l.members[0].p.y
-		low=y<169 and g.hero.y<531
+		low=y<188 and g.hero.y<531
 		msg="普攻命中 %d / 3 骑    ·    "%marked
 		if not tracking and absf(g.hero.y-y)<=l.rules.width and (g.hero.x-l.members.back().p.x)*l.dir.x>=-l.members.back().r:
 			msg+="上下移出红道"
@@ -310,6 +317,7 @@ func hud(g):
 			msg+="按 E 聚风打散阵形"
 		elif g.current()!=g.FOX and g.weapon(g.current()).get("focused",false):
 			msg+="按住左键沿纵队贯穿"
+		elif l.echo: msg+="打齐金标，破阵反伤守钟者"
 		else: msg+="打中金标骑兵，集齐三勾破阵"
 	elif l.phase=="rush" and not l.hit:
 		for e in l.members:

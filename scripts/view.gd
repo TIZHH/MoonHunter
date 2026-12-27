@@ -29,7 +29,7 @@ var free_build_art=preload("res://scripts/free_build_art.gd").new()
 var pendulum_art=preload("res://scripts/pendulum_art.gd").new()
 var lance_art=preload("res://scripts/lance_art.gd").new()
 var wire_art=preload("res://scripts/wire_art.gd").new()
-const BELL_NAMES={32:"电索",16:"落星",8:"石窟",1:"涌潮",4:"月弩",2:"炉火"}
+const BELL_NAMES={64:"铁骑",32:"电索",16:"落星",8:"石窟",1:"涌潮",4:"月弩",2:"炉火"}
 var post_art=preload("res://scripts/outpost_art.gd").new()
 var route_art=preload("res://scripts/route_art.gd").new()
 var valve_art=preload("res://scripts/valve_art.gd").new()
@@ -1633,6 +1633,7 @@ func draw_hud(slam_left=0.0):
 		if mirror!=null: mirror_art.hud(self)
 		elif queen: draw_web_clock()
 		elif bell_kind==WIRE: wire_art.clock(self)
+		elif bell_kind==LANCE: lance_art.clock(self)
 		elif bell_kind:
 			var hue=bell_art.TINT[bell_kind]
 			mid(BELL_NAMES[bell_kind]+"回响",892,39,18,hue,true)
@@ -1736,7 +1737,7 @@ func draw_hud(slam_left=0.0):
 		ferry_art.hud(self)
 	elif lamp.active and not spark_warning.is_empty():
 		draw_encounter_label(spark_warning,GOLD)
-	elif lance.active: lance_art.hud(self)
+	elif lance.active or lance.notice_left>0: lance_art.hud(self)
 	elif pendulum.active and (pendulum.phase!="idle" or pendulum.notice_left>0 or elapsed<2.0):
 		pendulum_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif coil.active and not coil_warning.is_empty():

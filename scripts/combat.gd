@@ -99,6 +99,7 @@ var dash_owner=-1
 const STAR=16
 var pendulum=preload("res://scripts/pendulum.gd").new()
 var pendulum_selected=false
+const LANCE=64
 var lance=preload("res://scripts/lance.gd").new()
 var lance_selected=false
 var star_selected=false
@@ -427,7 +428,8 @@ func bell_itinerary():
 	if bell_enabled and not trial_day and not queen:
 		if cave_selected: result.append(CAVE)
 		for flag in [1,Outpost.FLAG,2]:
-			if flag==Outpost.FLAG and star_selected: result.append(STAR)
+			if flag==Outpost.FLAG and lance_selected: result.append(LANCE)
+			elif flag==Outpost.FLAG and star_selected: result.append(STAR)
 			elif flag==2 and wire_selected: result.append(WIRE)
 			elif road_flags & flag: result.append(flag)
 	return result
@@ -750,7 +752,7 @@ func chill(e,layers,owner=CROW,react=true):
 		if owner==CROW: combo_hits[CROW]+=1
 		e.frost = 0
 		e.ice = 1.5
-		if e.has("lancer"): lance.break_rank(self,"冻结")
+		if e.has("lancer"): lance.break_rank(self,"冻结",owner)
 		e.immune = 2.1
 		interrupt_attack(e,HUES[CROW])
 		burst(e.p,HUES[0],4)
@@ -924,7 +926,7 @@ func damage(e,amount,direct=true,owner=-1,origin=null):
 	if e.has("panther"): glade.defeat(self,e)
 	if e.has("wisp"): wisp.defeat(self,e,owner)
 	if e.has("pendulum"): pendulum.defeat(self,e)
-	if e.has("lancer"): lance.break_rank(self,"击杀")
+	if e.has("lancer"): lance.break_rank(self,"击杀",owner)
 	if e.has("oracle"): star.defeat(self,e)
 	if e.has("burrow"): burrow.defeat(self,e)
 	if e.has("reed_archer"): reed.defeat(self,e)
@@ -956,7 +958,9 @@ func damage(e,amount,direct=true,owner=-1,origin=null):
 func hit(e,base,mask,element=-1,plus=false,origin=null,weapon_shot=false):
 	if e.hp<=0: return
 	# Only direct swings and real volleys can mark a rider. E and echoes share hit().
-	if e.has("lancer") and (weapon_swing or weapon_shot): lance.touch(self,e)
+	if e.has("lancer") and (weapon_swing or weapon_shot):
+		lance.touch(self,e,mask)
+		if e.hp<=0: return
 	if weapon_swing and weapon_contact==null:
 		weapon_contact=e
 		# Coat before damage so a lethal second slash can still shatter and scatter.
@@ -1660,7 +1664,9 @@ func pull(center,origin,radius=WIND_REACH,mask=-1):
 		if e.has("wisp"): continue
 		if e.hp>0 and e.p.distance_to(origin)<radius:
 			affected=true
-			if e.has("lancer"): lance.break_rank(self,"聚风")
+			if e.has("lancer"):
+				lance.break_rank(self,"聚风",mask)
+				if e.hp<=0: continue
 			if e.k==BOSS or e.has("knot") or fixed_caster(e) or brute.anchored(e): e.weak=maxf(e.weak,1.0)
 			else:
 				interrupt_attack(e,MINT)
@@ -2339,7 +2345,9 @@ func fixed_caster(e):
 	return e.has("reed_archer") or e.has("chime") or e.has("oracle") or e.has("wirer") or (e.has("coil") and coil.anchored(e)) or (e.has("lamp_moth") and lamp.anchored(e))
 
 func direct_wave(dt):
-	if lance.active:
+	# The keeper advances its own column in tick_bell. Only fade the result here.
+	if lance.echo and not lance.active and lance.notice_left>0: lance.tick(self,dt)
+	if lance.active and not lance.echo:
 		lance.tick(self,dt)
 		return
 	if pendulum.active:
@@ -2456,7 +2464,9 @@ func strike_ground(point):
 func start_bell(e,target):
 	bell_kind=next_bell()
 	bell_index+=1
-	if bell_kind==WIRE:
+	if bell_kind==LANCE:
+		bell_windup=lance.begin_bell(self)
+	elif bell_kind==WIRE:
 		bell_windup=wire.begin_bell(self,target)
 	elif bell_kind==STAR:
 		bell_windup=bell_star.begin(self,target)
@@ -2480,7 +2490,20 @@ func tick_bell(e,dt):
 	# branch when a bell has an empty ray list, including on early capture.
 	var done=false
 	var resolved=false
-	if bell_kind==WIRE:
+	if bell_kind==LANCE:
+		lance.tick(self,dt)
+		done=lance.phase=="idle"
+		resolved=done
+		if done:
+			lance.active=false
+			if lance.breaks>0:
+				# Three visual trails, one indirect hit. Apply new weakness after impact.
+				damage(e,lance.rules.echo_damage,false,lance.owner)
+				e.weak=maxf(e.weak,lance.rules.echo_weak)
+				fx("ring",e.p,MINT,0.3,e.r+24)
+				fx("note",e.p,MINT,0.65,0,Vector2.ZERO,0,0,"破阵反击")
+				play_fx("parry")
+	elif bell_kind==WIRE:
 		done=wire.tick_bell(self,dt)
 		resolved=done
 	elif bell_kind==STAR:
@@ -2525,9 +2548,11 @@ func start_warning(e,dir,lured=false,lock_point=null):
 		e.rays.append(e.dir*205)
 	elif e.k==BOSS and e.pattern%3==1:
 		for i in range(-3,4): e.rays.append(e.dir.rotated(i*0.18)*236)
-	elif e.k==BOSS and e.pattern%3==2 and next_bell():
-		start_bell(e,hero if lock_point==null else lock_point)
 	elif e.k==BOSS and e.pattern%3==2:
+		# At the mob cap keep the normal ring telegraph. Never spawn a partial column.
+		if next_bell() and (next_bell()!=LANCE or enemies.size()+lance.marked.size()<=MOB_LIMIT):
+			start_bell(e,hero if lock_point==null else lock_point)
+			return
 		var n=18 if boss_enraged else 12
 		for i in range(1,n): e.rays.append(e.dir.rotated(i*TAU/n)*155)
 
@@ -2767,6 +2792,10 @@ func step(dt):
 				var offset=diff.normalized()*(size-diff.length())*0.22
 				if e.k!=BOSS and e.windup<=0 and e.charge<=0 and e.get("crab_phase","chase")=="chase": e.p+=offset
 				if other.k!=BOSS and other.windup<=0 and other.charge<=0 and other.get("crab_phase","chase")=="chase": other.p-=offset
+	if bell_kind==LANCE and (hp<=0 or boss.hp<=0):
+		lance.begin(false)
+		bell_kind=0
+		boss.windup=0
 	enemies=enemies.filter(func(e):return e.hp>0)
 	if hp<=0 or (boss!=null and boss.hp<=0):
 		win=hp>0
