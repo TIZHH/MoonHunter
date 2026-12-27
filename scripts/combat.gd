@@ -19,6 +19,9 @@ const ElementTools=preload("res://scripts/element_tools.gd")
 var elements_tool=ElementTools.new()
 # Armed only during the weapon’s own sword or staff attack, never its borrowed follow-up.
 var weapon_swing=false
+var partner_attack=preload("res://scripts/partner_attack.gd").new()
+var growth=preload("res://scripts/mask_growth.gd").new()
+var other_card_cd=0.0
 var blade=preload("res://scripts/return_blade.gd").new()
 var wind_evo=preload("res://scripts/wind_evolution.gd").new()
 var wind_counter=preload("res://scripts/wind_counter.gd").new()
@@ -362,6 +365,10 @@ func begin_hunt(repeat_seed=false,first_ferry=true,first_glade=false):
 
 # Both masks draw from the same collection, but keep their own order and cursor.
 func exchange_decks():
+	if free_build.active:
+		var remaining=card_cd
+		card_cd=other_card_cd
+		other_card_cd=remaining
 	hand_revision+=1
 	hand=1-hand
 	var saved=deck
@@ -432,6 +439,8 @@ func next_bell():
 	return bell_roads[bell_index%bell_roads.size()] if not bell_roads.is_empty() else 0
 
 func start_wave():
+	growth.begin_wave()
+	partner_attack.reset()
 	blade.reset()
 	wind_evo.reset()
 	reset_bells()
@@ -511,6 +520,7 @@ func start_wave():
 	moving=false
 	invul = 0
 	card_cd = 0
+	other_card_cd=0.0
 	queued_card=false
 	hit_left=0.0
 	hit_dir=Vector2.ZERO
@@ -578,7 +588,7 @@ func finish_wave():
 		if win or hp<=0:
 			mode="free_result"
 		else:
-			free_build.stage+=1
+			free_build.advance()
 			wave=free_build.stage
 			hp=mini(8,hp+hunter.camp_heal)
 			mode="free_menu"
@@ -916,6 +926,7 @@ func damage(e,amount,direct=true,owner=-1,origin=null):
 	if e.k>BOSS: hunt.defeat(self)
 	kills += 1
 	final_hits[owner]+=1
+	if free_build.active: growth.death(self,e,owner)
 	if e.has("breed"): foes.on_death(self,e,owner)
 	burst(e.p,RED if e.k!=BOSS else GOLD,6)
 	if not free_build.active: drops.append(e.p)
@@ -931,13 +942,18 @@ func damage(e,amount,direct=true,owner=-1,origin=null):
 
 func hit(e,base,mask,element=-1,plus=false,origin=null):
 	if e.hp<=0: return
-	if weapon_swing and weapon_contact==null: weapon_contact=e
+	if weapon_swing and weapon_contact==null:
+		weapon_contact=e
+		# Coat before damage so a lethal second slash can still shatter and scatter.
+		if free_build.active and mask==FOX and pair[1-hand]==CROW:
+			partner_attack.frost_blade(self,e)
 	var trigger=borrowed.armed and borrowed.take(self,e)
 	if bonus_turn>=0: record_link(bonus_turn)
 	# Fire must see the frozen target before the fox blade breaks the ice.
 	if element==FIRE: ignite(e,2 if plus else 0,mask)
 	if e.ice>0 and (mask==FOX or (element==ICE and plus)):
 		if mask==FOX: combo_hits[FOX]+=1
+		if free_build.active: e.growth_ice_at=elapsed
 		e.ice = 0
 		var reach = 123 if element==ICE and plus and mask==FOX else 83
 		fx("ring",e.p,HUES[0],0.18,reach)
@@ -1139,6 +1155,9 @@ func discharge_post(post,dir):
 # area hits, borrowed attacks and shatters cannot start another round.
 func weapon_landed(mask,victim,origin,dir,reach=0.0):
 	if victim==null or mask!=current(): return
+	if free_build.active:
+		partner_attack.strike(self,mask,pair[1-hand],victim,origin,dir)
+		growth.strike(self,mask,victim,origin,dir)
 	if bond.enabled:
 		traits.strike(self,mask,blade_tip if mask==FOX and blade_tip!=null else victim,origin,dir,reach)
 	if glint.ready: glint.contact(self,mask,victim,origin)
@@ -1458,6 +1477,8 @@ func cast_card():
 	if duet: hare.charges-=1
 	if banner_won: banner_until=0
 	queued_card=false
+	if free_build.active and free_build.links[hand]==ECHO and thief.foe!=null:
+		thief.cast(self,ECHO,hero)
 	if has_card:
 		dash_primed=false
 		if card==ECHO and thief.foe!=null: thief.cast(self,card,hero)
@@ -1473,6 +1494,7 @@ func cast_card():
 			previous_turn=-1
 			shown_link=-1
 	var plus=has_card and id==awake
+	if free_build.active: plus=free_build.stage>=3 and card in [BAIT,FUSE]
 	var rounds=0
 	# A standalone skill leaves the other mask's queued card effects intact.
 	if has_card:
@@ -1605,7 +1627,9 @@ func cast_card():
 		impact_time = maxf(impact_time,0.045)
 		play_fx(["frost","slash","gun","zap"][current()])
 	play_fx(Book.actions.sound[card] if has_card else "swap")
-	if free_build.active: free_build.cast(self,current(),card,origin,dir,point)
+	if free_build.active:
+		free_build.cast(self,current(),card,origin,dir,point)
+		reserve_bait=null
 
 func pull(center,origin,radius=WIND_REACH,mask=-1):
 	var affected=ferry.active and ferry.pull(self,center,origin,radius)
@@ -1832,7 +1856,13 @@ func mastery_ready():
 	return masteries[current()]>0 and strikes[current()]>=int(MaskPass.rules.mastery_interval)-1
 
 func weapon(mask):
-	return Armory.profiles[mask][forms[mask]]
+	var base=Armory.profiles[mask][forms[mask]]
+	return growth.profile(self,mask,base) if free_build.active else base
+
+func build_swing(mask,mult,origin,dir,w):
+	if not free_build.active or mult!=1.0 or mask!=current(): return
+	partner_attack.swing(self,mask,pair[1-hand],origin,dir,w)
+	growth.swing(self,mask,origin,dir,w)
 
 func opener_name(mask,card):
 	if card<0: return ""
@@ -1860,6 +1890,7 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 	if target==null and not controlled: return 0.05
 	if mask==FOX:
 		if not controlled and p.distance_to(target.p)>w.reach-2+target.r: return 0.04
+		build_swing(mask,mult,p,dir,w)
 		if w.get("parry",false): deflect(p,1.0,{"radius":w.reach},dir)
 		borrowed.armed=mult==1.0 and current()==mask
 		weapon_swing=borrowed.armed
@@ -1878,6 +1909,7 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 		else:
 			from=auto_relay(p,target)
 		if target!=null and from.distance_to(target.p)<w.get("reach",ARC_REACH):
+			build_swing(mask,mult,from,dir,w)
 			borrowed.armed=mult==1.0 and current()==mask
 			weapon_swing=borrowed.armed
 			var feed=null
@@ -1907,6 +1939,7 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 	else:
 		if mask==WOLF and not controlled and p.distance_to(target.p)>w.reach+target.r:
 			return 0.04
+		build_swing(mask,mult,p,dir,w)
 		# Share only this volley's contacts and one opportunity to split.
 		var volley={"hits":[],"spent":false,"swap":swaps if mult==1.0 and current()==mask else -1,
 			"origin":p,"hand":hand_revision}
@@ -2588,6 +2621,7 @@ func step(dt):
 	invul-=dt
 	dash_cd-=dt
 	card_cd-=dt
+	if free_build.active: other_card_cd=maxf(0,other_card_cd-dt)
 	mask_cd-=dt
 	hit_left-=dt
 	shaken-=dt
@@ -2623,6 +2657,9 @@ func step(dt):
 		traits.tick(self,dt,distance)
 		bond.tick(self,dt)
 	# Finish crossings before the archer advances, just like a dash.
+	if free_build.active:
+		partner_attack.tick(self,dt)
+		growth.tick(self,dt)
 	if blade.phase!="idle": blade.tick(self,dt)
 	if queued_card and card_cd<=0: cast_card()
 	if trial_day: trial.tick(self,dt)
@@ -2683,6 +2720,7 @@ func step(dt):
 		record_run()
 		play_fx("ready" if win else "boom")
 	elif elapsed>=30 and boss==null: finish_wave()
+	elif free_build.active: free_build.draft(self)
 
 func record_run():
 	prior_result={}

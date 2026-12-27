@@ -1,13 +1,13 @@
 extends RefCounted
 
-const ROADS=["萤火林","镜苇滩","落星荒原"]
+const STEPS=["双面具","主招","联动","进化","首领"]
 const PALETTE=[Color("ff8091"),Color("ffc775"),Color("78efcf"),Color("99c7ff")]
 const WINDS=["聚风","风盾","游龙"]
 const BLADES=["远投","回刃"]
 
 func _form(g,i):
 	var f=g.free_build
-	if f.stage>0:
+	if f.stage>=3:
 		if f.mains[i]==g.THROW: return int(f.returns[i])
 		if f.mains[i]==g.WIND: return int(f.wind[i])
 	return 0
@@ -15,12 +15,24 @@ func _form(g,i):
 func _main_name(g,i):
 	var form=_form(g,i)
 	var id=g.free_build.mains[i]
+	if id<0: return g.Book.technique(g.pair[i],-1).name
 	if form: return BLADES[form] if id==g.THROW else WINDS[form]
 	return g.CARDS[id]
+
+func _partner(g,i):
+	return g.partner_attack.rule(g.pair[i],g.pair[1-i])
+
+func _awakened(g,id,link):
+	return (link and id>=0 and g.free_build.stage>=4) or (not link and g.free_build.stage>=3 and id>=0 and id not in [g.WIND,g.THROW])
 
 func _tip(g,id,link):
 	var f=g.free_build
 	var form=_form(g,f.edit)
+	if id<0:
+		return "暂不附加联动" if link else g.Book.techniques.base_tips[g.pair[f.edit]]
+	if _awakened(g,id,link):
+		if id==g.ECHO: return "游龙抵达终点，再放两次面具技" if form==2 else "在同一位置追加两次面具技"
+		return g.Book.UP[id]
 	if f.mains[f.edit]==g.THROW and form:
 		if not link: return "落点停留 %.2f 秒，走位调整回刃路线"%g.blade.rules.aim
 		if id==g.FIRE: return "走位留火，回刃穿过火路后附火"
@@ -30,7 +42,7 @@ func _tip(g,id,link):
 		return "随身 %.1f 秒，额外拦截反击 %d 颗敌弹"%[shield.duration,int(shield.limit)]
 	if form==2:
 		if not link:
-			if f.stage==2: return "沿途卷怪，靠近落星红圈时原地聚怪"
+			if g.free_road_name()=="落星荒原": return "沿途卷怪，靠近落星红圈时原地聚怪"
 			return "朝瞄准方向移动，沿途卷怪 %d 次"%int(g.wind_evo.rules.dragon.pulses)
 		if id==g.ECHO: return "游龙抵达终点时再放一次面具技"
 		if id==g.FIRE: return "游龙沿路点火，走位和普攻也附火"
@@ -43,18 +55,19 @@ func _percent(mult):
 func _values(f):
 	return [f.power(),f.haste(),f.speed(),f.cooldown()]
 
-func _heading(g,title):
+func _heading(g):
 	var f=g.free_build
-	g.label(title,54,65,36,g.WHITE,true)
-	for i in 3:
-		var x=437+i*200
+	g.label("狩猎准备",54,58,34,g.WHITE,true)
+	g.label("前四幕各 30 秒   ·   第五幕迎战首领",56,91,16,g.GOLD,true)
+	for i in STEPS.size():
+		var x=410+i*135
 		var color=g.GOLD if i==f.stage else (g.MINT if i<f.stage else g.PALE)
-		if i<2:
-			g.draw_rect(Rect2(x+16,43,168,3),g.MINT if i<f.stage else g.BLUE)
+		if i<STEPS.size()-1:
+			g.draw_rect(Rect2(x+16,43,103,3),g.MINT if i<f.stage else g.BLUE)
 		g.diamond(Vector2(x,45),19,color)
 		g.diamond(Vector2(x,45),16,g.INK)
 		g.mid(str(i+1),x,51,17,color,true)
-		g.mid(ROADS[i],x,87,18,color,i==f.stage)
+		g.mid(STEPS[i],x,87,18,color,i==f.stage)
 
 func _amount_button(g,x,y,amount,enabled):
 	var r=Rect2(x,y,46,43)
@@ -90,37 +103,61 @@ func _stat_editor(g):
 	g.draw_rect(Rect2(77,511,344,2),g.BLUE)
 	g.mid("1 – 4 加点     Shift + 数字减点",250,550,18,g.PALE)
 
+func _loadout(g,i,x,y):
+	var f=g.free_build
+	var mask=g.pair[i]
+	var primary=f.mains[i]
+	var link=f.links[i]
+	if primary>=0:
+		g.sprite(g.icons[primary],Vector2(x+12,y-6),3,g.PIGMENT[primary])
+	else:
+		g.diamond(Vector2(x+12,y-6),10,g.HUES[mask])
+		g.diamond(Vector2(x+12,y-6),5,g.INK)
+	var improved=_form(g,i)!=0 or _awakened(g,primary,false)
+	g.label(_main_name(g,i),x+32,y,18,g.MINT if improved else g.WHITE,true)
+	if link>=0:
+		g.label("+",x+96,y,18,g.PALE)
+		g.sprite(g.icons[link],Vector2(x+130,y-6),3,g.PIGMENT[link])
+		g.label(g.CARDS[link],x+151,y,18,g.MINT if _awakened(g,link,true) else g.WHITE,true)
+	elif primary>=0:
+		g.label("·  "+g.Book.technique(mask,primary).name,x+96,y,17,g.PALE)
+	else:
+		g.label("·  基础技",x+96,y,17,g.PALE)
+
 func _pair_card(g,i,x,y,selected):
 	var f=g.free_build
 	var mask=g.pair[i]
 	var color=g.HUES[mask]
-	var primary=f.mains[i]
-	var link=f.links[i]
 	g.box(Rect2(x,y,346,111),Color("192943") if selected else g.PANEL,color if selected else g.BLUE)
 	g.draw_circle(Vector2(x+50,y+55),37,Color(color,0.09))
 	g.sprite(g.players[mask],Vector2(x+50,y+54),4)
 	g.label(g.MASKS[mask],x+99,y+44,24,color,true)
-	g.label("首发 · 编辑中" if selected else "后备",x+183,y+43,17,g.GOLD if selected else g.PALE,true)
-	g.sprite(g.icons[primary],Vector2(x+112,y+79),3,g.PIGMENT[primary])
-	g.label(_main_name(g,i),x+136,y+85,18,g.MINT if _form(g,i) else g.WHITE,true)
-	g.label("+",x+193,y+85,19,g.PALE)
-	g.sprite(g.icons[link],Vector2(x+235,y+79),3,g.PIGMENT[link])
-	g.label(g.CARDS[link],x+259,y+85,18,g.WHITE,true)
+	var tag="首发" if f.stage==0 else "首发 · 编辑中"
+	g.label(tag if selected else "后备",x+183,y+43,17,g.GOLD if selected else g.PALE,true)
+	if f.stage==0:
+		g.label("E  "+_main_name(g,i),x+99,y+74,18,g.WHITE,true)
+		g.label(g.Book.techniques.base_tips[mask],x+99,y+96,15,g.PALE)
+	else:
+		_loadout(g,i,x+99,y+85)
 
 func _selector(g,y,link):
 	var f=g.free_build
 	var id=f.links[f.edit] if link else f.mains[f.edit]
-	var color=g.PIGMENT[id]
+	var mask=g.pair[f.edit]
+	var color=g.PIGMENT[id] if id>=0 else g.HUES[mask]
 	var action="free_link" if link else "free_main"
 	var options=f.rules.links if link else f.rules.mains
 	g.label("联动" if link else "主招",502,y+41,19,g.PALE,true)
 	g.button(Rect2(563,y+7,75,52),"W ←" if link else "A ←",action,-1)
 	g.button(Rect2(1127,y+7,75,52),"→ S" if link else "→ D",action,1)
-	g.sprite(g.icons[id],Vector2(680,y+34),5,color)
-	g.label(g.CARDS[id] if link else _main_name(g,f.edit),722,y+26,22,color,true)
-	if not link:
-		var mask=g.pair[f.edit]
-		g.label("×  "+g.Book.technique(mask,id).name,786,y+25,18,g.HUES[mask],true)
+	if id>=0: g.sprite(g.icons[id],Vector2(680,y+34),5,color)
+	else: g.sprite(g.players[mask],Vector2(680,y+34),3)
+	var title=("无" if id<0 else g.CARDS[id]) if link else _main_name(g,f.edit)
+	g.label(title,722,y+26,22,color,true)
+	if _awakened(g,id,link):
+		g.label("联动强化" if link else "已觉醒",813,y+25,18,g.GOLD,true)
+	elif not link:
+		g.label("基础技" if id<0 else "×  "+g.Book.technique(mask,id).name,813,y+25,18,g.HUES[mask],true)
 	g.label(_tip(g,id,link),722,y+55,18,g.WHITE)
 	for j in options.size():
 		var active=int(options[j])==id
@@ -130,7 +167,7 @@ func _evolution(g):
 	var f=g.free_build
 	var id=f.mains[f.edit]
 	if id!=g.WIND and id!=g.THROW:
-		g.label("主招进化",502,546,20,g.GOLD,true)
+		g.label("基础技" if id<0 else "主招已觉醒",502,546,20,g.GOLD,true)
 		g.label("A / D 切到聚风或远投，按 F 切换形态",666,546,19,g.MINT)
 		return
 	var forms=BLADES if id==g.THROW else WINDS
@@ -144,20 +181,37 @@ func _evolution(g):
 		if form==i: g.draw_rect(Rect2(x-20,554,40,3),g.MINT)
 	g.button(Rect2(976,514,226,50),"切换为"+forms[(form+1)%forms.size()]+"   F",action,1)
 
+func _attack(g,i,y):
+	var move=_partner(g,i)
+	var mask=g.pair[i]
+	var accent=g.HUES[mask]
+	g.label(g.MASKS[mask]+"普攻",505,y,19,accent,true)
+	g.label(move.name,619,y,20,g.GOLD,true)
+	g.label(move.tip,747,y,18,g.WHITE)
+
 func _skills(g):
 	var f=g.free_build
 	g.box(Rect2(472,111,758,467),Color("0d172f"),g.BLUE)
-	g.label("面具招式",502,156,25,g.WHITE,true)
+	g.label("选择搭档" if f.stage==0 else "面具招式",502,156,25,g.WHITE,true)
 	if f.stage==0:
 		g.button(Rect2(777,127,197,44),"换搭档    Tab","free_pair")
 	else:
-		g.mid("搭档已锁定",875,155,17,g.PALE)
+		g.mid("两面 E 独立冷却",875,155,17,g.PALE)
 	g.button(Rect2(988,127,214,44),"换首发    Q","free_edit",1-f.edit)
 	for i in 2: _pair_card(g,i,497+i*360,190,f.edit==i)
-	_selector(g,323,false)
-	_selector(g,411,true)
+	if f.stage==0:
+		g.label("搭档改变普攻  ·  换面后使用另一种攻击",505,341,18,g.MINT,true)
+		_attack(g,f.edit,399)
+		_attack(g,1-f.edit,458)
+	else:
+		_selector(g,323,false)
+		if f.stage>=2: _selector(g,411,true)
+		else:
+			_attack(g,f.edit,448)
+			g.label("第二幕结束后，可为两副面具各选一张联动牌。",505,482,17,g.PALE)
 	g.draw_rect(Rect2(500,499,702,2),g.BLUE)
-	if f.stage>0: _evolution(g)
+	if f.stage>=3: _evolution(g)
+	elif f.stage==2: _attack(g,f.edit,545)
 	else:
 		var lead=g.pair[f.edit]
 		var reserve=g.pair[1-f.edit]
@@ -170,8 +224,7 @@ func _skills(g):
 
 func menu(g):
 	g.buttons.clear()
-	_heading(g,"自由构筑")
-	g.label("存活三幕   ·   每幕 30 秒",56,94,17,g.GOLD,true)
+	_heading(g)
 	g.button(Rect2(1030,29,198,49),"返回标题  Esc","free_leave")
 	_stat_editor(g)
 	_skills(g)
@@ -179,19 +232,24 @@ func menu(g):
 	if f.stage==0:
 		var combo=g.bond.combo(g)
 		g.label("援助后按空格冲刺   ·   "+combo.name+"    "+combo.tip,56,616,20,g.MINT,true)
-		g.label("Q 换面    E 同时释放主招和联动    共享冷却 %.2f 秒"%g.cooldown(),56,652,18,g.WHITE,true)
-		g.label("每幕获得 %d 点，两副面具共享属性，余点可留到下一幕。"%int(f.rules.points_per_stage),56,686,17,g.PALE)
+		g.label("无牌开局    Q 只换面    E 释放基础技    两副面具独立冷却",56,652,18,g.WHITE,true)
+		g.label("初始 %d 点，每幕再得 %d 点。战斗中另选 6 次面具专属强化。"%[f.budget(),int(f.rules.points_per_stage)],56,686,17,g.PALE)
 	else:
-		var tip="聚风与远投解锁进化！风盾能反弹镜箭，回刃能穿镜夺箭。"
-		if f.stage==ROADS.size()-1:
-			tip="最后一幕，两副面具可分别选择主招和进化形态。"
-			if _form(g,f.edit)==2: tip="落星红圈锁定后，按 E 让游龙卷怪入圈，自己迅速撤离。"
-		if f.mains[f.edit]==g.THROW:
-			tip="让回刃穿过水镜，在敌箭到达镜面前夺箭。" if f.stage==1 else "回刃搭配余火，投出后绕到敌人背后，沿火路收刃。"
-			if not _form(g,f.edit): tip="按 F 启用回刃，投出后移动，让回程路线穿过敌群。"
-		g.label(tip,56,629,21,g.GOLD,true)
-		g.label("剩余生命 %d / 8    ·    E 共享冷却 %.2f 秒    ·    Q 切换首发并编辑招式"%[g.hp,g.cooldown()],56,669,18,g.PALE)
-	g.button(Rect2(830,608,399,73),"进入"+ROADS[g.free_build.stage]+"    Enter","free_start",0,true)
+		var tip="解锁主招    A / D 选择，也能保留基础技。"
+		if f.stage==2: tip="解锁联动    W / S 选择，按 E 随主招或基础技一起释放。"
+		if f.stage==3: tip="解锁进化    F 切换聚风或远投形态，蝉蜕与引信自动觉醒。"
+		if f.stage==4: tip="联动强化    回响追加两次，余火传火，留身随行。"
+		g.label(tip,56,616,19,g.GOLD,true)
+		g.label("剩余生命 %d / 8    ·    Q 切换首发，分别编辑两副面具的招式"%g.hp,56,652,18,g.WHITE,true)
+		_growth(g,g.pair[f.edit],56,686)
+	g.button(Rect2(780,608,158,73),"换路线  G","free_road",1)
+	g.button(Rect2(955,608,274,73),g.free_road_name()+"   Enter","free_start",0,true)
+
+func _growth(g,mask,x,y):
+	var names=PackedStringArray()
+	for id in g.growth.owned[mask]: names.append(g.growth.card(mask,id).name)
+	var line=" · ".join(names) if not names.is_empty() else "尚未获得"
+	g.label("普攻强化    "+line,x,y,16,g.PALE)
 
 func _bar(g,x,y,width,progress,color):
 	g.draw_rect(Rect2(x,y,width,4),Color("344767"))
@@ -216,20 +274,19 @@ func _hand(g,i,x):
 	var mask=g.pair[i]
 	var tint=g.HUES[mask]
 	var active=g.hand==i
-	var a=f.mains[i]
 	var b=f.links[i]
 	if active:
 		g.draw_rect(Rect2(x,651,419,64),Color(tint,0.10))
 		g.draw_rect(Rect2(x,651,419,64),tint,false,2)
 	g.sprite(g.players[mask],Vector2(x+34,683),3,Color.WHITE if active else Color("abbccd"))
 	g.label(g.MASKS[mask],x+69,677,20,tint,true)
-	var status="当前" if active else ("Q 换面" if g.mask_cd<=0 else "Q %.1f 秒"%g.mask_cd)
+	var status="当前" if active else ("Q 换面" if g.mask_cd<=0 else "Q %.1f"%g.mask_cd)
 	g.label(status,x+69,701,16,g.WHITE if active else g.PALE,true)
-	g.sprite(g.icons[a],Vector2(x+177,673),3,g.PIGMENT[a])
-	g.label(_main_name(g,i),x+197,680,19,g.MINT if _form(g,i) else g.WHITE,true)
-	g.label("+",x+250,680,19,g.GOLD,true)
-	g.sprite(g.icons[b],Vector2(x+293,673),3,g.PIGMENT[b])
-	g.label(g.CARDS[b],x+315,680,19,g.WHITE,true)
+	_loadout(g,i,x+133,678)
+	var cd=g.card_cd if active else g.other_card_cd
+	var state="就绪" if cd<=0 else "%.1f 秒"%(ceilf(cd*10)/10)
+	if active and g.queued_card: state="预备"
+	g.mid("E "+state,x+370,678,17,g.MINT if cd<=0 else g.PALE,true)
 	var note=g.traits.hint(g) if active else "切换后按 E 施放"
 	if not active and g.bond.enabled:
 		note="再命中 %d 轮  ·  "%(int(g.bond.rules.interval)-g.bond.count)+g.bond.rules.reserve[mask].name+"援助"
@@ -237,18 +294,14 @@ func _hand(g,i,x):
 	var bait=g.live_decoy()
 	if bait!=null and bait.mask==mask:
 		cue=("冲刺引爆" if g.dash_cd<=0 else "假身挡弹")+("   ·   "+cue if cue!="" else "")
-	g.label(cue if cue!="" else note,x+149,703,15,g.GOLD if cue!="" else g.PALE)
+	g.label(cue if cue!="" else note,x+135,703,15,g.GOLD if cue!="" else g.PALE)
 	if active and g.bond.enabled: _bar(g,x+68,707,72,g.traits.progress(g),tint)
 
 func hud(g):
-	# Keep both slots stationary when switching. E is shared, so there is one
-	# cooldown and a separate border around the currently equipped pair.
+	# Slots stay fixed. E timers swap with the active hand in combat.gd.
 	_hand(g,0,10)
 	_hand(g,1,851)
-	var state="就绪" if g.card_cd<=0 else "%.1f 秒"%(ceilf(g.card_cd*10)/10)
-	if g.queued_card: state="已预备"
-	if g.free_card: state="连出 ×2"
-	g.mid("E  "+state,518,674,20,g.MINT if g.card_cd<=0 else g.WHITE,true)
+	g.mid("普攻 · "+_partner(g,g.hand).name,518,674,18,g.HUES[g.current()],true)
 	var w=g.wind_evo
 	if g.blade.phase=="aim":
 		g.mid("走位调线  %.1f 秒"%(ceilf(g.blade.left*10)/10),518,698,15,g.GOLD,true)
@@ -259,8 +312,7 @@ func hud(g):
 	elif w.kind==w.SHIELD:
 		g.mid("风盾 ×%d  ·  %.1f 秒"%[w.remaining,ceilf(w.left*10)/10],518,698,15,g.MINT,true)
 	else:
-		g.mid("共享冷却",518,698,15,g.PALE)
-	_bar(g,452,706,132,1-g.card_cd/maxf(0.01,g.cooldown()),g.HUES[g.current()])
+		g.mid("Q 换面   E 施法",518,698,15,g.PALE)
 	g.draw_rect(Rect2(602,658,2,49),g.BLUE)
 	var dash="就绪" if g.dash_cd<=0 else "%.1f 秒"%(ceilf(g.dash_cd*10)/10)
 	g.mid("空格  冲刺  "+dash,721,674,18,g.MINT if g.dash_cd<=0 else g.PALE,true)
@@ -269,59 +321,55 @@ func hud(g):
 	g.mid(note,721,698,16,g.GOLD if g.bond.ready else g.PALE,true)
 	_bar(g,622,706,198,1-g.dash_cd/g.hunter.dash_cooldown,g.MINT)
 
+func _summary_mask(g,i,x):
+	var mask=g.pair[i]
+	var lead=i==g.hand
+	var role=g.traits.rules.primary[mask] if lead else g.bond.rules.reserve[mask]
+	var move=_partner(g,i)
+	g.box(Rect2(x,144,489,245),g.PANEL,g.HUES[mask] if lead else g.BLUE)
+	g.sprite(g.players[mask],Vector2(x+56,205),5)
+	g.label(g.MASKS[mask],x+116,192,24,g.HUES[mask],true)
+	g.label(("主手 · " if lead else "后备 · ")+role.name,x+227,191,18,g.GOLD,true)
+	g.label("E",x+117,231,18,g.PALE,true)
+	_loadout(g,i,x+155,231)
+	g.label(role.name,x+29,273,18,g.GOLD,true)
+	g.label(role.tip,x+127,273,17,g.WHITE)
+	g.label(move.name,x+29,307,18,g.HUES[mask],true)
+	g.label(move.tip,x+127,307,17,g.WHITE)
+	g.draw_rect(Rect2(x+28,326,433,2),g.BLUE)
+	_growth(g,mask,x+29,362)
+
 func _summary(g,finished):
 	var f=g.free_build
 	var values=_values(f)
-	var width=840
-	g.box(Rect2(181,82,918,552),Color("0b142b"),g.BLUE)
-	g.label("自由构筑    /    第 %d 幕   %s"%[f.stage+1,ROADS[f.stage]],223,134,21,g.PALE,true)
-	g.label("击杀  %d    ·    生存  %.1f 秒"%[g.kills,g.survived],795,134,18,g.GOLD,true)
-	g.draw_rect(Rect2(221,156,width,2),g.BLUE)
-	var heading="三幕通关" if g.win else "狩猎结束"
-	g.mid(heading if finished else "战斗暂停",640,216,35,g.MINT if finished and g.win else g.WHITE,true)
-	for i in 2:
-		var mask=g.pair[i]
-		var a=f.mains[i]
-		var b=f.links[i]
-		var x=221+i*425
-		var dy=0 if finished else -17
-		g.box(Rect2(x,248+dy,413,118 if finished else 142),g.PANEL,g.HUES[mask] if i==g.hand else g.BLUE)
-		g.sprite(g.players[mask],Vector2(x+56,307+dy),5)
-		g.label(g.MASKS[mask],x+116,292+dy,24,g.HUES[mask],true)
-		if finished:
-			g.label("首发" if i==f.edit else "搭档",x+203,290,17,g.PALE)
-		else:
-			var lead=i==g.hand
-			var role=g.traits.rules.primary[mask] if lead else g.bond.rules.reserve[mask]
-			g.label(("主手 · " if lead else "后备 · ")+role.name,x+203,290+dy,18,g.GOLD,true)
-			g.mid(role.tip,x+206,356,18,g.PALE)
-		g.sprite(g.icons[a],Vector2(x+133,331+dy),4,g.PIGMENT[a])
-		g.label(_main_name(g,i)+"    +",x+162,338+dy,20,g.MINT if _form(g,i) else g.WHITE,true)
-		g.sprite(g.icons[b],Vector2(x+269,331+dy),4,g.PIGMENT[b])
-		g.label(g.CARDS[b],x+298,338+dy,20,g.WHITE,true)
+	g.box(Rect2(111,47,1058,626),Color("0b142b"),g.BLUE)
+	g.label("第 %d 幕   %s"%[f.stage+1,g.free_road_name()],150,107,21,g.PALE,true)
+	g.label("击杀  %d    ·    生存  %.1f 秒"%[g.kills,g.survived],865,107,18,g.GOLD,true)
+	var heading="五幕通关" if g.win else "狩猎结束"
+	g.mid(heading if finished else "战斗暂停",640,112,35,g.MINT if finished and g.win else g.WHITE,true)
+	for i in 2: _summary_mask(g,i,142+i*507)
 	for i in 4:
-		var x=326+i*209
-		g.mid(f.rules.stats[i].name+"  ·  %d 点"%f.stats[i],x,402,18,g.PALE)
-		g.mid(_percent(values[i]),x,442,26,PALETTE[i],true)
-		if i<3: g.draw_rect(Rect2(x+105,386,2,59),g.BLUE)
-	g.draw_rect(Rect2(221,466,width,2),g.BLUE)
-	if finished:
-		g.mid("本次试玩不影响正式狩猎进度",640,508,18,g.PALE)
-	else:
-		var combo=g.bond.combo(g)
-		g.label("普攻再命中 %d 轮援助"%(int(g.bond.rules.interval)-g.bond.count),225,507,18,g.WHITE,true)
-		g.label("空格冲刺 · "+combo.name+("（已满）" if g.bond.ready else ""),485,507,18,g.GOLD if g.bond.ready else g.MINT,true)
-		g.label(combo.tip,727,507,18,g.PALE)
+		var x=266+i*249
+		g.mid(f.rules.stats[i].name+"  ·  %d 点"%f.stats[i],x,428,18,g.PALE)
+		g.mid(_percent(values[i]),x,463,25,PALETTE[i],true)
+		if i<3: g.draw_rect(Rect2(x+124,411,2,56),g.BLUE)
+	g.draw_rect(Rect2(142,485,996,2),g.BLUE)
+	var combo=g.bond.combo(g)
+	var aid="搭档共鸣" if finished else "普攻再命中 %d 轮援助"%(int(g.bond.rules.interval)-g.bond.count)
+	g.label(aid,178,526,18,g.WHITE,true)
+	g.label("空格冲刺 · "+combo.name+("（已满）" if g.bond.ready and not finished else ""),444,526,18,g.GOLD if g.bond.ready else g.MINT,true)
+	g.label(combo.tip,716,526,18,g.PALE)
+	if not finished: g.mid("返回标题后可从本幕起点继续狩猎。",640,562,16,g.PALE)
 
 func pause(g):
 	g.buttons.clear()
 	g.draw_rect(g.SCREEN,Color("030916af"))
 	_summary(g,false)
-	g.button(Rect2(222,539,348,60),"返回标题   T","free_leave")
-	g.button(Rect2(600,539,458,60),"继续战斗   Esc","resume",0,true)
+	g.button(Rect2(204,585,390,59),"返回标题   T","free_leave")
+	g.button(Rect2(620,585,456,59),"继续战斗   Esc","resume",0,true)
 
 func result(g):
 	g.buttons.clear()
 	_summary(g,true)
-	g.button(Rect2(222,539,348,60),"返回标题   Esc","free_leave")
-	g.button(Rect2(600,539,458,60),"重新构筑   R","free_retry",0,true)
+	g.button(Rect2(204,578,390,59),"返回标题   Esc / T","free_leave")
+	g.button(Rect2(620,578,456,59),"再开一局   R","free_retry",0,true)

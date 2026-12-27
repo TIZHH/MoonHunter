@@ -10,6 +10,10 @@ var wind=[0,0]
 var mains=[]
 var links=[]
 var casts=0
+var roads=[0,0,0,0,0]
+var picks=0
+var offers=[]
+var focus=0
 
 static func _load_rules():
 	var config=JSON.parse_string(FileAccess.get_file_as_string("res://data/free_build.json"))
@@ -28,17 +32,44 @@ func reset():
 	returns.fill(false)
 	wind.fill(0)
 	stats.fill(0)
-	mains=[rules.mains[0],rules.mains[1]]
-	links=[rules.links[0],rules.links[1]]
+	mains=[-1,-1]
+	links=[-1,-1]
+	roads.fill(0)
+	picks=0
+	offers.clear()
+	focus=0
 	casts=0
 
 func begin(g):
 	reset()
 	active=true
+	g.growth.reset()
 	apply(g)
 
+func advance():
+	stage+=1
+	if stage==1:
+		for i in 2: mains[i]=int(rules.first_mains[i])
+	if stage==2:
+		for i in 2: links[i]=int(rules.first_links[i])
+
+func draft(g):
+	if not active or stage>=rules.rewards.size(): return
+	var times=rules.rewards[stage]
+	if picks>=times.size() or g.elapsed<times[picks]: return
+	picks+=1
+	offers.clear()
+	focus=0
+	for m in [g.current(),g.pair[1-g.hand]]:
+		for id in g.growth.options(m):
+			offers.append([m,id])
+	if offers.is_empty(): return
+	g.queued_card=false
+	g.mode="growth"
+	g.play_fx("ready")
+
 func budget() -> int:
-	return int(rules.points_per_stage)*(clampi(stage,0,int(rules.stages)-1)+1)
+	return int(rules.opening_points)+int(rules.points_per_stage)*stage
 
 func remaining() -> int:
 	var points_left=budget()
@@ -72,6 +103,7 @@ func cooldown() -> float:
 
 func select(slot:int,is_link:bool,card:int) -> bool:
 	if not active or slot<0 or slot>1: return false
+	if stage<(2 if is_link else 1): return false
 	var options=rules.links if is_link else rules.mains
 	if not options.has(card): return false
 	if is_link: links[slot]=card
@@ -79,7 +111,7 @@ func select(slot:int,is_link:bool,card:int) -> bool:
 	return true
 
 func tip(card:int) -> String:
-	return rules.tips.get(str(card),"")
+	return "施放面具基础技" if card<0 else rules.tips.get(str(card),"")
 
 func apply(g):
 	if not active: return
@@ -88,9 +120,16 @@ func apply(g):
 	g.hand=0
 	g.slot=0
 	g.other_slot=0
-	g.collection=mains.duplicate()
-	g.deck=[0]
-	g.other_deck=[1]
+	picks=0
+	offers.clear()
+	g.collection=[]
+	g.deck=[]
+	g.other_deck=[]
+	for i in 2:
+		if mains[i]<0: continue
+		var order=g.deck if i==0 else g.other_deck
+		order.append(g.collection.size())
+		g.collection.append(mains[i])
 	g.awake=-1
 	casts=0
 
@@ -100,16 +139,19 @@ func _shade(g,mask,dir):
 	helper.partner=mask
 	helper.anchor=g.hero
 	helper.armed=true
+	helper.follow=stage>=4
 	helper.facing=dir
 	helper.attack_at=-1.0
 
 func blade_ready(g) -> bool:
-	return active and stage>0 and mains[g.hand]==g.THROW and returns[g.hand]
+	return active and stage>=3 and mains[g.hand]==g.THROW and returns[g.hand]
 
 func cast(g,mask,card,origin,dir,point) -> bool:
 	if not active or mask!=g.current() or card!=mains[g.hand]: return false
 	var link=links[g.hand]
-	var form=wind[g.hand] if stage>0 and card==g.WIND else 0
+	var form=wind[g.hand] if stage>=3 and card==g.WIND else 0
+	casts+=1
+	if link<0: return true
 	# Dispatch only the linked effect. The main attack has already resolved;
 	# echo replays the stored technique without casting another card.
 	match link:
@@ -120,21 +162,22 @@ func cast(g,mask,card,origin,dir,point) -> bool:
 				origin=g.wind_evo.dest
 				point=origin
 				delay=g.wind_evo.duration
-			g.delayed.append([g.elapsed+delay,mask,origin,dir,point,card])
+			for i in (2 if stage>=4 else 1):
+				g.delayed.append([g.elapsed+delay*(i+1),mask,origin,dir,point,card])
 			g.fx("ring",origin,g.Book.COLORS[link],delay,42)
 		g.FIRE:
 			g.buff=g.FIRE
-			g.buff_plus=false
+			g.buff_plus=stage>=4
 			g.buff_end=g.elapsed+g.ElementTools.rules.duration
-			g.elements_tool.cast(g,g.FIRE,false)
+			g.elements_tool.cast(g,g.FIRE,g.buff_plus)
 			if form==2: g.elements_tool.start_gust(g.wind_evo.start)
 			g.fx("ring",g.hero,g.FLAME,0.22,36)
 		g.SHADE:
 			_shade(g,mask,dir)
 			g.fx("ring",g.hero,g.HUES[g.pair[1-g.hand]],0.25,40)
 		_: return false
-	casts+=1
-	var name=g.CARDS[card] if form==0 else ("风盾" if form==1 else "游龙")
+	var name=g.CARDS[card] if card>=0 else "基础"
+	if form: name="风盾" if form==1 else "游龙"
 	if blade_ready(g):
 		name="回刃"
 		g.blade.launch(g,mask,origin)

@@ -14,7 +14,6 @@ func check(ok,reason):
 func snap(id):
 	if DisplayServer.get_name()=="headless": return
 	g.queue_redraw()
-	if g.practice!=null: g.practice.queue_redraw()
 	await process_frame
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("res://.build/wind_counter_"+id+".png")
@@ -105,36 +104,5 @@ func run():
 	g.cast_card()
 	check(not g.free_card and g.card_cd==0 and g.banner_won,"golden shot refund")
 	await snap("low")
-	g.finish_wave()
-	g.choices=[g.ICE,g.WIND,g.SILK]
-	g.preview_choice=0
-	await snap("draft")
-	var key=InputEventKey.new()
-	key.pressed=true
-	key.keycode=KEY_V
-	g._input(key)
-	g.practice.set_process(false)
-	key.keycode=KEY_T
-	g._input(key)
-	await snap("solo")
-	key.keycode=KEY_ESCAPE
-	g._input(key)
-	key.keycode=KEY_C
-	g._input(key)
-	g.activate("sample",g.ICE)
-	await snap("library")
-	key.keycode=KEY_V
-	g._input(key)
-	g.practice.set_process(false)
-	await snap("catalog")
-	key.keycode=KEY_E
-	g._input(key)
-	for i in 27: g.practice.step(1.0/60)
-	await snap("crystals")
-	for i in 41: g.practice.step(1.0/60)
-	check(g.practice.elements_tool.ice_left<3 and g.practice.borrowed.left==0,"catalog shield demonstration")
-	await snap("parry")
-	key.keycode=KEY_ESCAPE
-	g._input(key)
 	print("Card actions failures: ",errors)
 	quit(1 if errors else 0)

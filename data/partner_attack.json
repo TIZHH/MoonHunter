@@ -1,0 +1,26 @@
+[
+  [
+    {},
+    {"name":"横月箭","tip":"箭中横斩两侧，最多三敌","reach":92,"width":12,"damage":4,"limit":3},
+    {"name":"爆心箭","tip":"箭中引爆，波及附近三敌","radius":67,"damage":4,"limit":3},
+    {"name":"燕尾雷","tip":"箭中向左右各分一道雷","reach":165,"spread":0.73,"width":22,"damage":5,"limit":2}
+  ],
+  [
+    {"name":"霜牙","tip":"首敌叠两霜，第二刀冻结碎冰","layers":2},
+    {},
+    {"name":"焰痕","tip":"每刀留火圈，灼烧两次","offset":0.64,"radius":55,"duration":0.48,"delay":0.24,"damage":3,"limit":3,"slots":2,"burn":0.72},
+    {"name":"走雷刀","tip":"从首敌向附近连跳两道雷","reach":145,"damage":5,"limit":2}
+  ],
+  [
+    {"name":"寒潮铳","tip":"开火喷霜，减速前方三敌","reach":225,"arc":1.18,"layers":1,"limit":3},
+    {"name":"回身斩","tip":"开火同时斩向身后两敌","reach":127,"arc":2.7,"damage":9,"limit":2},
+    {},
+    {"name":"贯雷铳","tip":"首弹中敌，雷束向后贯穿","reach":248,"width":16,"damage":6,"limit":2}
+  ],
+  [
+    {"name":"霜导线","tip":"雷杖至首敌沿途叠霜","width":22,"layers":1,"limit":3},
+    {"name":"残月裁","tip":"追斩附近最虚弱者，残血重斩","radius":132,"threshold":0.35,"damage":3,"finisher":10},
+    {"name":"引燃雷","tip":"首敌点燃，再击燃敌追加火花","duration":0.72,"damage":4},
+    {}
+  ]
+]

@@ -21,7 +21,6 @@ func press(k):
 func snap(id):
 	if DisplayServer.get_name()=="headless": return
 	g.queue_redraw()
-	if g.practice!=null: g.practice.queue_redraw()
 	await process_frame
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("res://.build/resonance_"+id+".png")
@@ -29,7 +28,9 @@ func snap(id):
 func setup(m,n):
 	g.pair=[m,n]
 	g.variant_index=g.Book.BARE
+	g.free_build.begin(g)
 	g.begin_hunt(true)
+	g.start_wave()
 	g.enemies.clear()
 	g.next_spawn=99
 	g.elapsed=3.0
@@ -106,10 +107,12 @@ func sources():
 	g.attack_cd=90
 	for i in 10: g.step(DT)
 	check(g.bond.ready and g.resonance_uses==0,"wall cannot eat charge")
-	for card in [g.FIRE,g.ICE,g.FUSE]:
+	for card in [g.FIRE,g.FUSE]:
 		target=setup(g.FOX,g.STAG)
-		g.collection=[card]
-		g.deck=[0]
+		if card==g.FIRE: g.free_build.links[0]=card
+		else:
+			g.free_build.mains[0]=card
+			g.free_build.apply(g)
 		g.cursor=target.p
 		g.cast_card()
 		if card==g.FUSE: g.damage(target,10)
@@ -120,9 +123,8 @@ func sources():
 		for i in 10: g.step(DT)
 		match card:
 			g.FIRE: check(target.burn>0,"charge carries fire")
-			g.ICE: check(target.frost>0,"charge carries frost")
 			g.FUSE: check(target.mark==0 and target.hp<1990,"charge detonates a loaded fuse")
-		check(g.swaps==1 and g.borrowed.left==3 and g.bond.count==0,"dash has no fabricated attacks")
+		check(g.swaps==1 and g.borrowed.left==0 and g.bond.count==0,"dash has no fabricated attacks")
 
 func run():
 	g=load("res://main.tscn").instantiate()
@@ -130,32 +132,6 @@ func run():
 	g.set_process(false)
 	g.sound_on=false
 	g.hunt_seed=839
-	g.activate("pick")
-	g.variant_index=g.Book.BARE
-	g.pair=[g.CROW,g.FOX]
-	await snap("pick")
-	press(KEY_V)
-	var p=g.practice
-	p.set_process(false)
-	press(KEY_DOWN)
-	check(p.pair==[g.CROW,g.WOLF] and p.deck.is_empty() and p.waiting,"change only the partner")
-	press(KEY_UP)
-	press(KEY_TAB)
-	press(KEY_UP)
-	check(p.pair==[g.FOX,g.STAG],"cycle after reversing")
-	await snap("drill")
-	press(KEY_E)
-	for i in 130:
-		p.step(DT)
-		if p.bond.ready: break
-	check(p.bond.ready,"no-card practice earns a charge")
-	p.walking=Vector2.RIGHT
-	p.do_dash()
-	for i in 46: p.step(DT)
-	check(p.bond.field_hits>0,"counter drill supplies incoming shots")
-	await snap("guard")
-	press(KEY_ESCAPE)
-	check(g.pair==[g.CROW,g.FOX] and g.mode=="pick","practice leaves selection intact")
 	var labels=[]
 	for m in 4:
 		for n in 4:

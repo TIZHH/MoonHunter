@@ -53,7 +53,7 @@ func landing(g,center,heading) -> Vector2:
 
 func launch(g,center,heading) -> bool:
 	var build=g.free_build
-	if not build.active or build.stage<1 or build.mains[g.hand]!=g.WIND: return false
+	if not build.active or build.stage<3 or build.mains[g.hand]!=g.WIND: return false
 	var choice=int(build.wind[g.hand])
 	if choice!=SHIELD and choice!=DRAGON: return false
 	reset()
@@ -98,7 +98,7 @@ func consume(g,count:int) -> int:
 
 func tick(g,dt):
 	if kind==0 or dt<=0: return
-	if not g.free_build.active or g.free_build.stage<1:
+	if not g.free_build.active or g.free_build.stage<3:
 		reset()
 		return
 	left=maxf(0.0,left-dt)
