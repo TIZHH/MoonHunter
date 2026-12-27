@@ -11,6 +11,7 @@ var mirror_art=null
 const BELL_NAMES={1:"涌潮",4:"月弩",2:"炉火"}
 var post_art=preload("res://scripts/outpost_art.gd").new()
 var route_art=preload("res://scripts/route_art.gd").new()
+var crab_art=preload("res://scripts/crab_art.gd").new()
 var resonance_art=preload("res://scripts/resonance_art.gd").new()
 var pair_ui=preload("res://scripts/pair_ui.gd").new()
 var queens=[]
@@ -252,10 +253,10 @@ func draw_code():
 	heading("好 友 同 局","输入朋友在普通狩猎结算页分享的同局码。只需相同版本，各自离线游玩。")
 	box(Rect2(205,201,870,313),PANEL,GOLD)
 	var info=Ledger.decode(code_text)
-	var bad=code_text=="?" or (code_text.length()==10 and info.is_empty())
-	var slots=9 if not info.is_empty() and code_text.length()==9 else 10
+	var bad=code_text=="?" or (code_text.length()==11 and info.is_empty())
+	var slots=11 if info.is_empty() else code_text.length()
 	for i in slots:
-		var x=(337 if slots==9 else 301)+71*i+19*int(i/4)
+		var x=roundi(640-35.5*(slots-1)-19)+71*i+19*int(i/4)
 		box(Rect2(x-29,250,58,68),Color("162444"),RED if bad else (GOLD if i==code_text.length() else BLUE))
 		if i<code_text.length(): mid(code_text[i],x,296,31,WHITE,true)
 	if info.is_empty():
@@ -263,10 +264,11 @@ func draw_code():
 	else:
 		var p=info.pair
 		mid(MASKS[p[0]]+" → "+MASKS[p[1]]+"    /    "+("无牌开局" if info.variant==Book.BARE else BUILDS[p.min()*10+p.max()][info.variant][0])+"    /    "+("织夜女王" if info.queen else "守钟者"),640,381,23,GOLD,true)
-	if info.is_empty(): mid("旧版 9 位码仍可使用。起手、分路、候选牌和首领会一同带入。",640,451,18,PALE)
+	if info.is_empty(): mid("新版 11 位，旧版 9 或 10 位仍可使用。起手、分路、候选牌和首领会一同带入。",640,451,18,PALE)
 	else:
 		var first="芦灯渡" if info.ferry else WAVE_NAMES[0]
 		var second=stage.title_for(1) if info.roads&1 else WAVE_NAMES[1]
+		if info.roads&1 and info.shell: second+="·冰蟹"
 		var fourth=stage.title_for(2) if info.roads&2 else WAVE_NAMES[3]
 		var third=outpost.rules.name if info.roads&Outpost.FLAG else WAVE_NAMES[2]
 		var last="钟声回响" if info.bells and info.roads and not info.queen else "整牌按 G 改道"
@@ -661,6 +663,7 @@ func focused_choice():
 
 func road_tip(id):
 	if id==Outpost.FLAG: return "人或假身进金圈夺弩，离开红线躲盾冲"
+	if id==1 and shell_enabled: return "上下换道或进青框避潮，赤狐、烬狼能碎壳"
 	if id==1: return "上下换道躲钩避扑，把怪留在潮水里冻住"
 	return "避开亮起的炉排，绕过鼓风匠扇面，抢杀蓄爆的炉芯兽炸敌"
 
@@ -749,6 +752,9 @@ func draw_reward():
 		var hint="出战 "+str(active_count)+"    备用 "+str(copies-active_count) if copies else "尚未拥有"
 		if copies==1: mid("升至Ⅱ级   ·   " + Book.rank_tip(c),x,321,16,GOLD,true)
 		elif copies>1: mid("已达Ⅱ级   ·   可另排一格",x,321,15,GOLD)
+		elif shell_enabled and road_id()==1 and c==WIND: mid("栈桥   ·   移动冰壳，或打断冲撞",x,321,16,GOLD,true)
+		elif shell_enabled and road_id()==1 and c==FIRE: mid("栈桥   ·   贴近炸壳点火，失去掩护",x,321,16,GOLD,true)
+		elif shell_enabled and road_id()==1 and c==BAIT: mid("栈桥   ·   退潮前留假身引开冰蟹",x,321,16,GOLD,true)
 		elif c==THROW and FUSE in collection: mid("放在引信前   ·   连线点火，沿线回爆",x,321,16,GOLD,true)
 		elif c==FUSE and THROW in collection: mid("放在远投后   ·   连线点火，沿线回爆",x,321,16,GOLD,true)
 		elif (c==ECHO and THROW in collection) or (c==THROW and ECHO in collection):
@@ -1033,6 +1039,7 @@ func draw_outcome():
 		for i in 2:
 			var rule=foes.rules[breeds[i]]
 			label(rule.name+"  ·  "+rule.tip,55,58+i*28,16,MINT if stage.id==1 else GOLD,true)
+		if crab.active: label("冰壳寄居蟹  ·  借壳避潮，退潮后侧移躲冲撞",55,114,15,GOLD,true)
 	if not paused and not prior_result.is_empty():
 		button(Rect2(991,37,227,51),"伤害统计  V" if comparing else "两局对比  V","compare")
 	if comparing and not paused: draw_compare()
@@ -1061,6 +1068,9 @@ func draw_stats(paused):
 	mid("无牌 · 基础技" if names.is_empty() else "    →    ".join(names),640,389,22,GOLD)
 	var advice={"敌方弹幕":"迎着弹幕冲刺，利用短暂无敌穿过它。","冲锋":"看到红线后，向侧面移动或冲刺。","触碰敌人":"试着留住技能，等包围圈缩小时再反击。","重甲落锤":"离开橙红圆圈，或用聚风、冻结打断举锤。"}
 	if ferry.active: advice[ferry.rules.source]="灯路变红时侧移，或朝灯冲刺，撞回怪群。"
+	if crab.active:
+		advice["冰蟹冲撞"]="退潮后离开红线。冻结和聚风都能打断冲撞。"
+		advice["冰蟹追击"]="趁它冲过头时反击，或在涨潮前主动碎壳。"
 	if not bell_roads.is_empty():
 		advice["月弩齐射"]="进入金圈可夺弩，红线出现后横移躲开。"
 		for i in [1,2]: advice[bell_lanes.rules.routes[i].name]="钟响前与首领同道，锁定后离开所有危险带即可反伤。"
@@ -1331,7 +1341,8 @@ func draw_monster(e):
 	if e.has("knot"):
 		draw_knot(e)
 		return
-	if e.has("lamplighter"): ferry_art.monster(self,e,p,tint)
+	if e.has("crab"): crab_art.monster(self,e,p,tint)
+	elif e.has("lamplighter"): ferry_art.monster(self,e,p,tint)
 	elif e.get("breed","")=="warden": post_art.monster(self,e)
 	elif e.has("breed"): route_art.monster(self,e)
 	elif e.has("hare"):
@@ -1890,6 +1901,7 @@ func draw_fight():
 	elif outpost.active: post_art.floor_art(self)
 	elif stage.id: route_art.floor_art(self)
 	if shaken>0 and shake_on: draw_set_transform(Vector2(3*sin(elapsed*187),3*cos(elapsed*129)))
+	if crab.shelled: crab_art.shelter(self)
 	if bell_post.active: post_art.machine(self,bell_post)
 	elif outpost.active: post_art.machine(self)
 	if preparing_lane():
@@ -1983,6 +1995,7 @@ func draw_fight():
 	if ferry.active: ferry_art.overlay(self)
 	var guard=null
 	for e in enemies:
+		if e.hp>0 and e.has("crab") and e.crab_phase!="chase": crab_art.warning(self,e)
 		if e.hp<=0 or (e.windup<=0 and e.charge<=0): continue
 		if e.has("slam"): guard=e
 		else: draw_warning(e)
@@ -2245,6 +2258,11 @@ func draw_hud(slam_left=0.0):
 	if mirror!=null: label("反照  "+str(mirror.reflections),970,41,19,MINT,true)
 	else: label("击杀  "+str(kills),970,41,19,WHITE,true)
 	if ferry.active and ferry.phase!="idle": ferry_art.clock(self)
+	if crab.shelled:
+		var safe=crab.protects(hero)
+		var seconds=stage.rules[stage.id].warning if stage.warning else stage.rules[stage.id].duration
+		mid("壳后避潮" if safe else ("即将涨潮" if stage.warning else "涌潮"),888,26,17,MINT if safe else GOLD,true)
+		mid("%.1f 秒"%(ceilf((1-stage.progress)*seconds*10)/10),888,49,16,WHITE,true)
 	if slam_left>0:
 		var y=39 if raid.is_empty() else 21
 		mid("落锤 %.1f 秒"%(ceilf(slam_left*10)/10),891,y,18,GOLD,true)
@@ -2379,10 +2397,21 @@ func draw_hud(slam_left=0.0):
 		draw_outpost_hint()
 	elif stage.id and (stage.hint!="" or elapsed<2.75):
 		var msg=stage.hint if stage.hint!="" else road_tip(stage.id)
+		var color=MINT if stage.id==1 else GOLD
+		if crab.active and not crab.hint.is_empty():
+			msg=crab.hint
+			if not crab.shelled:
+				color=GOLD
+			elif live_decoy()!=null:
+				msg="退潮时假身仍在，就能引开冲撞"
+			elif crab.protects(hero):
+				msg="冰壳只挡潮水    /    退潮后侧移躲开冲撞"
+			else:
+				msg="站进青框避潮，或离开亮起的水道"
 		var y=593 if hero.y<162 else 105
 		var width=heavy.get_string_size(msg,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x+44
 		draw_rect(Rect2(640-width/2,y-25,width,37),Color("080e20ef"))
-		mid(msg,640,y,18,MINT if stage.id==1 else GOLD,true)
+		mid(msg,640,y,18,color,true)
 	elif stage_notice>0 and mirror==null: mid("逆织   ·   下一轮改变收网顺序" if queen else "钟声再起   ·   守钟者狂暴",640,118,22,RED,true)
 	elif queen and boss!=null and elapsed<2.4: mid("月下墓园    /    击破发光丝锚，或走青色缺口",640,111,18,WHITE,true)
 	elif hunt.victory_time>0: mid("精英已击败   ·   活到幕末复制"+CARDS[collection[hunt.source]],640,118,21,GOLD,true)

@@ -317,6 +317,7 @@ func activate(action,v=0,right=false):
 					queen=invite.queen
 					road_flags=invite.get("roads",ALL_ROADS)
 					bell_enabled=invite.get("bells",true)
+					shell_enabled=invite.get("shell",true)
 					ferry_enabled=pending_ferry
 					weighted_draft=invite.get("weighted",true)
 					pool_size=CARDS.size()
@@ -436,7 +437,7 @@ func _input(event):
 		elif k==KEY_BACKSPACE and not code_text.is_empty(): code_text=code_text.left(-1)
 		elif k==KEY_DELETE: code_text=""
 		elif k>=KEY_0 and k<=KEY_Z and Ledger.LETTERS.contains(String.chr(k)):
-			if code_text=="?" or code_text.length()==10 or not Ledger.decode(code_text).is_empty(): code_text=""
+			if code_text=="?" or code_text.length()==11 or not Ledger.decode(code_text).is_empty(): code_text=""
 			code_text+=String.chr(k)
 		return
 	if mode in ["deck","awaken","reward"] and k==KEY_E:

@@ -3,6 +3,7 @@ const Trial=preload("res://scripts/trial.gd")
 const Book=preload("res://scripts/card_book.gd")
 const PAIRS=[[0,1],[0,2],[0,3],[1,2],[1,3],[2,3]]
 const LETTERS="23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
+const EXTENDED=48
 var records={}
 var elite=[]
 var duo=[]
@@ -63,28 +64,36 @@ static func encode(r):
 	var order=slot(p,p[0]>p[1])
 	# Preserve all 36 original IDs. Reserve the next twelve for cardless starts.
 	var build=36+order if r.variant==Book.BARE else order*3+r.variant
-	var value=(int(r.get("weighted",false))<<39)|(r.seed<<7)|(build<<1)|int(r.get("queen",false))
+	# IDs 48..63 are invalid in both legacy formats. They keep incomplete
+	# extended codes from being accepted while the player is still typing.
+	var shell=r.get("shell",false)
+	var prefix_build=(EXTENDED | (build&15)) if shell else build
+	var value=(int(r.get("weighted",false))<<39)|(r.seed<<7)|(prefix_build<<1)|int(r.get("queen",false))
 	var raw=""
 	var check=1
 	for n in 8:
 		var digit=(value>>((7-n)*5))&31
 		raw+=LETTERS[digit]
 		check=(check*3+digit)%32
-	# Old forest-only runs retain the original 9-character code. Truncating the extended
-	# suffix must never turn a shared fork into a valid forest-only code.
-	# Preserve the three route bits and keeper flag used by older codes.
+	var prefix=raw.substr(0,4)+"-"+raw.substr(4)+"-"
 	var flags=r.get("roads",0)
 	if r.get("bells",false): flags|=8
 	if r.get("ferry",false): flags|=16
+	if shell:
+		# Digit 9 stores the two displaced starter bits. Values 3..31 are reserved.
+		var high=build>>4
+		check=((check*3+high)*3+flags)%32
+		return prefix+LETTERS[high]+LETTERS[flags]+LETTERS[check]
+	# Preserve 9/10-character codes for older runs, including all five flags.
 	var suffix=LETTERS[(check+flags)%32] if flags else ""
-	return raw.substr(0,4)+"-"+raw.substr(4)+"-"+suffix+LETTERS[(check+3*flags)%32]
+	return prefix+suffix+LETTERS[(check+3*flags)%32]
 
 static func clean(text):
 	return text.to_upper().strip_edges().replace("-","").replace(" ","")
 
 static func decode(text):
 	var raw=clean(text)
-	if raw.length() not in [9,10]: return {}
+	if raw.length() not in [9,10,11]: return {}
 	var value=0
 	var check=1
 	for n in 8:
@@ -93,15 +102,23 @@ static func decode(text):
 		value=(value<<5)|digit
 		check=(check*3+digit)%32
 	var build=(value>>1)&63
-	if build>=48: return {}
+	var shell=raw.length()==11
+	if shell!=(build>=EXTENDED): return {}
 	var flags=0
-	if raw.length()==10:
+	if shell:
+		var high=LETTERS.find(raw[8])
+		flags=LETTERS.find(raw[9])
+		if high<0 or high>2 or flags<0: return {}
+		build=(high<<4)|(build&15)
+		check=((check*3+high)*3+flags)%32
+	elif raw.length()==10:
 		var branch=LETTERS.find(raw[8])
 		flags=posmod(branch-check,32)
 		if branch<0 or flags==0: return {}
-	if raw[-1]!=LETTERS[(check+3*flags)%32]: return {}
+		check=(check+3*flags)%32
+	if raw[-1]!=LETTERS[check]: return {}
 	var order=build-36 if build>=36 else int(build/3)
 	var p=PAIRS[int(order/2)].duplicate()
 	if order%2: p.reverse()
-	return {"roads":flags&7,"bells":bool(flags&8),"ferry":bool(flags&16),"weighted":bool(value>>39),
+	return {"roads":flags&7,"bells":bool(flags&8),"ferry":bool(flags&16),"shell":shell,"weighted":bool(value>>39),
 		"seed":(value>>7)&0xffffffff,"pair":p,"variant":Book.BARE if build>=36 else build%3,"queen":bool(value&1)}

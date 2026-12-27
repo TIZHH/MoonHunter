@@ -1,0 +1,24 @@
+{
+  "waves": [true, true, false, true, true, false],
+  "shell_radius": 23,
+  "upstream": 100,
+  "shelter_length": 234,
+  "shelter_height": 110,
+  "minimum_length": 48,
+  "reach": 164,
+  "blast_radius": 136,
+  "damage": 34,
+  "targets": 6,
+  "freeze_layers": 3,
+  "enemy": {
+    "limit": 2,
+    "hp": 59,
+    "radius": 17,
+    "speed": 95,
+    "warning": 0.90,
+    "duration": 0.34,
+    "reach": 240,
+    "width": 29,
+    "rest": 0.55
+  }
+}

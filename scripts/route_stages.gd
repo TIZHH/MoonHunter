@@ -78,6 +78,7 @@ func _warn(g,event):
 		rects.append(lanes[clampi(index,0,lanes.size()-1)])
 	else:
 		for index in event.lanes: rects.append(lanes[int(index)])
+	if g.crab.active: g.crab.warn(g)
 	g.play_fx("warning")
 
 func _inside(p):
@@ -87,7 +88,7 @@ func _inside(p):
 	return false
 
 func _apply(g,rule,dt):
-	if _inside(g.hero) and g.dash<=0:
+	if _inside(g.hero) and g.dash<=0 and not (g.crab.active and g.crab.protects(g.hero)):
 		if not struck and g.invul<=0:
 			struck=true
 			g.hurt(rule.source,-direction)
@@ -125,6 +126,7 @@ func tick(g,dt):
 		var age=g.elapsed-event.at
 		if age<0: return
 		if age>=rule.warning+rule.duration:
+			if g.crab.active: g.crab.finish(g)
 			_clear_hazard()
 			hazard_index+=1
 			continue

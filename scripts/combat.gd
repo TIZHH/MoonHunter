@@ -74,6 +74,8 @@ const MoonHare=preload("res://scripts/moon_hare.gd")
 var hare=MoonHare.new()
 var ferry=preload("res://scripts/ferry.gd").new()
 var ferry_enabled=false
+var shell_enabled=false
+var crab=preload("res://scripts/ice_crab.gd").new()
 var hunt=Hunt.new()
 const PLAYER_RADIUS = 12.0
 const CHARGE_DISTANCE = 307.0
@@ -269,8 +271,10 @@ func begin_hunt(repeat_seed=false,first_ferry=true):
 	if trial_day: road_flags=0
 	elif not repeat_seed: road_flags=ALL_ROADS
 	if not repeat_seed: queen=false
-	if trial_day or not repeat_seed: bell_enabled=not trial_day
-	if trial_day or not repeat_seed: ferry_enabled=not trial_day and first_ferry
+	if trial_day or not repeat_seed:
+		bell_enabled=not trial_day
+		shell_enabled=not trial_day
+		ferry_enabled=not trial_day and first_ferry
 	starting_pair=pair.duplicate()
 	starting_variant=variant_index
 	if not repeat_seed:
@@ -477,6 +481,7 @@ func start_wave():
 	hunt.reset(self)
 	outpost.begin(road_id()==Outpost.FLAG)
 	stage.begin(self,0 if outpost.active else road_id())
+	crab.begin(shell_enabled and not trial_day and stage.id==1)
 	play_fx("ready")
 
 func build_power(wave_index,order=deck,cards=collection):
@@ -608,6 +613,7 @@ func ignite(e,gen=0,owner=WOLF,react=true):
 	if react and fresh and e.ice>0: element_reaction(e,false,owner)
 
 func interrupt_attack(e,color):
+	if e.has("crab") and crab.interrupt(self,e,color): return
 	if e.has("breed") and foes.interrupt(self,e,color): return
 	if e.k>BOSS: hunt.disrupt()
 	elif e.k!=1 and e.k!=2 and not e.has("slam"): return
@@ -1311,6 +1317,7 @@ func cast_card():
 	var dir = aim
 	var wired=false
 	var destination=hero
+	if crab.active: crab.cast(self,current(),card)
 	match card:
 		FIRE,ICE:
 			elements_tool.cast(self,card,plus)
@@ -1405,6 +1412,7 @@ func cast_card():
 
 func pull(center,origin,radius=WIND_REACH):
 	var affected=ferry.active and ferry.pull(self,center,origin,radius)
+	if crab.active and crab.pull(self,center,origin,radius): affected=true
 	fx("pull",origin,MINT,0.25,radius,center)
 	for e in enemies:
 		if e.hp>0 and e.p.distance_to(origin)<radius:
@@ -2218,6 +2226,9 @@ func update_enemy(e,dt,lure):
 		interrupt_attack(e,Book.COLORS[SILK])
 		fx("note",e.p,Book.COLORS[SILK],0.46,0,Vector2.ZERO,0,0,"绊住")
 	if e.get("bound_until",0)>elapsed or (e.ice>0 and e.k!=BOSS): return
+	if e.has("crab"):
+		crab.enemy(self,e,dt)
+		return
 	var speed = e.speed*(0.72 if e.frost>0 else 1.0)
 	e.cd-=dt
 	if e.has("breed"):
@@ -2364,8 +2375,8 @@ func step(dt):
 			var size=e.r+other.r
 			if diff.length_squared()<size*size:
 				var offset=diff.normalized()*(size-diff.length())*0.22
-				if e.k!=BOSS and e.windup<=0 and e.charge<=0: e.p+=offset
-				if other.k!=BOSS and other.windup<=0 and other.charge<=0: other.p-=offset
+				if e.k!=BOSS and e.windup<=0 and e.charge<=0 and e.get("crab_phase","chase")=="chase": e.p+=offset
+				if other.k!=BOSS and other.windup<=0 and other.charge<=0 and other.get("crab_phase","chase")=="chase": other.p-=offset
 	enemies=enemies.filter(func(e):return e.hp>0)
 	if hp<=0 or (boss!=null and boss.hp<=0):
 		win=hp>0

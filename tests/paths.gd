@@ -156,6 +156,7 @@ func run():
 	daily.roads=0
 	daily.bells=false
 	daily.ferry=false
+	daily.shell=false
 	check(g.Checkpoint.restore(g,daily),"daily camp")
 	g.activate("fork")
 	g.activate("choose_copy",3)
