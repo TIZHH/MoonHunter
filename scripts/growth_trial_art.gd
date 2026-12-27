@@ -57,7 +57,7 @@ func _opening(g):
 	var half=160 if panel else 116
 	var x=1260-half if g.hero.x<890 or g.hero.y>250 else 20+half
 	var height=108 if panel else 34
-	if panel and mask in [g.FOX,g.WOLF]: height+=26
+	if panel and mask in [g.FOX,g.WOLF,g.STAG]: height+=26
 	g.draw_rect(Rect2(x-half,78,half*2,height),Color("080e20eb"))
 	var first="%s首轮普攻直击  %d 靶"%[g.MASKS[mask],g.opening_count()]
 	if mask==g.WOLF and panel:
@@ -77,10 +77,24 @@ func _opening(g):
 		state="原构筑无此连招"
 	elif g.opening_linked():
 		state="首刀已留印" if mask==g.FOX else "首轮已触发"
+		if mask==g.STAG: state="首轮已结阵" if form==g.growth.WIDE else "首轮已折射"
 		hue=g.MINT
 	g.mid(g.MASKS[sub]+" · "+link.name+"    "+state,x,129,17,hue,true)
 	g.mid(trigger,x,153,16,g.GOLD if not preview else g.PALE)
 	g.mid(link.tip,x,176,16,g.WHITE if not preview else g.PALE)
+	if mask==g.STAG:
+		var note="三边扫过沿途目标"
+		if preview:
+			note="按 Tab 试用强化，对比雷路"
+		elif form==g.growth.FOCUSED:
+			note="借柱或假身直击 %d 敌"%int(links.rules.relay_count)
+			if links.counters>0:
+				note+=(" · 最近借势 +%d 靶" if links.last_relay else " · 最近折射 +%d 靶")%links.last_hits
+			else: note+="即可折射"
+		elif links.counters>0:
+			note="阵边命中 %d 靶"%links.last_hits
+			if sub==g.FOX: note+=" · 累计截 %d 弹"%links.total_blocks
+		g.mid(note,x,201,16,g.MINT if links.counters>0 else g.PALE,true)
 	if mask==g.WOLF:
 		var note="贴近目标，让散弹集中命中" if form==g.growth.WIDE else "回燃顺序    第 3 靶 → 第 2 靶 → 第 1 靶"
 		if preview: note="按 Tab 试用强化，对比命中表现"

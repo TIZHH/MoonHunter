@@ -7,6 +7,7 @@ var restarts=0
 var _snapshot={}
 var _refill_at=INF
 var _next_round=INF
+var _incoming={}
 var opening_hits=[]
 var _opening_volley={}
 var _opening=true
@@ -75,8 +76,10 @@ func _restart_range():
 	next_spawn=INF
 	_next_round=INF
 	# Include the same slow rounds on both sides of the parry comparison.
-	if (offer[0]==FOX and offer[1]==3) or 3 in growth.owned[FOX]:
-		_next_round=range_rules.incoming.first
+	var moon_guard=offer[0]==STAG and FOX in pair and (offer[1]==growth.WIDE or growth.WIDE in growth.owned[STAG])
+	if moon_guard or (offer[0]==FOX and offer[1]==3) or 3 in growth.owned[FOX]:
+		_incoming=range_rules.edge_incoming if moon_guard else range_rules.incoming
+		_next_round=_incoming.first
 	_place_targets()
 
 func _place_targets():
@@ -98,6 +101,7 @@ func _place_targets():
 # while it travels, independent of later attacks or partner damage.
 func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 	var first=_opening and mask==offer[0] and mult==1.0 and current()==mask
+	var previous=stag_links.counters
 	var start=shots.size()
 	_watch_swing=first and mask in [FOX,STAG]
 	var wait=super.attack(mask,p,dir,index,mult,element,plus,controlled,profile)
@@ -105,6 +109,7 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 	if first and wait>0.1:
 		_opening=false
 		if mask==FOX: _opening_volley={"linked":fox_links.armed}
+		if mask==STAG: _opening_volley={"linked":stag_links.counters>previous}
 		if mask in [CROW,WOLF] and shots.size()>start:
 			_opening_volley=shots[start].volley
 			opening_hits=_opening_volley.hits
@@ -135,7 +140,7 @@ func direct_wave(_dt):
 		if _refill_at==INF: _refill_at=elapsed+range_rules.refill_delay
 		if elapsed>=_refill_at: _place_targets()
 	if elapsed>=_next_round:
-		var r=range_rules.incoming
+		var r=_incoming
 		_next_round=elapsed+r.interval
 		var start=CENTER+Vector2.RIGHT*r.distance
 		var heading=start.direction_to(hero) if start!=hero else Vector2.LEFT

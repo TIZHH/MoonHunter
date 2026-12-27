@@ -52,6 +52,36 @@ func _backfire(g,origin,count,t):
 			g.draw_arc(at,18,0,TAU,16,hue,3)
 			g.diamond(at+Vector2(0,20),5,g.WHITE)
 
+func _triangle(g,start,t):
+	var sub=g.pair[1-g.pair.find(g.STAG)]
+	var hue=g.HUES[sub]
+	var points=[start+Vector2(77,-24),start+Vector2(178,0),start+Vector2(77,24)]
+	var direct=clampf(t*4,0.05,1)
+	var join=1.0 if g.subtle else clampf((t-0.25)*3.0,0,1)
+	for j in points.size():
+		var a=points[j]
+		var b=points[(j+1)%points.size()]
+		var launch=start+Vector2.RIGHT*20
+		_bolt(g,launch,launch.lerp(a,direct),g.HUES[g.STAG])
+		if join>0:
+			g.draw_line(a,a.lerp(b,join),hue,4)
+			g.diamond(a.lerp(b,join*0.6),4,g.WHITE)
+	for at in points:
+		g.sprite(g.mobs[0],at,1)
+		if join>0: g.draw_arc(at,10,0,TAU,12,hue,2)
+
+func _refraction(g,source,t):
+	var hue=g.HUES[g.pair[1-g.pair.find(g.STAG)]]
+	var side=source+Vector2(-68,28)
+	var amount=1.0 if g.subtle else clampf((t-0.55)*3.8,0,1)
+	g.sprite(g.mobs[0],side,1)
+	if amount<=0: return
+	var tip=source.lerp(side,amount)
+	_bolt(g,source,tip,hue)
+	g.diamond(source,7,hue)
+	g.diamond(source,4,g.WHITE)
+	if amount>=1: g.draw_arc(side,10,0,TAU,12,hue,2)
+
 func _pierce(g,m,p,t):
 	var rule=g.growth.card(m,g.growth.FOCUSED).profile
 	var hue=g.HUES[m]
@@ -98,6 +128,7 @@ func _pierce(g,m,p,t):
 			g.draw_line(launch,tip,hue,7)
 			g.draw_line(launch,tip,g.WHITE,3)
 			g.diamond(tip,7,g.WHITE)
+			_refraction(g,origin+Vector2.RIGHT*218,t)
 	g.sprite(g.players[m],origin,3)
 
 func _preview(g,m,id,p):
@@ -132,10 +163,7 @@ func _preview(g,m,id,p):
 					g.sprite(g.mobs[0],at,2)
 					if t>0.24: _blade_mark(g,at+Vector2(0,-23),start,t)
 			g.STAG:
-				for j in [-1,0,1]:
-					var target=p+Vector2(40-abs(j)*22,j*34)
-					_bolt(g,start+Vector2.RIGHT*18,target,hue)
-					g.diamond(target,5,g.WHITE)
+				_triangle(g,start,t)
 	elif m==g.FOX:
 		var tip=start+Vector2(30+127*(t if id==1 else sin(t*PI)),0)
 		var facing=-1 if id>1 and t>0.5 else 1
@@ -255,6 +283,8 @@ func _choice(g,last):
 	if mask==g.WOLF:
 		if id==g.growth.WIDE: text+="    ·    贴近敌人，让多弹命中同一目标"
 		if id==g.growth.FOCUSED: text+="    ·    瞄准纵列，从第三敌向第一敌回燃"
+	if mask==g.STAG and id==g.growth.FOCUSED:
+		text+="    ·    借柱或假身直击 %d 敌也能折向旁敌"%int(g.stag_links.rules.relay_count)
 	g.mid(text,640,641,19,g.GOLD,true)
 
 func draw(g):

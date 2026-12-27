@@ -7,6 +7,12 @@
     [176,-44], [176,44],
     [6,-114], [6,114], [-108,0], [-204,36]
   ],
+  "edge_incoming": {
+    "first": 0.18,
+    "interval": 1.29,
+    "distance": 133,
+    "speed": 216
+  },
   "incoming": {
     "first": 0.18,
     "interval": 2.25,

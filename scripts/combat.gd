@@ -24,6 +24,8 @@ var crow_links=preload("res://scripts/crow_links.gd").new()
 var crow_notice_at=0.0
 var wolf_links=preload("res://scripts/wolf_links.gd").new()
 var wolf_notice_at=0.0
+var stag_links=preload("res://scripts/stag_links.gd").new()
+var stag_notice_at=0.0
 var partner_attack=preload("res://scripts/partner_attack.gd").new()
 var growth=preload("res://scripts/mask_growth.gd").new()
 var other_card_cd=0.0
@@ -461,6 +463,8 @@ func start_wave():
 	partner_attack.reset()
 	crow_links.reset()
 	wolf_links.reset()
+	stag_links.reset()
+	stag_notice_at=0.0
 	wolf_notice_at=0.0
 	fox_links.reset()
 	crow_notice_at=0.0
@@ -1796,6 +1800,7 @@ func staff_hit(e,amount,element,plus,feed,origin):
 		elif feed.element==ICE and e.ice<=0 and e.immune<=0:
 			feed.left-=1
 			chill(e,relay.frost,STAG)
+	if weapon_swing and free_build.active and e.hp>0: stag_links.contact(e)
 	hit(e,amount,STAG,element,plus,origin)
 
 func chain(p,first,amount,count,element,plus,feed=null):
@@ -1992,9 +1997,12 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 				if mult==1.0:
 					ground_shot(p,from)
 					feed=sample_relay(p,from)
+			var paired=weapon_swing and free_build.active and stag_links.form_for(self)>=0
+			if paired: stag_links.start(self,from,from!=p)
 			if w.get("radial",false):
 				var struck=[]
-				fx("pulse",from,HUES[STAG],0.27,ARC_REACH)
+				if paired: fx("ring",from,HUES[STAG],0.17,40)
+				else: fx("pulse",from,HUES[STAG],0.27,ARC_REACH)
 				for i in int(w.count):
 					var victim=target if i==0 else nearest(from,ARC_REACH,struck)
 					if victim==null: break
@@ -2008,6 +2016,14 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 			if feed!=null: relay_feedback(feed,from)
 			weapon_landed(mask,weapon_contact,p,dir)
 			weapon_contact=null
+			if paired and stag_links.finish(self):
+				var rules=stag_links.rules.feedback
+				if elapsed>=stag_notice_at:
+					stag_notice_at=elapsed+rules.interval
+					var sub=stag_links.last_sub
+					var caption=stag_links.rule(sub,stag_links.last_form).name
+					if stag_links.last_relay: caption="借力 · "+caption
+					fx("stag_link",stag_links.last_end,HUES[sub],rules.life,sub,stag_links.last_points[0],stag_links.last_form,0,caption)
 		elif controlled and not w.has("title"): fx("bolt",p,HUES[3],0.13,1,p+dir*365)
 		else: return 0.06
 	else:

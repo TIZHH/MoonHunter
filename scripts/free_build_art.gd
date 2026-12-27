@@ -28,6 +28,7 @@ func attack_links(g,mask):
 	if mask==g.CROW: return g.crow_links
 	if mask==g.FOX: return g.fox_links
 	if mask==g.WOLF: return g.wolf_links
+	if mask==g.STAG: return g.stag_links
 	return null
 
 func link_trigger(g,mask,form,brief=false):
@@ -39,6 +40,11 @@ func link_trigger(g,mask,form,brief=false):
 		var n=int(g.wolf_links.rules.threshold)
 		if brief: return "同一敌人中 %d 弹"%n if wide else "穿三敌后倒序回燃"
 		return "同轮 %d 弹打中同一敌人"%n if wide else "一弹穿三敌，倒序回燃"
+	if mask==g.STAG:
+		var r=g.stag_links.rules
+		if wide: return ("直击 %d 敌结阵" if brief else "直击 %d 敌连成三角阵")%int(r.wide_count)
+		if brief: return "穿 %d 敌折向旁敌"%int(r.focused_count)
+		return "穿 %d 敌，从最远处折向旁敌"%int(r.focused_count)
 	if brief: return "两箭分击" if wide else "一箭穿二"
 	return "两箭分别命中不同敌人" if wide else "同一箭穿过两名敌人"
 
@@ -366,6 +372,7 @@ func hud(g):
 	elif shape>=0:
 		var count="回斩" if mask==g.FOX else "连招"
 		if mask==g.WOLF: count="集火" if shape==g.growth.WIDE else "回燃"
+		if mask==g.STAG: count="结阵" if shape==g.growth.WIDE else "折射"
 		g.mid("首击 "+primary+"  ·  "+count+" ×%d"%links.counters,518,698,15,g.MINT,true)
 	else:
 		g.mid("Q 换面   E 施法",518,698,15,g.PALE)

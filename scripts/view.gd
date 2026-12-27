@@ -26,6 +26,7 @@ var blade_art=preload("res://scripts/return_blade_art.gd").new()
 var wind_evo_art=preload("res://scripts/wind_evolution_art.gd").new()
 var growth_art=preload("res://scripts/growth_art.gd").new()
 var free_build_art=preload("res://scripts/free_build_art.gd").new()
+var stag_art=preload("res://scripts/stag_link_art.gd").new()
 var wolf_art=preload("res://scripts/wolf_link_art.gd").new()
 var fox_art=preload("res://scripts/fox_link_art.gd").new()
 var crow_art=preload("res://scripts/crow_link_art.gd").new()
@@ -726,6 +727,8 @@ func draw_effect(f):
 	match f.k:
 		"crow_link": crow_art.feedback(self,f)
 		"wolf_link": wolf_art.badge(self,f)
+		"stag_link": stag_art.badge(self,f)
+		"stag_node": stag_art.node(self,f)
 		"wolf_step": wolf_art.ignite(self,f)
 		"card_art": card_art.draw_fx(self,f)
 		"resonance": resonance_art.draw_fx(self,f)
@@ -1301,6 +1304,9 @@ func draw_fight():
 		if current()==STAG and w.beam and route[1]!=null:
 			var path=Armory.beam_path(enemies,route[0],route[1],w.get("reach",ARC_REACH),w)
 			draw_dashed_line(route[0],path.end,HUES[STAG],2,9)
+			if guide and stag_links.form_for(self)==growth.FOCUSED: stag_art.beam(self,route[0],path.hits)
+		elif guide and current()==STAG and route[1]!=null and stag_links.form_for(self)==growth.WIDE:
+			stag_art.triangle(self,route[0],route[1])
 		if guide and current()==FOX and not fox_links.armed: fox_art.sight(self,w)
 		if guide and current()==CROW and crow_links.form_for(self)>=0: crow_art.sight(self,w)
 		if guide and current()==WOLF and wolf_links.pending==0 and wolf_links.form_for(self)>=0: wolf_art.sight(self,w)

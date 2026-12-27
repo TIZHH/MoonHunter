@@ -128,8 +128,15 @@ func stag():
 	fire()
 	check([a,b,c].all(func(e):return e.hp<e.maxhp),"radial staff reaches disconnected targets")
 	check(growth.active.size()==1,"single delayed bolt")
-	growth.begin_wave()
+	check(a.ice>0 and b.frost==2 and c.frost==2,"frost triangle combines with first contact")
+	# An icebound first target reacts immediately with ignite. Start a
+	# fresh pair to measure the delayed wire without this separate reaction.
+	full(g.STAG)
+	a=target(Vector2.RIGHT*160)
+	b=target(Vector2.LEFT*160)
 	var middle=target(Vector2.ZERO)
+	# Recreate the one layer previously supplied by the lead wire.
+	g.chill(a,1,g.CROW)
 	g.ignite(a,0,g.WOLF)
 	g.chill(b,1,g.CROW)
 	growth.strike(g,g.STAG,a,g.hero,Vector2.RIGHT)

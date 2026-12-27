@@ -72,7 +72,8 @@ func thunder_line():
 	g.cursor=line[0].p
 	fire()
 	for i in 4: check(line[i].hp<line[i].maxhp,"four beam contacts")
-	check(line[4].hp==line[4].maxhp and side.hp==side.maxhp,"beam neither branches nor chains")
+	check(line[4].hp==line[4].maxhp and is_equal_approx(g.dealt[g.STAG],4*g.weapon(g.STAG).damage*g.power),"beam stops after four direct hits")
+	check(side.hp<side.maxhp and side.ice>0 and g.stag_links.last_sub==g.CROW,"only reserve refraction reaches flank")
 
 func checkpoint():
 	g.new_hunt()

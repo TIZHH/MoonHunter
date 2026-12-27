@@ -1,0 +1,21 @@
+{
+  "wide_count": 3,
+  "focused_count": 2,
+  "relay_count": 1,
+  "limit": 4,
+  "width": 16,
+  "reach": 270,
+  "feedback": {"interval":1.3,"life":0.5},
+  "wide": [
+    {"name":"霜棱阵","tip":"阵边各叠两霜，交汇处只伤一次","damage":5,"layers":2},
+    {"name":"断月阵","tip":"斩过三边，截断至多两枚普通弹","damage":6,"blocks":2},
+    {"name":"焚环阵","tip":"沿边点燃，已燃目标追加伤害","damage":5,"bonus":4,"burn":0.72},
+    {}
+  ],
+  "focused": [
+    {"name":"折冰","tip":"折向旁敌，冻住沿途目标","damage":6,"layers":3},
+    {"name":"追月","tip":"优先折向残血敌人，残血受重斩","damage":7,"threshold":0.35,"multiplier":1.8},
+    {"name":"火折","tip":"折线点燃，在终点引发小爆炸","damage":6,"burn":0.72,"radius":65,"extra":5},
+    {}
+  ]
+}
