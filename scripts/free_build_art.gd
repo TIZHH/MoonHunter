@@ -252,6 +252,7 @@ func menu(g):
 		if f.stage==2: tip="解锁联动    W / S 选择，按 E 随主招或基础技一起释放。"
 		if f.stage==2 and g.lance_selected: tip="断锋隘    打齐三骑、冻结或聚风破阵。守钟者会召回铁骑。"
 		if f.stage==3: tip="解锁进化    F 切换聚风或远投形态，蝉蜕与引信自动觉醒。"
+		if f.stage==3 and g.guard_selected: tip="藏锋庭    正面打盾蓄能，绕后或远投到盾后，借力扫敌。"
 		if f.stage==3 and g.pendulum_selected: tip="悬灯锁定后，冲刺穿过金芯反击。远投、回刃、剑气或雷索也能截灯。"
 		if f.stage==4: tip="联动强化    回响追加两次，余火传火，留身随行。"
 		if f.stage==4 and g.lance_selected and not g.queen:

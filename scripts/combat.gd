@@ -99,6 +99,8 @@ var dash_owner=-1
 const STAR=16
 var pendulum=preload("res://scripts/pendulum.gd").new()
 var pendulum_selected=false
+var guard=preload("res://scripts/mirror_guard.gd").new()
+var guard_selected=false
 const LANCE=64
 var lance=preload("res://scripts/lance.gd").new()
 var lance_selected=false
@@ -334,6 +336,7 @@ func begin_hunt(repeat_seed=false,first_ferry=true,first_glade=false):
 		cave_selected=false
 		reed_selected=false
 		pendulum_selected=false
+		guard_selected=false
 		lance_selected=false
 		star_selected=false
 		wire_selected=false
@@ -578,6 +581,7 @@ func start_wave():
 	star.begin(self,road_id()==STAR and not hunt.route)
 	burrow.begin(star.active and burrow_enabled)
 	pendulum.begin(free_build.active and wave==3 and pendulum_selected)
+	guard.begin(free_build.active and wave==3 and guard_selected)
 	lance.begin(free_build.active and wave==2 and lance_selected)
 	wire.begin(road_id()==WIRE)
 	coil.begin(wire.active and coil_enabled)
@@ -910,6 +914,10 @@ func damage(e,amount,direct=true,owner=-1,origin=null):
 	if e.has("lamp_moth"): amount=lamp.absorb(e,amount)
 	if e.has("panther"): amount=glade.absorb(e,amount)
 	if e.has("crystal"): amount=brute.intercept(self,e,amount,owner,origin)
+	if e.has("mirror_guard"):
+		amount=guard.intercept(self,e,amount,owner,origin)
+		# A reflected hit can set off a marked enemy and kill the guard first.
+		if e.hp<=0 or amount<=0: return
 	if e.weak>0: amount*=1.25
 	if e.has("warded"): amount=hunt.intercept(self,e,amount)
 	# Credit the casting mask, even if it has left play. Do not count overkill.
@@ -926,6 +934,7 @@ func damage(e,amount,direct=true,owner=-1,origin=null):
 	if e.has("panther"): glade.defeat(self,e)
 	if e.has("wisp"): wisp.defeat(self,e,owner)
 	if e.has("pendulum"): pendulum.defeat(self,e)
+	if e.has("mirror_guard"): guard.defeat(self,e)
 	if e.has("lancer"): lance.break_rank(self,"击杀",owner)
 	if e.has("oracle"): star.defeat(self,e)
 	if e.has("burrow"): burrow.defeat(self,e)
@@ -2340,7 +2349,7 @@ func trip_glade(e,patch_index):
 func fixed_caster(e):
 	# Keep the pulled group on the announced knot through the incoming tide.
 	if reversal.active and e.get("towed_until",0.0)>elapsed and e.ice<=0: return true
-	if e.has("wisp") or e.has("pendulum") or e.has("lancer"): return true
+	if e.has("wisp") or e.has("pendulum") or e.has("mirror_guard") or e.has("lancer"): return true
 	if e.has("panther"): return glade.anchored(e)
 	return e.has("reed_archer") or e.has("chime") or e.has("oracle") or e.has("wirer") or (e.has("coil") and coil.anchored(e)) or (e.has("lamp_moth") and lamp.anchored(e))
 
@@ -2349,6 +2358,9 @@ func direct_wave(dt):
 	if lance.echo and not lance.active and lance.notice_left>0: lance.tick(self,dt)
 	if lance.active and not lance.echo:
 		lance.tick(self,dt)
+		return
+	if guard.active:
+		guard.tick(self,dt)
 		return
 	if pendulum.active:
 		pendulum.tick(self,dt)
@@ -2423,7 +2435,7 @@ func spawn_pack():
 	next_spawn = elapsed + (2.7 if boss!=null else rate)
 	if enemies.size()>=MOB_LIMIT: return
 	var n = 2 + int(wave>=2) + int(elapsed>17)
-	if stage.id or reed.active or cave.active or star.active or wire.active or lance.active: n-=1
+	if stage.id or reed.active or cave.active or star.active or wire.active or lance.active or guard.active: n-=1
 	if outpost.active: n-=int(outpost.rules.fewer_reinforcements)
 	if boss!=null: n=2
 	for i in mini(n,MOB_LIMIT-enemies.size()):
@@ -2577,7 +2589,7 @@ func update_enemy(e,dt,lure):
 	if e.mark>0:
 		e.mark-=dt
 		if e.mark<=0: explode(e)
-	if e.hp<=0 or e.has("knot") or e.has("pendulum") or e.has("lancer"): return
+	if e.hp<=0 or e.has("knot") or e.has("pendulum") or e.has("mirror_guard") or e.has("lancer"): return
 	if e.has("lamplighter"):
 		ferry.enemy(self,e,dt)
 		return

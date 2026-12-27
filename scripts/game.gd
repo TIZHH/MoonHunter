@@ -167,6 +167,7 @@ func update_roads():
 	star_selected=selected_roads[2]=="star"
 	lance_selected=selected_roads[2]=="lance"
 	pendulum_selected=selected_roads[3]=="pendulum"
+	guard_selected=selected_roads[3]=="guard"
 	wire_selected=selected_roads[3]=="wire"
 	queen=selected_roads[4]=="queen"
 	road_flags=1 if selected_roads[1]=="bridge" else 0

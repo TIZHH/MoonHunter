@@ -26,6 +26,7 @@ var blade_art=preload("res://scripts/return_blade_art.gd").new()
 var wind_evo_art=preload("res://scripts/wind_evolution_art.gd").new()
 var growth_art=preload("res://scripts/growth_art.gd").new()
 var free_build_art=preload("res://scripts/free_build_art.gd").new()
+var guard_art=preload("res://scripts/mirror_guard_art.gd").new()
 var pendulum_art=preload("res://scripts/pendulum_art.gd").new()
 var lance_art=preload("res://scripts/lance_art.gd").new()
 var wire_art=preload("res://scripts/wire_art.gd").new()
@@ -268,6 +269,7 @@ func wave_name():
 	if wave==2 and lance_selected: return "断锋隘"
 	if wave==0 and glade_selected and not trial_day: return "萤火林"
 	if wave==0 and ferry_enabled and not trial_day: return "芦灯渡"
+	if wave==3 and guard_selected: return "藏锋庭"
 	if wave==3 and pendulum_selected: return "悬灯长廊"
 	if road_id()==WIRE: return "鸣雷栈道"
 	if road_id()==STAR: return "落星荒原"
@@ -571,6 +573,7 @@ func draw_monster(e):
 		return
 	if e.has("crystal"): brute_art.monster(self,e,p,tint)
 	elif e.has("burrow"): burrow_art.monster(self,e,p,tint)
+	elif e.has("mirror_guard"): guard_art.enemy(self,e,p,tint)
 	elif e.has("pendulum"): pendulum_art.enemy(self,e,p,tint)
 	elif e.has("lancer"): lance_art.enemy(self,e,p,tint)
 	elif e.has("dismounted"): lance_art.footman(self,e,p,tint)
@@ -1172,6 +1175,7 @@ func draw_fight():
 	elif ferry.active: ferry_art.floor_art(self)
 	elif not bell_roads.is_empty(): bell_art.floor_art(self)
 	elif outpost.active: post_art.floor_art(self)
+	elif guard.active: guard_art.floor_art(self)
 	elif pendulum.active: pendulum_art.floor_art(self)
 	elif lance.active: lance_art.floor_art(self)
 	elif wire.active: wire_art.floor_art(self)
@@ -1226,6 +1230,7 @@ func draw_fight():
 		if route[0]!=hero: draw_relay(route[0])
 	if glint.active: glint_art.fire_guide(self,route[1])
 	if not raid.is_empty(): draw_raid()
+	if guard.active: guard_art.draw(self)
 	if lance.active: lance_art.draw(self)
 	# A lethal switch can freeze the frame before the next simulation cleanup.
 	for e in enemies:
@@ -1309,13 +1314,13 @@ func draw_fight():
 	if glade.active: glade_art.overlay(self)
 	if ferry.active: ferry_art.overlay(self)
 	if lamp.foe!=null: lamp_art.overlay(self)
-	var guard=null
+	var slam_guard=null
 	for e in enemies:
 		if e.hp>0 and e.has("crab") and e.crab_phase!="chase": crab_art.warning(self,e)
 		if e.hp<=0 or (e.windup<=0 and e.charge<=0): continue
-		if e.has("slam"): guard=e
+		if e.has("slam"): slam_guard=e
 		else: draw_warning(e)
-	if guard!=null: draw_warning(guard)
+	if slam_guard!=null: draw_warning(slam_guard)
 	var fox_ready=card_cd<=0 and current()==FOX
 	var guard_move=Book.technique(FOX,next_card()) if fox_ready else null
 	var aid=[]
@@ -1406,7 +1411,7 @@ func draw_fight():
 		draw_arc(cursor,12,0,TAU,16,WHITE,2)
 	draw_set_transform(Vector2.ZERO)
 	if flash>0 and not subtle: draw_rect(SCREEN,Color(RED,flash*0.76))
-	if mode=="fight": draw_hud(guard.windup if guard!=null and in_slam(guard.slam) else 0.0)
+	if mode=="fight": draw_hud(slam_guard.windup if slam_guard!=null and in_slam(slam_guard.slam) else 0.0)
 
 func draw_warning(e):
 	if e.has("lamplighter") or e.has("valve") or fixed_caster(e): return
@@ -1737,6 +1742,7 @@ func draw_hud(slam_left=0.0):
 		ferry_art.hud(self)
 	elif lamp.active and not spark_warning.is_empty():
 		draw_encounter_label(spark_warning,GOLD)
+	elif guard.active and (guard.phase!="idle" or guard.notice_left>0 or guard.index==0): guard_art.hud(self)
 	elif lance.active or lance.notice_left>0: lance_art.hud(self)
 	elif pendulum.active and (pendulum.phase!="idle" or pendulum.notice_left>0 or elapsed<2.0):
 		pendulum_art.hud(self,raid.is_empty() and slam_left<=0)

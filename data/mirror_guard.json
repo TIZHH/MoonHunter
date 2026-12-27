@@ -1,0 +1,19 @@
+{
+  "name": "镜盾卫",
+  "source": "镜盾卫 · 扇斩",
+  "events": [2.5, 11.5, 21],
+  "distance": 170,
+  "hp": 175,
+  "track": 0.9,
+  "lock": 2.35,
+  "reach": 268,
+  "half_angle": 0.75,
+  "back_depth": 18,
+  "front_multiplier": 0.22,
+  "cap": 3,
+  "damage": 24,
+  "limit": 6,
+  "weak": 1.65,
+  "stun": 0.55,
+  "notice": 1.25
+}
