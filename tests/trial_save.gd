@@ -54,6 +54,7 @@ func run():
 	g.guide=false
 	g.trained=false
 	g.activate("pick")
+	g.activate("variant")
 	g.activate("go")
 	g.queen=true
 	g.wave=4

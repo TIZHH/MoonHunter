@@ -26,6 +26,7 @@ func run():
 	g.trained=true
 	g.subtle=false
 	g.activate("pick")
+	g.activate("variant")
 	await snap("pick")
 	for first in g.CARDS.size():
 		g.pair=[g.FOX,g.CROW]

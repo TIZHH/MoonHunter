@@ -46,6 +46,7 @@ func run():
 	g.trained=true
 	g.hunt_seed=16
 	g.activate("pick")
+	g.activate("variant")
 	await snap("pick")
 	g.begin_hunt(true)
 	g.cast_card()

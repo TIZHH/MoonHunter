@@ -30,6 +30,7 @@ func run():
 	g.set_process(false)
 	g.sound_on=false
 	g.activate("pick")
+	g.activate("variant")
 	key(KEY_3)
 	await snap(g,"pick")
 	key(KEY_V)

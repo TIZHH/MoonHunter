@@ -39,6 +39,7 @@ func run():
 	g.sound_on=false
 	g.trained=true
 	g.activate("pick")
+	g.activate("variant")
 	await snap("picker")
 	g.begin_hunt()
 	g.cast_card()

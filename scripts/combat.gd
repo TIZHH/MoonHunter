@@ -178,7 +178,7 @@ const Loom=preload("res://scripts/loom.gd")
 var loom=Loom.new()
 var queen=false
 var win = false
-var swaps = 0 # Card casts. Keep the original field name for v1 saves.
+var swaps = 0 # Skill casts. Keep the original field name for v1 saves.
 var parries = 0
 var dealt = [0.0,0.0,0.0,0.0]
 var final_hits = [0,0,0,0]
@@ -215,7 +215,14 @@ func play_fx(id):
 func current():
 	return pair[hand]
 
+func bare_start():
+	return starting_variant==Book.BARE
+
+func next_card():
+	return -1 if deck.is_empty() else collection[deck[slot]]
+
 func starter():
+	if variant_index==Book.BARE: return ["无牌开局"]
 	var build=BUILDS[pair.min()*10+pair.max()][variant_index].duplicate()
 	if pair[0]>pair[1]:
 		var first=build[1]
@@ -226,7 +233,6 @@ func starter():
 func begin_hunt(repeat_seed=false):
 	masteries=[0,0,0,0]
 	hand=0
-	other_deck=[1,0]
 	forms=[0,0,0,0]
 	hunt=Hunt.new()
 	if not repeat_seed: queen=false
@@ -240,7 +246,9 @@ func begin_hunt(repeat_seed=false):
 	collection = starter().slice(1)
 	choices = []
 	healed = 0
-	deck = [0,1]
+	deck = range(collection.size())
+	other_deck=deck.duplicate()
+	other_deck.reverse()
 	awake = -1
 	wave = 0
 	hp = 8
@@ -396,7 +404,7 @@ func start_wave():
 func build_power(stage,order=deck,cards=collection):
 	var value=1.0+mini(gems,hunter.gem_cap)*hunter.gem_power+stage*hunter.wave_power
 	for id in order:
-		if borrowed.enhanced(id,cards): value+=borrowed.rules.slot_power
+		if borrowed.enhanced(id,cards,bare_start()): value+=borrowed.rules.slot_power
 	return value
 
 func finish_wave():
@@ -768,7 +776,7 @@ func saved_rounds():
 	return reserve_bait.caught if reserve_bait!=null else 0
 
 func return_title(card):
-	return "散射" if Book.techniques.styles[card]=="环" else "穿射"
+	return "散射" if Book.style(card)=="环" else "穿射"
 
 # Both the guide and the hit use this bounded scratch list. Aim from the decoy,
 # not the hunter. A stored round pays for one distinct target in either style.
@@ -776,7 +784,7 @@ func aim_return(card,rounds):
 	return_targets.clear()
 	var rules=decoy.return_fire
 	var source=previous_site
-	var ray=Book.techniques.styles[card]=="贯"
+	var ray=Book.style(card)=="贯"
 	var target=nearest(source) if ray and not manual else null
 	var mark=cursor if manual else (target.p if target!=null else source+aim)
 	var dir=source.direction_to(mark) if not source.is_equal_approx(mark) else aim
@@ -801,7 +809,7 @@ func aim_return(card,rounds):
 func return_fire(card,rounds):
 	var rules=decoy.return_fire
 	var end=aim_return(card,rounds)
-	var ray=Book.techniques.styles[card]=="贯"
+	var ray=Book.style(card)=="贯"
 	var color=Book.COLORS[BAIT]
 	if ray: fx("beam",previous_site,color,0.29,rules.half_width,end)
 	var hits=0
@@ -901,7 +909,7 @@ func do_dash():
 	if post!=null: discharge_post(post,dash_dir)
 	if dash_primed:
 		dash_primed=false
-		if collection[deck[slot]]==SILK:
+		if next_card()==SILK:
 			thread_corner=hero
 			fx("note",hero,MINT,0.75,0,Vector2.ZERO,0,0,"逐影留点")
 		dash_cast={"mask":current(),"plus":dash_plus}
@@ -971,7 +979,7 @@ func cooldown():
 	return cooldown_for(deck.size())
 
 func cooldown_for(slots):
-	return hunter.swap_cooldowns[slots-2]
+	return hunter.cast_cooldowns[slots]
 
 func cast_point(mask,card,mark):
 	var reach=495 if mask==STAG and card==THROW else 300
@@ -982,7 +990,7 @@ func wind_center():
 
 func fire_wall(origin,dir,card):
 	var move=Book.technique(WOLF,card)
-	var axis=(dir if Book.techniques.styles[card]=="贯" else dir.orthogonal())*move.half_length
+	var axis=(dir if Book.style(card)=="贯" else dir.orthogonal())*move.half_length
 	var center=origin if card==THROW else origin+dir*move.offset
 	return [center.clamp(FIELD.position+axis.abs(),FIELD.end-axis.abs()),axis]
 
@@ -1101,34 +1109,38 @@ func apply_link(card,point,wired=false,rounds=0):
 func cast_card():
 	if card_cd>0: return
 	fresh_link=-1
-	shown_link=previous_turn
+	var card=next_card()
+	var has_card=card>=0
+	shown_link=previous_turn if has_card else -1
 	# A kill by this cast awards the NEXT two cards, including a thread kill.
 	var duet=hare.charges>0
 	hare.joint_cast=duet
 	if duet: hare.charges-=1
 	if banner_won: banner_until=0
 	queued_card=false
-	dash_primed=false
-	if thread_anchor!=null: reap_thread()
+	if has_card:
+		dash_primed=false
+		if thread_anchor!=null: reap_thread()
 	var target = choose_aim()
 	var old=pair[1-hand]
 	var turn=hand*4+slot
-	var id=deck[slot]
+	var id=deck[slot] if has_card else -1
 	# A cross-mask link still resolves. Only credit a rehearsed seam if the cards match.
-	if previous_turn>=0 and int(previous_turn/4)!=hand:
+	if has_card and previous_turn>=0 and int(previous_turn/4)!=hand:
 		var expected=other_deck[(previous_turn%4+1)%other_deck.size()]
 		if collection[expected]!=collection[id]:
 			previous_turn=-1
 			shown_link=-1
-	var card = collection[id]
-	var plus = id==awake
-	opener_pending[current()]=not opener_name(current(),card).is_empty()
-	borrowed.begin(self,old,id)
-	# A free cast may cash out a live decoy. Never let the same shots pay for a dash too.
-	var rounds=saved_rounds()
-	if rounds>0: zones.erase(reserve_bait)
-	reserve_bait=null
-	slot = (slot+1)%deck.size()
+	var plus=has_card and id==awake
+	var rounds=0
+	# A standalone skill leaves the other mask's queued card effects intact.
+	if has_card:
+		opener_pending[current()]=not opener_name(current(),card).is_empty()
+		borrowed.begin(self,old,id)
+		rounds=saved_rounds()
+		if rounds>0: zones.erase(reserve_bait)
+		reserve_bait=null
+		slot=(slot+1)%deck.size()
 	card_cd = 0.0 if free_card else cooldown()
 	if free_card and banner_until>elapsed: banner_notice="破旗停射    /    再按 E 追击"
 	free_card=false
@@ -1136,7 +1148,8 @@ func cast_card():
 	combo = 0
 	attack_cd = 0.1
 	attacking=0.0
-	last_card = Book.technique(current(),card).name+" · "+CARDS[card]+("Ⅱ" if ranked(card) else "")+(" ✦" if plus else "")
+	last_card=Book.technique(current(),card).name
+	if has_card: last_card+=" · "+CARDS[card]+("Ⅱ" if ranked(card) else "")+(" ✦" if plus else "")
 	if duet: last_card=Book.technique(old,card).name+" + "+last_card
 	announcement = 1.05
 	var mark = cursor if manual else (target.p if target!=null else hero+aim*140)
@@ -1198,7 +1211,8 @@ func cast_card():
 		swing_dir=dir
 		attacking=SWING_TIME
 	if trial_day: trial.on_card(self)
-	apply_link(card,point,wired,rounds)
+	if has_card: apply_link(card,point,wired,rounds)
+	else: link_notice=""
 	if rounds>0:
 		# Preserve the shot count in the announcement, including a late wall/post hit.
 		shown_link=-1
@@ -1211,9 +1225,10 @@ func cast_card():
 	if duet and old!=CROW: entry(old,origin,dir,point,hare.config.entry_share,card,buff,plus)
 	# Reaping a thread can defeat the hare before this cast starts its cooldown.
 	if not duet and hare.charges>0: card_cd=0
-	previous_card=card
-	previous_turn=turn
-	previous_site=hero
+	if has_card:
+		previous_card=card
+		previous_turn=turn
+		previous_site=hero
 	shaken = 0.11
 	impact_time = maxf(impact_time,0.045)
 	play_fx("swap")
@@ -1240,7 +1255,7 @@ func zone(kind,p,time):
 
 func entry(mask,origin,dir,point,mult,card=WIND,element=-1,plus=false):
 	var move=Book.technique(mask,card)
-	var wide=Book.techniques.styles[card]=="环"
+	var wide=Book.style(card)=="环"
 	if ranked(card): mult*=Book.techniques.duplicate_multiplier
 	match mask:
 		CROW:
@@ -1435,7 +1450,7 @@ func weapon(mask):
 
 func opener_name(mask,card):
 	if card<0: return ""
-	var style=Book.techniques.styles[card]
+	var style=Book.style(card)
 	if not Armory.matches(mask,forms[mask],style): return ""
 	return Armory.openers[mask][style].title
 
@@ -1731,7 +1746,7 @@ func reward_banner(reason):
 	banner_won=true
 	free_card=card_cd<=0
 	card_cd=0
-	banner_notice=reason+("    /    接下来可连按两次 E" if free_card else "    /    出牌已就绪，按 E 追击")
+	banner_notice=reason+("    /    接下来可连按两次 E" if free_card else "    /    技能已就绪，按 E 追击")
 	banner_until=elapsed+1.6
 	fx("ring",hero,GOLD,0.34,72)
 	play_fx("ready")
@@ -1845,7 +1860,7 @@ func direct_wave(dt):
 		var foe=spawn(mark[1],mark[0])
 		if raid.style==BANNER:
 			order_salvo(foe,mark[0]==raid.entries[0][0],hero)
-			banner_notice="击杀、冻结或打断旗手    /    阻止齐射，刷新出牌"
+			banner_notice="击杀、冻结或打断旗手    /    阻止齐射，刷新技能"
 			banner_until=elapsed+banner.windup
 		if foe.k==0: foe.speed*=1.34
 		if foe.k==1: foe.cd=0.65
@@ -1971,7 +1986,7 @@ func update_enemy(e,dt,lure):
 				e.charge=charge_length(e.p,e.dir)
 			else:
 				if e.get("standard",false):
-					banner_notice="侧移躲开齐射    /    弹反、假身或雷柱拦下金尾弹可刷新出牌"
+					banner_notice="侧移躲开齐射    /    弹反、假身或雷柱拦下金尾弹可刷新技能"
 					banner_until=elapsed+1.5
 				for ray in e.rays:
 					projectile(e.p,ray)

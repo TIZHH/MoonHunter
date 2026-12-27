@@ -27,7 +27,7 @@ func relay_drill():
 	return variant_index==0 and STAG in pair and WOLF in pair
 
 func training_spots():
-	if not guided and not elemental() and not relay_drill(): return super.training_spots()
+	if variant_index==Book.BARE or (not guided and not elemental() and not relay_drill()): return super.training_spots()
 	var points=[]
 	var arrangement=lessons[variant_index].spots
 	if elemental(): arrangement=elements.practice_spots
@@ -116,10 +116,14 @@ func draw_training_header(toggle):
 	button(ACCEPT,"选用  Enter","accept",0,true)
 	button(Rect2(1075,10,181,46),"取消   Esc","back")
 	var title=("★ " if variant_index in completed else "")+starter()[0]
-	var progress="本次完成 %d/%d"%[completed.size(),variants] if guided else "自由练习"
+	var progress="本次完成 %d/%d"%[completed.size(),mini(variants,3)] if guided else "自由练习"
+	if deck.is_empty(): progress="基础技练习"
 	if elemental(): progress="冰火顺序 %d/2"%reactions.size()
 	if relay_drill(): progress="接力练习"
 	mid(title+"    /    "+progress+"    /    ← → 换起手    Tab 换首发    "+toggle,532,26,17,GOLD,true)
+	if deck.is_empty():
+		mid("E  "+MASKS[current()]+" · "+Book.technique(current(),-1).name+"     /     ← → 可比较带牌后的招式",532,53,17,MINT,true)
+		return
 	var seq=PackedStringArray()
 	for i in 2:
 		var mask=current()
@@ -132,6 +136,7 @@ func draw_training_header(toggle):
 	if elapsed>25: mid("%d 秒后重置"%ceili(30-elapsed),93,93,15,GOLD,true)
 
 func coaching():
+	if deck.is_empty(): return ""
 	if relay_drill() and not live_fire:
 		if not success.is_empty(): return "接力已点火    /    按住左键瞄准雷柱，侧移观察连线颜色"
 		if swaps==0 and current()!=WOLF: return "按 Q 切烬狼，再按 E 铺火"

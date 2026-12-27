@@ -41,6 +41,7 @@ func run():
 	g.set_process(false)
 	g.sound_on=false
 	g.activate("pick")
+	g.activate("variant")
 	press(KEY_C)
 	var p=drill(g.WIND)
 	await snap("choice")

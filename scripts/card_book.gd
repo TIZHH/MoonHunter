@@ -7,8 +7,14 @@ static var links=JSON.parse_string(FileAccess.get_file_as_string("res://data/lin
 static func link(card):
 	return links[links.by_card[card]]
 
+# Negative card IDs denote a standalone mask skill, never a card in the collection.
+const BARE=3
+
+static func style(card):
+	return techniques.base_style if card<0 else techniques.styles[card]
+
 static func technique(mask,card):
-	return techniques[techniques.styles[card]][mask]
+	return techniques[style(card)][mask]
 
 # Stable IDs for drafts, checkpoints, results and sprites. Append new cards at the end.
 const LEGACY=8

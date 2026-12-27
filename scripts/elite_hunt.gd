@@ -32,9 +32,10 @@ static func valid(s):
 		if not v is int: return false
 	if a[0]==0: return a[1]==-1 and a[2]==-1
 	if a[0] not in [1,2] or s.wave<2 or (s.wave==2 and s.mode!="fight"): return false
-	if a[1]<0 or a[1]>=mini(4,s.collection.size()): return false
+	var start=0 if s.starting_variant==preload("res://scripts/card_book.gd").BARE else 2
+	if a[1]<0 or a[1]>=mini(start+2,s.collection.size()): return false
 	if a[2]==-1: return true
-	if s.wave<3 or a[2]<2 or a[2]>4 or a[2]>=s.collection.size(): return false
+	if s.wave<3 or a[2]<maxi(1,start) or a[2]>start+2 or a[2]>=s.collection.size(): return false
 	return a[1]<a[2] and s.collection[a[2]]==s.collection[a[1]] and s.awake<a[2]
 
 func reset(g):

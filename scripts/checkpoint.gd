@@ -44,7 +44,7 @@ static func valid(s):
 	if not s.get("weighted",false) is bool: return false
 	for k in ["pursuit_casts","thread_hits","ember_bursts"]:
 		if not s.get(k,0) is int or s.get(k,0)<0 or s.get(k,0)>1000000: return false
-	if s.wave>4 or s.starting_variant>(1 if pool==Book.LEGACY else 2) or s.hp<1 or s.hp>8 or s.healed>2: return false
+	if s.wave>4 or s.starting_variant>(1 if pool==Book.LEGACY else Book.BARE) or s.hp<1 or s.hp>8 or s.healed>2: return false
 	var day=s.get("trial_day",0)
 	if not s.get("queen",false) is bool or (day!=0 and s.get("queen",false)): return false
 	var lit=s.get("lit",0)
@@ -59,22 +59,24 @@ static func valid(s):
 			var unlock=1 if s.has("other_deck") else 1+2*i
 			if s.forms[s.starting_pair[i]] and (s.wave<unlock or (s.wave==unlock and s.mode=="reward")): return false
 	if not s.pair.has(s.starting_pair[0]) or not s.pair.has(s.starting_pair[1]): return false
-	if not valid_ids(s.collection,2,3+s.wave,pool,false): return false
+	var initial=0 if s.starting_variant==Book.BARE else 2
+	if initial==0 and not s.has("other_deck"): return false
+	if not valid_ids(s.collection,initial,initial+1+s.wave,pool,false): return false
 	if not preload("res://scripts/elite_hunt.gd").valid(s): return false
 	var bonus=int(s.get("hunt",[0,-1,-1])[2]>=0)
-	if s.collection.size()>2+s.wave+bonus: return false
-	if not valid_ids(s.deck,2,4,s.collection.size()): return false
+	if s.collection.size()>initial+s.wave+bonus: return false
+	if not valid_ids(s.deck,initial,4,s.collection.size()): return false
 	if s.has("other_deck"):
-		if not valid_ids(s.other_deck,2,4,s.collection.size()): return false
+		if not valid_ids(s.other_deck,initial,4,s.collection.size()): return false
 		if not s.get("edit_hand") is int or s.edit_hand not in [0,1]: return false
 		if not preload("res://scripts/armory.gd").valid(s.get("masteries"),s.pair): return false
 		if s.wave<3 or (s.wave==3 and s.mode=="reward"):
 			if s.masteries.max()>0: return false
 	if not valid_ids(s.choices,3 if s.mode=="reward" else 0,3,pool): return false
-	if s.mode=="reward" and s.collection.size()>1+s.wave+bonus: return false
+	if s.mode=="reward" and s.collection.size()>initial+s.wave-1+bonus: return false
 	if not s.awake is int or s.awake< -1 or s.awake>=s.collection.size(): return false
-	if s.mode=="awaken" and (s.wave!=2 or s.awake!=-1): return false
-	var already_awake=s.wave>2 or (s.wave==2 and s.mode in ["deck","fight"])
+	if s.mode=="awaken" and (s.wave<2 or (initial>0 and s.wave!=2) or s.collection.is_empty() or s.awake!=-1): return false
+	var already_awake=not s.collection.is_empty() and s.mode!="awaken" and (s.wave>2 or (s.wave==2 and s.mode in ["deck","fight"]))
 	if already_awake!=(s.awake>=0): return false
 	for k in ["power","survived"]:
 		if not (s[k] is int or s[k] is float) or not is_finite(s[k]) or s[k]<0 or s[k]>10000: return false

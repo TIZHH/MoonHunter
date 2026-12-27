@@ -91,6 +91,7 @@ func run():
 	final.activate("title")
 	final.activate("pick")
 	final.activate("variant")
+	final.activate("variant")
 	final.activate("go")
 	var event=InputEventKey.new()
 	event.pressed=true

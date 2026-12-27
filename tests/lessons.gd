@@ -36,6 +36,7 @@ func run():
 	g.set_process(false)
 	g.sound_on=false
 	g.activate("pick")
+	g.activate("variant")
 	g.checkpoint={"untouched":true}
 	g.hunt_seed=912
 	g.forms=[2,1,0,0]

@@ -29,6 +29,7 @@ func run():
 	g.save_path=FILE
 	g.Checkpoint.write_state(FILE,{})
 	g.activate("pick")
+	g.activate("variant")
 	g.activate("go")
 	for i in 2:
 		g.finish_wave()

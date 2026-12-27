@@ -51,5 +51,5 @@ func catch_hare(g):
 	foe=null
 	charges=int(config.charges)
 	g.card_cd=0
-	notice="击败月兔，E 已就绪    /    本幕接下来 %d 次出牌双面齐发"%charges
+	notice="击败月兔，E 已就绪    /    本幕接下来 %d 次施法双面齐发"%charges
 	until=g.elapsed+2.2

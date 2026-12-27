@@ -17,6 +17,7 @@ func run():
 	seed(1729)
 	await snap("title")
 	g.activate("pick")
+	g.activate("variant")
 	await snap("pick")
 	g.activate("mask",g.FOX)
 	await snap("one_mask")
@@ -30,6 +31,7 @@ func run():
 	g.activate("title")
 	await snap("resume")
 	g.activate("pick")
+	g.activate("variant")
 	g.activate("go")
 	await snap("confirm")
 	g.checkpoint={}

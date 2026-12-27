@@ -7,11 +7,11 @@ var armed=false
 var visited=[]
 var notice_at=0.0
 
-func enhanced(id,cards):
-	return id>=2 or cards.count(cards[id])>=2
+func enhanced(id,cards,bare=false):
+	return bare or id>=2 or cards.count(cards[id])>=2
 
 func count_for(game,id):
-	return int(rules.enhanced if enhanced(id,game.collection) else rules.standard)
+	return int(rules.enhanced if enhanced(id,game.collection,game.bare_start()) else rules.standard)
 
 func begin(game,old,id):
 	source=old

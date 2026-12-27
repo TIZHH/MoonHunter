@@ -27,6 +27,7 @@ func run():
 	g.activate("pick")
 	g.activate("variant")
 	g.activate("variant")
+	g.activate("variant")
 	await snap("pick")
 	for plus in [false,true]:
 		g.begin_hunt()

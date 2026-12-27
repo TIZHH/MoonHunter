@@ -38,6 +38,7 @@ func run():
 	g.sound_on=false
 	g.activate("pick")
 	g.activate("variant")
+	g.activate("variant")
 	await snap("pick")
 	plant()
 	var target=g.spawn(3,Vector2(1130,350))

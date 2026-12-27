@@ -30,6 +30,7 @@ func run():
 	g.set_process(false)
 	g.sound_on=false
 	g.activate("pick")
+	g.activate("variant")
 	for k in [KEY_1,KEY_2,KEY_4,KEY_3,KEY_V]: key(k)
 	var p=g.practice
 	p.set_process(false)

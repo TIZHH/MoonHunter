@@ -12,6 +12,7 @@ var blocked=0
 var forge_id=-1
 var forge_choice=1
 var reversed=false
+var compare_base=false
 
 func _ready():
 	prepare_view()
@@ -41,7 +42,7 @@ func equip(game):
 	if forge_id>=0:
 		if game.wave==3: masteries[forge_id]=forge_choice
 		else: forms[forge_id]=forge_choice
-	else:
+	elif not compare_base:
 		if deck.size()==4: deck.remove_at(insert_at)
 		deck.insert(insert_at,collection.size())
 		collection.append(game.choices[choice])
@@ -61,6 +62,7 @@ func restart():
 	begin_hunt(true)
 	equip(game)
 	if game.mode in ["reward","deck"]:
+		starting_variant=game.starting_variant
 		other_deck=game.other_deck.duplicate()
 		other_power=game.build_power(game.wave,other_deck,collection)
 		if reversed: exchange_decks()
@@ -126,7 +128,8 @@ func handle(event):
 			if not waiting: do_dash()
 		KEY_TAB:
 			if forge_id>=0: reversed=not reversed
-			else: insert_at=(insert_at+1)%deck.size()
+			elif get_parent().deck.is_empty(): compare_base=not compare_base
+			else: insert_at=(insert_at+1)%mini(4,get_parent().deck.size()+1)
 			restart()
 		KEY_LEFT,KEY_RIGHT,KEY_1,KEY_2,KEY_3:
 			if forge_id>=0:
@@ -135,6 +138,7 @@ func handle(event):
 			elif event.keycode in [KEY_LEFT,KEY_RIGHT]:
 				choice=posmod(choice+(1 if event.keycode==KEY_RIGHT else -1),3)
 			else: choice=event.keycode-KEY_1
+			compare_base=false
 			restart()
 
 func cast_next():
@@ -178,6 +182,10 @@ func draw_training_header(toggle):
 	if forge_id>=0:
 		var style=Armory.styles[forge_choice]
 		mid("试锻   "+weapon(forge_id).name+" · "+style+("式专精" if masteries[forge_id] else "式首击")+Armory.openers[forge_id][style].title+"    /    ← → 换武器    Tab 换首发    /    "+toggle,640,26,17,GOLD,true)
+	elif get_parent().deck.is_empty():
+		var name_text=CARDS[get_parent().choices[choice]]
+		var hint="无牌    /    Tab 装上"+name_text if compare_base else "装入"+name_text+"    /    Tab 试无牌"
+		mid(hint+"    /    ← → 换牌    /    "+toggle,640,26,18,GOLD,true)
 	else:
 		mid("试招   "+str(choice+1)+" · "+CARDS[collection.back()]+"     /     ← → 换牌     Tab 换位     /     "+toggle,640,26,19,GOLD,true)
 	var names=PackedStringArray()
@@ -188,7 +196,7 @@ func draw_training_header(toggle):
 			if not opener_name(upcoming,collection[deck[i]]).is_empty(): name_text="★"+name_text
 		elif i==insert_at and hand==0: name_text="【"+name_text+"】"
 		names.append(("▶ " if slot==i else "")+name_text)
-	mid("    →    ".join(names),640,53,18,WHITE,true)
+	mid("无牌  /  "+Book.technique(current(),-1).name if deck.is_empty() else "    →    ".join(names),640,53,18,WHITE,true)
 
 func coaching():
 	return ""
@@ -202,7 +210,9 @@ func draw_hud(slam_left=0.0):
 		var stats="弹反 %d    吸弹 %d    引爆 %d    中招 %d"%[parries,blocked,traps_fired,hits_taken]
 		draw_rect(Rect2(430,610,420,32),Color("080e20ed"))
 		mid(stats,640,633,17,MINT,true)
-	if announcement<=0:
+	if announcement<=0 and deck.is_empty():
+		mid("E  "+Book.technique(current(),-1).name+" · "+Book.techniques.base_tips[current()]+"     /     Q 切换面具",640,105,18,MINT,true)
+	elif announcement<=0:
 		var c=collection[deck[slot]]
 		var msg=("按 E   " if card_cd<=0 else "下一招   ")+CARDS[c]+" · "+TIPS[c]
 		var shadow=pending_pincer()

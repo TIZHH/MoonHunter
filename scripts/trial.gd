@@ -154,7 +154,8 @@ static func valid_result(r):
 	if not r.win is bool or not r.cards is Array or not r.pair is Array: return false
 	if not r.get("queen",false) is bool: return false
 	if not r.get("route",0) is int or r.get("route",0) not in [0,1,2] or not r.get("bonus",false) is bool: return false
-	if r.cards.size()<2 or r.cards.size()>4 or r.pair.size()!=2: return false
+	var minimum=0 if r.has("reserve") else 2
+	if r.cards.size()<minimum or r.cards.size()>4 or r.pair.size()!=2: return false
 	for k in ["day","seed","lit","hp","awake","time","kills","wave"]:
 		if not r[k] is int or r[k]<(-1 if k=="awake" else 0): return false
 	var pool=r.get("pool",Book.LEGACY)
@@ -168,12 +169,12 @@ static func valid_result(r):
 	if r.has("forms") and not preload("res://scripts/armory.gd").valid(r.forms,r.pair): return false
 	if r.has("reserve"):
 		if not preload("res://scripts/armory.gd").valid(r.get("masteries"),r.pair): return false
-		if not r.reserve is Array or r.reserve.size()<2 or r.reserve.size()>4: return false
+		if not r.reserve is Array or r.reserve.size()>4: return false
 		if not r.get("reserve_awake") is int or r.reserve_awake< -1 or r.reserve_awake>=r.reserve.size(): return false
 		for c in r.reserve:
 			if not c is int or c<0 or c>=pool: return false
 	if r.has("opening") or r.has("variant"):
-		if not r.get("variant") is int or r.variant<0 or r.variant>(1 if pool==Book.LEGACY else 2): return false
+		if not r.get("variant") is int or r.variant<0 or r.variant>(1 if pool==Book.LEGACY else Book.BARE): return false
 		if not r.get("opening") is Array or r.opening.size()!=2: return false
 		if not r.opening[0] is int or not r.opening[1] is int: return false
 		if r.opening!=r.pair and r.opening!=[r.pair[1],r.pair[0]]: return false

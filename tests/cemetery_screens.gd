@@ -13,6 +13,7 @@ func run():
 	g.set_process(false)
 	seed(72)
 	g.activate("pick")
+	g.activate("variant")
 	g.activate("go")
 	for i in 4:
 		g.finish_wave()

@@ -149,7 +149,7 @@ func edit_card(id,right):
 	if right:
 		selected=-1
 		if deck.has(id):
-			if deck.size()>2: deck.erase(id)
+			if bare_start() or deck.size()>2: deck.erase(id)
 		elif deck.size()<4: deck.append(id)
 	elif selected<0 and not deck.has(id) and deck.size()<4:
 		deck.append(id)
@@ -173,6 +173,7 @@ func activate(action,v=0,right=false):
 		add_child(practice)
 		return
 	if action=="review" and mode=="reward" and practice==null:
+		if deck.is_empty(): return
 		practice=preload("res://scripts/review_practice.gd").new()
 		practice.turn=v
 		add_child(practice)
@@ -200,6 +201,7 @@ func activate(action,v=0,right=false):
 				mode="library"
 		"title","pick","settings","help","pause":
 			queued_card=false
+			if action=="pick" and mode!="replace": variant_index=Book.BARE
 			if action=="title" or (action=="pick" and mode!="replace"):
 				pending_day=0
 				rematch=false
@@ -231,7 +233,7 @@ func activate(action,v=0,right=false):
 				var r=ledger.records.get(page,{})
 				invite=Ledger.decode(Ledger.encode(r))
 				if invite.is_empty():
-					invite={"pair":Ledger.PAIRS[int(page/2)].duplicate(),"queen":bool(page%2),"variant":0}
+					invite={"pair":Ledger.PAIRS[int(page/2)].duplicate(),"queen":bool(page%2),"variant":Book.BARE}
 			pair=invite.pair.duplicate()
 			variant_index=invite.variant
 			pending_day=0
@@ -242,7 +244,9 @@ func activate(action,v=0,right=false):
 			pending_day=Trial.today()
 			rematch=false
 			mode="daily"
-		"trial_pick": mode="pick"
+		"trial_pick":
+			variant_index=0
+			mode="pick"
 		"redraft":
 			pending_day=trial_day
 			rematch=true
@@ -319,7 +323,7 @@ func activate(action,v=0,right=false):
 			if action=="take":
 				collection.append(choices[v])
 				if right: deck=order_with_card(collection.size()-1)
-			mode="awaken" if wave==2 and awake<0 else "deck"
+			mode="awaken" if wave>=2 and awake<0 and not collection.is_empty() else "deck"
 			if forge_mask()>=0:
 				for m in pair: forge_choices()[m]=forms[m] if wave==3 and forms[m] else 1
 			preview_slot=3
@@ -342,7 +346,7 @@ func activate(action,v=0,right=false):
 				queen=not queen
 				save_boundary()
 		"fork":
-			if mode=="deck" and wave==2 and hp>=2 and not hunt.route:
+			if mode=="deck" and wave==2 and hp>=2 and not collection.is_empty() and not hunt.route:
 				mode="fork"
 				route_focus=1
 				copy_focus=awake

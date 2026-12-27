@@ -14,6 +14,7 @@ func run():
 	g.activate("pick")
 	g.activate("variant")
 	g.activate("variant")
+	g.activate("variant")
 	await snap("new_starter")
 	g.activate("library")
 	await snap("book10")

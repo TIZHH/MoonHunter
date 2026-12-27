@@ -105,6 +105,7 @@ func run():
 	key(KEY_ENTER)
 	key(KEY_TAB)
 	key(KEY_TAB)
+	key(KEY_TAB)
 	check(g.variant_index==2 and g.starter().slice(1)==[8,9],"third starter")
 	key(KEY_ENTER)
 	var save=g.Checkpoint.snapshot(g)

@@ -60,7 +60,9 @@ func rank_name():
 static func encode(r):
 	if r.is_empty() or r.day or r.get("pool")!=Book.NAMES.size() or not r.has("opening"): return ""
 	var p=r.opening
-	var build=slot(p,p[0]>p[1])*3+r.variant
+	var order=slot(p,p[0]>p[1])
+	# Preserve all 36 original IDs. Reserve the next twelve for cardless starts.
+	var build=36+order if r.variant==Book.BARE else order*3+r.variant
 	var value=(int(r.get("weighted",false))<<39)|(r.seed<<7)|(build<<1)|int(r.get("queen",false))
 	var raw=""
 	var check=1
@@ -84,7 +86,8 @@ static func decode(text):
 		value=(value<<5)|digit
 		check=(check*3+digit)%32
 	var build=(value>>1)&63
-	if raw[8]!=LETTERS[check] or build>=36: return {}
-	var p=PAIRS[int(build/6)].duplicate()
-	if int(build/3)%2: p.reverse()
-	return {"weighted":bool(value>>39),"seed":(value>>7)&0xffffffff,"pair":p,"variant":build%3,"queen":bool(value&1)}
+	if raw[8]!=LETTERS[check] or build>=48: return {}
+	var order=build-36 if build>=36 else int(build/3)
+	var p=PAIRS[int(order/2)].duplicate()
+	if order%2: p.reverse()
+	return {"weighted":bool(value>>39),"seed":(value>>7)&0xffffffff,"pair":p,"variant":Book.BARE if build>=36 else build%3,"queen":bool(value&1)}

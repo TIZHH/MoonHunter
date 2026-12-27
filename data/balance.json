@@ -4,7 +4,7 @@
     "dash_cooldown": 1.65, "dash_invulnerability": 0.26, "hurt_invulnerability": 1.05,
     "gem_power": 0.001, "gem_cap":250, "wave_power": 0.05, "wave_haste": 0.025, "camp_heal":1,
     "opening_contact_delay":1.35,
-    "swap_cooldowns": [4.0, 3.6, 3.25]
+    "cast_cooldowns": [4.0, 4.0, 4.0, 3.6, 3.25]
   },
   "enemies": [
     {"name":"追兵","hp":32,"radius":13,"speed":67},

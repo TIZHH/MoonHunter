@@ -31,6 +31,7 @@ func run():
 	g.set_process(false)
 	g.sound_on=false
 	g.activate("pick")
+	g.activate("variant")
 	g.pair=[g.WOLF,g.CROW]
 	await snap("pick")
 	arena()

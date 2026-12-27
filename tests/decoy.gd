@@ -30,6 +30,7 @@ func run():
 	game.set_process(false)
 	game.sound_on=false
 	game.activate("pick")
+	game.activate("variant")
 	for key in [KEY_1,KEY_4,KEY_TAB]: press(key)
 	check(game.pair==[game.FOX,game.STAG] and game.starter()[1]==game.BAIT,"starter")
 	game.begin_hunt()
