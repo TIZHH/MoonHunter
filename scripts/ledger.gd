@@ -7,6 +7,8 @@ const EXTENDED=48
 const SHELL=1
 const THIEF=2
 const VALVE=4
+const STAR=8
+const NO_BRUTE=16
 const CAVE_GROUP=21
 const BRUTE_CAVE_GROUP=24
 const BRUTE_OTHER_GROUP=27
@@ -78,8 +80,11 @@ static func encode(r):
 	if r.get("valve",false): encounters|=VALVE
 	var cave=r.get("cave",false)
 	var brute=r.get("brute",false)
+	var star=r.get("star",false)
 	if not cave is bool or not brute is bool or (cave and (r.get("roads",0)&1)): return ""
-	var prefix_build=(EXTENDED | (build&15)) if encounters or cave or brute else build
+	if not star is bool or (star and (r.get("roads",0)&4)): return ""
+	var long_code=cave or brute or star
+	var prefix_build=(EXTENDED | (build&15)) if encounters or long_code else build
 	var value=(int(r.get("weighted",false))<<39)|(r.seed<<7)|(prefix_build<<1)|int(r.get("queen",false))
 	var raw=""
 	var check=1
@@ -91,17 +96,20 @@ static func encode(r):
 	var flags=r.get("roads",0)
 	if r.get("bells",false): flags|=8
 	if r.get("ferry",false): flags|=16
-	if encounters or cave or brute:
-		# 0..20 retain the 11-character codes. Group 21..23 keeps the
-		# original cave. 24..26 and 27..29 preserve the brute rule even
-		# if the player switches between the cave and another destination.
+	if encounters or long_code:
+		# 0..20 retain the 11-character codes. Groups 21..23 and 24..26
+		# select the cave without and with the brute, 27..29 other roads.
 		var group=(encounters-1)*3
-		if brute: group=BRUTE_CAVE_GROUP if cave else BRUTE_OTHER_GROUP
-		elif cave: group=CAVE_GROUP
+		if cave: group=BRUTE_CAVE_GROUP if brute else CAVE_GROUP
+		elif long_code: group=BRUTE_OTHER_GROUP
 		var high=group+(build>>4)
 		check=((check*3+high)*3+flags)%32
 		prefix+=LETTERS[high]+LETTERS[flags]
-		if cave or brute:
+		if long_code:
+			# Older non-cave runs also need a long code after switching to
+			# the steppe. Preserve their disabled brute on later reroutes.
+			if star: encounters|=STAR
+			if not cave and not brute: encounters|=NO_BRUTE
 			prefix+=LETTERS[encounters]
 			check=(check*3+encounters)%32
 		return prefix+LETTERS[check]
@@ -126,6 +134,7 @@ static func decode(text):
 	var extended=raw.length()>=11
 	var cave=false
 	var brute=false
+	var star=false
 	if extended!=(build>=EXTENDED): return {}
 	var flags=0
 	var encounters=0
@@ -140,7 +149,12 @@ static func decode(text):
 			cave=high<BRUTE_OTHER_GROUP
 			brute=high>=BRUTE_CAVE_GROUP
 			encounters=LETTERS.find(raw[10])
-			if (cave and (flags&1)) or encounters<0 or encounters>7: return {}
+			if encounters<0: return {}
+			star=bool(encounters&STAR)
+			if (cave and (flags&1)) or (star and (flags&4)): return {}
+			if encounters&NO_BRUTE:
+				if cave or not star: return {}
+				brute=false
 			check=(check*3+encounters)%32
 		else:
 			encounters=1+int(high/3)
@@ -153,6 +167,6 @@ static func decode(text):
 	var order=build-36 if build>=36 else int(build/3)
 	var p=PAIRS[int(order/2)].duplicate()
 	if order%2: p.reverse()
-	return {"roads":flags&7,"cave":cave,"bells":bool(flags&8),"ferry":bool(flags&16),"weighted":bool(value>>39),
+	return {"roads":flags&7,"cave":cave,"star":star,"bells":bool(flags&8),"ferry":bool(flags&16),"weighted":bool(value>>39),
 		"shell":bool(encounters&SHELL),"thief":bool(encounters&THIEF),"valve":bool(encounters&VALVE),"brute":brute,
 		"seed":(value>>7)&0xffffffff,"pair":p,"variant":Book.BARE if build>=36 else build%3,"queen":bool(value&1)}

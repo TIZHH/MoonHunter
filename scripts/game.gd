@@ -321,6 +321,7 @@ func activate(action,v=0,right=false):
 					thief_enabled=invite.get("thief",true)
 					valve_enabled=invite.get("valve",true)
 					cave_selected=invite.get("cave",false)
+					star_selected=invite.get("star",false)
 					brute_enabled=invite.get("brute",true)
 					ferry_enabled=pending_ferry
 					weighted_draft=invite.get("weighted",true)
@@ -380,6 +381,12 @@ func activate(action,v=0,right=false):
 						road_flags|=1
 					elif road_flags&1: road_flags&=~1
 					else: cave_selected=true
+				elif wave==2:
+					if star_selected:
+						star_selected=false
+						road_flags|=Outpost.FLAG
+					elif road_flags&Outpost.FLAG: road_flags&=~Outpost.FLAG
+					else: star_selected=true
 				else: road_flags ^= road_option()
 				play_fx("ready")
 				save_boundary()

@@ -48,6 +48,8 @@ func run():
 	g.activate("destination")
 	check(g.wave_name()==g.WAVE_NAMES[2] and g.road_flags==3,"legacy road")
 	g.activate("destination")
+	check(g.road_id()==g.STAR,"steppe before tower")
+	g.activate("destination")
 	g.activate("fork")
 	g.activate("challenge")
 	check(g.outpost.active and g.hunt.active() and g.hp==7,"elite with tower")

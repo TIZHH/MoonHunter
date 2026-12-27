@@ -1,9 +1,16 @@
 extends RefCounted
 
 # Wave, crossbow and furnace glyphs. Only visited roads leave an imprint.
-const TINT={8:Color("ac9aff"),1:Color("51dcec"),4:Color("ffc962"),2:Color("ff7744")}
-const ANGLES={8:PI*11/12,1:PI*11/12,4:PI/2,2:PI/12}
+const TINT={16:Color("ffcd77"),8:Color("ac9aff"),1:Color("51dcec"),4:Color("ffc962"),2:Color("ff7744")}
+const ANGLES={16:PI/2,8:PI*11/12,1:PI*11/12,4:PI/2,2:PI/12}
 const GLYPHS={
+	16:[
+		"......w......","......w......",".....wcw.....",
+		"..w..wcw..w..","...wcccccw...","..wccwwwccw..",
+		"wwcccwwwcccww","..wccwwwccw..","...dccdccd...",
+		"..d..dcd..d..",".....dcd.....","......d......",
+		"......d......"
+	],
 	8:[
 		"......w......",".....wcw.....","....wcccw....",
 		".c..wcccd..c.","c...wcccd...c","c...wcccd...c",

@@ -75,6 +75,10 @@ var hare=MoonHare.new()
 var ferry=preload("res://scripts/ferry.gd").new()
 var ferry_enabled=false
 var shell_enabled=false
+const STAR=16
+var star_selected=false
+var star=preload("res://scripts/starfall.gd").new()
+var bell_star=preload("res://scripts/bell_star.gd").new()
 const CAVE=8
 var brute_enabled=false
 var brute=preload("res://scripts/crystal_brute.gd").new()
@@ -288,6 +292,7 @@ func begin_hunt(repeat_seed=false,first_ferry=true):
 		valve_enabled=not trial_day
 		brute_enabled=not trial_day
 		cave_selected=false
+		star_selected=false
 		ferry_enabled=not trial_day and first_ferry
 	starting_pair=pair.duplicate()
 	starting_variant=variant_index
@@ -362,6 +367,7 @@ func road_option():
 
 func road_id():
 	if wave==1 and cave_selected and not trial_day: return CAVE
+	if wave==2 and star_selected and not trial_day: return STAR
 	return road_flags & road_option()
 
 # Route order follows the map, not the numeric order of the save bits.
@@ -370,10 +376,12 @@ func bell_itinerary():
 	if bell_enabled and not trial_day and not queen:
 		if cave_selected: result.append(CAVE)
 		for flag in [1,Outpost.FLAG,2]:
-			if road_flags & flag: result.append(flag)
+			if flag==Outpost.FLAG and star_selected: result.append(STAR)
+			elif road_flags & flag: result.append(flag)
 	return result
 
 func reset_bells():
+	bell_star.clear()
 	bell_echo.clear()
 	bell_lanes.clear()
 	bell_post.clear()
@@ -500,7 +508,8 @@ func start_wave():
 	thief.begin(thief_enabled and outpost.active and not trial_day and not hunt.route)
 	cave.begin(self,road_id()==CAVE)
 	brute.begin(cave.active and brute_enabled)
-	stage.begin(self,0 if outpost.active or cave.active else road_id())
+	star.begin(self,road_id()==STAR and not hunt.route)
+	stage.begin(self,0 if outpost.active or cave.active or road_id()==STAR else road_id())
 	valve.begin(valve_enabled and not trial_day and stage.id==2)
 	crab.begin(shell_enabled and not trial_day and stage.id==1)
 	play_fx("ready")
@@ -821,6 +830,7 @@ func damage(e,amount,direct=true,owner=-1,origin=null):
 	e.hurt = 0.075
 	if e.hp>0: return
 	if e.has("crystal"): brute.defeat(self,e)
+	if e.has("oracle"): star.defeat(self,e)
 	if e.has("chime"): cave.defeat(self,e)
 	if e.has("valve"): valve.defeat(self,e,owner)
 	if e.has("thief"): thief.defeat(self,e)
@@ -1139,7 +1149,7 @@ func reap_thread():
 		thread_hits+=1
 		burst(e.p,hue,4)
 		damage(e,silk.damage*power*rank_scale(SILK),true,thread_owner)
-		if thread_plus and e.k!=BOSS and not e.has("knot") and not e.has("chime") and not brute.anchored(e) and e.hp>0:
+		if thread_plus and e.k!=BOSS and not e.has("knot") and not e.has("chime") and not e.has("oracle") and not brute.anchored(e) and e.hp>0:
 			interrupt_attack(e,hue)
 			fx("bolt",e.p,hue,0.17,0,middle)
 			e.push=Vector2.ZERO
@@ -1162,7 +1172,11 @@ func cast_point(mask,card,mark):
 	var reach=495 if mask==STAG and card==THROW else 300
 	return bound(hero+(mark-hero).limit_length(reach))
 
-func wind_center():
+func wind_on_star():
+	return star.active and star.phase=="lock" and hero.distance_to(star.p)<=WIND_REACH
+
+func wind_center(snap_to_star=true):
+	if snap_to_star and wind_on_star(): return star.p
 	return bound(hero+aim*86)
 
 func fire_wall(origin,dir,card):
@@ -1196,8 +1210,9 @@ func request_card():
 
 # A card only passes its effect to the next actual card. Replays call entry directly.
 func link_site(mask,card,point):
+	if card==WIND and wind_on_star(): return star.p
 	if card==THROW or mask==STAG: return point
-	return wind_center()
+	return wind_center(false)
 
 func rear_site():
 	return bound(hero-aim*Book.links.rear.offset)
@@ -1216,7 +1231,7 @@ func record_link(turn):
 	if shown_link==turn: fresh_link=turn
 
 func recallable(e,landing):
-	return e.hp>0 and e.k<BOSS and not e.has("hare") and not e.has("chime") and not brute.anchored(e) and not e.has("knot") and e.p.distance_to(landing)<=Book.links.recall.radius
+	return e.hp>0 and e.k<BOSS and not e.has("hare") and not e.has("chime") and not e.has("oracle") and not brute.anchored(e) and not e.has("knot") and e.p.distance_to(landing)<=Book.links.recall.radius
 
 func resolve_recall(z):
 	var rules=Book.links.recall
@@ -1456,7 +1471,7 @@ func pull(center,origin,radius=WIND_REACH):
 	for e in enemies:
 		if e.hp>0 and e.p.distance_to(origin)<radius:
 			affected=true
-			if e.k==BOSS or e.has("knot") or e.has("chime") or brute.anchored(e): e.weak = 1.0
+			if e.k==BOSS or e.has("knot") or e.has("chime") or e.has("oracle") or brute.anchored(e): e.weak = 1.0
 			else:
 				interrupt_attack(e,MINT)
 				fx("bolt",e.p,MINT,0.16,0,center)
@@ -2078,6 +2093,9 @@ func plan_raid(style):
 	return {"entries":entries,"opening":opening,"style":style,"time":TELEGRAPH}
 
 func direct_wave(dt):
+	if star.active:
+		star.tick(self,dt)
+		return
 	if cave.active:
 		cave.tick(self,dt)
 		if brute.active: brute.tick(self,dt)
@@ -2129,7 +2147,7 @@ func spawn_pack():
 	next_spawn = elapsed + (2.7 if boss!=null else rate)
 	if enemies.size()>=MOB_LIMIT: return
 	var n = 2 + int(wave>=2) + int(elapsed>17)
-	if stage.id or cave.active: n-=1
+	if stage.id or cave.active or star.active: n-=1
 	if outpost.active: n-=int(outpost.rules.fewer_reinforcements)
 	if boss!=null: n=2
 	for i in mini(n,MOB_LIMIT-enemies.size()):
@@ -2170,7 +2188,9 @@ func strike_ground(point):
 func start_bell(e,target):
 	bell_kind=next_bell()
 	bell_index+=1
-	if bell_kind==CAVE:
+	if bell_kind==STAR:
+		bell_windup=bell_star.begin(self,target)
+	elif bell_kind==CAVE:
 		bell_echo.begin(self,target)
 		bell_windup=bell_lanes.rules.windup
 	elif bell_kind==Outpost.FLAG:
@@ -2190,7 +2210,10 @@ func tick_bell(e,dt):
 	# branch when a bell has an empty ray list, including on early capture.
 	var done=false
 	var resolved=false
-	if bell_kind==CAVE:
+	if bell_kind==STAR:
+		done=bell_star.tick(self,dt)
+		resolved=done
+	elif bell_kind==CAVE:
 		done=bell_echo.tick(self,dt)
 		resolved=done
 	elif bell_kind==Outpost.FLAG:
@@ -2236,7 +2259,7 @@ func start_warning(e,dir,lured=false,lock_point=null):
 		for i in range(1,n): e.rays.append(e.dir.rotated(i*TAU/n)*155)
 
 func update_enemy(e,dt,lure):
-	if e.has("knot") or e.has("chime") or brute.anchored(e): e.push=Vector2.ZERO
+	if e.has("knot") or e.has("chime") or e.has("oracle") or brute.anchored(e): e.push=Vector2.ZERO
 	if e.push.length_squared()>0.1:
 		if e.windup<=0 and e.charge<=0:
 			var shift=e.push*minf(1,dt*24)
@@ -2283,6 +2306,9 @@ func update_enemy(e,dt,lure):
 		brute.enemy(self,e,dt,lure)
 		return
 	if e.get("bound_until",0)>elapsed or (e.ice>0 and e.k!=BOSS): return
+	if e.has("oracle"):
+		star.enemy(self,e,dt)
+		return
 	if e.has("chime"):
 		cave.enemy(self,e,dt)
 		return
@@ -2434,10 +2460,10 @@ func step(dt):
 		var e=enemies[i]
 		if e.hp<=0: continue
 		update_enemy(e,dt,lure)
-		if e.has("knot") or e.has("chime") or (e.has("crystal") and brute.phase!="chase"): continue
+		if e.has("knot") or e.has("chime") or e.has("oracle") or (e.has("crystal") and brute.phase!="chase"): continue
 		for j in i:
 			var other=enemies[j]
-			if other.has("knot") or other.has("chime") or (other.has("crystal") and brute.phase!="chase"): continue
+			if other.has("knot") or other.has("chime") or other.has("oracle") or (other.has("crystal") and brute.phase!="chase"): continue
 			var diff=e.p-other.p
 			var size=e.r+other.r
 			if diff.length_squared()<size*size:

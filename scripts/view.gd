@@ -11,7 +11,8 @@ var mirror_art=null
 var cave_parry_ready=false
 var brute_art=preload("res://scripts/brute_art.gd").new()
 var cave_art=preload("res://scripts/cave_art.gd").new()
-const BELL_NAMES={8:"石窟",1:"涌潮",4:"月弩",2:"炉火"}
+var star_art=preload("res://scripts/star_art.gd").new()
+const BELL_NAMES={16:"落星",8:"石窟",1:"涌潮",4:"月弩",2:"炉火"}
 var post_art=preload("res://scripts/outpost_art.gd").new()
 var route_art=preload("res://scripts/route_art.gd").new()
 var valve_art=preload("res://scripts/valve_art.gd").new()
@@ -278,8 +279,9 @@ func draw_code():
 		var fourth=stage.title_for(2) if info.roads&2 else WAVE_NAMES[3]
 		if info.roads&2 and info.valve: fourth+="·断火"
 		var third=outpost.rules.name if info.roads&Outpost.FLAG else WAVE_NAMES[2]
+		if info.star: third="落星荒原"
 		if info.roads&Outpost.FLAG and info.thief: third+="·弩贼"
-		var last="钟声回响" if info.bells and (info.roads or info.cave) and not info.queen else "整牌按 G 改道"
+		var last="钟声回响" if info.bells and (info.roads or info.cave or info.star) and not info.queen else "整牌按 G 改道"
 		mid(first+"   →   "+second+"   →   "+third+"   →   "+fourth+"      /      "+last,640,451,18,PALE)
 	button(Rect2(256,560,332,58),"粘贴同局码   Ctrl + V","paste")
 	if not info.is_empty(): button(Rect2(692,560,332,58),"选择面具   Enter","replay",0,true)
@@ -555,6 +557,7 @@ func wave_info():
 
 func wave_name():
 	if wave==0 and ferry_enabled and not trial_day: return "芦灯渡"
+	if road_id()==STAR: return "落星荒原"
 	if road_id()==CAVE: return "回声石窟"
 	if road_id()==Outpost.FLAG: return outpost.rules.name
 	if road_id(): return stage.title_for(road_id())
@@ -671,6 +674,7 @@ func focused_choice():
 	return -1
 
 func road_tip(id):
+	if id==STAR: return "引金圈罩住星占者，变红后撤离反砸它"
 	if id==CAVE: return "让石柱挡在你与鸣钟蝠之间，反射声波震晕它"
 	if id==Outpost.FLAG and thief_enabled and not hunt.route: return "进金圈夺弩，碰到或击倒盗弩贼追回第二箭"
 	if id==Outpost.FLAG: return "人或假身进金圈夺弩，离开红线躲盾冲"
@@ -765,6 +769,8 @@ func draw_reward():
 		if copies==1: mid("升至Ⅱ级   ·   " + Book.rank_tip(c),x,321,16,GOLD,true)
 		elif copies>1: mid("已达Ⅱ级   ·   可另排一格",x,321,15,GOLD)
 		elif brute_enabled and road_id()==CAVE and c==SHADE: mid("石窟   ·   留身夹击晶甲兽的背面",x,321,16,GOLD,true)
+		elif road_id()==STAR and c in [WIND,BAIT]:
+			mid("荒原   ·   "+("红圈锁定后聚怪入圈" if c==WIND else "留假身引星，提前撤离"),x,321,16,GOLD,true)
 		elif road_id()==CAVE and c==BAIT: mid("石窟   ·   留假身引导声波撞柱",x,321,16,GOLD,true)
 		elif valve_enabled and road_id()==2 and c in [FUSE,ICE]:
 			mid("工坊   ·   "+("标记连炉芯兽即断火" if c==FUSE else "冻结连炉芯兽可断火群冻"),x,321,16,GOLD,true)
@@ -844,7 +850,9 @@ func elite_portrait(index,p,scale_px,tint=Color.WHITE):
 
 func draw_fork():
 	button(Rect2(41,35,179,47),"返回整牌  Esc","back_deck")
-	mid("月弩哨关  ·  精英" if road_id()==Outpost.FLAG else "林 间 岔 路",640,75,36,WHITE,true)
+	var title="月弩哨关  ·  精英" if road_id()==Outpost.FLAG else "林 间 岔 路"
+	if road_id()==STAR: title="落星荒原  ·  精英替代星占者"
+	mid(title,640,75,36,WHITE,true)
 	mid("第三幕   /   30 秒内击杀精英立即回 1 格血，活到幕末再复制一张牌。原有选牌保留。",640,122,19,PALE)
 	for i in 2:
 		var x=106+i*546
@@ -981,11 +989,13 @@ func draw_deck():
 	else:
 		if wave==2 and hp>=2 and not collection.is_empty():
 			button(Rect2(158,617,264,52),"精英岔路   F","fork")
-			mid("押 1 格生命，击杀回血，过幕复制牌",290,695,15,GOLD)
+			mid("押 1 格生命，精英替代星占者" if star_selected else "押 1 格生命，击杀回血，过幕复制牌",290,695,15,GOLD)
 		if road_option()==Outpost.FLAG:
-			var alt=WAVE_NAMES[2] if road_id() else outpost.rules.name
+			var alt=WAVE_NAMES[2] if road_id()==Outpost.FLAG else "落星荒原"
+			if star_selected: alt=outpost.rules.name
 			button(Rect2(44,31,230,46),"改走"+alt+"   G","destination")
-			mid(road_tip(road_id()) if road_id() else scout_report(),733,702,16,GOLD)
+			var guide=road_tip(road_id()) if road_id() else scout_report()
+			mid(guide+"    /    G 轮换哨关、荆棘围城、荒原",780,702,16,GOLD)
 		elif road_option():
 			var alt=WAVE_NAMES[wave] if road_id() else stage.title_for(road_option())
 			if wave==1 and not road_id(): alt="回声石窟"
@@ -994,7 +1004,7 @@ func draw_deck():
 			var guide_text=road_tip(road_id()) if road_id() else scout_report()
 			if wave==1: guide_text+="    /    G 轮换栈桥、林间、石窟"
 			if wave==3 and bell_enabled and not queen:
-				guide_text+="   ·   守钟者回响  "+(bell_order() if road_flags or cave_selected else "无")
+				guide_text+="   ·   守钟者回响  "+(bell_order() if road_flags or cave_selected or star_selected else "无")
 			mid(wave_name()+"    /    "+guide_text,640,699,17,GOLD)
 		if wave==4 and not trial_day:
 			button(Rect2(158,617,264,52),"换首领   G","destination")
@@ -1002,7 +1012,8 @@ func draw_deck():
 			var advice="月下墓园   /   打破编号丝锚可反伤女王。沿青色缺口通行，或冲刺穿过红线。" if queen else "夜林   /   守钟者会冲锋与齐射。按 G 可改走月下墓园，挑战织夜女王。"
 			if not bell_itinerary().is_empty():
 				advice="每第三招   "+bell_order()+"    /    跟首领站同道，钟响后离开可反伤。金圈可夺弩。"
-				if cave_selected: advice="每第三招   "+bell_order()+"    /    石窟钟响时，进柱后青圈反击或避开红线。"
+				if star_selected: advice="每第三招   "+bell_order()+"    /    引星罩住守钟者，变红后离圈反击。"
+				elif cave_selected: advice="每第三招   "+bell_order()+"    /    石窟钟响时，进柱后青圈反击或避开红线。"
 				elif road_flags==Outpost.FLAG: advice="每第三招召出月弩    /    本人或假身进金圈夺弩，反击守钟者。"
 				elif not (road_flags & Outpost.FLAG): advice="每第三招   "+bell_order()+"    /    跟首领站同道，钟响后离开可反伤。"
 			mid(advice,640,699,16,GOLD)
@@ -1051,8 +1062,11 @@ func draw_outcome():
 	elif paused and not bell_roads.is_empty():
 		label("钟声   "+bell_order(),55,53,17,GOLD,true)
 		var hint="人或假身占金圈，夺弩反击" if (bell_kind if bell_kind else next_bell())==Outpost.FLAG else "钟响前与首领同道，锁定后离开"
+		if (bell_kind if bell_kind else next_bell())==STAR: hint="金圈罩住守钟者，变红后离圈反击"
 		if (bell_kind if bell_kind else next_bell())==CAVE: hint="横移躲红线，或进入柱后青圈反击"
 		label(hint,55,83,16,MINT,true)
+	elif star.active:
+		label("落星荒原   ·   "+road_tip(STAR),55,56,17,MINT,true)
 	elif cave.active:
 		label("回声石窟   ·   "+road_tip(CAVE),55,56,17,MINT,true)
 		if paused: label("石柱可穿过   /   赤狐可弹反声波，蝉蜕可诱导锁定",55,84,16,GOLD,true)
@@ -1101,9 +1115,11 @@ func draw_stats(paused):
 	if crab.active:
 		advice["冰蟹冲撞"]="退潮后离开红线。冻结和聚风都能打断冲撞。"
 		advice["冰蟹追击"]="趁它冲过头时反击，或在涨潮前主动碎壳。"
+	if star.active: advice[star.rules.source]=road_tip(STAR)
 	if cave.active: advice[cave.rules.source]=road_tip(CAVE)
 	if brute.active: advice[brute.rules.source]="等它锁定方向，侧移躲开再打背部，或迎面冲刺穿过它。"
 	if not bell_roads.is_empty():
+		advice["落星回响"]="金圈罩住守钟者，锁定后离开红圈。"
 		advice["石窟回响"]="横移离开红线，或进柱后青圈反击。"
 		advice["月弩齐射"]="进入金圈可夺弩，红线出现后横移躲开。"
 		for i in [1,2]: advice[bell_lanes.rules.routes[i].name]="钟响前与首领同道，锁定后离开所有危险带即可反伤。"
@@ -1376,6 +1392,7 @@ func draw_monster(e):
 		draw_knot(e)
 		return
 	if e.has("crystal"): brute_art.monster(self,e,p,tint)
+	elif e.has("oracle"): star_art.monster(self,e,p,tint)
 	elif e.has("chime"): cave_art.monster(self,e,p,tint)
 	elif e.has("valve"): valve_art.monster(self,e,p,tint)
 	elif e.has("thief"): thief_art.monster(self,e,p,tint)
@@ -1937,6 +1954,7 @@ func draw_fight():
 	elif ferry.active: ferry_art.floor_art(self)
 	elif not bell_roads.is_empty(): bell_art.floor_art(self)
 	elif outpost.active: post_art.floor_art(self)
+	elif road_id()==STAR: star_art.floor_art(self)
 	elif cave.active: cave_art.floor_art(self)
 	elif stage.id: route_art.floor_art(self)
 	if bell_kind==CAVE: bell_echo.draw(self)
@@ -2031,6 +2049,8 @@ func draw_fight():
 			if route[0]!=hero: draw_dashed_line(route[0],enemy.p,HUES[STAG],2,5)
 	card_art.draw(self)
 	if brute.foe!=null: brute_art.overlay(self)
+	if star.active: star_art.overlay(self)
+	if bell_kind==STAR: star_art.meteor(self,bell_star.p,bell_star.radius,bell_star.progress,bell_star.locked)
 	if cave.active: cave_art.overlay(self)
 	if thief.active: thief_art.overlay(self)
 	if valve.foe!=null: valve_art.overlay(self)
@@ -2115,7 +2135,7 @@ func draw_fight():
 	if mode=="fight": draw_hud(guard.windup if guard!=null and in_slam(guard.slam) else 0.0)
 
 func draw_warning(e):
-	if e.has("lamplighter") or e.has("valve") or e.has("chime"): return
+	if e.has("lamplighter") or e.has("valve") or e.has("chime") or e.has("oracle"): return
 	if e.k==BOSS and bell_kind:
 		bell_art.warning(self)
 		return
@@ -2311,6 +2331,7 @@ func draw_hud(slam_left=0.0):
 	if mirror!=null: label("反照  "+str(mirror.reflections),970,41,19,MINT,true)
 	else: label("击杀  "+str(kills),970,41,19,WHITE,true)
 	if ferry.active and ferry.phase!="idle": ferry_art.clock(self)
+	if star.active and raid.is_empty() and slam_left<=0: star_art.clock(self)
 	if cave.active and raid.is_empty() and slam_left<=0: cave_art.clock(self)
 	if thief.active and raid.is_empty() and slam_left<=0: thief_art.clock(self)
 	if valve.foe!=null: valve_art.clock(self,raid.is_empty() and slam_left<=0)
@@ -2447,6 +2468,10 @@ func draw_hud(slam_left=0.0):
 		mid("−1    "+last_hit,x+88,99,17,WHITE,true)
 	if ferry.active and not ferry.hint.is_empty() and announcement<=0:
 		ferry_art.hud(self)
+	elif star.active and not star.hint.is_empty():
+		var msg=star.hint
+		if wind_on_star() and next_card()==WIND and card_cd<=0: msg+="   /   E 聚怪入圈"
+		draw_encounter_label(msg,RED if star.phase=="lock" else GOLD)
 	elif cave.active and (not cave.hint.is_empty() or not brute.hint.is_empty()):
 		draw_cave_hint()
 	elif bell_kind or preparing_lane():
@@ -2557,7 +2582,10 @@ func draw_cave_hint():
 func draw_bell_hint():
 	var msg=""
 	var hue=MINT
-	if bell_kind==CAVE:
+	if bell_kind==STAR:
+		msg=bell_star.hint
+		hue=RED if bell_star.locked else GOLD
+	elif bell_kind==CAVE:
 		msg="已就位 · 留在青圈反击" if bell_echo.ready(self) else "进入柱后青圈反击，或横移躲开红线"
 	elif bell_kind==Outpost.FLAG:
 		msg=bell_post.hint
@@ -2573,6 +2601,9 @@ func draw_bell_hint():
 		msg="已对准守钟者，变橙后离开" if aligned else "走进青色区域，变橙后离开"
 		if bait!=null: msg="假身已对准守钟者，远离假身" if aligned else "钟声会锁定假身所在的区域"
 		msg+="   %.1f 秒"%maxf(0,boss.cd)
+	draw_encounter_label(msg,hue)
+
+func draw_encounter_label(msg,hue):
 	var y=593 if hero.y<162 else 105
 	var width=heavy.get_string_size(msg,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x+44
 	draw_rect(Rect2(640-width/2,y-25,width,37),Color("080e20ef"))

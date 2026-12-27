@@ -5,6 +5,7 @@
   "backlash": 120,
   "weak_seconds": 2.0,
   "foe_limit": 6,
+  "star": {"radius":110, "track":1.1, "lock":0.95},
   "echo": {"width":48, "shelter":46, "minimum":210, "beyond":138, "gap":82},
   "routes": [
     {},
