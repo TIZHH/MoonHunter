@@ -14,7 +14,7 @@ func press_at(node,action,index=-1,button=MOUSE_BUTTON_LEFT):
 	check(false,"missing button "+action)
 
 func play():
-	key(KEY_ENTER)
+	g.new_hunt()
 	key(KEY_ENTER)
 	g.invul=100
 	frames(545)

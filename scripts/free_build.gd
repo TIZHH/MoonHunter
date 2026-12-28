@@ -2,6 +2,7 @@ extends RefCounted
 
 static var rules=_load_rules()
 var active=false
+var ranks=[]
 var stage=0
 var leg=0
 var cycle=0
@@ -42,6 +43,7 @@ func _init():
 	reset()
 
 func reset():
+	ranks=[]
 	active=false
 	stage=0
 	leg=0
@@ -65,7 +67,8 @@ func begin(g):
 func round_index() -> int:
 	return stage*rules.legs_per_stage+leg
 
-func tier() -> int:
+func tier(slot=-1) -> int:
+	if not ranks.is_empty(): return ranks[slot if slot>=0 else edit]
 	return int(rules.stages)-1 if cycle>0 else stage
 
 func reward_times() -> Array:
@@ -195,12 +198,17 @@ func apply(g):
 	g.slot=0
 	g.other_slot=0
 	_reset_round()
+	equip(g)
+
+func equip(g):
+	g.slot=0
+	g.other_slot=0
 	g.collection=[]
 	g.deck=[]
 	g.other_deck=[]
 	for i in 2:
 		if mains[i]<0: continue
-		var order=g.deck if i==0 else g.other_deck
+		var order=g.deck if i==g.hand else g.other_deck
 		order.append(g.collection.size())
 		g.collection.append(mains[i])
 	g.awake=-1
@@ -211,18 +219,18 @@ func _shade(g,mask,dir):
 	helper.partner=mask
 	helper.anchor=g.hero
 	helper.armed=true
-	helper.follow=tier()>=4
+	helper.follow=tier(g.hand)>=4
 	helper.facing=dir
 	helper.attack_at=-1.0
 	if g.outpost.active: g.outpost.station(g,helper.anchor,helper.mask)
 
 func blade_ready(g) -> bool:
-	return active and tier()>=3 and mains[g.hand]==g.THROW and returns[g.hand]
+	return active and tier(g.hand)>=3 and mains[g.hand]==g.THROW and returns[g.hand]
 
 func cast(g,mask,card,origin,dir,point) -> bool:
 	if not active or mask!=g.current() or card!=mains[g.hand]: return false
 	var link=links[g.hand]
-	var form=wind[g.hand] if tier()>=3 and card==g.WIND else 0
+	var form=wind[g.hand] if tier(g.hand)>=3 and card==g.WIND else 0
 	casts+=1
 	if link<0: return true
 	# Dispatch only the linked effect. The main attack has already resolved;
@@ -235,12 +243,12 @@ func cast(g,mask,card,origin,dir,point) -> bool:
 				origin=g.wind_evo.dest
 				point=origin
 				delay=g.wind_evo.duration
-			for i in (2 if tier()>=4 else 1):
+			for i in (2 if tier(g.hand)>=4 else 1):
 				g.delayed.append([g.elapsed+delay*(i+1),mask,origin,dir,point,card])
 			g.fx("ring",origin,g.Book.COLORS[link],delay,42)
 		g.FIRE:
 			g.buff=g.FIRE
-			g.buff_plus=tier()>=4
+			g.buff_plus=tier(g.hand)>=4
 			g.buff_end=g.elapsed+g.ElementTools.rules.duration
 			g.elements_tool.cast(g,g.FIRE,g.buff_plus)
 			if form==2: g.elements_tool.start_gust(g.wind_evo.start)

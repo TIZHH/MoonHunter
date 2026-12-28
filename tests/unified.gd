@@ -27,7 +27,8 @@ func run():
 	key(KEY_ENTER)
 	await snap("unified_help")
 	key(KEY_ESCAPE)
-	key(KEY_ENTER)
+	# Exercise archived multi-map rules independently of the live title.
+	g.new_hunt()
 	check(g.mode=="free_menu" and f.active and g.pair==[0,1],"one opening")
 	key(KEY_D)
 	key(KEY_S)

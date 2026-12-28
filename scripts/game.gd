@@ -32,7 +32,7 @@ func _leave_trial():
 func _ready():
 	prepare_view()
 	if get_tree().current_scene==self:
-		save_path="user://hunt-v2.dat"
+		save_path="user://firefly-night.dat"
 		checkpoint=RunSave.read(self,save_path)
 	config.load("user://hunter-v2.cfg")
 	sound_on=config.get_value("options","sound",true)==true
@@ -46,7 +46,7 @@ func _ready():
 		sound_hook=emit_sound
 
 func save_config():
-	if save_path!="user://hunt-v2.dat": return
+	if save_path!="user://firefly-night.dat": return
 	config.set_value("options","sound",sound_on)
 	config.set_value("options","shake",shake_on)
 	config.set_value("options","subtle",subtle)
@@ -134,6 +134,9 @@ func _process(dt):
 		while accumulator>=1.0/60 and mode=="fight" and impact_time<=0:
 			step(1.0/60)
 			accumulator-=1.0/60
+		if mode=="fight" and night.active and elapsed>=night.next_save:
+			save_boundary()
+			night.next_save+=night.rules.interval
 		if mode!="fight":
 			buttons.clear()
 			if mode=="free_menu": update_roads()
@@ -144,13 +147,14 @@ func _process(dt):
 				save_config()
 	queue_redraw()
 
-func new_hunt():
+func new_hunt(continuous=false):
 	_leave_trial()
 	pair=Ledger.PAIRS[0].duplicate()
 	variant_index=Book.BARE
 	trial_day=0
 	free_build.begin(self)
 	begin_hunt(false,false,true)
+	night.prepare(self,continuous)
 	update_roads()
 	mode="free_menu"
 	accumulator=0.0
@@ -220,6 +224,7 @@ func launch_wave():
 	save_boundary()
 
 func camp_action(action,v):
+	if night.active and action not in ["free_start","free_pair","free_edit"]: return
 	var f=free_build
 	match action:
 		"free_pair":
@@ -322,6 +327,7 @@ func activate(action,v=0,_right=false):
 				reversal.begin(false)
 			blade.reset()
 			wind_evo.reset()
+			night.active=false
 			free_build.reset()
 			partner_attack.reset()
 			growth.reset()
@@ -331,6 +337,10 @@ func activate(action,v=0,_right=false):
 			if mode=="title" and not checkpoint.is_empty():
 				var data=checkpoint.duplicate(true)
 				if not RunSave.valid(self,data): return
+				if data.has("night_version"):
+					new_hunt(true)
+					night.restore(self,data)
+					return
 				new_hunt()
 				RunSave.restore(self,data)
 				update_roads()
@@ -338,11 +348,11 @@ func activate(action,v=0,_right=false):
 		"free_open":
 			if mode not in ["title","help"]: return
 			if not checkpoint.is_empty(): mode="replace"
-			else: new_hunt()
+			else: new_hunt(true)
 		"replace":
-			if mode=="replace": new_hunt()
+			if mode=="replace": new_hunt(true)
 		"free_continue":
-			if mode!="free_result" or not win: return
+			if night.active or mode!="free_result" or not win: return
 			free_build.continue_run()
 			wave=free_build.stage
 			hp=8
@@ -351,7 +361,7 @@ func activate(action,v=0,_right=false):
 			update_roads()
 			save_boundary()
 		"free_retry":
-			if mode=="free_result": new_hunt()
+			if mode=="free_result": new_hunt(night.active)
 		"help","settings": mode=action
 		"pause":
 			if mode=="fight":
@@ -359,8 +369,18 @@ func activate(action,v=0,_right=false):
 				mode="pause"
 		"resume":
 			if mode=="pause": mode="fight"
+		"night_stat": night.take_stat(self,v)
+		"night_skill": night.take_skill(self,v)
+		"night_e":
+			if mode=="growth" and night.active: night.open_skill(self)
+		"night_back":
+			if mode=="night_skill" and not free_build.offers.is_empty(): mode="growth"
+		"night_edit":
+			if mode=="night_skill" and free_build.ranks[1-night.editing]<4:
+				night.editing=1-night.editing
+				night.focus=0
 		"growth_trade":
-			if mode!="growth" or free_build.offers.is_empty(): return
+			if night.active or mode!="growth" or free_build.offers.is_empty(): return
 			free_build.traded+=1
 			free_build.offers.clear()
 			fx("note",hero,GOLD,1.0,0,Vector2.ZERO,0,0,"下波 +%d 点"%free_build.rules.trade_points)
@@ -372,6 +392,10 @@ func activate(action,v=0,_right=false):
 			var item=free_build.offers[v]
 			if growth.take(item[0],item[1]):
 				free_build.offers.clear()
+				if night.active:
+					night.gold-=1
+					night.done(self,MASKS[item[0]]+" · "+growth.card(item[0],item[1]).name)
+					return
 				fx("note",hero,HUES[item[0]],1.0,0,Vector2.ZERO,0,0,MASKS[item[0]]+" · "+growth.card(item[0],item[1]).name)
 				mode="fight"
 				accumulator=0.0
@@ -405,6 +429,9 @@ func _input(event):
 		if mode=="growth":
 			for b in buttons:
 				if b[0].has_point(hover) and b[1]=="growth_take": free_build.focus=b[2]
+		if mode in ["night_stat","night_skill"]:
+			for b in buttons:
+				if b[1]==mode and b[0].has_point(hover): night.focus=b[2]
 		if mode=="title":
 			var actions=title_actions()
 			for b in buttons:
@@ -443,6 +470,16 @@ func _input(event):
 	if k==KEY_M:
 		activate("sound")
 		return
+	if mode in ["night_stat","night_skill"]:
+		var count=4 if mode=="night_stat" else night.choices(self).size()
+		if k in [KEY_LEFT,KEY_UP,KEY_RIGHT,KEY_DOWN]:
+			night.focus=posmod(night.focus+(-1 if k in [KEY_LEFT,KEY_UP] else 1),count)
+			hover=Vector2(-1,-1)
+		elif k>=KEY_1 and k<KEY_1+count: activate(mode,k-KEY_1)
+		elif k==KEY_ENTER: activate(mode,night.focus)
+		elif k==KEY_Q: activate("night_edit")
+		elif k in [KEY_ESCAPE,KEY_R]: activate("night_back")
+		return
 	if mode=="growth":
 		var f=free_build
 		if k in [KEY_LEFT,KEY_RIGHT]:
@@ -452,7 +489,7 @@ func _input(event):
 			f.focus_other_mask()
 			hover=Vector2(-1,-1)
 		if k==KEY_V: _try_growth(f.focus)
-		if k==KEY_R: activate("growth_trade")
+		if k==KEY_R: activate("night_e" if night.active else "growth_trade")
 		if k>=KEY_1 and k<KEY_1+f.offers.size(): activate("growth_take",k-KEY_1)
 		if k==KEY_ENTER: activate("growth_take",f.focus)
 		return

@@ -267,18 +267,20 @@ func _rush(g):
 
 func tick(g,dt):
 	if not active: return
-	var due=-1
-	while index<rules.events.size() and g.elapsed+0.000001>=rules.events[index][0]:
-		due=index
-		index+=1
-	if g.elapsed>=g.hare.config.warning and g.elapsed<g.hare.config.end:
-		if foe!=null: _clear()
-		return
 	if foe!=null and foe.hp<=0: _clear()
-	if due>=0 and g.elapsed-rules.events[due][0]<rules.flank:
-		_clear()
-		if g.enemies.size()<g.MOB_LIMIT: _spawn(g,rules.events[due][1])
-		return
+	# The continuous hunt owns its own clock and has no moon-hare break.
+	if not g.night.active:
+		var due=-1
+		while index<rules.events.size() and g.elapsed+0.000001>=rules.events[index][0]:
+			due=index
+			index+=1
+		if g.elapsed>=g.hare.config.warning and g.elapsed<g.hare.config.end:
+			if foe!=null: _clear()
+			return
+		if due>=0 and g.elapsed-rules.events[due][0]<rules.flank:
+			_clear()
+			if g.enemies.size()<g.MOB_LIMIT: _spawn(g,rules.events[due][1])
+			return
 	if foe==null: return
 	p=foe.p
 	if phase=="chase" or _interrupt(g,foe): return

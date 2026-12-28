@@ -1,0 +1,185 @@
+extends RefCounted
+
+# Keep the pickups at world scale. Each stamp is built once even when hundreds drop.
+const CRYSTAL=[
+	"...##...",
+	"..#ww#..",
+	".#wcca#.",
+	"#wccaa+#",
+	"#wccaa+#",
+	".#ca++#.",
+	".#ca++#.",
+	"..#a+#..",
+	"...##..."
+]
+const STAR=[
+	".....#.....",
+	"....#w#....",
+	".#..#w#..#.",
+	".###wcw###.",
+	"..#wcacw#..",
+	"##wcawacw##",
+	".#acaaaca#.",
+	"..##aa+##..",
+	".#a#ca+#a#.",
+	"....#a#....",
+	".....#....."
+]
+const HEART=[
+	".###..###.",
+	"#wwa##aca#",
+	"#wcaaaaaa#",
+	"#caaaaaa+#",
+	".#aaaaa+#.",
+	"..#aaa+#..",
+	"...#a+#...",
+	"....##...."
+]
+const CROWN=[
+	"....#....",
+	"#..#w#..#",
+	"cw#aca#wc",
+	".acwcwca.",
+	".+aaaaa+.",
+	".#######."
+]
+const ICE=Color("60ceff")
+const HONEY=Color("ffc452")
+var stamps=[]
+
+func _stamp(rows,main,highlight,shade):
+	var image=Image.create(rows[0].length(),rows.size(),false,Image.FORMAT_RGBA8)
+	var palette={"#":Color("081027"),"a":main,"c":highlight,"+":shade,"w":Color("fffce3")}
+	for y in rows.size():
+		for x in rows[y].length():
+			var key=rows[y][x]
+			if key!=".": image.set_pixel(x,y,palette[key])
+	return ImageTexture.create_from_image(image)
+
+func _init():
+	stamps=[
+		_stamp(CRYSTAL,ICE,Color("b7fbff"),Color("3878ea")),
+		_stamp(STAR,HONEY,Color("ffe584"),Color("e07729")),
+		_stamp(HEART,Color("ff455f"),Color("ff97a4"),Color("bf2455")),
+		_stamp(CROWN,HONEY,Color("ffe584"),Color("e07729"))
+	]
+
+func _mask(g,i,x):
+	var mask=g.pair[i]
+	var lead=g.free_build.edit==i
+	var tint=g.HUES[mask]
+	var panel=Rect2(x,162,484,324)
+	var hot=not lead and g.click_area(panel,"free_edit",i)
+	g.box(panel,Color("101e39") if lead else Color("0b162c"),g.WHITE if hot else (tint if lead else g.BLUE))
+	var center=Vector2(x+120,298)
+	g.draw_circle(center,84,Color(tint,0.095))
+	g.draw_circle(center+Vector2(17,-13),74,Color("101e39") if lead else Color("0b162c"))
+	for j in 11:
+		var angle=j*2.4
+		var motes=center+Vector2.from_angle(angle)*(76+j%4*6)
+		if not g.subtle: motes.y+=4*sin(g.clock_time+j)
+		g.diamond(motes,2+j%2,Color(tint,0.52))
+	g.sprite(g.players[mask],center,8,Color.WHITE,i==1)
+	g.label(g.MASKS[mask],x+230,240,34,tint,true)
+	g.label("首发" if lead else "后备",x+377,237,19,g.GOLD if lead else g.PALE,true)
+	var attack=g.partner_attack.rule(mask,g.pair[1-i])
+	g.label("普攻   "+attack.name,x+230,296,20,g.WHITE,true)
+	g.label(attack.tip,x+230,327,16,g.PALE)
+	g.label("E   "+g.Book.technique(mask,-1).name,x+230,375,20,g.WHITE,true)
+	g.draw_rect(Rect2(x+28,404,428,1),Color("304565"))
+	var role=g.traits.rules.primary[mask] if lead else g.bond.rules.reserve[mask]
+	g.label(role.name,x+30,451,18,tint,true)
+	g.label(role.tip,x+125,451,17,g.PALE)
+
+func menu(g):
+	g.buttons.clear()
+	g.label("萤火林",138,105,41,g.WHITE,true)
+	g.label("生存 %d 分钟"%roundi(g.night.rules.duration/60.0),317,101,23,g.GOLD,true)
+	g.free_build_art._button(g,Rect2(989,62,151,51),"返回   Esc","free_leave")
+	_mask(g,0,138)
+	_mask(g,1,658)
+	g.sprite(stamps[0],Vector2(155,541),2)
+	g.label("拾取蓝晶升级",178,548,18,g.PALE)
+	g.sprite(stamps[1],Vector2(394,541),2)
+	g.label("金星强化普攻或 E",419,548,18,g.PALE)
+	g.sprite(stamps[2],Vector2(600,541),2)
+	g.label("红心回血",625,548,18,g.PALE)
+	g.label("普攻命中 %d 轮，后备自动援助"%int(g.bond.rules.interval),839,548,18,g.MINT)
+	g.button(Rect2(138,603,244,64),"换搭档   Tab","free_pair")
+	g.button(Rect2(402,603,220,64),"换首发   Q","free_edit",1-g.free_build.edit)
+	g.button(Rect2(780,603,362,64),"出发    Enter","free_start",0,true)
+
+func _clock(seconds):
+	var t=ceili(maxf(0,seconds))
+	return "%02d:%02d"%[floori(t/60.0),t%60]
+
+func hud(g):
+	var n=g.night
+	var remaining=n.rules.duration-g.elapsed
+	var need=maxi(1,n.need())
+	g.mid(_clock(remaining),640,36,33,g.GOLD if remaining<=60 else g.WHITE,true)
+	g.mid("等级  %d"%n.level,486,33,19,ICE,true)
+	g.mid("%d / %d"%[n.xp,need],767,33,17,g.PALE)
+	g.draw_rect(Rect2(444,46,376,9),Color("273d61"))
+	var width=roundi(376*clampf(float(n.xp)/need,0,1))
+	if width>0:
+		g.draw_rect(Rect2(444,46,width,9),ICE)
+		g.draw_rect(Rect2(444,46,width,2),Color("c5f5ff"))
+
+func loot(g):
+	for item in g.night.loot.active:
+		var p=item.p
+		if item.kind==0:
+			if not g.subtle: g.draw_circle(p,10,Color(ICE,0.12))
+			g.sprite(stamps[0],p,2.25 if item.value>1 else 1.6)
+			continue
+		var tint=HONEY if item.kind==1 else g.RED
+		if not g.subtle:
+			p.y+=2*sin(g.clock_time*4+p.x)
+			g.draw_circle(p,16,Color(tint,0.15))
+		g.sprite(stamps[item.kind],p,2.5 if item.kind==1 else 2)
+	for e in g.enemies:
+		if not e.get("night_elite",false) or e.hp<=0: continue
+		var r=e.r+6
+		for i in 4:
+			var angle=PI*0.5*i
+			g.draw_arc(e.p,r,angle-0.48,angle+0.48,7,HONEY,2)
+		g.sprite(stamps[3],e.p+Vector2.UP*(r+9),2)
+
+func _summary(g,finished):
+	g.buttons.clear()
+	g.box(Rect2(95,48,1090,623),Color("0b142b"),g.BLUE)
+	var title="战斗暂停"
+	if finished: title="守住萤火林" if g.win else "狩猎结束"
+	g.label(title,137,123,32,g.MINT if finished and g.win else g.WHITE,true)
+	var survived=g.night.rules.duration if finished and g.win else floorf(g.elapsed)
+	g.label("生存   "+_clock(survived),485,119,21,g.WHITE,true)
+	g.label("等级   %d"%g.night.level,748,119,20,ICE,true)
+	g.label("击杀   %d"%g.kills,970,119,20,g.GOLD,true)
+	var ui=g.free_build_art
+	for i in 2: ui._summary_mask(g,i,137+i*516)
+	for i in 4:
+		var text=g.free_build.rules.stats[i].name+"    "+ui._bonus(g.free_build,i)
+		g.mid(text,260+i*255,464,20,ui.PALETTE[i],true)
+	g.draw_rect(Rect2(137,488,1006,2),g.BLUE)
+	if finished:
+		var collected=g.night.loot.totals.duplicate()
+		for item in g.night.loot.active: collected[item.kind]-=item.value
+		for i in 3:
+			var x=395+i*245
+			g.sprite(stamps[i],Vector2(x-67,531),2)
+			g.label(["蓝晶","金星","红心"][i]+"   × %d"%collected[i],x-44,538,19,g.WHITE,true)
+		g.button(Rect2(222,575,378,60),"返回标题   Esc / T","free_leave")
+		g.button(Rect2(629,575,427,60),"重新开始   R","free_retry",0,true)
+	else:
+		g.mid("Q  换面     ·     E  施放主招和联动     ·     空格  冲刺",640,520,19,g.WHITE,true)
+		g.mid("拾取蓝晶升级    ·    每分钟自动存档",640,550,17,g.PALE)
+		g.button(Rect2(222,575,378,60),"返回标题   T","free_leave")
+		g.button(Rect2(629,575,427,60),"继续战斗   Esc","resume",0,true)
+
+func pause(g):
+	g.draw_rect(g.SCREEN,Color("030916af"))
+	_summary(g,false)
+
+func result(g):
+	_summary(g,true)

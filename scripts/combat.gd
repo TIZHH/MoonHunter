@@ -202,6 +202,7 @@ var star=preload("res://scripts/starfall.gd").new()
 var relic=preload("res://scripts/star_relic.gd").new()
 var bell_star=preload("res://scripts/bell_star.gd").new()
 const REED=64
+var night=preload("res://scripts/night.gd").new()
 var waves=preload("res://scripts/hunt_waves.gd").new()
 var free_build=preload("res://scripts/free_build.gd").new()
 var glint_enabled=false
@@ -754,7 +755,7 @@ func start_wave():
 	thread_plus=false
 	trial.reset(self)
 	encounter_rng.seed=hunt_seed*10+wave
-	if free_build.active:
+	if free_build.active and not night.active:
 		encounter_rng.seed+=10*(free_build.cycle*int(free_build.rules.legs_per_stage)+free_build.leg)
 		waves.begin(self)
 	raid={}
@@ -883,6 +884,7 @@ func start_wave():
 	reversal.begin(free_build.active and stage.id==stage.BRIDGE)
 	tow.clear()
 	tow_assist.clear()
+	if night.active: night.begin(self)
 	play_fx("ready")
 
 func build_power(wave_index,order=deck,cards=collection):
@@ -955,7 +957,7 @@ func finish_wave():
 func spawn(kind, pos):
 	var stats=Book.balance.enemies[kind]
 	var health = stats.hp * (1.0+wave*0.16 if kind<BOSS else 1.0)
-	if free_build.active and kind<BOSS: health*=waves.health_scale(self)
+	if free_build.active and not night.active and kind<BOSS: health*=waves.health_scale(self)
 	var e = {"k":kind,"p":pos,"hp":health,"maxhp":health,"r":int(stats.radius),
 		"speed":stats.speed*encounter_rng.randf_range(0.90,1.12)+wave*4,
 		"phase":encounter_rng.randf()*TAU,"hurt":0.0,"ice":0.0,"immune":0.0,"frost":0,"burn":0.0,
@@ -1320,6 +1322,7 @@ func damage(e,amount,direct=true,owner=-1,origin=null):
 		return
 	if e.k>BOSS: hunt.defeat(self)
 	kills += 1
+	if night.active: night.loot.drop(self,e)
 	final_hits[owner]+=1
 	if free_build.active: growth.death(self,e,owner)
 	if e.has("breed"): foes.on_death(self,e,owner)
@@ -1939,7 +1942,7 @@ func cast_card():
 			previous_turn=-1
 			shown_link=-1
 	var plus=has_card and id==awake
-	if free_build.active: plus=free_build.tier()>=3 and card in [BAIT,FUSE]
+	if free_build.active: plus=free_build.tier(hand)>=3 and card in [BAIT,FUSE]
 	var rounds=0
 	# A standalone skill leaves the other mask's queued card effects intact.
 	if has_card:
@@ -3823,8 +3826,11 @@ func step(dt):
 	if queued_card and card_cd<=0: cast_card()
 	if trial_day: trial.tick(self,dt)
 	if hunt.route: hunt.tick(self,dt)
+	if night.active: night.director.tick(self,dt)
 	direct_wave(dt)
-	if elapsed>=next_spawn: spawn_pack()
+	if elapsed>=next_spawn:
+		if night.active: night.director.pack(self)
+		else: spawn_pack()
 	choose_aim()
 	if attack_cd<=0:
 		# Failed auto-aim retries used to be identified by a short cooldown.
@@ -3954,6 +3960,13 @@ func step(dt):
 		bell_kind=0
 		if boss!=null: boss.windup=0
 	enemies=enemies.filter(func(e):return e.hp>0)
+	if night.active:
+		if hp<=0 or elapsed>=night.rules.duration-0.000001:
+			night.finish(self)
+		else:
+			night.loot.tick(self,dt)
+			night.resolve(self)
+		return
 	if hp<=0 or (boss!=null and boss.hp<=0):
 		win=hp>0
 		if free_build.active:

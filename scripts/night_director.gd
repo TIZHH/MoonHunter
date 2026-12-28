@@ -1,0 +1,189 @@
+extends RefCounted
+
+static var rules=JSON.parse_string(FileAccess.get_file_as_string("res://data/night_director.json"))
+const EPS=0.000001
+var next_panther=INF
+var next_elite=INF
+var _layout=preload("res://scripts/hunt_waves.gd").new()
+var _rng=RandomNumberGenerator.new()
+var _alive=[0,0,0,0]
+var _minute=0
+var _batch=0
+var _cursor=0
+var _due=INF
+
+func _profile(i):
+	return rules.minutes[clampi(i,0,rules.minutes.size()-1)]
+
+func health_scale(g) -> float:
+	var elapsed=g.elapsed/rules.minute
+	var i=floori(elapsed)
+	var before=1.0 if i==0 else _profile(i-1).health
+	return lerpf(before,_profile(i).health,elapsed-i)
+
+func _speed(g):
+	return 1.0+rules.speed_growth*clampf(g.elapsed/g.night.rules.duration,0.0,1.0)
+
+func _final(g):
+	return g.night.rules.duration-rules.final_minutes*rules.minute
+
+func _next_elite(g,now):
+	var base=maxf(0.0,floorf(now/rules.minute)*rules.minute)
+	while base<g.night.rules.duration:
+		if base<_final(g):
+			if base+rules.elite_offset>=now: return base+rules.elite_offset
+		else:
+			for offset in rules.final_offsets:
+				if base+offset>=now: return base+offset
+		base+=rules.minute
+	return INF
+
+func _schedule(g):
+	var row=_profile(_minute)
+	if _batch>=row.packs:
+		_minute+=1
+		_batch=0
+		_cursor=0
+		row=_profile(_minute)
+	_due=(_minute+(_batch+rules.rhythm[_batch%rules.rhythm.size()])/row.packs)*rules.minute
+	if _due>=g.night.rules.duration: _due=INF
+	g.next_spawn=_due
+
+func _advance(g):
+	var row=_profile(_minute)
+	_cursor+=int(row.counts[_batch%row.counts.size()])
+	_batch+=1
+	_schedule(g)
+
+func begin(g):
+	resume(g)
+
+func _seek_pack(g):
+	_minute=floori(g.elapsed/rules.minute)
+	_batch=0
+	_cursor=0
+	_schedule(g)
+	while _due<g.elapsed-EPS: _advance(g)
+
+func _next_panther(g,now):
+	var skipped=maxi(0,ceili((now-rules.panther_first)/rules.panther_interval))
+	var at=rules.panther_first+skipped*rules.panther_interval
+	return at if at<g.night.rules.duration else INF
+
+func resume(g):
+	# All three schedules use the absolute night clock. Restoring a minute
+	# does not roll enemies or consume random values from earlier minutes.
+	_seek_pack(g)
+	next_elite=_next_elite(g,g.elapsed-EPS)
+	next_panther=_next_panther(g,g.elapsed-EPS)
+
+func _seed(g,id:int):
+	# A skipped pack or a blocked spawn must not shift the next formation.
+	_rng.seed=g.hunt_seed*1000003+id
+	g.encounter_rng.state=_rng.state
+
+func _panther(g):
+	var glade=g.glade
+	if not glade.active or g.enemies.size()>=g.MOB_LIMIT: return
+	if glade.foe!=null:
+		if glade.phase!="chase" and glade.foe.hp>0: return
+		# A survivor keeps chasing at its current health. Only the next
+		# ambusher is allowed to own the grass interception and claw preview.
+		glade.foe.erase("panther")
+		glade.foe=null
+	var id=roundi((next_panther-rules.panther_first)/rules.panther_interval)
+	var state=g.encounter_rng.state
+	_seed(g,30000+id)
+	glade.index=id+1
+	glade._spawn(g,1 if id%2==0 else -1)
+	g.encounter_rng.state=state
+	var e=glade.foe
+	e.hp*=lerpf(1.0,health_scale(g),rules.panther_growth)
+	e.maxhp=e.hp
+
+func _elite(g):
+	var minute=floori(next_elite/rules.minute)
+	var group=[rules.elite_order[minute%rules.elite_order.size()]]
+	if next_elite>=_final(g):
+		var local=next_elite-minute*rules.minute
+		var id=floori((next_elite-_final(g))/rules.minute)*rules.final_offsets.size()+rules.final_offsets.find(local)
+		group=rules.final_groups[id]
+	var alive=0
+	for e in g.enemies:
+		if e.hp>0 and e.has("night_elite"): alive+=1
+	var count=mini(group.size(),mini(int(rules.elite_limit)-alive,g.MOB_LIMIT-g.enemies.size()))
+	if count<=0: return
+	var state=g.encounter_rng.state
+	_seed(g,40000+int(next_elite))
+	var side=_rng.randi_range(0,3)
+	var room=g.FIELD.grow(-32)
+	for i in count:
+		var kind=int(group[i])
+		var lane=_rng.randf_range(-0.7,0.7)
+		var row=_layout.rules.formations.cross[i]
+		var p=_layout._site(g,room,side,lane,0.0,row,kind)
+		if p==null: p=_layout._site(g,room,side,lane,0.0,row,0)
+		if p==null: continue
+		var e=g.spawn(kind,p)
+		e.night_elite=true
+		e.hp=rules.elite_hp[kind]*health_scale(g)
+		e.maxhp=e.hp
+		e.r=roundi(e.r*rules.elite_size)
+		e.speed*=rules.elite_speed*_speed(g)
+		if kind==3: e.slam=Vector2.ZERO
+		g.fx("ring",p,g.GOLD,0.45,e.r+18)
+	g.encounter_rng.state=state
+	g.play_fx("raise")
+
+func tick(g,dt):
+	if not g.night.active or g.elapsed>=g.night.rules.duration: return
+	var previous=g.elapsed-minf(dt,g.glade.rules.flank)-EPS
+	if next_panther<previous: next_panther=_next_panther(g,previous)
+	if next_elite<previous: next_elite=_next_elite(g,previous)
+	if g.elapsed+EPS>=next_panther:
+		_panther(g)
+		next_panther=_next_panther(g,next_panther+1.0)
+	if g.elapsed+EPS>=next_elite:
+		_elite(g)
+		next_elite=_next_elite(g,next_elite+EPS)
+
+func pack(g):
+	if not g.night.active or g.elapsed>=g.night.rules.duration: return
+	if g.elapsed-_due>rules.minute/_profile(_minute).packs:
+		_seek_pack(g)
+	if g.elapsed+EPS<_due: return
+	var row=_profile(_minute)
+	var pattern=_layout.rules.rounds[int(row.pattern)]
+	var count=mini(int(row.counts[_batch%row.counts.size()]),g.MOB_LIMIT-int(rules.reserved)-g.enemies.size())
+	if count<=0:
+		_advance(g)
+		return
+	var state=g.encounter_rng.state
+	_seed(g,_minute*1000+_batch)
+	var room=g.FIELD.grow(-_layout.rules.inset)
+	var formation=_layout.rules.formations[pattern.formation]
+	var side=int(pattern.sides[_batch%pattern.sides.size()])
+	var lane=pattern.lanes[_batch%pattern.lanes.size()]
+	var jitter=_rng.randf_range(-_layout.rules.jitter,_layout.rules.jitter)
+	var scale=health_scale(g)
+	var speed=_speed(g)
+	_alive.fill(0)
+	for e in g.enemies:
+		if e.hp>0 and e.k>0 and e.k<g.BOSS: _alive[e.k]+=1
+	var armored=false
+	for i in count:
+		var kind=int(pattern.kinds[(_cursor+i)%pattern.kinds.size()])
+		if (kind==3 and armored) or (kind>0 and _alive[kind]>=pattern.caps[kind-1]): kind=0
+		var point=_layout._site(g,room,side,lane,jitter,formation[i],kind)
+		if point==null and kind!=0:
+			kind=0
+			point=_layout._site(g,room,side,lane,jitter,formation[i],kind)
+		if point==null: continue
+		var e=g.spawn(kind,point)
+		e.hp*=scale
+		e.maxhp=e.hp
+		e.speed*=speed
+		_alive[kind]+=1
+		if kind==3: armored=true
+	g.encounter_rng.state=state
+	_advance(g)

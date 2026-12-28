@@ -3,12 +3,13 @@ extends RefCounted
 # Camp decisions and round starts only. Version 2 used a single round per
 # act. Validate those saves against their original limits before migration.
 const VERSION=3
-const MAX_BYTES=16384
+const MAX_BYTES=32768
 const RUN_FIELDS=["wave","pair","hp","hunt_seed","kills","survived"]
 const BUILD_FIELDS=["stats","wind","returns","mains","links","roads","edit"]
 const PROGRESS_FIELDS=["leg","cycle","traded"]
 
 static func snapshot(g) -> Dictionary:
+	if g.night.active: return g.night.Save.snapshot(g)
 	# Reject a mid-combat snapshot without using the empty clear command.
 	if g.mode=="fight" and g.elapsed!=0: return {"version":VERSION,"mode":g.mode}
 	var data={"version":VERSION,"mode":g.mode,"owned":g.growth.owned}
@@ -63,6 +64,7 @@ static func _growth_valid(s,picks:int,cards) -> bool:
 	return true
 
 static func valid(g,s) -> bool:
+	if s is Dictionary and s.has("night_version"): return g.night.Save.valid(g,s)
 	if not s is Dictionary or not _integer(s.get("version"),2,VERSION): return false
 	var old=s.version==2
 	var extra=0 if old else PROGRESS_FIELDS.size()
@@ -94,7 +96,7 @@ static func valid(g,s) -> bool:
 	return _build_valid(s,rules,budget,tier) and _growth_valid(s,picks-traded,g.growth.rules.cards)
 
 static func _upgrade(data):
-	if data.version==2:
+	if data.get("version",0)==2:
 		data.version=VERSION
 		for key in PROGRESS_FIELDS: data[key]=0
 	return data

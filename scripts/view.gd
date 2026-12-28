@@ -52,6 +52,8 @@ var coil_warning=""
 var blade_art=preload("res://scripts/return_blade_art.gd").new()
 var wind_evo_art=preload("res://scripts/wind_evolution_art.gd").new()
 var growth_art=preload("res://scripts/growth_art.gd").new()
+var night_art=preload("res://scripts/night_art.gd").new()
+var night_choice=preload("res://scripts/night_choice.gd").new()
 var free_build_art=preload("res://scripts/free_build_art.gd").new()
 var stag_art=preload("res://scripts/stag_link_art.gd").new()
 var wolf_art=preload("res://scripts/wolf_link_art.gd").new()
@@ -222,6 +224,7 @@ func menu_back():
 		draw_rect(SCREEN,Color("091025cf"))
 
 func saved_wave():
+	if checkpoint.has("night_version"): return "萤火林  "+night_art._clock(checkpoint.elapsed)
 	var index=checkpoint.wave*free_build.rules.legs_per_stage+checkpoint.get("leg",0)
 	var cycle=checkpoint.get("cycle",0)
 	return ("第 %d 轮  "%(cycle+1) if cycle else "")+"第 %d 波"%(index+1)
@@ -241,7 +244,7 @@ func draw_title():
 	var start=1 if saved else 0
 	if saved:
 		button(Rect2(163,345,292,57),"继续  "+saved_wave(),"restore",0,title_index==0,0)
-		var place="本波起点" if checkpoint.mode=="fight" else "波间整备"
+		var place="等级 %d"%checkpoint.level if checkpoint.has("night_version") else "本波起点"
 		mid(MASKS[checkpoint.pair[0]]+" + "+MASKS[checkpoint.pair[1]]+"    /    "+place,309,427,16,GOLD)
 	for i in 3:
 		var r=Rect2(163,442+i*63 if saved else 371+i*76,292,54 if saved else 57)
@@ -290,14 +293,14 @@ func heading(s,hint):
 	button(Rect2(33,31,112,46),"返回","title")
 
 func draw_help():
-	heading("猎人手册","12 波生存战   ·   第 13 波迎战首领")
+	heading("猎人手册","萤火林   ·   守到天亮，生存 20 分钟")
 	var rows=[
 		["挑选搭档","Tab 换搭档，Q 定首发。开局无牌，后备改变普攻。"],
 		["战斗","WASD 移动，自动瞄准。按住左键指向目标，空格冲刺。"],
 		["切换与施法","Q 换面，E 或右键放技能。两副面具各自冷却。"],
-		["专属成长","选一张强化普攻，或按 R 换 2 点。右键或 V 试打。"],
-		["波间整备","1–4 加点，R 全退。第 4 波选主招，第 7 波选联动，第 10 波进化。"],
-		["通关","胜利后按 Enter 保留构筑再战。中途退出从本波起点续玩。"]
+		["蓝晶","靠近拾取，经验满后用 1–4 加点。"],
+		["金星","选普攻强化，或按 R 改造 E。金冠精英必掉。"],
+		["续玩","Esc 暂停，T 返回标题。每分钟保存，续玩时敌群重新出现。"]
 	]
 	for i in rows.size():
 		var y=211+i*63
@@ -1333,6 +1336,7 @@ func draw_fight():
 		else:
 			draw_rect(lane,Color(MINT,0.08))
 			draw_rect(lane,Color(MINT,0.65),false,2)
+	if night.active: night_art.loot(self)
 	for p in drops:
 		diamond(p,8,Color("1f7ebc66"))
 		diamond(p,4,Color("68e1ff"))
@@ -1347,7 +1351,7 @@ func draw_fight():
 		if fox_links.armed: fox_art.path(self)
 		growth.draw(self)
 	if wind_evo.kind!=0: wind_evo_art.draw(self)
-	if free_build.active and free_build.tier()>=3 and card_cd<=0 and next_card()==WIND:
+	if free_build.active and free_build.tier(hand)>=3 and card_cd<=0 and next_card()==WIND:
 		draw_wind_path()
 	var heading_dir=dash_heading()
 	var charged_post=dash_post(heading_dir)
@@ -1880,6 +1884,9 @@ func opening_tip():
 	return "按 E 或鼠标右键    →    "+name_text+"    /    "+card_tip(next_card())
 
 func draw_wave_progress():
+	if night.active:
+		night_art.hud(self)
+		return
 	mid(wave_info()+"      00:%02d"%ceili(30-elapsed),640,42,24,WHITE,true)
 	draw_rect(Rect2(0,62,1280*elapsed/30,3),HUES[current()])
 
@@ -2511,13 +2518,22 @@ func _draw():
 		draw_fight()
 		if mode!="fight":
 			buttons.clear()
-			if free_build.active: free_build_art.pause(self)
+			if night.active: night_art.pause(self)
+			elif free_build.active: free_build_art.pause(self)
 	else:
-		menu_back()
+		if night.active and mode in ["growth","night_stat","night_skill"]:
+			draw_fight()
+			buttons.clear()
+		else: menu_back()
 		match mode:
 			"growth": growth_art.draw(self)
-			"free_menu": free_build_art.menu(self)
-			"free_result": free_build_art.result(self)
+			"night_stat","night_skill": night_choice.draw(self)
+			"free_menu":
+				if night.active: night_art.menu(self)
+				else: free_build_art.menu(self)
+			"free_result":
+				if night.active: night_art.result(self)
+				else: free_build_art.result(self)
 			"title": draw_title()
 			"replace": draw_replace()
 			"help": draw_help()

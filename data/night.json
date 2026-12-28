@@ -1,0 +1,8 @@
+{
+  "duration": 1200,
+  "interval": 60,
+  "resume_grace": 1.5,
+  "first": 6,
+  "slope": 3.15,
+  "full_bonus": 5
+}

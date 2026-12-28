@@ -280,7 +280,9 @@ func draw(g):
 	g.draw_rect(g.SCREEN,Color("030919b8"))
 	g.label("普 攻 强 化",68,59,33,g.WHITE,true)
 	g.mid("选一张立即生效",640,55,20,g.PALE)
-	g.button(Rect2(943,18,271,49),"换 %d 点，下波用    R"%f.rules.trade_points,"growth_trade")
+	if g.night.active:
+		if g.night.skills_left(g): g.button(Rect2(943,18,271,49),"改造 E    R","night_e")
+	else: g.button(Rect2(943,18,271,49),"换 %d 点，下波用    R"%f.rules.trade_points,"growth_trade")
 	g.draw_rect(Rect2(68,77,1144,2),g.BLUE)
 	var split=1
 	while split<f.offers.size() and f.offers[split][0]==f.offers[0][0]: split+=1

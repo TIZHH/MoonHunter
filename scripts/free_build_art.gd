@@ -6,7 +6,7 @@ const BLADES=["远投","回刃"]
 
 func _form(g,i):
 	var f=g.free_build
-	if f.tier()>=3:
+	if f.tier(i)>=3:
 		if f.mains[i]==g.THROW: return int(f.returns[i])
 		if f.mains[i]==g.WIND: return int(f.wind[i])
 	return 0
