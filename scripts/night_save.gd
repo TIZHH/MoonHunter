@@ -1,6 +1,6 @@
 extends RefCounted
 
-const VERSION=1
+const VERSION=2
 const FIELDS=["night_version","pair","hunt_seed","kills","hp","elapsed","hand","hero",
 	"card_cd","other_card_cd","mask_cd","dash_cd","stats","mains","links","wind","returns",
 	"ranks","owned","level","xp","loot"]
@@ -8,7 +8,7 @@ const FIELDS=["night_version","pair","hunt_seed","kills","hp","elapsed","hand","
 static func snapshot(g) -> Dictionary:
 	var f=g.free_build
 	var data={
-		"night_version":VERSION,"pair":g.pair.duplicate(),"hunt_seed":g.hunt_seed,
+		"night_version":VERSION,"crit_meter":f.crit_meter,"pair":g.pair.duplicate(),"hunt_seed":g.hunt_seed,
 		"kills":g.kills,"hp":g.hp,"elapsed":g.elapsed,"hand":g.hand,"hero":g.hero,
 		"owned":g.growth.owned.duplicate(true),"level":g.night.level,"xp":g.night.xp,
 		"loot":g.night.loot.snapshot()
@@ -42,8 +42,11 @@ static func _skills(g,s) -> bool:
 	return s.pair[0]!=s.pair[1]
 
 static func valid(g,s) -> bool:
-	if not s is Dictionary or s.size()!=FIELDS.size() or not s.has_all(FIELDS): return false
-	if not g.RunSave._integer(s.night_version,VERSION,VERSION): return false
+	if not s is Dictionary or not s.has_all(FIELDS): return false
+	if not g.RunSave._integer(s.night_version,1,VERSION): return false
+	var legacy=s.night_version==1
+	if s.size()!=FIELDS.size()+int(not legacy): return false
+	if not legacy and not g.RunSave._integer(s.get("crit_meter"),0,99): return false
 	if not g.RunSave._integer(s.hunt_seed,0,4294967295) or not g.RunSave._integer(s.kills,0,1000000): return false
 	if not g.RunSave._integer(s.hp,1,8) or not g.RunSave._integer(s.hand,0,1): return false
 	var night=g.night
@@ -56,7 +59,8 @@ static func valid(g,s) -> bool:
 		if not _timer(s[key],g.hunter.cast_cooldowns[1]): return false
 	if not _skills(g,s) or not g.RunSave._growth_valid(s,8,g.growth.rules.cards): return false
 	if not g.RunSave._integer(s.level,1,1000) or not g.RunSave._integer(s.xp,0,night.need(s.level)-1): return false
-	if not g.RunSave._array(s.stats,g.free_build.rules.stats.size()): return false
+	var attributes=g.free_build.rules.stats if legacy else g.free_build.rules.night_stats
+	if not g.RunSave._array(s.stats,attributes.size()): return false
 	var left=s.level-1
 	for amount in s.stats:
 		if not g.RunSave._integer(amount,0,left): return false

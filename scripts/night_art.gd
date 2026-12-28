@@ -82,14 +82,13 @@ func _mask(g,i,x):
 	g.sprite(g.players[mask],center,8,Color.WHITE,i==1)
 	g.label(g.MASKS[mask],x+230,240,34,tint,true)
 	g.label("首发" if lead else "后备",x+377,237,19,g.GOLD if lead else g.PALE,true)
-	var attack=g.partner_attack.rule(mask,g.pair[1-i])
-	g.label("普攻   "+attack.name,x+230,296,20,g.WHITE,true)
-	g.label(attack.tip,x+230,327,16,g.PALE)
-	g.label("E   "+g.Book.technique(mask,-1).name,x+230,375,20,g.WHITE,true)
+	var weapon=g.night.rules.weapons[mask]
+	g.label("普攻   "+weapon.name,x+230,296,20,g.WHITE,true)
+	g.label(weapon.tip,x+230,327,17,g.PALE)
+	g.label("E   "+weapon.skill,x+230,375,20,g.WHITE,true)
 	g.draw_rect(Rect2(x+28,404,428,1),Color("304565"))
-	var role=g.traits.rules.primary[mask] if lead else g.bond.rules.reserve[mask]
-	g.label(role.name,x+30,451,18,tint,true)
-	g.label(role.tip,x+125,451,17,g.PALE)
+	var role="Q  切换面具，两副面具的 E 独立冷却" if lead else "普攻命中 %d 轮，后备自动援助"%int(g.bond.rules.interval)
+	g.mid(role,x+242,451,18,tint,true)
 
 func menu(g):
 	g.buttons.clear()
@@ -104,7 +103,7 @@ func menu(g):
 	g.label("金星强化普攻或 E",419,548,18,g.PALE)
 	g.sprite(stamps[2],Vector2(600,541),2)
 	g.label("红心回血",625,548,18,g.PALE)
-	g.label("普攻命中 %d 轮，后备自动援助"%int(g.bond.rules.interval),839,548,18,g.MINT)
+	g.label("空格冲刺   ·   共鸣 "+g.bond.combo(g).name,839,548,18,g.MINT)
 	g.button(Rect2(138,603,244,64),"换搭档   Tab","free_pair")
 	g.button(Rect2(402,603,220,64),"换首发   Q","free_edit",1-g.free_build.edit)
 	g.button(Rect2(780,603,362,64),"出发    Enter","free_start",0,true)
@@ -158,9 +157,9 @@ func _summary(g,finished):
 	g.label("击杀   %d"%g.kills,970,119,20,g.GOLD,true)
 	var ui=g.free_build_art
 	for i in 2: ui._summary_mask(g,i,137+i*516)
-	for i in 4:
-		var text=g.free_build.rules.stats[i].name+"    "+ui._bonus(g.free_build,i)
-		g.mid(text,260+i*255,464,20,ui.PALETTE[i],true)
+	for i in 8:
+		var text=g.free_build.stat(i).name+"    "+ui._bonus(g.free_build,i)
+		g.mid(text,260+(i%4)*255,440 if i<4 else 474,18,ui.PALETTE[i],true)
 	g.draw_rect(Rect2(137,488,1006,2),g.BLUE)
 	if finished:
 		var collected=g.night.loot.totals.duplicate()

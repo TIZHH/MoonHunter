@@ -2,7 +2,7 @@ extends "res://tests/ferry_play.gd"
 
 var n
 func wait_for_pick():
-	for i in 600:
+	for i in 1800:
 		if g.mode!="fight": break
 		var near=null
 		for item in n.loot.active:
@@ -14,27 +14,27 @@ func wait_for_pick():
 func start():
 	key(KEY_ENTER)
 	check(g.mode=="free_menu" and n.active,"title opens forest")
-	g.hunt_seed=12701
+	g.hunt_seed=12801
 	key(KEY_TAB)
 	key(KEY_Q)
-	await snap("n127_select")
+	await snap("n128_select")
 	key(KEY_Q)
 	for i in 5: key(KEY_TAB)
 	key(KEY_G)
 	key(KEY_1)
-	await snap("n127_menu")
+	await snap("n128_menu")
 	key(KEY_ENTER)
-	check(g.glade.active and g.deck.is_empty() and g.other_deck.is_empty() and f.stats==[0,0,0,0],"no road, points or cards before launch")
+	check(g.glade.active and g.deck.is_empty() and g.other_deck.is_empty() and f.stats==[0,0,0,0,0,0,0,0],"no road, points or cards before launch")
 	check(g.mode=="fight" and not g.save_failed and g.checkpoint.has("night_version"),"new snapshot")
-	frames(246)
-	await snap("n127_forest")
+	frames(175)
+	await snap("n128_forest")
 	var blue=false
 	var golden=false
 	for turn in 8:
 		if golden and blue: break
 		wait_for_pick()
 		if g.mode=="night_stat":
-			if not blue: await snap("n127_stat")
+			if not blue: await snap("n128_stat")
 			var before=g.elapsed
 			var damage=g.power
 			frames(6)
@@ -42,14 +42,15 @@ func start():
 			check(g.power>damage and g.power==g.other_power and before==g.elapsed,"shared investment")
 			blue=true
 		elif g.mode=="growth":
-			await snap("n127_gold")
-			check(n.gold>0 and f.offers.size()==6,"first golden pickup")
+			await snap("n128_gold")
+			check(n.gold>0 and f.offers==[[g.CROW,1],[g.WOLF,1]],"first golden pickup")
 			key(KEY_V)
 			check(g.trial_room!=null,"preview")
+			await snap("n128_trial")
 			key(KEY_ESCAPE)
 			key(KEY_R)
 			key(KEY_Q)
-			await snap("n127_skill")
+			await snap("n128_skill")
 			key(KEY_2)
 			check(g.hand==0 and g.deck.is_empty() and f.mains==[-1,g.THROW],"reserve main without swapping")
 			golden=true
@@ -60,7 +61,7 @@ func start():
 	while g.mode=="night_stat": key(KEY_2)
 	key(KEY_E)
 	key(KEY_Q)
-	check(g.current()==g.FOX and g.next_card()==g.THROW and g.other_card_cd>0 and g.card_cd<=0,"independent E installed on reserve")
+	check(g.current()==g.WOLF and g.next_card()==g.THROW and g.other_card_cd>0 and g.card_cd<=0,"independent E installed on reserve")
 	key(KEY_E)
 	var cd=g.card_cd
 	n.add_gold(g)
@@ -83,21 +84,26 @@ func start():
 	g.elapsed=34.99
 	n.director.resume(g)
 	frames(2)
+	if g.mode=="night_stat":
+		key(KEY_RIGHT)
+		check(n.focus==4,"right column")
+		key(KEY_ENTER)
+		check(f.stats[4]==1,"focus selection")
 	var elite=null
 	for e in g.enemies:
 		if e.get("night_elite",false): elite=e
 	check(elite!=null,"first elite")
 	if elite==null: return
-	await snap("n127_elite")
+	await snap("n128_elite")
 	var count=n.loot.totals[1]
 	g.damage(elite,1e5)
 	check(n.loot.totals[1]==count+1,"elite guaranteed gold")
-	await snap("n127_loot")
+	await snap("n128_loot")
 	g.hero=elite.p
 	frames(2)
 	check(g.mode=="growth","elite star offers attacks")
 	key(KEY_1)
-	check(g.growth.owned[g.FOX]==[0],"attack change")
+	check(g.growth.owned[g.WOLF]==[1],"attack change")
 	while g.mode=="night_stat": key(KEY_3)
 	g.elapsed=59.999
 	g.impact_time=0
@@ -105,10 +111,10 @@ func start():
 	check(not g.save_failed and g.checkpoint.elapsed>=60,"minute saved")
 	var saved=g.checkpoint.duplicate(true)
 	key(KEY_ESCAPE)
-	await snap("n127_pause")
+	await snap("n128_pause")
 	key(KEY_T)
 	g.checkpoint=g.RunSave.read(g,g.save_path)
-	await snap("n127_resume")
+	await snap("n128_resume")
 	key(KEY_ENTER)
 	check(g.mode=="fight" and absf(g.elapsed-60)<0.05 and g.hand==1,"resume at minute")
 	check(n.loot.snapshot()==saved.loot and g.growth.owned==saved.owned and f.ranks==saved.ranks and f.stats==saved.stats,"resume rewards and loot")
@@ -117,12 +123,12 @@ func start():
 	n.director.resume(g)
 	frames(3)
 	check(g.enemies.filter(func(e): return e.get("night_elite",false)).size()==3,"late elite team")
-	await snap("n127_late")
+	await snap("n128_late")
 	g.elapsed=1199.99
 	g.impact_time=0
 	g._process(DT)
 	check(g.mode=="free_result" and g.win and g.checkpoint.is_empty(),"survive dawn")
-	await snap("n127_win")
+	await snap("n128_win")
 	key(KEY_ENTER)
 	check(g.mode=="free_result","no cycle")
 	key(KEY_R)
@@ -137,7 +143,7 @@ func run():
 	root.add_child(g)
 	g.set_process(false)
 	g.sound_on=false
-	g.save_path="res://.build/night127-"+DisplayServer.get_name()+".dat"
+	g.save_path="res://.build/night128-"+DisplayServer.get_name()+".dat"
 	f=g.free_build
 	n=g.night
 	await start()

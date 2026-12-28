@@ -18,11 +18,11 @@ func _profile(i):
 func health_scale(g) -> float:
 	var elapsed=g.elapsed/rules.minute
 	var i=floori(elapsed)
-	var before=1.0 if i==0 else _profile(i-1).health
+	var before=rules.opening_health if i==0 else _profile(i-1).health
 	return lerpf(before,_profile(i).health,elapsed-i)
 
 func _speed(g):
-	return 1.0+rules.speed_growth*clampf(g.elapsed/g.night.rules.duration,0.0,1.0)
+	return rules.opening_speed+rules.speed_growth*clampf(g.elapsed/g.night.rules.duration,0.0,1.0)
 
 func _final(g):
 	return g.night.rules.duration-rules.final_minutes*rules.minute
@@ -56,6 +56,10 @@ func _advance(g):
 	_schedule(g)
 
 func begin(g):
+	for e in g.enemies:
+		e.hp*=health_scale(g)
+		e.maxhp=e.hp
+		e.speed*=_speed(g)
 	resume(g)
 
 func _seek_pack(g):

@@ -295,10 +295,10 @@ func heading(s,hint):
 func draw_help():
 	heading("猎人手册","萤火林   ·   守到天亮，生存 20 分钟")
 	var rows=[
-		["挑选搭档","Tab 换搭档，Q 定首发。开局无牌，后备改变普攻。"],
+		["挑选搭档","Tab 换搭档，Q 定首发。每命中四轮，后备自动支援。"],
 		["战斗","WASD 移动，自动瞄准。按住左键指向目标，空格冲刺。"],
 		["切换与施法","Q 换面，E 或右键放技能。两副面具各自冷却。"],
-		["蓝晶","靠近拾取，经验满后用 1–4 加点。"],
+		["蓝晶","靠近拾取，经验满后用 1–8 加点，可重复选择。"],
 		["金星","选普攻强化，或按 R 改造 E。金冠精英必掉。"],
 		["续玩","Esc 暂停，T 返回标题。每分钟保存，续玩时敌群重新出现。"]
 	]
@@ -650,7 +650,7 @@ func draw_monster(e):
 		diamond(p,e.r+16,Color("70e6ff80"))
 		if e.burn>0:
 			for side in [-1,1]: diamond(p+Vector2((e.r+14)*side,0),6,FLAME)
-	elif e.burn>0:
+	elif e.burn>0 and free_build.ranks.is_empty():
 		for i in 4:
 			draw_rect(Rect2(p+Vector2(-17+i*9,-22+sin(clock_time*22+i)*6),Vector2(5,12)),HUES[2])
 	var tint=Color(2,2,3) if e.ice>0 else Color(1.15,1.15,1.3)
@@ -742,7 +742,22 @@ func draw_monster(e):
 	if e.k!=BOSS and e.hp<e.maxhp and not e.has("hare") and not e.has("astrologer") and not e.has("tomb_slot") and not e.has("bell_striker") and not e.has("maw_beast"):
 		draw_rect(Rect2(p.x-15,p.y-e.r-14,30,4),INK)
 		draw_rect(Rect2(p.x-15,p.y-e.r-14,30*e.hp/e.maxhp,3),HUES[0] if e.frost else RED)
-	if e.frost>0:
+	if e.burn>0 and not free_build.ranks.is_empty():
+		# Keep the flame outside the hurt flash, below the health bar.
+		var fire=(p+Vector2(e.r+2,2)).round()
+		for i in 3:
+			var h=7+(5 if i==1 else 0)
+			if not subtle: h+=int(clock_time*21+e.phase+i*2)%5
+			var base=fire+Vector2((i-1)*4,0)
+			draw_rect(Rect2(base.x-3,base.y-h-1,6,h+2),INK)
+			draw_rect(Rect2(base.x-2,base.y-h,4,h),FLAME)
+			draw_rect(Rect2(base.x-2,base.y-h*0.45,4,h*0.45),GOLD)
+	if e.frost>0 and not free_build.ranks.is_empty():
+		var feet=p+Vector2(0,e.r+6)
+		for x in [-6,0,6]:
+			draw_line(feet+Vector2(x-3,-3),feet+Vector2(x,0),HUES[CROW],2)
+			draw_line(feet+Vector2(x,0),feet+Vector2(x+3,-3),HUES[CROW],2)
+	elif e.frost>0:
 		for i in int(e.frost): diamond(p+Vector2(-9+i*9,e.r+6),4,HUES[CROW])
 
 func draw_area(z):
@@ -764,6 +779,9 @@ func draw_area(z):
 			sprite(players[z.mask],z.p,3,Color(0.3,1,0.7,0.65))
 			if z.mask==STAG: diamond(z.p-Vector2(0,34),8,HUES[STAG])
 		"post":
+			if z.has("night_tower"):
+				night.thunder.draw(self,z)
+				return
 			if z.get("pulse",false):
 				draw_arc(z.p,z.technique.radius,0,TAU,48,Color(HUES[STAG],0.31),2)
 			draw_arc(z.p,32,0,TAU*z.t/8,30,HUES[3],3)
@@ -1215,7 +1233,7 @@ func draw_post_guide(post,dir):
 	var finish=surge_end(post.p,dir)
 	# Keep red danger lanes distinct from a friendly parry preview.
 	var col=GOLD if current()==FOX else HUES[current()]
-	post_hint="穿柱 · "+SURGE_NAMES[current()]
+	post_hint="穿柱 · "+surge_name(current())
 	draw_dashed_line(hero,post.p,GOLD,3,6)
 	draw_arc(post.p,surge.trigger_radius,0,TAU,36,GOLD,3)
 	draw_line(post.p,finish,Color(col,0.16),surge.half_width*2)
@@ -1870,8 +1888,12 @@ func preview_at(next,p,point,color,card,facing=aim):
 					preview_radius(patch,glade.rules.radius+8,GOLD)
 					mid("可点燃",patch.x,patch.y-glade.rules.radius-15,16,GOLD,true)
 		STAG:
-			diamond(point,10,color)
-			preview_radius(point,move.radius,color)
+			if not free_build.ranks.is_empty():
+				diamond(p,10,color)
+				preview_radius(p,night.thunder.range_of(self),color)
+			else:
+				diamond(point,10,color)
+				preview_radius(point,move.radius,color)
 
 func opening_tip():
 	if wave!=0 or trial_day or not guide or trained or swaps>=2: return ""
@@ -2006,10 +2028,10 @@ func draw_hud(slam_left=0.0):
 		if glade.aligned and glade.patch_index>=0 and glade.phase in ["track","lock"]:
 			var i=glade.patch_index
 			var ice=glade.frozen_trip if glade.phase=="lock" else grass.frost[i]>0
-			if grass_fire[i]>0 and ice: message="冰火萤草 · 撞草群冻后爆燃"
+			if grass_fire[i]>0 and ice: message="冰火萤草 · 撞草减速并爆燃" if night.active else "冰火萤草 · 撞草群冻后爆燃"
 			elif grass_fire[i]>0:
 				message="火草诱扑 · 等红线锁定再离开" if glade.fire_target==i and glade.phase=="track" else "影豹将撞火草 · 等待爆燃"
-			elif ice: message="冰草拦截 · 影豹撞草会群冻"
+			elif ice: message="冰草拦截 · 撞草减速周围敌人" if night.active else "冰草拦截 · 影豹撞草会群冻"
 		if glade.phase in ["track","lock","rush"]:
 			var foot=Geometry2D.get_closest_point_to_segment(hero,glade.p,glade.end) if glade.p!=glade.end else glade.p
 			if foot.distance_to(hero)<=glade.width and not glade.hit:
@@ -2039,8 +2061,8 @@ func draw_hud(slam_left=0.0):
 					tip="冰火萤草已就绪 · 靠近这片草才能诱扑"
 					dual=true
 				if dual: continue
-				if grass.frost[i]>0: tip="用烬狼射击冰草 · 撞草时群冻再爆燃"
-				elif grass_fire[i]>0: tip="用霜鸦射击火草 · 撞草时群冻再爆燃"
+				if grass.frost[i]>0: tip="用烬狼射击冰草 · 撞草时减速并爆燃" if night.active else "用烬狼射击冰草 · 撞草时群冻再爆燃"
+				elif grass_fire[i]>0: tip="用霜鸦射击火草 · 撞草时减速并爆燃" if night.active else "用霜鸦射击火草 · 撞草时群冻再爆燃"
 		draw_encounter_label(tip,MINT)
 	elif lamp.active and lamp.phase=="rest" and lamp.stopped:
 		draw_encounter_label(lamp.hint,MINT)
@@ -2272,7 +2294,7 @@ func draw_deck_hud():
 	var shadow=pending_pincer()
 	if bait!=null:
 		var prompt="空格引爆" if dash_cd<=0 else "等冲刺"
-		if post_ready: prompt="引爆 + "+SURGE_NAMES[current()]
+		if post_ready: prompt="引爆 + "+surge_name(current())
 		if dash_cd>bait.t: prompt="冲刺冷却中"
 		label("吸弹 %d/%d   ·   %s   %.1f 秒"%[bait.caught,int(decoy.capacity),prompt,ceilf(bait.t*10)/10],974,667,16,GOLD,true)
 		if not deck.is_empty() and saved_rounds()>0: label("或留弹"+return_title(next_card()),1147,691,15,MINT,true)
@@ -2440,7 +2462,7 @@ func draw_bell_hint():
 	draw_encounter_label(msg,hue)
 
 func draw_grass_wire_hint():
-	var msg="按住左键瞄准草心借雷 · 雷柱落草也能架网"
+	var msg="瞄准草心借雷 · 在草上放塔也能架网" if night.active else "按住左键瞄准草心借雷 · 雷柱落草也能架网"
 	var hue=HUES[STAG]
 	if grass_wire.rest>0:
 		msg="雷网恢复中  %.1f 秒"%(ceilf(grass_wire.rest*10)/10)

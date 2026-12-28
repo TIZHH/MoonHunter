@@ -1,24 +1,26 @@
 # 月影猎手
 
-**0.127.0 试玩版 · Godot 4.6.1 · Windows x64**
+**0.128.0 试玩版 · Godot 4.6.1 · Windows x64**
 
-[本机启动](dist/MoonHunter.exe) · [离线包](dist/MoonHunter-0.127.0-Win64.zip) · [操作说明](试玩说明.txt) · [搭配与成长](面具与循环牌.md)
+[本机启动](dist/MoonHunter.exe) · [离线包](dist/MoonHunter-0.128.0-Win64.zip) · [操作说明](试玩说明.txt) · [搭配与成长](面具与循环牌.md)
 
 ## 萤火林 · 守到天亮
 
-开局按 Tab 选搭档，Q 换首发，Enter 出发。在萤火林守住 20 分钟。敌人不断进场，原地升级，全程不换地图。
+开局按 Tab 换搭档，Q 换首发，Enter 出发。默认霜鸦和烬狼，按一次 Tab 换成霜鸦和鸣鹿。无牌开局，在萤火林生存 20 分钟。
 
-- **蓝晶**　靠近吸取。经验满时按 1–4 选攻击、攻速、移速或技能急速。两面共享，不设单项点数上限。
-- **金星**　选普攻强化，或按 R 改造 E。改造页按 Q 选面具。金冠精英必掉金星。
+- **蓝晶**　靠近吸取。经验满后按 1–8 或点击，选择攻击、攻速、移速、技能急速、暴击、射程、拾取或冲刺急速。两面共享，同一项可以反复加。
+- **金星**　强化一副面具的普攻，或按 R 改造 E。达到 12 级且该面具已有两次普攻强化后，再用金星选一种武器形态。金冠精英必掉金星。
 - **红心**　受伤后靠近回复 1 心。满血时留在地上。
 
 WASD 移动，自动普攻。按住左键瞄准，空格冲刺。Q 只换面，E 或右键施法，两面各自冷却。Esc 暂停，T 回标题。开局及每分钟保存，续玩时重新生成敌群。
 
-新版进度单独保存在 `user://firefly-night.dat`。旧地图和 13 波流程留在工程中，暂不开放选图。[上一版试玩包](dist/MoonHunter-0.126.0-Win64.zip) 仍可继续旧档。
+**试试三种距离**　霜鸦移动蓄力，用单箭减速追兵。烬狼贴近打散弹，站稳蓄力后再拉开，让灼烧补伤。鸣鹿用小范围落雷，按 E 在脚下放塔，把怪引进射程。赤狐仍可选。
+
+进度保存在 `user://firefly-night.dat`。续玩 0.127.0 存档时保留原有点数、已选形态和技能，按本版数值结算。旧地图和 13 波流程保留，[0.126.0 试玩包](dist/MoonHunter-0.126.0-Win64.zip) 可继续更早的多地图进度。
 
 ### 验证与导出
 
-在项目根目录将 APPDATA 指向 .build 下独立目录，再用 Godot 4.6.1 运行 `-s tests/night_play.gd --resolution 960x540 --audio-driver Dummy` 做窗口检查。完整计时检查可单独运行 `--headless -s tests/night_endurance.gd`。检查通过后使用 `./tests/release.ps1` 在本地打包。
+在项目根目录将 APPDATA 指向 .build 下独立目录，再用 Godot 4.6.1 运行 `-s tests/night_play.gd --resolution 960x540 --audio-driver Dummy` 做窗口检查。换用 `tests/night_weapons.gd` 验证三种武器、形态门槛和八项加点。完整计时检查可单独运行 `--headless -s tests/night_endurance.gd`。检查通过后使用 `./tests/release.ps1` 在本地打包。
 
 <details>
 <summary>0.126.0 及以前的多地图规则与验证方法</summary>

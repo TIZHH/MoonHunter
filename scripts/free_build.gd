@@ -9,6 +9,7 @@ var cycle=0
 var traded=0
 var edit=0
 var stats=[0,0,0,0]
+var crit_meter=0
 var returns=[false,false]
 var wind=[0,0]
 var mains=[]
@@ -52,7 +53,8 @@ func reset():
 	edit=0
 	returns.fill(false)
 	wind.fill(0)
-	stats.fill(0)
+	stats=[0,0,0,0]
+	crit_meter=0
 	mains=[-1,-1]
 	links=[-1,-1]
 	roads.fill(0)
@@ -160,8 +162,29 @@ func adjust(i:int,delta:int) -> bool:
 func refund():
 	stats.fill(0)
 
+func stat(i:int) -> Dictionary:
+	return rules.stats[i] if ranks.is_empty() else rules.night_stats[i]
+
 func _factor(i:int) -> float:
-	return 1.0+stats[i]*rules.stats[i].step if active else 1.0
+	return 1.0+stats[i]*stat(i).step if active and i<stats.size() else 1.0
+
+func reach() -> float:
+	return _factor(5)
+
+func pickup() -> float:
+	return _factor(6)
+
+func dash_haste() -> float:
+	return _factor(7)
+
+# Accumulate the fraction on actual contacts only. At 125% each hit
+# already doubles and every fourth hit triples. A miss spends nothing.
+func crit() -> int:
+	if ranks.is_empty() or stats[4]==0: return 1
+	crit_meter+=stats[4]*roundi(100*stat(4).step)
+	var extra=floori(crit_meter/100.0)
+	crit_meter%=100
+	return 1+extra
 
 func power() -> float:
 	return _factor(0)

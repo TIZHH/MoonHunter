@@ -25,6 +25,8 @@ func setup(host,selection:Array,with_upgrade:bool):
 		"stage":host.free_build.stage,
 		"cycle":host.free_build.cycle,
 		"ranks":host.free_build.ranks.duplicate(),
+		"level":host.growth.night_level,
+		"crit_meter":host.free_build.crit_meter,
 		"traded":host.free_build.traded,
 		"leg":host.free_build.leg,
 		"stats":host.free_build.stats.duplicate(),
@@ -48,6 +50,8 @@ func _restart_range():
 	free_build.stage=_snapshot.stage
 	free_build.cycle=_snapshot.cycle
 	free_build.ranks=_snapshot.ranks.duplicate()
+	free_build.crit_meter=_snapshot.crit_meter
+	growth.night_level=_snapshot.level
 	free_build.traded=_snapshot.traded
 	free_build.leg=_snapshot.leg
 	free_build.stats=_snapshot.stats.duplicate()

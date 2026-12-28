@@ -1,8 +1,10 @@
 extends RefCounted
 
+const PAIRS=[[0,2],[0,3],[2,3],[0,1],[1,2],[1,3]]
 const Save=preload("res://scripts/night_save.gd")
 static var rules=JSON.parse_string(FileAccess.get_file_as_string("res://data/night.json"))
 var loot=preload("res://scripts/night_loot.gd").new()
+var thunder=preload("res://scripts/night_thunder.gd").new()
 var director=preload("res://scripts/night_director.gd").new()
 var active=false
 var level=1
@@ -12,6 +14,19 @@ var gold=0
 var focus=0
 var editing=0
 var next_save=0.0
+var _profiles=[null,null,null,null]
+
+func weapon(g,mask):
+	var w=g.growth.profile(g,mask,rules.weapons[mask])
+	if mask==g.STAG: return thunder.profile(g,w)
+	var scale=g.free_build.reach()
+	if scale==1.0: return w
+	var cached=_profiles[mask]
+	if cached!=null and is_same(cached.base,w) and cached.scale==scale: return cached.weapon
+	var changed=w.duplicate()
+	changed.reach*=scale
+	_profiles[mask]={"base":w,"scale":scale,"weapon":changed}
+	return changed
 
 func prepare(g,enabled):
 	active=enabled
@@ -23,6 +38,10 @@ func prepare(g,enabled):
 	editing=0
 	next_save=rules.interval
 	g.free_build.ranks=[0,0] if enabled else []
+	g.growth.night_level=level if enabled else 0
+	if enabled:
+		g.free_build.stats.resize(g.free_build.rules.night_stats.size())
+		g.free_build.stats.fill(0)
 	loot.begin(g)
 
 func begin(g):
@@ -32,11 +51,12 @@ func begin(g):
 func need(at=-1) -> int:
 	return int(rules.first)+floori(rules.slope*((level if at<0 else at)-1))
 
-func add_xp(_g,amount):
+func add_xp(g,amount):
 	xp+=int(amount)
 	while xp>=need():
 		xp-=need()
 		level+=1
+		g.growth.night_level=level
 		pending+=1
 
 func add_gold(_g):
@@ -127,18 +147,20 @@ func take_skill(g,index):
 	done(g,g.MASKS[g.pair[editing]]+" · "+list[index][1])
 
 func take_stat(g,index):
-	if g.mode!="night_stat" or pending<=0 or index not in [0,1,2,3]: return
+	if g.mode!="night_stat" or pending<=0 or index<0 or index>=g.free_build.stats.size(): return
 	var f=g.free_build
 	var old_cd=f.cooldown()
 	var old_speed=f.haste()
+	var old_dash=f.dash_haste()
 	f.stats[index]+=1
 	g.power=f.power()
 	g.other_power=g.power
 	g.card_cd*=f.cooldown()/old_cd
 	g.other_card_cd*=f.cooldown()/old_cd
 	g.attack_cd*=old_speed/f.haste()
+	g.dash_cd*=old_dash/f.dash_haste()
 	pending-=1
-	done(g,f.rules.stats[index].name+" +%d%%"%roundi(100*f.rules.stats[index].step))
+	done(g,f.stat(index).name+" +%d%%"%roundi(100*f.stat(index).step))
 
 func finish(g):
 	g.win=g.hp>0 and g.elapsed>=rules.duration-0.000001
@@ -151,6 +173,10 @@ func restore(g,s):
 	g.hunt_seed=s.hunt_seed
 	var f=g.free_build
 	for field in ["stats","mains","links","wind","returns","ranks"]: f.set(field,s[field].duplicate())
+	# 0.127 had four attributes. Keep spent points and existing forms.
+	while f.stats.size()<f.rules.night_stats.size(): f.stats.append(0)
+	f.crit_meter=s.get("crit_meter",0)
+	g.growth.night_level=s.level
 	g.growth.owned=s.owned.duplicate(true)
 	f.edit=s.hand
 	f.apply(g)

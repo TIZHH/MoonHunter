@@ -20,7 +20,7 @@ func _card(g):
 func _partner(g):
 	var main=g.current()
 	var sub=g.pair[1-g.hand]
-	var rule=g.partner_attack.rule(main,sub)
+	var rule=g.partner_attack.rule(main,sub) if g.free_build.ranks.is_empty() else g.free_build_art.night_weapon(g,main)
 	g.label(g.MASKS[main]+"主手",436,26,18,g.HUES[main],true)
 	g.label("+",526,26,18,g.PALE,true)
 	g.label(g.MASKS[sub]+"后备",557,26,18,g.HUES[sub],true)
@@ -81,7 +81,7 @@ func _opening(g):
 		hue=g.MINT
 	g.mid(g.MASKS[sub]+" · "+link.name+"    "+state,x,129,17,hue,true)
 	g.mid(trigger,x,153,16,g.GOLD if not preview else g.PALE)
-	g.mid(link.tip,x,176,16,g.WHITE if not preview else g.PALE)
+	g.mid(g.free_build_art.link_tip(g,link),x,176,16,g.WHITE if not preview else g.PALE)
 	if mask==g.STAG:
 		var note="三边扫过沿途目标"
 		if preview:

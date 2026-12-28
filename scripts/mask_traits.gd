@@ -38,9 +38,21 @@ func tick(g,dt,distance):
 		window-=dt
 		if window<=0: rounds=0
 
+# Store the charge on the shot at launch. All pellets from a held
+# shot get the same bonus even if the player moves or switches masks.
+func release(g,mask) -> float:
+	var r=rules.primary[mask]
+	if mask==g.CROW and bow_distance>=r.distance:
+		bow_distance=0
+	elif mask==g.WOLF and steady>=r.charge:
+		steady=0
+	else: return 1.0
+	g.fx("pulse",g.hero,g.HUES[mask],0.18,34)
+	return g.night.rules.weapons[mask].charged
+
 # Called once per real volley. The first victim may have died to that hit.
 func strike(g,mask,e,origin,dir,reach=0.0):
-	if mask!=g.current(): return
+	if mask!=g.current() or (not g.free_build.ranks.is_empty() and mask!=g.FOX): return
 	var rule=rules.primary[mask]
 	match mask:
 		g.CROW:

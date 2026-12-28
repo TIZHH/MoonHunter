@@ -149,7 +149,7 @@ func _process(dt):
 
 func new_hunt(continuous=false):
 	_leave_trial()
-	pair=Ledger.PAIRS[0].duplicate()
+	pair=(night.PAIRS[0] if continuous else Ledger.PAIRS[0]).duplicate()
 	variant_index=Book.BARE
 	trial_day=0
 	free_build.begin(self)
@@ -229,7 +229,8 @@ func camp_action(action,v):
 	match action:
 		"free_pair":
 			if f.cycle==0 and f.round_index()==0:
-				pair=Ledger.PAIRS[(Ledger.PAIRS.find(pair)+1)%Ledger.PAIRS.size()].duplicate()
+				var pairs=night.PAIRS if night.active else Ledger.PAIRS
+				pair=pairs[(pairs.find(pair)+1)%pairs.size()].duplicate()
 		"free_edit": f.edit=v
 		"free_road":
 			f.roads[wave]=posmod(f.roads[wave]+v,f.rules.roads[wave].size())
@@ -471,9 +472,14 @@ func _input(event):
 		activate("sound")
 		return
 	if mode in ["night_stat","night_skill"]:
-		var count=4 if mode=="night_stat" else night.choices(self).size()
+		var count=free_build.stats.size() if mode=="night_stat" else night.choices(self).size()
 		if k in [KEY_LEFT,KEY_UP,KEY_RIGHT,KEY_DOWN]:
-			night.focus=posmod(night.focus+(-1 if k in [KEY_LEFT,KEY_UP] else 1),count)
+			if mode=="night_stat":
+				var row=night.focus%4
+				if k in [KEY_LEFT,KEY_RIGHT]: night.focus=(night.focus+4)%count
+				else: night.focus=night.focus-row+posmod(row+(-1 if k==KEY_UP else 1),4)
+			else:
+				night.focus=posmod(night.focus+(-1 if k in [KEY_LEFT,KEY_UP] else 1),count)
 			hover=Vector2(-1,-1)
 		elif k>=KEY_1 and k<KEY_1+count: activate(mode,k-KEY_1)
 		elif k==KEY_ENTER: activate(mode,night.focus)

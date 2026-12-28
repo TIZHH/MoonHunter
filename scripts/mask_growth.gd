@@ -1,8 +1,12 @@
 extends RefCounted
 
 static var rules=JSON.parse_string(FileAccess.get_file_as_string("res://data/mask_growth.json"))
+static var night_rules=JSON.parse_string(FileAccess.get_file_as_string("res://data/night_growth.json"))
 const WIDE=0
 const FOCUSED=4
+const CROW=0
+const WOLF=2
+var night_level=0
 var owned=[[],[],[],[]]
 var active=[]
 var pool=[]
@@ -16,6 +20,7 @@ var _ice=false
 var _fire=false
 
 func reset():
+	night_level=0
 	for mask in owned.size():
 		owned[mask].clear()
 	_profiles.fill(null)
@@ -32,16 +37,22 @@ func begin_wave():
 	_shard_hit=false
 
 func card(mask:int,id:int) -> Dictionary:
+	if night_level>0:
+		return night_rules.cards[mask][id]
 	return rules.cards[mask][id]
+
+func shape_locked(mask:int) -> bool:
+	if night_level<=0 or WIDE in owned[mask] or FOCUSED in owned[mask]: return false
+	return night_level<night_rules.shape_level or owned[mask].size()<night_rules.shape_upgrades
 
 func options(mask:int) -> Array[int]:
 	var result:Array[int]=[]
 	if mask<0 or mask>=owned.size(): return result
 	var picks=owned[mask]
-	var shaped=WIDE in picks or FOCUSED in picks
+	var no_shape=WIDE in picks or FOCUSED in picks or shape_locked(mask)
 	for value in rules.offer_order:
 		var id=int(value)
-		if id in picks or (shaped and (id==WIDE or id==FOCUSED)): continue
+		if id in picks or (no_shape and (id==WIDE or id==FOCUSED)): continue
 		var need=int(card(mask,id).get("need",-1))
 		if need<0 or need in picks: result.append(id)
 	return result
@@ -52,11 +63,36 @@ func take(mask:int,id:int) -> bool:
 	_profiles[mask]=null
 	return true
 
+# Read the target's status before this projectile applies its slow or burn.
+func arrow_slow():
+	return card(CROW,1) if night_level>0 and 1 in owned[CROW] else null
+
+func burn_bonus() -> float:
+	return card(WOLF,1).seconds if night_level>0 and 1 in owned[WOLF] else 0.0
+
+func arrow_multiplier(g,e) -> float:
+	if night_level<=0 or e.frost<=0 or 2 not in owned[g.CROW]: return 1.0
+	var scale=1.0+card(g.CROW,2).bonus
+	var finisher=card(g.CROW,3)
+	if 3 in owned[g.CROW] and e.hp<=e.maxhp*finisher.threshold: scale+=finisher.bonus
+	return scale
+
+func pellet_multiplier(g,e) -> float:
+	if night_level<=0 or e.burn<=0 or 2 not in owned[g.WOLF]: return 1.0
+	return 1.0+card(g.WOLF,2).bonus
+
+func pellet_bonus(e,count:int) -> float:
+	if night_level<=0 or e.burn<=0 or 3 not in owned[WOLF]: return 0.0
+	var brand=card(WOLF,3)
+	# A piercing slug cannot land three pellets on the same target.
+	return brand.damage if count==(1 if FOCUSED in owned[WOLF] else brand.count) else 0.0
+
 # The armory is shared by all scenes. Rebuild only after a pick or weapon change.
 func profile(g,mask,w) -> Dictionary:
 	if not g.free_build.active or owned[mask].is_empty(): return w
 	var cached=_profiles[mask]
-	if cached!=null and is_same(cached.base,w): return cached.weapon
+	var night=night_level>0
+	if cached!=null and cached.night==night and is_same(cached.base,w): return cached.weapon
 	var changed=w.duplicate()
 	if FOCUSED in owned[mask]:
 		changed.merge(card(mask,FOCUSED).profile,true)
@@ -74,8 +110,8 @@ func profile(g,mask,w) -> Dictionary:
 			g.STAG:
 				changed.radial=true
 				changed.count=int(rule.count)
-	if mask==g.CROW and 1 in owned[mask]: changed.frost=int(card(mask,1).layers)
-	_profiles[mask]={"base":w,"weapon":changed}
+	if night_level<=0 and mask==g.CROW and 1 in owned[mask]: changed.frost=int(card(mask,1).layers)
+	_profiles[mask]={"base":w,"weapon":changed,"night":night}
 	return changed
 
 func swing(g,mask,origin,dir,w):
@@ -100,6 +136,7 @@ func _release(index):
 
 func strike(g,mask,victim,origin,dir):
 	if not g.free_build.active or 1 not in owned[mask] or mask==g.CROW: return
+	if night_level>0 and mask!=g.FOX: return
 	var rule=card(mask,1)
 	var a=_acquire(mask,origin if mask==g.FOX else victim.p)
 	if a==null: return
@@ -131,12 +168,13 @@ func _area(g,mask,p,rule):
 # the final blow. Blast kills can't re-enter. A crystal kill may burst once
 # but cannot release another generation of crystals.
 func death(g,victim,_owner):
+	if night_level>0: return
 	if victim.ice<=0 and victim.get("growth_ice_at",-1)!=g.elapsed: return
 	ice_burst(g,victim.p)
 
 # A shattered, frozen barrel can trigger the same passive without a kill.
 func ice_burst(g,p) -> bool:
-	if _bursting or not g.free_build.active or 1 not in owned[g.CROW]: return false
+	if night_level>0 or _bursting or not g.free_build.active or 1 not in owned[g.CROW]: return false
 	_bursting=true
 	_area(g,g.CROW,p,card(g.CROW,1))
 	g.play_fx("crack")

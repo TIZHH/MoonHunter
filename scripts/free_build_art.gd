@@ -1,6 +1,9 @@
 extends RefCounted
 
-const PALETTE=[Color("ff8091"),Color("ffc775"),Color("78efcf"),Color("99c7ff")]
+const PALETTE=[
+	Color("ff8091"),Color("ffc775"),Color("78efcf"),Color("99c7ff"),
+	Color("ffaca2"),Color("f2dc82"),Color("7bdeff"),Color("ceafff")
+]
 const WINDS=["聚风","风盾","游龙"]
 const BLADES=["远投","回刃"]
 
@@ -14,6 +17,7 @@ func _form(g,i):
 func _main_name(g,i):
 	var form=_form(g,i)
 	var id=g.free_build.mains[i]
+	if id<0 and not g.free_build.ranks.is_empty(): return g.night.rules.weapons[g.pair[i]].skill
 	if id<0: return g.Book.technique(g.pair[i],-1).name
 	if form: return BLADES[form] if id==g.THROW else WINDS[form]
 	return g.CARDS[id]
@@ -29,6 +33,14 @@ func attack_links(g,mask):
 	if mask==g.WOLF: return g.wolf_links
 	if mask==g.STAG: return g.stag_links
 	return null
+
+# The practice range inherits the two skill ranks, but does not run the night clock.
+func link_tip(g,link):
+	return link.tip if g.free_build.ranks.is_empty() else link.get("night_tip",link.tip)
+
+func night_weapon(g,mask):
+	var form=attack_links(g,mask).form_for(g)
+	return g.growth.card(mask,form) if form>=0 else g.night.rules.weapons[mask]
 
 func link_trigger(g,mask,form,brief=false):
 	var wide=form==g.growth.WIDE
@@ -73,7 +85,7 @@ func _tip(g,id,link):
 	return f.tip(id)
 
 func _bonus(f,i):
-	return "+%d%%"%roundi(f.stats[i]*f.rules.stats[i].step*100)
+	return "+%d%%"%roundi(f.stats[i]*f.stat(i).step*100)
 
 # Secondary controls share one quiet treatment. Enter stays the only red action.
 func _button(g,r,text,action,value=0,enabled=true):
@@ -237,6 +249,22 @@ func _effect_hint(g,mask,link):
 					return "留身  %.1f 秒  ·  出圈夹击"%(ceilf(z.t*10)/10)
 	return ""
 
+func _night_hand(g,mask,x):
+	var weapon=night_weapon(g,mask)
+	var base=g.night.rules.weapons[mask]
+	var tip=base.tip
+	var hue=g.PALE
+	if mask in [g.CROW,g.WOLF]:
+		var charge=g.traits.progress(g)
+		var action="移动" if mask==g.CROW else "站稳"
+		if charge>=1.0:
+			tip=action+"蓄力就绪"
+			hue=g.GOLD
+		elif mask==g.WOLF and (charge>0 or weapon!=base): tip="站稳蓄力，命中灼烧"
+		elif mask==g.CROW and weapon!=base: tip="移动蓄力，箭矢减速"
+		_bar(g,x,709,238,charge,g.GOLD if charge>=1.0 else g.HUES[mask])
+	g.label(weapon.name+"   ·   "+tip,x,702,15,hue)
+
 func _hand(g,i,x):
 	var f=g.free_build
 	var mask=g.pair[i]
@@ -264,13 +292,16 @@ func _hand(g,i,x):
 	elif active and g.wind_evo.kind==g.wind_evo.SHIELD: msg="风盾 ×%d"%g.wind_evo.remaining
 	if msg!="":
 		g.label(msg,x+160,702,16,g.GOLD)
+	elif active and not f.ranks.is_empty():
+		_night_hand(g,mask,x+160)
 	elif active:
 		var links=attack_links(g,mask)
 		var shape=links.form_for(g)
 		var current=_partner(g,i).name if shape<0 else links.rule(g.pair[1-i],shape).name
 		g.label(current+"   ·   "+g.traits.hint(g),x+160,702,15,g.PALE)
 	elif g.bond.enabled:
-		g.label("再命中 %d 轮  ·  "%(int(g.bond.rules.interval)-g.bond.count)+g.bond.rules.reserve[mask].name+"援助",x+160,702,16,g.PALE)
+		var aid=g.bond.rules.reserve[mask].name if f.ranks.is_empty() else g.MASKS[mask]
+		g.label("再命中 %d 轮  ·  "%(int(g.bond.rules.interval)-g.bond.count)+aid+"援助",x+160,702,16,g.PALE)
 
 func hud(g):
 	_hand(g,0,6)
@@ -281,12 +312,15 @@ func hud(g):
 		var ready=g.bond.ready
 		var name=g.bond.combo(g).name
 		g.mid("共鸣   "+name+("   已满" if ready else ""),640,702,16,g.GOLD if ready else g.PALE,true)
-	_bar(g,556,709,168,1-g.dash_cd/g.hunter.dash_cooldown,g.MINT)
+	var full=g.hunter.dash_cooldown
+	if not g.free_build.ranks.is_empty(): full/=g.free_build.dash_haste()
+	_bar(g,556,709,168,1-g.dash_cd/full,g.MINT)
 
 func _summary_mask(g,i,x):
 	var mask=g.pair[i]
 	var lead=i==g.hand
 	var role=g.traits.rules.primary[mask] if lead else g.bond.rules.reserve[mask]
+	if not g.free_build.ranks.is_empty(): role=night_weapon(g,mask)
 	var hue=g.HUES[mask]
 	g.draw_rect(Rect2(x,180,490,232),Color(hue,0.045))
 	g.draw_rect(Rect2(x,180,490,3),hue)
@@ -294,7 +328,6 @@ func _summary_mask(g,i,x):
 	g.label(g.MASKS[mask],x+107,226,24,hue,true)
 	g.label("主手" if lead else "后备",x+193,225,17,g.PALE)
 	g.label("E   "+_loadout(g,i),x+107,259,19,g.WHITE)
-	var move=_partner(g,i)
 	g.label(role.name,x+26,304,18,g.GOLD,true)
 	g.label(role.tip,x+118,304,17,g.PALE)
 	var links=attack_links(g,mask)
@@ -302,8 +335,16 @@ func _summary_mask(g,i,x):
 	if form>=0:
 		var link=links.rule(g.pair[1-i],form)
 		g.label(link.name,x+26,339,18,hue,true)
-		g.label(link_trigger(g,mask,form,true)+" · "+link.tip,x+118,339,15,g.WHITE)
+		g.label(link_trigger(g,mask,form,true)+" · "+link_tip(g,link),x+118,339,15,g.WHITE)
+	elif not g.free_build.ranks.is_empty():
+		var rules=g.growth.night_rules
+		var total=int(rules.shape_upgrades)
+		var progress="等级 %d / %d    ·    本面具强化 %d / %d"%[mini(g.night.level,int(rules.shape_level)),int(rules.shape_level),mini(g.growth.owned[mask].size(),total),total]
+		if not g.growth.shape_locked(mask): progress="已解锁，拾取金星可选"
+		g.label("形态",x+26,339,18,hue,true)
+		g.label(progress,x+118,339,17,g.PALE)
 	else:
+		var move=_partner(g,i)
 		g.label(move.name,x+26,339,18,hue,true)
 		g.label(move.tip,x+118,339,17,g.WHITE)
 	_growth(g,mask,x+26,386)

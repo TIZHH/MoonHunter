@@ -2,6 +2,17 @@
   "interval": 4,
   "notice": 0.75,
   "retarget": 220,
+  "night_reserve": [
+    {"name":"迟霜","damage":5,"layers":1,"cue":"frost"},
+    {"name":"截弹","damage":6,"radius":145,"limit":1,"cue":"slash"},
+    {"name":"引火","damage":3,"cue":"ember"},
+    {"name":"跳电","damage":5,"reach":140,"limit":2,"cue":"zap"}
+  ],
+  "night_combos": {
+    "01":{"name":"霜刃","tip":"穿过敌群，沿途斩击并减速","width":38,"layers":1,"damage":14,"shatter":0,"limit":5,"cue":"crack"},
+    "02":{"name":"冰火涡","tip":"落点聚怪，减速并点燃","radius":132,"core":46,"layers":1,"damage":5,"limit":4,"cue":"weave"},
+    "03":{"name":"霜雷链","tip":"落点跳电，减速最多四敌","radius":210,"reach":160,"layers":1,"spread":1,"damage":11,"limit":4,"cue":"zap"}
+  },
   "reserve": [
     {"name":"冰锁", "tip":"冻住命中目标，打断蓄力", "damage":5, "layers":3, "cue":"frost"},
     {"name":"截弹", "tip":"斩击目标，截掉身边一颗敌弹", "damage":8, "radius":145, "limit":1, "cue":"slash"},

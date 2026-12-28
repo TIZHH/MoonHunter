@@ -5,13 +5,13 @@
   "width": 18,
   "limit": 4,
   "wide": [
-    {"name":"双月霜","tip":"回斩沿途各叠两霜","damage":7,"layers":2},
+    {"name":"双月霜","tip":"回斩沿途各叠两霜","night_tip":"回斩减速沿途敌人","damage":7,"layers":2},
     {},
     {"name":"焰合","tip":"回斩点燃沿途敌人","damage":6,"burn":0.72},
     {"name":"双引电","tip":"两端各引雷击一名旁敌","damage":7,"reach":150,"extra":5}
   ],
   "focused": [
-    {"name":"冰钉","tip":"回斩冻住首名敌人","damage":8,"layers":3},
+    {"name":"冰钉","tip":"回斩冻住首名敌人","night_tip":"回斩使首名敌人减速","damage":8,"layers":3},
     {},
     {"name":"焰归","tip":"收刀处爆燃一圈","damage":8,"radius":76,"extra":7},
     {"name":"逐电","tip":"从首敌向旁敌跳雷两次","damage":8,"reach":160,"extra":5,"jumps":2}

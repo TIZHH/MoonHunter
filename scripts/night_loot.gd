@@ -95,7 +95,7 @@ func tick(g,dt):
 		var kind=item.kind
 		if kind==HEART and g.hp>=rules.health: continue
 		if not item.pull:
-			var reach=rules.attract[kind]
+			var reach=rules.attract[kind]*g.free_build.pickup()
 			if item.p.distance_squared_to(g.hero)>reach*reach: continue
 			item.pull=true
 		item.p=item.p.move_toward(g.hero,rules.speed*dt)

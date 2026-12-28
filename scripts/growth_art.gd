@@ -98,7 +98,7 @@ func _pierce(g,m,p,t):
 			var h=12+roundi(4*sin(t*23+j*4))
 			g.draw_rect(Rect2(at.x-6,at.y-h-9,12,h),g.FLAME)
 			g.draw_rect(Rect2(at.x-3,at.y-h-15,6,h+4),g.GOLD)
-			if j==count-1:
+			if j==count-1 and g.growth.night_level==0:
 				var radius=clampf((t-0.54)*90,10,30)
 				g.draw_arc(at,radius,0,TAU,20,g.GOLD,3)
 		else:
@@ -130,6 +130,53 @@ func _pierce(g,m,p,t):
 			g.diamond(tip,7,g.WHITE)
 			_refraction(g,origin+Vector2.RIGHT*218,t)
 	g.sprite(g.players[m],origin,3)
+
+func _night_preview(g,m,id,start,p,t):
+	var hue=g.HUES[m]
+	var rule=g.growth.card(m,id)
+	var at=p+Vector2(14,0)
+	var flash=t>=0.5 or g.subtle
+	if m==g.STAG:
+		var r=36 if id==1 else 24
+		g.draw_circle(at,r,Color(hue,0.13))
+		g.draw_arc(at,r,0,TAU,32,hue,2)
+		g.sprite(g.mobs[0],at,2)
+		_bolt(g,at+Vector2(-7,-43),at,hue)
+		if id==1: g.draw_arc(at,24,0,TAU,24,Color(g.WHITE,0.45),1)
+		if id==2 and flash:
+			_bolt(g,at+Vector2(25,-43),at,g.WHITE)
+			g.mid("×2",at.x+58,at.y+7,18,g.WHITE,true)
+		if id==3:
+			var tower=at+Vector2(-58,10)
+			g.draw_rect(Rect2(tower.x-6,tower.y-16,12,32),hue)
+			g.diamond(tower+Vector2.UP*16,9,g.WHITE)
+			if flash: _bolt(g,tower+Vector2.UP*16,at,g.GOLD)
+		return
+	var tip=(start+Vector2.RIGHT*22).lerp(at,minf(1,t*2))
+	g.sprite(g.mobs[0],at,2,Color("ffe5c1") if flash else g.WHITE)
+	if m==g.CROW:
+		g.draw_line(tip-Vector2(25,0),tip,hue,4)
+		g.diamond(tip,5,g.WHITE)
+		for j in 3:
+			var side=at+Vector2(19+j*7,-8+j*7)
+			g.draw_line(side,side+Vector2(14,0),g.MINT,3)
+		if id==3:
+			g.draw_rect(Rect2(at.x-19,at.y-28,38,5),g.INK)
+			g.draw_rect(Rect2(at.x-19,at.y-28,38*rule.threshold,5),g.RED)
+	else:
+		for j in 3:
+			var lane=tip+Vector2(-10*abs(j-1),8*(j-1))
+			g.draw_line(lane-Vector2(15,0),lane,g.GOLD,3)
+		for j in 3:
+			var h=19+5*sin(t*TAU+j*4)
+			g.draw_rect(Rect2(at.x-9+6*j,at.y-h,6,h),g.FLAME)
+			g.draw_rect(Rect2(at.x-8+6*j,at.y-h,4,h*0.5),g.GOLD)
+	if flash:
+		var tag=""
+		if id==1: tag="+%.1f 秒"%rule.seconds
+		elif rule.has("bonus"): tag="+%d%%"%roundi(rule.bonus*100)
+		else: tag="+%d"%rule.damage
+		g.mid(tag,at.x+67,at.y+6,17,g.MINT if id==1 else g.GOLD,true)
 
 func _preview(g,m,id,p):
 	var hue=g.HUES[m]
@@ -164,6 +211,8 @@ func _preview(g,m,id,p):
 					if t>0.24: _blade_mark(g,at+Vector2(0,-23),start,t)
 			g.STAG:
 				_triangle(g,start,t)
+	elif g.growth.night_level>0 and m!=g.FOX:
+		_night_preview(g,m,id,start,p,t)
 	elif m==g.FOX:
 		var tip=start+Vector2(30+127*(t if id==1 else sin(t*PI)),0)
 		var facing=-1 if id>1 and t>0.5 else 1
@@ -220,6 +269,7 @@ func _card(g,index,x,y):
 	g.label(card.name,x-119,y+35,23,g.WHITE,true)
 	var shape=id in [g.growth.WIDE,g.growth.FOCUSED]
 	var tag="连锁  %d / 3"%id
+	if g.growth.night_level>0: tag="强化  %d / 3"%id
 	if id==g.growth.WIDE: tag="形态 · 范围"
 	if id==g.growth.FOCUSED: tag="形态 · 前刺" if mask==g.FOX else "形态 · 直线"
 	g.mid(tag,x+108,y+33,17,hue if shape else g.MINT,true)
@@ -232,7 +282,7 @@ func _card(g,index,x,y):
 		g.draw_rect(Rect2(x-172,y+151,344,48),Color(g.HUES[sub],0.09))
 		var trigger=g.free_build_art.link_trigger(g,mask,id,true)
 		g.mid(trigger+"  →  "+g.MASKS[sub]+" · "+link.name,x,y+170,16,g.HUES[sub],true)
-		if focused: g.mid(link.tip,x,y+192,16,g.WHITE)
+		if focused: g.mid(g.free_build_art.link_tip(g,link),x,y+192,16,g.WHITE)
 	else:
 		_preview(g,mask,id,Vector2(x,y+105))
 		g.mid(card.tip,x,y+186,18,g.WHITE if focused else g.PALE)
@@ -255,6 +305,9 @@ func _row(g,start,count,y):
 	var header=minf(300,left)
 	g.label(g.MASKS[mask]+("  ·  上场" if g.current()==mask else "  ·  后备"),header,y-14,20,hue,true)
 	g.label(line,header+158,y-14,17,g.PALE)
+	if g.growth.shape_locked(mask):
+		var need=int(g.growth.night_rules.shape_upgrades)
+		g.label("形态未解锁    强化 %d / %d"%[mini(names.size(),need),need],header+450,y-14,17,g.GOLD)
 	for j in count: _card(g,start+j,x+j*392,y)
 	if count>1 and f.offers[start][1]==g.growth.WIDE and f.offers[start+1][1]==g.growth.FOCUSED:
 		var middle=Vector2(x+196,y+103)
@@ -270,6 +323,20 @@ func _choice(g):
 	if id in [g.growth.WIDE,g.growth.FOCUSED]:
 		var other=g.growth.FOCUSED if id==g.growth.WIDE else g.growth.WIDE
 		text="与「"+g.growth.card(mask,other).name+"」互斥"
+	elif g.growth.night_level>0:
+		var picks=g.growth.owned[mask]
+		var routes=PackedStringArray()
+		if id<3: routes.append(g.growth.card(mask,id+1).name)
+		var note=""
+		if g.growth.WIDE not in picks and g.growth.FOCUSED not in picks:
+			var rule=g.growth.night_rules
+			if picks.size()+1>=rule.shape_upgrades:
+				if g.growth.night_level>=rule.shape_level:
+					for shape in [g.growth.WIDE,g.growth.FOCUSED]: routes.append(g.growth.card(mask,shape).name)
+				else: note="达到 %d 级后可选形态"%int(rule.shape_level)
+		if not routes.is_empty(): text="下次可选「"+"」  或  「".join(routes)+"」"
+		if not note.is_empty(): text+=("    ·    " if not text.is_empty() else "")+note
+		if text.is_empty(): text=g.MASKS[mask]+"普攻强化完成"
 	elif id==3: text="完成"+g.MASKS[mask]+"连锁"
 	else: text="下次可选「"+g.growth.card(mask,id+1).name+"」"
 	g.mid(text,640,641,19,g.GOLD,true)
@@ -279,7 +346,10 @@ func draw(g):
 	if f.offers.is_empty(): return
 	g.draw_rect(g.SCREEN,Color("030919b8"))
 	g.label("普 攻 强 化",68,59,33,g.WHITE,true)
-	g.mid("选一张立即生效",640,55,20,g.PALE)
+	if g.growth.night_level>0:
+		var rule=g.growth.night_rules
+		g.mid("当前 %d 级    ·    达到 %d 级且该面具强化 %d 次可选形态"%[g.growth.night_level,int(rule.shape_level),int(rule.shape_upgrades)],604,55,19,g.PALE)
+	else: g.mid("选一张立即生效",640,55,20,g.PALE)
 	if g.night.active:
 		if g.night.skills_left(g): g.button(Rect2(943,18,271,49),"改造 E    R","night_e")
 	else: g.button(Rect2(943,18,271,49),"换 %d 点，下波用    R"%f.rules.trade_points,"growth_trade")
@@ -294,7 +364,9 @@ func draw(g):
 		var done=g.pair[1] if g.pair[0]==f.offers[0][0] else g.pair[0]
 		var names=PackedStringArray()
 		for id in g.growth.owned[done]: names.append(g.growth.card(done,id).name)
-		g.mid(g.MASKS[done]+" 已满    ·    "+"  /  ".join(names),640,526,18,g.HUES[done],true)
+		var state="已满"
+		if g.growth.shape_locked(done): state="达到 %d 级可选形态"%int(g.growth.night_rules.shape_level)
+		g.mid(g.MASKS[done]+" "+state+"    ·    "+"  /  ".join(names),640,526,18,g.HUES[done],true)
 	_choice(g)
 	var keys="1 – %d"%f.offers.size() if f.offers.size()>1 else "1"
 	var move="← → 选牌     ↑ ↓ 换面具" if two else "← → 选牌"

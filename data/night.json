@@ -4,5 +4,16 @@
   "resume_grace": 1.5,
   "first": 6,
   "slope": 3.15,
-  "full_bonus": 5
+  "full_bonus": 5,
+  "slow_duration": 1.6,
+  "slow_factor": 0.60,
+  "burn_duration": 2.0,
+  "burn_tick": 2.5,
+  "skill_scale": [0.40, 0.58, 0.50, 1.0],
+  "weapons": [
+    {"name":"寒霜弓","skill":"缓速霜环","tip":"移动蓄力，单箭减速","damage":16,"interval":0.38,"count":1,"spread":0,"speed":745,"reach":545,"pierce":1,"charged":1.55},
+    {"name":"护身刃","skill":"回旋斩","tip":"刀尖命中可挡弹","damage":17,"interval":0.38,"reach":115,"arc":2.55},
+    {"name":"燧火铳","skill":"横火墙","tip":"贴近散弹，持续灼烧","damage":6,"interval":0.58,"count":5,"spread":0.13,"speed":625,"reach":330,"shock":0,"charged":1.35},
+    {"name":"引雷杖","skill":"雷电塔","tip":"落雷溅射，E 放雷塔","beam":false,"count":1}
+  ]
 }

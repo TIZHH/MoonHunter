@@ -19,6 +19,7 @@ func _key(g):
 
 func combo(g):
 	var key=_key(g)
+	if not g.free_build.ranks.is_empty() and rules.night_combos.has(key): return rules.night_combos[key]
 	if not rules.combos.has(key): return {"name":"","tip":""}
 	return rules.combos[key]
 
@@ -31,7 +32,7 @@ func strike(g,mask,e,origin,dir):
 	count=0
 	ready=true
 	var partner=g.pair[1] if g.pair[0]==mask else g.pair[0]
-	var rule=rules.reserve[partner]
+	var rule=rules.reserve[partner] if g.free_build.ranks.is_empty() else rules.night_reserve[partner]
 	var color=g.HUES[partner]
 	var target=e if e.hp>0 else g.nearest(e.p,rules.retarget)
 	var point=target.p if target!=null else e.p
@@ -59,7 +60,7 @@ func dash(g,start,finish):
 	var key=_key(g)
 	if not rules.combos.has(key): return false
 	ready=false
-	var rule=rules.combos[key]
+	var rule=combo(g)
 	g.play_fx(rule.cue)
 	match key:
 		"01": _shatter(g,start,finish,rule)

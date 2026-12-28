@@ -1058,6 +1058,9 @@ func ignite(e,gen=0,owner=WOLF,react=true):
 		e.gen = gen
 	else:
 		e.gen = maxi(e.gen,gen)
+	if not free_build.ranks.is_empty():
+		e.burn=maxf(e.burn,night.rules.burn_duration+(growth.burn_bonus() if owner==WOLF else 0.0))
+		return
 	e.burn = 4.0
 	if react and fresh and e.ice>0: element_reaction(e,false,owner)
 
@@ -1079,8 +1082,15 @@ func interrupt_attack(e,color):
 	e.lured=false
 	fx("interrupt",e.p,color,0.34)
 
-func chill(e,layers,owner=CROW,react=true):
+func chill(e,layers,owner=CROW,react=true,arrow=false):
 	if e.hp<=0 or e.immune>0 or e.ice>0: return
+	if not free_build.ranks.is_empty():
+		var bonus=growth.arrow_slow() if arrow else null
+		e.frost=1
+		e.slow_left=maxf(e.get("slow_left",0.0),night.rules.slow_duration+(bonus.seconds if bonus!=null else 0))
+		# A weaker secondary hit must not overwrite an enhanced arrow.
+		e.slow_factor=minf(e.get("slow_factor",1.0),bonus.speed_factor if bonus!=null else night.rules.slow_factor)
+		return
 	e.frost += layers
 	if e.frost>=3:
 		if owner==CROW: combo_hits[CROW]+=1
@@ -1368,7 +1378,7 @@ func hit(e,base,mask,element=-1,plus=false,origin=null,weapon_shot=false):
 	if weapon_swing and weapon_contact==null:
 		weapon_contact=e
 		# Coat before damage so a lethal second slash can still shatter and scatter.
-		if free_build.active and mask==FOX and pair[1-hand]==CROW:
+		if free_build.active and free_build.ranks.is_empty() and mask==FOX and pair[1-hand]==CROW:
 			partner_attack.frost_blade(self,e)
 	var trigger=borrowed.armed and borrowed.take(self,e)
 	if bonus_turn>=0: record_link(bonus_turn)
@@ -1387,6 +1397,12 @@ func hit(e,base,mask,element=-1,plus=false,origin=null,weapon_shot=false):
 			if other.p.distance_to(e.p)<reach:
 				damage(other,17*power,false,mask)
 	if element==ICE: chill(e,1,mask)
+	if weapon_shot or weapon_swing:
+		var critical=free_build.crit()
+		if critical>1:
+			base*=critical
+			fx("cut",e.p,GOLD,0.17,23,Vector2.ZERO,-0.8)
+			if not subtle: burst(e.p,GOLD,4)
 	damage(e,base*power,true,mask,origin)
 	if weapon_swing: strike_fuse(e)
 	if trigger:
@@ -1539,6 +1555,10 @@ func on_surge(p,finish,point,extra=0):
 	var foot=p if p.is_equal_approx(finish) else Geometry2D.get_closest_point_to_segment(point,p,finish)
 	return point.distance_to(foot)<=surge.half_width+extra
 
+func surge_name(mask):
+	if mask==CROW and not free_build.ranks.is_empty(): return "霜线减速"
+	return SURGE_NAMES[mask]
+
 func discharge_post(post,dir):
 	post.charged=false
 	var mask=current()
@@ -1548,7 +1568,7 @@ func discharge_post(post,dir):
 	fx("beam",p,HUES[mask],0.29,surge.half_width,finish)
 	fx("bolt",p,HUES[STAG],0.25,1,finish)
 	fx("ring",p,GOLD,0.26,surge.trigger_radius)
-	fx("note",p,GOLD,0.68,0,Vector2.ZERO,0,0,SURGE_NAMES[mask])
+	fx("note",p,GOLD,0.68,0,Vector2.ZERO,0,0,surge_name(mask))
 	play_fx("zap")
 	if mask==FOX: deflect(p,1.0,null,dir,finish)
 	var struck=[]
@@ -1579,7 +1599,7 @@ func discharge_post(post,dir):
 func weapon_landed(mask,victim,origin,dir,reach=0.0):
 	if victim==null or mask!=current(): return
 	if free_build.active:
-		partner_attack.strike(self,mask,pair[1-hand],victim,origin,dir)
+		if free_build.ranks.is_empty(): partner_attack.strike(self,mask,pair[1-hand],victim,origin,dir)
 		growth.strike(self,mask,victim,origin,dir)
 	if bond.enabled:
 		traits.strike(self,mask,blade_tip if mask==FOX and blade_tip!=null else victim,origin,dir,reach)
@@ -1622,7 +1642,7 @@ func do_dash():
 		dash_cast={"mask":current(),"plus":dash_plus}
 		if dash_plus: pursuit_entry(current(),Book.actions.double_power)
 	dash = hunter.dash_duration
-	dash_cd = hunter.dash_cooldown
+	dash_cd = hunter.dash_cooldown/free_build.dash_haste()
 	invul = maxf(invul,hunter.dash_invulnerability)
 	play_fx("dash")
 
@@ -1960,6 +1980,7 @@ func cast_card():
 	attack_cd = 0.1
 	attacking=0.0
 	last_card=Book.action_name(current(),card)
+	if not has_card and not free_build.ranks.is_empty(): last_card=night.rules.weapons[current()].skill
 	if has_card: last_card+=" · "+CARDS[card]+("Ⅱ" if ranked(card) else "")+(" ✦" if plus else "")
 	if duet: last_card=Book.technique(old,card).name+" + "+last_card
 	announcement = 1.05
@@ -2117,7 +2138,7 @@ func cast_card():
 	if bamboo.active and card<0: BambooStrike.echo(self,point)
 	if instant: entry(current(),origin,dir,origin if card==THROW else point,0.7 if plus and card==THROW else 1.0,card,buff,plus,true)
 	if instant and current()==STAG and grass_wire.active:
-		var patch=grass_conduit(point)
+		var patch=grass_conduit(origin if not free_build.ranks.is_empty() else point)
 		if patch>=0: grass_wire.charge(self,patch)
 	if duet and old!=CROW: entry(old,origin,dir,point,hare.config.entry_share,card,buff,plus)
 	# Reaping a thread can defeat the hare before this cast starts its cooldown.
@@ -2171,6 +2192,11 @@ func entry(mask,origin,dir,point,mult,card=WIND,element=-1,plus=false,cast_by_pl
 	var move=Book.technique(mask,card)
 	var wide=Book.style(card)=="环"
 	if ranked(card): mult*=Book.techniques.duplicate_multiplier
+	if not free_build.ranks.is_empty():
+		mult*=night.rules.skill_scale[mask]
+		if mask==STAG:
+			night.thunder.cast(self,origin,mult)
+			return
 	match mask:
 		CROW:
 			if glade.active and free_build.active and wide: grass.ring(self,origin,move.radius)
@@ -2418,6 +2444,8 @@ func imprint_form(mask):
 	return -1
 
 func weapon(mask):
+	if not free_build.ranks.is_empty():
+		return night.weapon(self,mask)
 	var base=Armory.profiles[mask][forms[mask]]
 	return growth.profile(self,mask,base) if free_build.active else base
 
@@ -2425,7 +2453,7 @@ func build_swing(mask,mult,origin,dir,w):
 	if not free_build.active or mult!=1.0 or mask!=current(): return
 	if hunt.route==1: hunt.swing.clear()
 	if spiders.active: spiders.swing.clear()
-	partner_attack.swing(self,mask,pair[1-hand],origin,dir,w)
+	if free_build.ranks.is_empty(): partner_attack.swing(self,mask,pair[1-hand],origin,dir,w)
 	growth.swing(self,mask,origin,dir,w)
 
 func opener_name(mask,card):
@@ -2461,7 +2489,7 @@ func thunder_beam(origin,target,w,mult,element,plus,feed=null):
 		staff_hit(e,w.damage*mult,element,plus,feed,origin)
 
 func blade_arc(w,index):
-	if index%3==2 and not w.has("title") and not w.get("focused",false): return TAU
+	if free_build.ranks.is_empty() and index%3==2 and not w.has("title") and not w.get("focused",false): return TAU
 	return w.arc
 
 func drum_aim():
@@ -2584,7 +2612,9 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 					feed=sample_relay(p,from)
 			var paired=weapon_swing and free_build.active and stag_links.form_for(self)>=0
 			if paired: stag_links.start(self,from,from!=p)
-			if w.get("radial",false):
+			if not free_build.ranks.is_empty():
+				night.thunder.strike(self,from,target,w,mult,element,plus,feed)
+			elif w.get("radial",false):
 				var struck=[]
 				if paired: fx("ring",from,HUES[STAG],0.17,40)
 				else: fx("pulse",from,HUES[STAG],0.27,ARC_REACH)
@@ -2616,7 +2646,7 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 			if p!=tip: fx("bolt",p,HUES[STAG],0.13,1,tip)
 		else: return 0.06
 	else:
-		if mask==WOLF and not controlled and p.distance_to(target.p)>w.reach+target.r:
+		if (mask==WOLF or not free_build.ranks.is_empty()) and not controlled and p.distance_to(target.p)>w.reach+target.r:
 			return 0.04
 		build_swing(mask,mult,p,dir,w)
 		# Share only this volley's contacts and one opportunity to split.
@@ -2687,6 +2717,8 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 				if mask==WOLF:
 					volley.axis=dir.normalized()
 					volley.sites=[]
+		if not free_build.ranks.is_empty() and mult==1.0 and current()==mask:
+			volley.charge=traits.release(self,mask)
 		var half=int(w.count/2)
 		# When several arrows overlap at point-blank range, spend the central arrow first.
 		var lanes=range(-half,half+1)
@@ -2739,7 +2771,7 @@ func update_zones(dt):
 			# Use the stored cast, even if the hunter switched masks.
 			if relic.active: relic.echo(self,a[4] if a[1]==STAG else a[2],a[1])
 			if free_build.active:
-				fx("note",a[2],Book.COLORS[ECHO],0.65,0,Vector2.ZERO,0,0,"回响 · "+Book.technique(a[1],a[5]).name)
+				fx("note",a[2],Book.COLORS[ECHO],0.65,0,Vector2.ZERO,0,0,"回响 · "+("雷电塔" if a[1]==STAG and not free_build.ranks.is_empty() else Book.technique(a[1],a[5]).name))
 			delayed.erase(a)
 	for z in zones.duplicate():
 		z.t-=dt
@@ -2772,7 +2804,14 @@ func update_zones(dt):
 					if e.hp>0 and z.p.distance_to(e.p)<blast.radius:
 						record_link(bonus_turn)
 						damage(e,blast.damage*power,false,z.mask)
+			"afterbolt":
+				zones.erase(z)
+				night.thunder.echo(self,z)
 			"post":
+				if z.has("night_tower"):
+					night.thunder.fire(self,z)
+					bonus_turn=-1
+					continue
 				var move=z.get("technique",Book.technique(STAG,ECHO))
 				var t = nearest(z.p,move.radius)
 				if t!=null:
@@ -2872,7 +2911,7 @@ func split_volley(b,victim):
 	if elapsed>=crossing_notice_at:
 		crossing_notice_at=elapsed+crossing.notice_interval
 		var note="借火 · 点燃"
-		if excluded.size()>1: note="火箭 · 分叉叠霜" if ice else "跳弹 · 传火"
+		if excluded.size()>1: note=("火箭 · 分叉减速" if not free_build.ranks.is_empty() else "火箭 · 分叉叠霜") if ice else "跳弹 · 传火"
 		fx("note",victim.p,GOLD,0.66,0,Vector2.ZERO,0,0,note)
 
 func show_crow_link(volley,point):
@@ -3002,10 +3041,18 @@ func update_shots(dt):
 				if e.has("ice_beast") and b.volley.get("aimed",false): lake.contact(self,e,b.mask)
 				if e.has("loom_spider") and b.mult==1.0: spiders.contact(self,e,b.mask,b.volley)
 				var el = b.element
+				var shot_damage=b.weapon.damage
+				if not free_build.ranks.is_empty():
+					shot_damage*=b.volley.get("charge",1.0)
+					if b.mask==CROW:
+						shot_damage*=growth.arrow_multiplier(self,e)
+					else:
+						shot_damage=shot_damage*growth.pellet_multiplier(self,e)+growth.pellet_bonus(e,group.count(e))
+						ignite(e)
 				if b.heated: ignite(e,0,b.mask)
 				if b.mask==CROW:
-					chill(e,int(b.weapon.get("frost",1)))
-					hit(e,b.weapon.damage*b.mult,CROW,el,b.plus,b.volley.get("origin",old),b.mult==1.0)
+					chill(e,int(b.weapon.get("frost",1)),CROW,true,true)
+					hit(e,shot_damage*b.mult,CROW,el,b.plus,b.volley.get("origin",old),b.mult==1.0)
 					if b.mult==1.0: strike_fuse(e)
 					if group.size()==1 and b.mult==1.0 and b.volley.get("hand",-1)==hand_revision:
 						weapon_landed(b.mask,e,b.volley.origin,b.v.normalized())
@@ -3018,14 +3065,14 @@ func update_shots(dt):
 						break
 				else:
 					var count = group.count(e)
-					if count==3 or b.weapon.get("ignite",false): ignite(e)
-					hit(e,b.weapon.damage*b.mult,WOLF,-1 if count>1 and el==ICE else el,b.plus,b.volley.get("origin",old),b.mult==1.0)
+					if free_build.ranks.is_empty() and (count==3 or b.weapon.get("ignite",false)): ignite(e)
+					hit(e,shot_damage*b.mult,WOLF,-1 if count>1 and el==ICE else el,b.plus,b.volley.get("origin",old),b.mult==1.0)
 					if count==1 and b.mult==1.0: strike_fuse(e)
 					if group.size()==1 and b.mult==1.0 and b.volley.get("hand",-1)==hand_revision:
 						weapon_landed(b.mask,e,b.volley.origin,b.v.normalized())
 					if b.heated: split_volley(b,e)
 					# The third contact triggers once per volley, including a single piercing slug.
-					if group.size()==3:
+					if group.size()==3 and free_build.ranks.is_empty():
 						combo_hits[WOLF]+=1
 						fx("ring",e.p,HUES[2],0.18,b.weapon.shock)
 						if b.mult>=1.0: impact_time=maxf(impact_time,0.024)
@@ -3629,11 +3676,16 @@ func update_enemy(e,dt,lure):
 	e.immune-=dt
 	e.ice-=dt
 	e.weak-=dt
+	if e.frost>0 and not free_build.ranks.is_empty():
+		e.slow_left=e.get("slow_left",0.0)-dt
+		if e.slow_left<=0:
+			e.frost=0
+			e.slow_factor=1.0
 	if e.burn>0:
 		e.burn-=dt
 		e.dot-=dt
 		if e.dot<=0:
-			damage(e,5*power,false,e.fire_owner)
+			damage(e,(5.0 if free_build.ranks.is_empty() else night.rules.burn_tick)*power,false,e.fire_owner)
 			e.dot=0.5
 	if e.mark>0:
 		e.mark-=dt
@@ -3700,7 +3752,8 @@ func update_enemy(e,dt,lure):
 	if e.has("crab"):
 		crab.enemy(self,e,dt)
 		return
-	var speed = e.speed*(0.72 if e.frost>0 else 1.0)
+	var speed=e.speed
+	if e.frost>0: speed*=e.get("slow_factor",0.72)
 	e.cd-=dt
 	if e.has("breed"):
 		foes.update(self,e,dt,target,lured)

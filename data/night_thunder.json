@@ -1,0 +1,10 @@
+{
+  "attack": {
+    "name": "落雷", "interval": 0.55, "damage": 14, "reach": 420,
+    "radius": 68, "splash": 6, "limit": 3
+  },
+  "tower": {
+    "life": 9.0, "radius": 220, "damage": 11, "interval": 0.73,
+    "limit": 2, "merge": 45, "retry": 0.1
+  }
+}
