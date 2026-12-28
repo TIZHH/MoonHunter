@@ -1,0 +1,18 @@
+{
+  "pack_offset": 168,
+  "pack_width": 84,
+  "safe": 150,
+  "width": 33,
+  "wide": 70,
+  "limit": 10,
+  "damage": 52,
+  "impact": 98,
+  "focused": 68,
+  "weak": 2.1,
+  "slash": 20,
+  "frost": 3,
+  "arc": 24,
+  "reach": 180,
+  "notice": 1.25,
+  "tips": ["冻结", "追斩", "点燃", "引雷"]
+}

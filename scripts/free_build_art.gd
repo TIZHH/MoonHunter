@@ -255,6 +255,8 @@ func _skills(g):
 			if g.marsh_selected:
 				var sub=g.pair[1-f.edit]
 				hint="击飞雷鳗    ·    后备"+g.MASKS[sub]+g.marsh_surge.rules.tips[sub]+"，覆盖水洼和飞行沿途"
+			if g.silent_selected:
+				hint="脚步条满更新声源 · E 盖过脚步，诱犬撞墙让"+g.MASKS[g.pair[1-f.edit]]+"追击。"
 			if g.river_selected:
 				var sub=g.pair[1-f.edit]
 				hint="E 或攒满三箭    ·    后备"+g.MASKS[sub]+g.lantern.rules.tips[sub]
@@ -360,6 +362,14 @@ func menu(g):
 			else: tip+="来不及时，冲出红圈。"
 		if f.stage==1 and g.river_selected:
 			tip="浮灯河    跟船站进青带挡箭。手瞄船放箭，或攒满三箭和后备一起反击。"
+		if f.stage==1 and g.silent_selected:
+			tip="静音回廊    等红线锁定后侧移。"
+			match f.mains[f.edit]:
+				g.WIND: tip+="按 E 聚拢追兵，猎犬会扑向风心撞伤它们。"
+				g.THROW: tip+="瞄准墙边按 E 远投，引猎犬撞墙。"
+				g.BAIT: tip+="按 E 留下假身，猎犬撞到假身会眩晕。"
+				g.FUSE: tip+="按 E 标记敌人，诱猎犬撞上它引爆引信。"
+				_: tip+="E 在脚下发声，走开诱犬扑空。"
 		if f.stage==1 and g.shoal_selected:
 			tip="月下浅滩    左键打水纹，红线锁定后侧移。"
 			if f.mains[f.edit]==g.WIND: tip+="E 聚风能捞起近处的鱼。"

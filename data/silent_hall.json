@@ -1,0 +1,15 @@
+{
+  "name": "盲猎犬",
+  "source": "盲猎犬 · 扑击",
+  "events": [2, 9.8, 16, 23],
+  "listen": 2.3,
+  "lock": 0.8,
+  "pounce": 0.5,
+  "stun": 1.8,
+  "rest": 0.7,
+  "hp": 300,
+  "radius": 23,
+  "margin": 34,
+  "stride": 96,
+  "overshoot": 130
+}

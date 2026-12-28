@@ -21,7 +21,7 @@ func natural():
 		check(g.mode=="growth","first act draft")
 		key(KEY_2 if t==9 else KEY_1)
 	finish_act()
-	previous_road()
+	for i in range(g.free_build.rules.roads[1].size()-10): previous_road()
 	check(g.marsh_selected and g.free_road_name()=="雷雨泽","storm marsh from reeds")
 	await snap("sm116_menu")
 	key(KEY_ESCAPE)
