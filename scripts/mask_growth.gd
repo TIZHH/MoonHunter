@@ -4,6 +4,7 @@ static var rules=JSON.parse_string(FileAccess.get_file_as_string("res://data/mas
 static var night_rules=JSON.parse_string(FileAccess.get_file_as_string("res://data/night_growth.json"))
 const WIDE=0
 const FOCUSED=4
+const SHAPES=[WIDE,FOCUSED,12,13]
 const CROW=0
 const WOLF=2
 var night_level=0
@@ -41,28 +42,35 @@ func card(mask:int,id:int) -> Dictionary:
 		return night_rules.cards[mask][id]
 	return rules.cards[mask][id]
 
+func is_shape(id:int) -> bool:
+	return id in SHAPES
+
+func shape_id(mask:int) -> int:
+	for id in owned[mask]:
+		if is_shape(id): return id
+	return -1
+
 func learned(mask:int) -> int:
-	var picks=owned[mask]
-	return picks.size()-int(WIDE in picks)-int(FOCUSED in picks)
+	return owned[mask].size()-int(shape_id(mask)>=0)
 
 func path(mask:int,id:int) -> String:
-	return card(mask,id).get("type","形态" if id==WIDE or id==FOCUSED else "普攻")
+	return card(mask,id).get("type","形态" if is_shape(id) else "普攻")
 
 func shape_locked(mask:int) -> bool:
-	if night_level<=0 or WIDE in owned[mask] or FOCUSED in owned[mask]: return false
+	if night_level<=0 or shape_id(mask)>=0: return false
 	return night_level<night_rules.shape_level or learned(mask)<night_rules.shape_upgrades
 
 func options(mask:int) -> Array[int]:
 	var result:Array[int]=[]
 	if mask<0 or mask>=owned.size(): return result
 	var picks=owned[mask]
-	var no_shape=WIDE in picks or FOCUSED in picks or shape_locked(mask)
+	var no_shape=shape_id(mask)>=0 or shape_locked(mask)
 	var no_passive=night_level>0 and learned(mask)>=night_rules.path_limit
 	var order=night_rules.offer_order if night_level>0 else rules.offer_order
 	for value in order:
 		var id=int(value)
 		if id in picks: continue
-		if id==WIDE or id==FOCUSED:
+		if is_shape(id):
 			if no_shape: continue
 		elif no_passive: continue
 		var need=int(card(mask,id).get("need",-1))
@@ -97,8 +105,9 @@ func pellet_multiplier(g,e) -> float:
 func pellet_bonus(e,count:int) -> float:
 	if night_level<=0 or e.burn<=0 or 3 not in owned[WOLF]: return 0.0
 	var brand=card(WOLF,3)
-	# A piercing slug cannot land three pellets on the same target.
-	return brand.damage if count==(1 if FOCUSED in owned[WOLF] else brand.count) else 0.0
+	# The slug and grenade fire a single round, with no third pellet.
+	var single=FOCUSED in owned[WOLF] or 12 in owned[WOLF]
+	return brand.damage if count==(1 if single else brand.count) else 0.0
 
 # The armory is shared by all scenes. Rebuild only after a pick or weapon change.
 func profile(g,mask,w) -> Dictionary:
@@ -107,10 +116,11 @@ func profile(g,mask,w) -> Dictionary:
 	var night=night_level>0
 	if cached!=null and cached.night==night and is_same(cached.base,w): return cached.weapon
 	var changed=w.duplicate()
-	if FOCUSED in owned[mask]:
+	var form=shape_id(mask)
+	if form==FOCUSED:
 		changed.merge(card(mask,FOCUSED).profile,true)
 		changed.focused=true
-	elif WIDE in owned[mask]:
+	elif form==WIDE:
 		var rule=card(mask,WIDE)
 		match mask:
 			g.CROW,g.WOLF:
@@ -123,6 +133,10 @@ func profile(g,mask,w) -> Dictionary:
 			g.STAG:
 				changed.radial=true
 				changed.count=int(rule.count)
+	elif form>=0 and night:
+		changed.merge(card(mask,form).profile,true)
+		changed.shape=form
+		if changed.has("count"): changed.count=int(changed.count)
 	if night_level<=0 and mask==g.CROW and 1 in owned[mask]: changed.frost=int(card(mask,1).layers)
 	_profiles[mask]={"base":w,"weapon":changed,"night":night}
 	return changed

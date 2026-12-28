@@ -319,9 +319,128 @@ func _flame(g,p):
 	g.draw_rect(Rect2(p.x-6,p.y-25,12,18),g.FLAME)
 	g.draw_rect(Rect2(p.x-3,p.y-17,6,12),g.GOLD)
 
+func _dart(g,tip,axis,hue):
+	var side=axis.orthogonal()
+	g.draw_line(tip-axis*29,tip,hue,5)
+	g.draw_line(tip-axis*19,tip,g.WHITE,2)
+	for s in [-1,1]:
+		g.draw_line(tip,tip-axis*9+side*s*5,g.WHITE,3)
+		g.draw_line(tip-axis*21,tip-axis*31+side*s*4,hue,3)
+
+func _embers(g,at,hue,k):
+	for i in 8:
+		var axis=Vector2.from_angle(PI*0.25*i)
+		var point=(at+axis*(13+k*(19+6*(i%2)))).round()
+		g.draw_rect(Rect2(point-Vector2(2,2),Vector2(4,4)),g.WHITE if i%2 else hue)
+
+# The bolt and bending arrow share a route through the three targets.
+# Advance segment by segment so the preview never implies a simultaneous fan.
+func _hops(g,p,t,lightning):
+	var hue=g.HUES[g.STAG if lightning else g.CROW]
+	var prev=p+Vector2(-92,0)
+	for i in 3:
+		var hit=p+Vector2(-29+i*71,-19 if i%2==0 else 21)
+		var k=clampf(t*4-i,0.0,1.0)
+		g.draw_dashed_line(prev,hit,Color(hue,0.3),2,6)
+		g.sprite(g.mobs[0],hit,2,g.WHITE if k>=1 else Color("adaec9"))
+		if i==0 or (i==1 and k>=1): _flame(g,hit)
+		var tip=prev.lerp(hit,k)
+		if k>0:
+			if lightning: _bolt(g,prev,tip,hue)
+			else:
+				g.draw_line(prev,tip,Color(hue,0.7),3)
+				if k<1 or i==2: _dart(g,tip,prev.direction_to(hit),hue)
+		if k>=1: g.diamond(hit,4,g.GOLD)
+		prev=hit
+
+func _crescent(g,p,side,hue,k):
+	var a=PI if side<0 else 0.0
+	var r=42+18*k
+	g.draw_arc(p,r-6,a-0.79,a+0.79,12,Color(hue,0.35),9)
+	g.draw_arc(p,r,a-0.78,a+0.78,12,hue,6)
+	g.draw_arc(p,r+2,a-0.56,a+0.56,10,g.WHITE,2)
+	g.diamond(p+Vector2.RIGHT*side*r,5,g.WHITE)
+
+func _night_form(g,m,id,p,t):
+	var hue=g.HUES[m]
+	var hero=p+Vector2.LEFT*113
+	var at=p+Vector2.RIGHT*48
+	var travel=minf(1,t*1.8)
+	if (m==g.CROW and id==13) or (m==g.STAG and id==12):
+		_hops(g,p,t,m==g.STAG)
+	elif m==g.CROW:
+		var end=p+Vector2(125,0)
+		var flying_back=t>=0.5
+		var k=1-absf(2*t-1)
+		for j in 2:
+			var mob=p+Vector2(-14+j*79,0)
+			g.sprite(g.mobs[0],mob,2)
+			if j==0 or t>=0.37: _flame(g,mob)
+		for side in [-1,1]:
+			var line=Vector2(0,side*10)
+			var color=g.GOLD if side>0 else hue
+			g.draw_line(hero+line,end+line,Color(color,0.38),2)
+			if (side>0)==flying_back:
+				_dart(g,hero.lerp(end,k)+line,Vector2.LEFT if flying_back else Vector2.RIGHT,color)
+		g.draw_arc(end,10,-PI/2,PI/2,10,g.WHITE,3)
+	elif m==g.FOX:
+		hero=p if id==12 else p+Vector2.LEFT*51
+		var old=hero
+		if id==13 and t>0.35:
+			hero.x-=minf((t-0.35)*200,60)
+			g.sprite(g.players[m],old,3,Color(hue,0.46))
+		for side in [-1,1]:
+			if side<0 and id==13: continue
+			var mob=old+Vector2.RIGHT*side*65
+			g.sprite(g.mobs[0],mob,2)
+			if side>0: _flame(g,mob)
+			if id==12 or t<0.5: _crescent(g,old,side,hue,travel)
+			elif t>=0.56: _crescent(g,old,side,g.GOLD,(t-0.56)*2)
+			else: g.diamond(old,7,g.GOLD)
+	elif m==g.WOLF and id==12:
+		for j in 3:
+			var mob=at+Vector2(25*absi(j-1),25*(j-1))
+			g.sprite(g.mobs[0],mob,2)
+			if travel>=1: _flame(g,mob)
+		if travel<1:
+			var tip=hero.lerp(at,travel)
+			g.draw_line(tip-Vector2.RIGHT*33,tip,g.FLAME,8)
+			g.diamond(tip,11,g.GOLD)
+			g.diamond(tip,6,g.WHITE)
+		else:
+			g.draw_circle(at,39,Color(g.FLAME,0.23))
+			g.draw_arc(at,39,0,TAU,20,g.GOLD,3)
+			_embers(g,at,g.FLAME,(t-0.55)*2)
+	elif m==g.WOLF:
+		var w=g.growth.card(m,id).profile
+		for side in [-1,0,1]:
+			var axis=Vector2.RIGHT.rotated(side*w.spread)
+			for distance in [132,205]:
+				var mob=hero+axis*distance
+				g.sprite(g.mobs[0],mob,1)
+				if travel*240>=distance: g.diamond(mob,5,g.GOLD)
+			var tip=hero+axis*(34+206*travel)
+			g.draw_line(hero,tip,Color(g.FLAME,0.5),3)
+			_dart(g,tip,axis,g.FLAME)
+	else:
+		var r=29+10*fposmod(t*3,1)
+		g.draw_circle(at,41,Color(hue,0.14))
+		g.draw_arc(at,r,0,TAU,22,hue,2)
+		for side in 4: g.diamond(at+Vector2.from_angle(side*PI/2)*41,4,hue)
+		for j in 3:
+			var mob=at+Vector2.from_angle(j*TAU/3)*24
+			g.sprite(g.mobs[0],mob,1)
+			_bolt(g,at,mob,hue)
+		if t<0.35 or g.subtle: _bolt(g,at-Vector2(12,47),at,g.GOLD)
+		g.diamond(at,7,g.WHITE)
+	g.sprite(g.players[m],hero,3)
+
 func _preview(g,m,id,p):
 	var hue=g.HUES[m]
 	var t=0.6 if g.subtle else fposmod(g.clock_time*0.83,1.0)
+	if id in [12,13] and g.growth.night_level>0:
+		_night_form(g,m,id,p,0.83 if g.subtle else t)
+		return
 	if id>=8 and g.growth.night_level>0:
 		_special(g,m,id,p,t)
 		return
@@ -420,7 +539,7 @@ func _card(g,index,x,y,half):
 	g.draw_rect(Rect2(x-half+15,y+12,28,29),g.GOLD if focused else g.INK)
 	g.mid(str(index+1),x-half+29,y+34,20,g.INK if focused else g.GOLD,true)
 	g.label(card.name,x-half+53,y+35,23,g.WHITE,true)
-	var shape=id in [g.growth.WIDE,g.growth.FOCUSED]
+	var shape=g.growth.is_shape(id)
 	var tag="连锁  %d / 3"%id
 	if id==g.growth.WIDE: tag="形态 · 范围"
 	if id==g.growth.FOCUSED: tag="形态 · 前刺" if mask==g.FOX else "形态 · 直线"
@@ -486,7 +605,7 @@ func _night_card(g,i,x):
 	var card=g.growth.card(mask,id)
 	var hue=g.HUES[mask]
 	var focus=f.focus==i
-	var shape=id in [g.growth.WIDE,g.growth.FOCUSED]
+	var shape=g.growth.is_shape(id)
 	var role="上场" if mask==g.current() else "后备"
 	var rect=Rect2(x-179,150,358,376)
 	g.click_area(rect,"growth_take",i)
@@ -503,7 +622,11 @@ func _night_card(g,i,x):
 	_preview(g,mask,id,Vector2(x,326))
 	_caption(g,card.tip,x,414,326,19,g.WHITE,true)
 	g.draw_rect(Rect2(x-153,436,306,1),Color(hue,0.36))
-	if shape:
+	if id in [12,13]:
+		var ui=g.free_build_art
+		_caption(g,ui.shape_move(g,mask,id),x,468,324,17,g.PALE)
+		_caption(g,ui.shape_reaction(g,mask,id),x,499,324,17,g.MINT,true)
+	elif shape:
 		var sub=g.pair[1-g.pair.find(mask)]
 		var link=g.free_build_art.attack_links(g,mask).rule(sub,id)
 		var trigger=g.free_build_art.link_trigger(g,mask,id,true)
@@ -547,9 +670,8 @@ func _night(g):
 	var names=PackedStringArray()
 	for learned in g.growth.owned[mask]: names.append(g.growth.card(mask,learned).name)
 	var text=g.MASKS[mask]+"  ·  "+("尚未强化" if names.is_empty() else "已学   "+"  /  ".join(names))
-	if id in [g.growth.WIDE,g.growth.FOCUSED]:
-		var other=g.growth.FOCUSED if id==g.growth.WIDE else g.growth.WIDE
-		text+="     ·     与「"+g.growth.card(mask,other).name+"」互斥"
+	if g.growth.is_shape(id):
+		text+="     ·     每副面具 %d 种形态，只能选一种"%g.growth.SHAPES.size()
 	elif g.growth.learned(mask)+1>=rules.path_limit: text+="     ·     最后一个被动名额"
 	g.mid(text,640,588,19,g.HUES[mask],true)
 	g.draw_rect(Rect2(68,625,1144,2),g.BLUE)

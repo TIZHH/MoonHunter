@@ -281,6 +281,7 @@ func _reserve(g,mask,victim,origin):
 			var target=g.nearest(point,r.reach,[victim])
 			if target==null: return
 			g.fx("bolt",point,g.HUES[mask],0.22,1,target.p)
+			g.night.reactions.conduct(g,point,target,victim.burn>0)
 			g.damage(target,r.damage*g.power,false,mask)
 			point=target.p
 	if not g.subtle: g.burst(point,g.HUES[mask],3)

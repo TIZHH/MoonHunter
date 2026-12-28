@@ -93,6 +93,11 @@ func _restart_range():
 		_next_round=_incoming.first
 	_place_targets()
 
+func burning_trial() -> bool:
+	if free_build.ranks.is_empty(): return false
+	# Base and upgraded runs read the same offer, even after switching with Tab.
+	return offer[1] in [12,13] or (offer[1]==growth.FOCUSED and offer[0] in [CROW,WOLF]) or (offer[0]==CROW and offer[1]==9)
+
 func _place_targets():
 	_refill_at=INF
 	for offset in range_rules.offsets:
@@ -107,6 +112,10 @@ func _place_targets():
 	# Seed both versions identically, without changing target health.
 	if offer[0]==STAG and offer[1]==3:
 		enemies.front().frost=1
+	if burning_trial():
+		# The first dummy is directly east, on the same line as the next four.
+		# It can be selected by auto aim or manually pierced towards the back.
+		ignite(enemies.front(),0,offer[0],false)
 
 # The first volley already records direct contacts. Follow its shared list
 # while it travels, independent of later attacks or partner damage.
@@ -126,10 +135,10 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 			opening_hits=_opening_volley.hits
 	return wait
 
-func hit(e,base,mask,element=-1,plus=false,origin=null,weapon_shot=false):
+func hit(e,base,mask,element=-1,plus=false,origin=null,weapon_shot=false,prior_fire=null):
 	if _watch_swing and weapon_swing and e.hp>0 and mask==offer[0]:
 		opening_hits.append(e)
-	super.hit(e,base,mask,element,plus,origin,weapon_shot)
+	super.hit(e,base,mask,element,plus,origin,weapon_shot,prior_fire)
 
 func opening_linked() -> bool:
 	return _opening_volley.get("linked",false)

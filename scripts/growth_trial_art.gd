@@ -20,7 +20,7 @@ func _card(g):
 	g.draw_rect(Rect2(20,6,86,27),Color(hue,0.14))
 	g.mid(state,63,26,17,hue,true)
 	g.label(g.MASKS[mask]+"  ·  "+card.name,121,28,22,accent,true)
-	if night and id not in [g.growth.WIDE,g.growth.FOCUSED]:
+	if night and not g.growth.is_shape(id):
 		g.mid(card.type,364,27,17,g.MINT,true)
 	# Keep the offered card visible on both sides of the comparison. Its
 	# benefits apply only to the offered hunter in the enhanced loadout.
@@ -97,6 +97,7 @@ func _support(g,mask,id):
 	g.draw_rect(Rect2(x-160,78,320,64),Color("080e20eb"))
 	g.mid(action,x,102,17,g.GOLD,true)
 	var hint=g.MASKS[mask]+"首轮直击  %d 靶"%g.opening_count()
+	if g.burning_trial(): hint="起手右侧首靶已燃 · 穿过可传火"
 	if id==5:
 		var verb=g.bond.rules.night_reserve[mask].verb
 		hint="首击追加"+verb if reserve else "按 Q 换面，试后备"+verb+"援助"
@@ -105,13 +106,33 @@ func _support(g,mask,id):
 	if not g.enhanced: hint="原构筑未启用此项 · Tab 试用"
 	g.mid(hint,x,130,16,g.MINT if g.enhanced else g.PALE)
 
+func _night_shape(g,mask,id):
+	var x=1100 if g.hero.x<890 or g.hero.y>250 else 180
+	var ui=g.free_build_art
+	g.draw_rect(Rect2(x-160,78,320,116),Color("080e20eb"))
+	var first="首轮直击  %d 靶"%g.opening_count()
+	var side="试用" if g.enhanced else "原构筑"
+	g.mid(side+"  ·  "+first,x,102,17,g.HUES[mask],true)
+	g.mid("右侧首靶预先点燃    R 重置",x,129,16,g.FLAME,true)
+	if not g.enhanced:
+		g.mid("按 Tab 对照同一组靶子",x,165,17,g.PALE)
+	elif g.current()!=mask:
+		g.mid("按 Q 切回"+g.MASKS[mask]+"试用",x,165,17,g.GOLD,true)
+	else:
+		g.mid(ui.shape_move(g,mask,id),x,156,16,g.WHITE)
+		g.mid(ui.shape_reaction(g,mask,id),x,181,16,g.MINT,true)
+
 func _opening(g):
 	var mask=g.offer[0]
+	if not g.free_build.ranks.is_empty() and g.offer[1] in [12,13]:
+		_night_shape(g,mask,g.offer[1])
+		return
 	if not g.free_build.ranks.is_empty() and g.offer[1]>g.growth.FOCUSED:
 		_support(g,mask,g.offer[1])
 		return
 	var links=g.free_build_art.attack_links(g,mask)
 	var form=links.form_for(g) if links!=null else -1
+	if form in [12,13]: form=-1
 	var preview=links!=null and form<0 and g.offer[1] in [g.growth.WIDE,g.growth.FOCUSED]
 	var panel=form>=0 or preview
 	if not panel and g.opening_hits.is_empty(): return
@@ -121,6 +142,7 @@ func _opening(g):
 	var x=1260-half if g.hero.x<890 or g.hero.y>250 else 20+half
 	var height=108 if panel else 34
 	if panel and mask in [g.FOX,g.WOLF,g.STAG]: height+=26
+	if panel and g.burning_trial(): height+=26
 	g.draw_rect(Rect2(x-half,78,half*2,height),Color("080e20eb"))
 	var first="%s首轮普攻直击  %d 靶"%[g.MASKS[mask],g.opening_count()]
 	if mask==g.WOLF and panel:
@@ -145,6 +167,7 @@ func _opening(g):
 	g.mid(g.MASKS[sub]+" · "+link.name+"    "+state,x,129,17,hue,true)
 	g.mid(trigger,x,153,16,g.GOLD if not preview else g.PALE)
 	g.mid(g.free_build_art.link_tip(g,link),x,176,16,g.WHITE if not preview else g.PALE)
+	if g.burning_trial(): g.mid("右侧首靶已燃 · 穿过可传火",x,78+height-10,16,g.FLAME,true)
 	if mask==g.STAG:
 		var note="三边扫过沿途目标"
 		if preview:

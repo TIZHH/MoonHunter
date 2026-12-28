@@ -69,7 +69,7 @@ func make_audio():
 		var player=AudioStreamPlayer.new()
 		add_child(player)
 		channels.append(player)
-	var specs={"arrow":[880,260,0.09,0.45],"slash":[380,65,0.14,0.64],"zap":[940,110,0.11,0.35],
+	var specs={"critical":[2100,145,0.14,0.23],"arrow":[880,260,0.09,0.45],"slash":[380,65,0.14,0.64],"zap":[940,110,0.11,0.35],
 		"ember":[1160,96,0.16,0.54],"split":[480,1570,0.12,0.24],
 		"frost":[1860,320,0.23,0.32],
 		"weave":[410,1010,0.32,0.08],"pluck":[1540,198,0.21,0.16],
@@ -92,6 +92,8 @@ func make_audio():
 			phase+=lerpf(s[0],s[1],t)*TAU/wav.mix_rate
 			var vol=pow(1-t,2)*minf(t*55,1)
 			var sample_value=lerpf(sin(phase),visual_rng.randf_range(-1,1),s[3])
+			if id=="critical":
+				sample_value=sample_value*0.56+sin(phase*0.18)*0.74+sin(phase*1.65)*0.22
 			if id=="bell":
 				var overtones=sin(phase*2.72)*0.52+sin(phase*4.13)*0.39+sin(phase*6.8)*0.19
 				sample_value=sin(phase)*0.93+overtones*exp(-3*t)

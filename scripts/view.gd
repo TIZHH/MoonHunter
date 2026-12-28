@@ -298,8 +298,8 @@ func draw_help():
 		["挑选搭档","Tab 换搭档，Q 定首发。每命中四轮，后备自动支援。"],
 		["战斗","WASD 移动，自动瞄准。按住左键指向目标，空格冲刺。"],
 		["切换与施法","Q 换面，E 或右键放技能。两副面具各自冷却。"],
-		["蓝晶","每次随机三项，按 1–3 选一项，可重复加点。"],
-		["金星","随机选一项，每面可学五项被动。V 试打，R 改造 E。"],
+		["蓝晶","每次三选一。暴击命中燃敌会引爆，雷击暴击可跳电。"],
+		["金星","每面五个被动和一个形态。V 试打，R 改造 E。"],
 		["续玩","Esc 暂停，T 返回标题。每分钟保存，续玩时敌群重新出现。"]
 	]
 	for i in rows.size():
@@ -850,12 +850,15 @@ func draw_blade(f,t):
 		draw_arc(f.p,f.r-0.5*width,minf(a,b),maxf(a,b),4,Color(f.c,alpha),width)
 		draw_arc(f.p,f.r-width,minf(a,b),maxf(a,b),4,Color(WHITE,alpha*(1-i*0.095)),3)
 
+var impact_art=preload("res://scripts/night_impact_art.gd").new()
+
 func draw_effect(f):
 	if subtle and f.k in ["trail","cut"]: return
 	var t=1-f.t/f.life
 	var c=Color(f.c,1-t)
 	var p=f.p
 	match f.k:
+		"critical","carry_fire","arc_fire","flare","chain_label": impact_art.draw(self,f)
 		"bridge_splash": bridge_art.splash(self,p,t,f.r)
 		"keg_burst": kegs.draw_burst(self,f,t)
 		"keg_fire": kegs.draw_fire(self,f,t)
@@ -1359,7 +1362,9 @@ func draw_fight():
 		diamond(p,8,Color("1f7ebc66"))
 		diamond(p,4,Color("68e1ff"))
 	draw_hare_route()
-	if not free_build.ranks.is_empty(): night.thunder.draw_wire(self)
+	if not free_build.ranks.is_empty():
+		night.forms.draw(self)
+		night.thunder.draw_wire(self)
 	for z in zones:
 		if not raised_post or z.k!="wall": draw_area(z)
 	elements_tool.draw(self)
@@ -1459,11 +1464,13 @@ func draw_fight():
 				diamond(tip,5,hue)
 	var has_reaction=false
 	for f in effects:
-		if f.k=="reaction": has_reaction=true
+		if f.k in ["reaction","critical","chain_label"]: has_reaction=true
 		else: draw_effect(f)
 	if has_reaction:
 		for f in effects:
-			if f.k=="reaction": draw_effect(f)
+			if f.k in ["reaction","chain_label"]: draw_effect(f)
+		for f in effects:
+			if f.k=="critical": draw_effect(f)
 	if wind_evo.kind==wind_evo.DRAGON: wind_evo_art.head(self)
 	if fox_links.armed: fox_art.marks(self)
 	if blade.phase!="idle": blade_art.draw(self)
@@ -1483,6 +1490,7 @@ func draw_fight():
 			if heavy_shot: draw_line(b.p,b.p-b.v*0.046,WHITE,3)
 			if b.mask==CROW and b.volley.has("form"): crow_art.feather(self,b)
 			diamond(b.p,5*scale_shot,WHITE)
+			if b.weapon.has("shape") or b.has("ember_source"): night.forms.round_art(self,b)
 	if card_cd<=0 and next_card()==FUSE:
 		var victim=fuse_target()
 		if victim!=null: draw_fuse_lock(victim)

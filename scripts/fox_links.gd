@@ -205,15 +205,24 @@ func _blast(g,r):
 func _arc(g,r,first):
 	if last_form==FOCUSED and first==null: return
 	var source=first
+	var hot=false
 	var count=last_points.size() if last_form==WIDE else int(r.jumps)
 	for i in count:
 		if last_hits>=rules.limit: break
 		if last_form==WIDE: source=last_points[i]
+		if i==0 or last_form==WIDE:
+			hot=false
+			for victim in _targets:
+				if victim.burn>0 and victim.p.distance_to(source)<victim.r+rules.width:
+					hot=true
+					break
 		var e=_nearby(g,source,r.reach,false)
 		if e==null:
 			if last_form==FOCUSED: break
 			continue
 		g.fx("bolt",source,g.HUES[g.STAG],0.24,1,e.p)
+		g.night.reactions.conduct(g,source,e,hot)
+		hot=e.burn>0
 		source=e.p
 		_extra(g,e,r)
 

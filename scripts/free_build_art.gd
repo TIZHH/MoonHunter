@@ -40,8 +40,25 @@ func link_tip(g,link):
 	return link.tip if g.free_build.ranks.is_empty() else link.get("night_tip",link.tip)
 
 func night_weapon(g,mask):
-	var form=attack_links(g,mask).form_for(g)
+	var form=g.growth.shape_id(mask)
 	return g.growth.card(mask,form) if form>=0 else g.night.rules.weapons[mask]
+
+# Only the original two forms use a dedicated partner combo. Other forms
+# get a positioning cue and a reminder of their elemental interaction.
+func shape_move(g,mask,id):
+	match mask:
+		g.CROW: return "对准一列敌人，让回箭再穿一次" if id==12 else "先射前排，箭会转向附近两敌"
+		g.FOX: return "站到两敌之间，朝任一侧挥刀" if id==12 else "出刀后移开，原位再斩"
+		g.WOLF: return "瞄准密集敌群的前排" if id==12 else "靠近敌群，让三支焰矛穿入后排"
+		g.STAG: return "先点燃前排，再让雷跳向旁敌" if id==12 else "把敌人引回落雷处"
+	return ""
+
+func shape_reaction(g,mask,id):
+	if mask==g.CROW or (mask==g.WOLF and id==13):
+		return "弹道穿过燃敌，点燃下一敌"
+	if mask==g.STAG:
+		return "跳电经过燃敌，点燃下一敌" if id==12 else "落雷暴击，向附近补跳一次"
+	return "普攻暴击燃敌，引发爆炸"
 
 func link_trigger(g,mask,form,brief=false):
 	var wide=form==g.growth.WIDE
@@ -243,7 +260,7 @@ func _growth(g,mask,x,y):
 		# Show the five passive slots in acquisition order. The form has its own row.
 		var slot=0
 		for id in g.growth.owned[mask]:
-			if id in [g.growth.WIDE,g.growth.FOCUSED]: continue
+			if g.growth.is_shape(id): continue
 			var rule=g.growth.card(mask,id)
 			var center=x+123+slot*71
 			g.mid(rule.type,center,y-12,14,g.HUES[mask])
@@ -278,6 +295,9 @@ func _night_hand(g,mask,x):
 	var weapon=night_weapon(g,mask)
 	var base=g.night.rules.weapons[mask]
 	var tip=base.tip
+	var form=g.growth.shape_id(mask)
+	if form==12: tip=["往返穿透","前后双斩","爆炸点火","跳电三敌"][mask]
+	if form==13: tip=["追击两敌","原地再斩","三矛穿透","落雷留电场"][mask]
 	var hue=g.PALE
 	if mask in [g.CROW,g.WOLF]:
 		var charge=g.traits.progress(g)
@@ -285,8 +305,9 @@ func _night_hand(g,mask,x):
 		if charge>=1.0:
 			tip=action+"蓄力就绪"
 			hue=g.GOLD
-		elif mask==g.WOLF and (charge>0 or weapon!=base): tip="站稳蓄力，命中灼烧"
-		elif mask==g.CROW and weapon!=base: tip="移动蓄力，箭矢减速"
+		elif form<12:
+			if mask==g.WOLF and (charge>0 or weapon!=base): tip="站稳蓄力，命中灼烧"
+			elif mask==g.CROW and weapon!=base: tip="移动蓄力，箭矢减速"
 		_bar(g,x,709,238,charge,g.GOLD if charge>=1.0 else g.HUES[mask])
 	g.label(weapon.name+"   ·   "+tip,x,702,15,hue)
 
@@ -366,8 +387,11 @@ func _summary_mask(g,i,x):
 	g.label(role.name,x+26,304,18,g.GOLD,true)
 	g.label(role.tip,x+118,304,17,g.PALE)
 	var links=attack_links(g,mask)
-	var form=links.form_for(g)
-	if form>=0:
+	var form=g.growth.shape_id(mask) if not g.free_build.ranks.is_empty() else links.form_for(g)
+	if form in [12,13]:
+		g.label("联动",x+26,339,18,hue,true)
+		g.label(shape_reaction(g,mask,form),x+118,339,17,g.WHITE)
+	elif form>=0:
 		var link=links.rule(g.pair[1-i],form)
 		g.label(link.name,x+26,339,18,hue,true)
 		g.label(link_trigger(g,mask,form,true)+" · "+link_tip(g,link),x+118,339,15,g.WHITE)

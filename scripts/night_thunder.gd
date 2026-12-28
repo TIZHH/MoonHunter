@@ -27,7 +27,7 @@ func profile(g,w) -> Dictionary:
 	_profile.damage=r.damage
 	_profile.interval=r.interval
 	_profile.reach=reach
-	if not w.get("radial",false) and not w.get("beam",false): _profile.count=1
+	if not w.has("shape") and not w.get("radial",false) and not w.get("beam",false): _profile.count=1
 	return _profile
 
 func _bolt(g,p,radius):
@@ -58,16 +58,28 @@ func strike(g,origin,target,w,mult,element,plus,feed):
 				var other=g.nearest(origin,w.reach,_direct)
 				if other==null: break
 				_direct.append(other)
+	var shape=w.get("shape",0)
+	if shape==12:
+		var jump=g.growth.card(g.STAG,12).jump*g.free_build.projectile_size()
+		for i in range(1,int(w.count)):
+			var other=g.nearest(_direct.back().p,jump,_direct)
+			if other==null: break
+			_direct.append(other)
 	var learned=g.growth.owned[g.STAG]
 	var r=rules.attack
 	var radius=r.radius
 	if 1 in learned: radius+=g.growth.card(g.STAG,1).radius_bonus
 	radius*=g.free_build.projectile_size()
 	var point:Vector2=target.p
+	var previous=null
 	for e in _direct:
 		if e.hp<=0: continue
 		_centers.append(e.p)
-		_bolt(g,e.p,radius)
+		if shape==12 and previous!=null:
+			g.fx("bolt",previous.p,g.HUES[g.STAG],0.24,1,e.p)
+			g.night.reactions.conduct(g,previous.p,e,previous.burn>0)
+		else: _bolt(g,e.p,19 if shape==12 else radius)
+		previous=e
 		var amount=w.damage*mult
 		if g.weapon_swing and 8 in learned:
 			var solo=g.growth.card(g.STAG,8)
@@ -75,7 +87,8 @@ func strike(g,origin,target,w,mult,element,plus,feed):
 				amount*=1.0+solo.bonus
 				g.fx("bolt",e.p-Vector2(28,94),g.GOLD,0.18,1,e.p)
 		g.staff_hit(e,amount,element,plus,feed,origin)
-	_splash(g,r.splash*g.power*mult,radius)
+	if shape!=12: _splash(g,r.splash*g.power*mult,radius)
+	if shape==13 and g.weapon_swing: g.night.forms.pool_at(g,point,radius,mult)
 	_centers.clear()
 	_direct.clear()
 	if not g.weapon_swing: return
@@ -241,22 +254,92 @@ func draw_wire(g):
 	g.diamond(a.lerp(b,0.5*progress),4,g.WHITE)
 	g.diamond(b.lerp(a,0.5*progress),4,g.WHITE)
 
+# Cast once per texture, even when an echo replaces a post on the same tile.
+const PLINTH=[
+	"......bbbbbbb......",
+	"....bbddaaaddbb....",
+	"....bcyywwwyycb....",
+	".....bcbpppbcb.....",
+	".....bdbpppbdb.....",
+	"....bdcbpppbcdb....",
+	"....bcybpppbycb....",
+	"....bcybpppbycb....",
+	"...bbdcbpppbcdbb...",
+	"..bddccbbbbbccddb..",
+	".bdccdddaaadddccdb.",
+	".bcyyccdddddccyycb.",
+	"bdcccbbcccccbbcccdb",
+	"bccbbccbbbbbccbbccb",
+	".bbbbbbbbbbbbbbbbb."
+]
+const HORN=[
+	"...b..........",
+	"..bwb.........",
+	"..byb.........",
+	"..byb..b......",
+	"b.bybb.wb.....",
+	"wbbyyb.yb.....",
+	"byyyybbyb.....",
+	".bbymyyb......",
+	"...byyb.......",
+	".b.byyb.......",
+	".bybbyyb......",
+	"..byybyyb.....",
+	"...bbymyybb...",
+	".....bbyyyyb..",
+	".......bbymyyb",
+	".........bbbyb"
+]
+const GEM=[
+	".....b.....",
+	"....bwb....",
+	"...bwaab...",
+	"..bwaaadb..",
+	".bwaawadcb.",
+	"bwaawwadccb",
+	"bwaawaaaccb",
+	"baawwwwwacb",
+	"bdawwwwaacb",
+	".bdaawaacb.",
+	"..bdawacb..",
+	"...bdwab...",
+	"....bab....",
+	".....b....."
+]
+var _plinth:Texture2D
+var _antler:Texture2D
+var _crystal:Texture2D
+
 func draw(g,z):
-	var r=rules.tower
+	if z.t<=0: return
+	if _plinth==null:
+		_plinth=g.Pixels.texture(PLINTH,Color("95baff"))
+		_antler=g.Pixels.texture(HORN,g.GOLD)
+		_crystal=g.Pixels.texture(GEM,Color("af73ff"))
 	var p:Vector2=z.p.round()
-	var color=g.HUES[g.STAG]
-	var tip=p-Vector2(0,44)
+	var hue=g.HUES[g.STAG]
+	var life=clampf(z.t/rules.tower.life,0.0,1.0)
+	var charge=clampf(1.0-z.cd/_interval(g),0.0,1.0)
+	var armed=z.get("charged",false)
+	var tip=p-Vector2(0,45)
 	if not g.subtle:
-		g.draw_arc(p,range_of(g),0,TAU,48,Color(color,0.18),1.5)
-	g.draw_arc(p,31,0,TAU*z.t/r.life,32,color,3)
-	g.draw_rect(Rect2(p-Vector2(15,6),Vector2(30,10)),g.INK)
-	g.draw_rect(Rect2(p-Vector2(11,7),Vector2(22,4)),color)
-	g.draw_rect(Rect2(tip-Vector2(5,0),Vector2(10,37)),g.INK)
-	g.draw_rect(Rect2(tip-Vector2(2,0),Vector2(4,37)),color)
-	var interval=_interval(g)
+		tip.y+=roundf(sin(g.elapsed*4.5+p.x)*2.0)
+		g.draw_arc(p,range_of(g),0,TAU,48,Color(hue,0.16),1.5)
+		g.draw_circle(tip,18+5*charge,Color(hue,0.10))
+		g.draw_circle(tip,13+3*charge,Color(hue,0.19))
+	g.draw_arc(p,31,0,TAU,40,Color(g.INK,0.72),4)
+	g.draw_arc(p,31,PI/2,PI/2+life*TAU,40,hue if z.t>1.5 else g.FLAME,2.5)
+	for side in [-1,1]:
+		var horn=p+Vector2(side*18,-39)
+		g.sprite(_antler,horn,2,Color.WHITE if armed else Color("677396"),side>0)
+		if armed:
+			g.diamond(horn+Vector2(side*8,-12),3,g.WHITE)
+		if not g.subtle and charge<0.23:
+			var fork=horn+Vector2(side*4,0)
+			g.draw_line(fork,fork+Vector2(-side*6,-5),g.WHITE,2)
+			g.draw_line(fork+Vector2(-side*6,-5),tip,g.WHITE,2)
+	g.sprite(_crystal,tip,2.5,Color("b3a7ee").lerp(Color.WHITE,charge))
+	g.sprite(_plinth,p-Vector2(0,8),2.5)
 	for i in 3:
-		var charged=z.cd<=interval*(2-i)/3.0
-		g.draw_rect(Rect2(p-Vector2(7,14+i*7),Vector2(14,3)),g.WHITE if charged else color)
-	g.diamond(tip,17,g.GOLD if z.get("charged",false) else g.INK)
-	g.diamond(tip,12,color)
-	g.diamond(tip,6,g.WHITE)
+		var socket=p-Vector2(3,8+4*i)
+		g.draw_rect(Rect2(socket,Vector2(6,2)),g.WHITE if charge>(i+0.5)/3.0 else Color("69419e"))

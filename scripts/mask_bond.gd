@@ -105,7 +105,9 @@ func _chain(g,target,rule,cold):
 		g.damage(target,rule.damage*g.power,false,g.STAG)
 		if chain_seen.size()>=rule.limit: break
 		var source=target.p
+		var hot=target.burn>0
 		target=g.nearest(source,rule.reach,chain_seen)
+		g.night.reactions.conduct(g,source,target,hot)
 		if target!=null: g.fx("bolt",source,g.HUES[g.STAG],0.24,1,target.p)
 	chain_seen.clear()
 

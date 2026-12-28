@@ -139,12 +139,14 @@ func _spark_target(g,start,axis,r,direct):
 func _lightning(g,r,direct):
 	_targets.clear()
 	var start=last_b
+	var hot=direct.back().burn>0
 	var axis=last_dir
 	var outward=last_b.direction_to(last_a)
 	if outward==Vector2.ZERO: outward=axis.orthogonal()
 	for i in int(r.limit):
 		if last_form==WIDE:
 			start=last_a if i==0 else last_b
+			hot=(direct.front() if i==0 else direct.back()).burn>0
 			axis=outward if i==0 else -outward
 		var e=_spark_target(g,start,axis,r,direct)
 		var tip=e.p if e!=null else g.bound(start+axis*r.reach)
@@ -153,6 +155,8 @@ func _lightning(g,r,direct):
 			if last_form==FOCUSED: break
 			continue
 		_targets.append(e)
+		g.night.reactions.conduct(g,start,e,hot)
+		hot=e.burn>0
 		g.damage(e,r.damage*g.power,false,g.STAG)
 		g.burst(tip,g.HUES[g.STAG],4)
 		start=tip

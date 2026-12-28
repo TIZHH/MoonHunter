@@ -122,7 +122,7 @@ func _sweep(g,s,p,r,focused,origin):
 		if victim==null: break
 		_hit(g,s,victim,r)
 
-func _lightning(g,s,p,r):
+func _lightning(g,s,p,r,source_hot=false):
 	var hue=g.HUES[g.STAG]
 	g.fx("ring",p,hue,0.2,30)
 	g.play_fx("zap")
@@ -146,6 +146,8 @@ func _lightning(g,s,p,r):
 			if i==0: g.fx("bolt",start+Vector2.UP*65,hue,0.19,1,start)
 			break
 		g.fx("bolt",start,hue,0.2,1,victim.p)
+		g.night.reactions.conduct(g,start,victim,source_hot)
+		source_hot=victim.burn>0
 		start=victim.p
 		_hit(g,s,victim,r)
 
@@ -153,7 +155,7 @@ func _step(g,s,index):
 	var p=s.sites[index]
 	var r=rule(s.sub,FOCUSED)
 	g.fx("wolf_step",p,g.HUES[s.sub],0.28,index+1)
-	if s.sub==g.STAG: _lightning(g,s,p,r)
+	if s.sub==g.STAG: _lightning(g,s,p,r,s.direct[index].burn>0)
 	else: _sweep(g,s,p,r,true,p)
 
 func _free_slot():
@@ -197,7 +199,7 @@ func contact(g,volley,e,count) -> bool:
 	if form==WIDE:
 		if sub==g.STAG:
 			s.direct.append(e)
-			_lightning(g,s,e.p,r)
+			_lightning(g,s,e.p,r,e.burn>0)
 		else: _sweep(g,s,e.p,r,false,volley.origin)
 		_recycle(s)
 	else:

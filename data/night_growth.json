@@ -2,7 +2,7 @@
   "shape_level": 12,
   "shape_upgrades": 2,
   "path_limit": 5,
-  "offer_order": [0,4,1,2,3,5,6,7,8,9,10,11],
+  "offer_order": [0,4,12,13,1,2,3,5,6,7,8,9,10,11],
   "cards": [
     [
       {"name":"多重射击","tip":"扇射三箭，分别减速沿途首敌","count":3,"spread":0.23,"type":"形态"},
@@ -16,7 +16,9 @@
       {"name":"远狙","type":"普攻","tip":"射距超过 250，箭伤 +40%","distance":250,"bonus":0.4},
       {"name":"穿霜","type":"施法","tip":"E 后两轮，每箭多穿两敌","rounds":2,"pierce":2},
       {"name":"折光","type":"援助","tip":"援助时，从目标追射附近一敌","reach":205,"damage":13},
-      {"name":"寒羽","type":"后备","tip":"主手首击距离超过 100 时减速","distance":100}
+      {"name":"寒羽","type":"后备","tip":"主手首击距离超过 100 时减速","distance":100},
+      {"name":"折返箭","type":"形态","tip":"单箭折返，去回各穿两敌","profile":{"shape":12,"count":1,"spread":0,"damage":14,"interval":0.43,"speed":850,"reach":470,"pierce":2}},
+      {"name":"逐风箭","type":"形态","tip":"单箭命中后拐弯，再追两敌","profile":{"shape":13,"count":1,"spread":0,"damage":17,"interval":0.42,"speed":805,"reach":565,"pierce":3},"retarget":220}
     ],
     [
       {"name":"满月斩","tip":"每刀环斩，刀锋更远","reach":159,"size_to_reach":0.5,"type":"形态"},
@@ -30,7 +32,9 @@
       {"name":"叠刃","type":"普攻","tip":"连续两刀斩中同敌，后刀 +8 伤","damage":8},
       {"name":"长虹","type":"施法","tip":"E 后两刀，刀长增加 70%","rounds":2,"reach":1.7},
       {"name":"追刃","type":"援助","tip":"援助时，朝命中方向补一道剑气"},
-      {"name":"护尾","type":"后备","tip":"主手在 135 内命中，冲刺冷却减 0.4 秒","distance":135,"seconds":0.4}
+      {"name":"护尾","type":"后备","tip":"主手在 135 内命中，冲刺冷却减 0.4 秒","distance":135,"seconds":0.4},
+      {"name":"双面斩","type":"形态","tip":"每轮朝正前、正后各挥一刀","profile":{"shape":12,"damage":19,"interval":0.38,"reach":155,"arc":1.85}},
+      {"name":"残月斩","type":"形态","tip":"0.32 秒后原地补斩，造成七成伤害","profile":{"shape":13,"damage":17,"interval":0.42,"reach":150,"arc":2.5},"delay":0.32,"echo":0.7}
     ],
     [
       {"name":"七星铳","tip":"扇射七弹，同敌最多中五弹","count":7,"spread":0.14,"hit_cap":5,"type":"形态"},
@@ -44,7 +48,9 @@
       {"name":"近轰","type":"普攻","tip":"距离 120 内弹伤 +30%，击退近敌","distance":120,"bonus":0.3,"push":55},
       {"name":"火种","type":"施法","tip":"E 后首轮命中引爆，至多伤三敌","radius":90,"limit":3,"damage":16},
       {"name":"燎原","type":"援助","tip":"援助时，将火传给附近两敌","radius":165,"limit":2},
-      {"name":"引燃","type":"后备","tip":"主手每命中三轮，点燃目标","rounds":3}
+      {"name":"引燃","type":"后备","tip":"主手每命中三轮，点燃目标","rounds":3},
+      {"name":"榴火炮","type":"形态","tip":"单发命中爆炸，点燃附近至多三敌","profile":{"shape":12,"count":1,"spread":0,"damage":25,"interval":0.65,"speed":570,"reach":440,"pierce":1},"radius":96,"blast":12,"limit":3},
+      {"name":"焰矛铳","type":"形态","tip":"扇射三枚火弹，每枚穿透两敌","profile":{"shape":13,"count":3,"spread":0.17,"damage":10,"interval":0.6,"speed":755,"reach":475,"pierce":2}}
     ],
     [
       {"name":"分岔雷","tip":"同时落雷三处，波及同敌仅一次","count":3,"type":"形态"},
@@ -58,7 +64,9 @@
       {"name":"独雷","type":"普攻","tip":"目标身边无其他敌人，雷伤 +65%","radius":100,"bonus":0.65},
       {"name":"聚雷","type":"施法","tip":"E 立塔时，把外围追兵拉近","radius":250,"inner":100,"limit":5,"pull":105},
       {"name":"续电","type":"援助","tip":"援助时，雷塔续时并准备射击","seconds":1.5,"max_life":12},
-      {"name":"引弧","type":"后备","tip":"主手每命中三轮，跳电至另一敌","rounds":3,"reach":165,"damage":9}
+      {"name":"引弧","type":"后备","tip":"主手每命中三轮，跳电至另一敌","rounds":3,"reach":165,"damage":9},
+      {"name":"游雷杖","type":"形态","tip":"雷光跳击三个不同敌人，无溅射","profile":{"shape":12,"count":3},"jump":170},
+      {"name":"雷池阵","type":"形态","tip":"落雷留下电场，持续电击附近三敌","profile":{"shape":13,"count":1},"duration":1.6,"interval":0.5,"pulse":6,"limit":3,"pool":3}
     ]
   ]
 }

@@ -61,32 +61,35 @@ func ice():
 	shoot()
 	check(is_equal_approx(front.hp,137.6) and front.slow_left>2.2 and front.slow_factor==0.5,"chase on existing slow")
 	level_to(11)
-	check(not growth.take(g.CROW,0) and not growth.take(g.CROW,4),"both shapes locked at level 11")
+	for id in growth.SHAPES: check(not growth.take(g.CROW,id),"all shapes locked at level 11")
 	level_to(12)
-	check(not growth.take(g.WOLF,4),"upgrade count belongs to one mask")
+	for id in growth.SHAPES: check(not growth.take(g.WOLF,id),"upgrade count belongs to one mask")
 	g.night.add_gold(g)
 	g.night.resolve(g)
 	# Only the crow is eligible. The draft guarantees a form, not a given
 	# form or card position. Compare and buy the same offered upgrade.
-	var slot=f.offers.find([g.CROW,growth.FOCUSED])
-	if slot<0: slot=f.offers.find([g.CROW,growth.WIDE])
+	var slot=-1
+	for i in f.offers.size():
+		if f.offers[i][0]==g.CROW and growth.is_shape(f.offers[i][1]):
+			slot=i
+			break
 	check(slot>=0,"one eligible crow form offered at level 12")
 	if slot<0: return
 	var form=f.offers[slot][1]
-	var other=growth.WIDE if form==growth.FOCUSED else growth.FOCUSED
 	f.focus=slot
 	await snap("n130_shape")
 	key(KEY_V)
 	check(form in g.trial_room.growth.owned[g.CROW] and form not in growth.owned[g.CROW],"new shape isolated in practice")
 	key(KEY_ESCAPE)
 	key(KEY_1+slot)
-	check(form in growth.owned[g.CROW] and not growth.take(g.CROW,other),"offered forms mutually exclusive")
-	if form==growth.FOCUSED:
-		shoot()
-		check(back.hp<200,"paid penetration")
-	else:
+	check(growth.shape_id(g.CROW)==form and growth.learned(g.CROW)==2,"form has its own slot")
+	for id in growth.SHAPES: check(not growth.take(g.CROW,id),"offered forms mutually exclusive")
+	if form==growth.WIDE:
 		g.attack(g.CROW,g.hero,Vector2.RIGHT,0,1.0,-1,false,true)
 		check(g.shots.size()==growth.card(g.CROW,form).count,"paid arrow spread")
+	else:
+		shoot()
+		check(back.hp<200,"single arrow reaches second enemy")
 
 func pellets():
 	arena(g.WOLF,g.CROW)
@@ -265,12 +268,17 @@ func attributes():
 	saved.night_version=2
 	saved.level=9
 	saved.stats=[1,1,1,1,1,1,1,1]
+	saved.owned[g.CROW]=[4]
 	check(g.RunSave.valid(g,saved),"eight-stat V2 checkpoint")
 	g.new_hunt(true)
 	n.restore(g,saved)
 	check(f.stats==saved.stats+[0,0] and f.crit_meter==60,"V2 retains all points and crit remainder")
 	var upgraded=g.RunSave.snapshot(g)
 	check(upgraded.night_version==3 and g.RunSave.valid(g,upgraded),"V2 can be re-saved as V3")
+	check(g.growth.shape_id(g.CROW)==4,"legacy form retained")
+	upgraded.owned[g.CROW]=[1,2,12]
+	check(not g.RunSave.valid(g,upgraded),"new form below level gate")
+	upgraded.owned[g.CROW]=[4]
 	upgraded.stats.resize(8)
 	check(not g.RunSave.valid(g,upgraded),"V3 rejects a truncated stat array")
 	saved.erase("crit_meter")

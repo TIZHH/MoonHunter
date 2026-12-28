@@ -1,0 +1,79 @@
+extends RefCounted
+
+static var rules=JSON.parse_string(FileAccess.get_file_as_string("res://data/night_reactions.json"))
+var sound_at=-1.0
+var label_at=-1.0
+var pause_at=-1.0
+
+func reset():
+	sound_at=-1.0
+	label_at=-1.0
+	pause_at=-1.0
+
+func _show(g,p,text,color):
+	if g.elapsed<label_at or g.subtle: return
+	label_at=g.elapsed+rules.caption.gap
+	g.fx("chain_label",p,color,rules.caption.life,0,Vector2.ZERO,0,0,text)
+
+# Each physical projectile can take one ember from a burning enemy to a
+# different enemy. The fire wall's existing split is a separate effect.
+func transfer(g,b,e,hot):
+	if b.get("fire_spent",false): return 0
+	if b.has("ember_source"):
+		if is_same(e,b.ember_source): return 0
+		b.fire_spent=true
+		g.ignite(e,0,b.mask)
+		g.fx("carry_fire",e.p,g.FLAME,rules.carry.life,0,b.ember_at)
+		b.erase("ember_source")
+		_show(g,e.p,"穿透传火",g.GOLD)
+		g.play_fx("ember")
+		return rules.carry.bonus
+	elif hot:
+		b.ember_source=e
+		b.ember_at=e.p
+	return 0
+
+# A jump is allowed to light its destination, never to start another
+# chain. The original jump still owns its target count and its damage.
+func conduct(g,source,target,hot):
+	if not hot or target==null or target.hp<=0 or g.free_build.ranks.is_empty(): return
+	g.ignite(target,0,g.STAG)
+	g.fx("arc_fire",target.p,g.HUES[g.STAG],rules.jump.life,0,source)
+	_show(g,target.p,"跳电传火",Color("e2bfff"))
+
+func jump(g,source,hot,amount):
+	var other=g.nearest(source.p,rules.jump.reach,[source])
+	if other==null: return
+	_show(g,source.p,"雷火暴击" if hot else "暴击跳电",Color("e2bfff"))
+	g.fx("bolt",source.p,g.HUES[g.STAG],0.21,1,other.p)
+	conduct(g,source.p,other,hot)
+	g.damage(other,amount*g.power,false,g.STAG,source.p)
+
+# Only real weapon hits reach this function. Crit visuals are coalesced
+# per victim; the damage multiplier is always applied by the weapon.
+func critical(g,e,mask,mult,hot):
+	var r=rules.critical
+	if e.get("crit_ready",-1)<=g.elapsed:
+		e.crit_ready=g.elapsed+r.repeat
+		g.fx("critical",e.p,g.GOLD,r.life,mult)
+	if g.elapsed>=sound_at:
+		sound_at=g.elapsed+r.sound_gap
+		g.play_fx("critical")
+	if not g.subtle and g.elapsed>=pause_at:
+		pause_at=g.elapsed+r.stop_gap
+		g.impact_time=maxf(g.impact_time,r.stop)
+	# Multiple pellets impacting one enemy in the same tick only detonate once.
+	if e.get("crit_tick",-1)==g.elapsed: return
+	e.crit_tick=g.elapsed
+	if mask==g.STAG: jump(g,e,hot,rules.jump.damage)
+	if not hot: return
+	var blast=rules.flare
+	g.fx("flare",e.p,g.FLAME,blast.life,blast.radius)
+	_show(g,e.p,"暴击燃爆",Color("ffb26b"))
+	var count=0
+	for other in g.enemies:
+		if other.hp<=0 or is_same(other,e) or e.p.distance_squared_to(other.p)>(blast.radius+other.r)**2: continue
+		g.ignite(other,0,mask)
+		g.damage(other,blast.damage*g.power,false,mask,e.p)
+		count+=1
+		if count>=blast.limit: break

@@ -675,6 +675,8 @@ func forest_route():
 func start_wave():
 	growth.begin_wave()
 	night.paths.reset()
+	night.forms.reset()
+	night.reactions.reset()
 	night.thunder.reset()
 	partner_attack.reset()
 	crow_links.reset()
@@ -1350,8 +1352,9 @@ func damage(e,amount,direct=true,owner=-1,origin=null):
 				fx("bolt",e.p,HUES[2],0.2,0,q.p)
 	if e.mark>0: explode(e)
 
-func hit(e,base,mask,element=-1,plus=false,origin=null,weapon_shot=false):
+func hit(e,base,mask,element=-1,plus=false,origin=null,weapon_shot=false,prior_fire=null):
 	if e.hp<=0: return
+	var hot=e.burn>0 if prior_fire==null else prior_fire
 	# E and echoes share hit(), but only weapon contacts count for interception.
 	if honey.active and weapon_swing and honey_sting.swing>0:
 		honey_sting.contact(self,e,honey_sting.swing,pair[1-hand])
@@ -1399,13 +1402,9 @@ func hit(e,base,mask,element=-1,plus=false,origin=null,weapon_shot=false):
 			if other.p.distance_to(e.p)<reach:
 				damage(other,17*power,false,mask)
 	if element==ICE: chill(e,1,mask)
-	if weapon_shot or weapon_swing:
-		var critical=free_build.crit()
-		if critical>1:
-			base*=critical
-			fx("cut",e.p,GOLD,0.17,23,Vector2.ZERO,-0.8)
-			if not subtle: burst(e.p,GOLD,4)
-	damage(e,base*power,true,mask,origin)
+	var critical=free_build.crit() if weapon_shot or weapon_swing else 1
+	damage(e,base*critical*power,true,mask,origin)
+	if critical>1: night.reactions.critical(self,e,mask,critical,hot)
 	if weapon_swing: strike_fuse(e)
 	if trigger:
 		var swing=weapon_swing
@@ -2284,13 +2283,18 @@ func deflect(origin,mult,move=null,dir=Vector2.RIGHT,beam_end=null):
 		fx("note",origin if beam_end==null else origin.lerp(beam_end,0.55),GOLD,0.64,0,Vector2.ZERO,0,0,"弹反 × "+str(count))
 		play_fx("parry")
 
-func slash(p,dir,r,arc,amount,element,plus,backhand=false,inscribe=false):
+func slash(p,dir,r,arc,amount,element,plus,backhand=false,inscribe=false,twin=false):
 	fx("blade",p,HUES[FOX],SWING_TIME,r,Vector2.ZERO,dir.angle(),arc)
 	effects.back().stroke=0 if arc==TAU else (2 if backhand else 1)
+	if twin:
+		fx("blade",p,HUES[FOX],SWING_TIME,r,Vector2.ZERO,(-dir).angle(),arc)
+		effects.back().stroke=1 if backhand else 2
 	var flashes=0
 	for e in enemies:
 		var d = e.p.distance_to(p)
-		if d<r+e.r and (arc==TAU or d<1 or (d<24 and arc>=PI/2) or p.direction_to(e.p).dot(dir)>cos(arc/2)):
+		if d>=r+e.r: continue
+		var facing=p.direction_to(e.p).dot(dir)
+		if arc==TAU or d<1 or (d<24 and arc>=PI/2) or (absf(facing) if twin else facing)>cos(arc/2):
 			# Record the actual contact before the slash can kill or displace it.
 			if inscribe and e.hp>0: fox_links.contact(self,e)
 			var edge=d>r*BLADE_EDGE
@@ -2585,7 +2589,8 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 			reversal.slash(self,p,dir,w.reach,arc,mask)
 		if weapon_swing and glade.active and free_build.active:
 			grass.slash(self,p,dir,w.reach,arc,pair[1-hand])
-		slash(p,dir,w.reach,arc,w.damage*mult,element,plus,index%3==1,paired and not returning)
+		slash(p,dir,w.reach,arc,w.damage*mult,element,plus,index%3==1,paired and not returning,w.get("shape",0)==12)
+		if weapon_swing and w.get("shape",0)==13: night.forms.after_cut(self,p,dir,w.reach,arc,w.damage)
 		aimed_swing=false
 		honey_sting.swing=0
 		weapon_swing=false
@@ -3031,19 +3036,15 @@ func update_shots(dt):
 			if reversal.valid() and b.volley.get("aimed",false):
 				reversal.cut(self,old,b.p,0,b.mask,"冰箭" if b.mask==CROW else "火铳")
 			var group=b.volley.hits
-			var radius=SHOT_RADIUS*b.volley.get("scale",1.0)
-			var sweep=not free_build.ranks.is_empty() and b.p!=old
-			var travel=b.p.distance_to(old) if sweep else 0.0
-			for e in enemies:
+			var live=not free_build.ranks.is_empty()
+			var shape=b.weapon.get("shape",0)
+			var targets=night.forms.contacts(self,b,old,lifted) if live else enemies
+			for e in targets:
 				if e.hp<=0 or e in b.seen: continue
-				# Test only nearby candidates against the full step, so fast rounds cannot skip a foe.
-				var reach=e.r+radius
-				var dist=e.p.distance_squared_to(b.p)
-				if dist>reach*reach and (lifted==null or not is_same(e,lifted)):
-					if not sweep or dist>(reach+travel)*(reach+travel): continue
-					var foot=Geometry2D.get_closest_point_to_segment(e.p,old,b.p)
-					if e.p.distance_squared_to(foot)>reach*reach: continue
-				if b.mask==CROW and e in group: continue
+				if not live and e.p.distance_squared_to(b.p)>(e.r+SHOT_RADIUS)**2 and not is_same(e,lifted): continue
+				if b.mask==CROW and e in group and not b.get("returning",false): continue
+				var hot=e.burn>0
+				var carried=0
 				if b.weapon.has("hit_cap") and group.count(e)>=b.weapon.hit_cap: continue
 				if e.has("puppeteer") and b.mult==1.0: sever_puppet(b.seen,b.mask)
 				b.seen.append(e)
@@ -3075,16 +3076,18 @@ func update_shots(dt):
 					else:
 						shot_damage=shot_damage*growth.pellet_multiplier(self,e)+growth.pellet_bonus(e,group.count(e))
 						# Check before this pellet lights the target, once per entire volley.
-						if group.size()==1 and b.volley.get("core",false) and e.burn>0:
+						if group.size()==1 and b.volley.get("core",false) and hot:
 							var core=growth.card(WOLF,night.paths.FINAL)
 							shot_damage+=core.damage if b.weapon.get("tight",false) else core.base_damage
 							fx("cut",e.p,GOLD,0.25,30,Vector2.ZERO,b.v.angle())
 							play_fx("ember")
 						ignite(e)
+				if live and b.mult==1.0 and b.weapon.get("pierce",1)+b.volley.get("pierce",0)>1:
+					carried=night.reactions.transfer(self,b,e,hot)
 				if b.heated: ignite(e,0,b.mask)
 				if b.mask==CROW:
 					chill(e,int(b.weapon.get("frost",1)),CROW,true,true)
-					hit(e,shot_damage*b.mult,CROW,el,b.plus,b.volley.get("origin",old),b.mult==1.0)
+					hit(e,(shot_damage+carried)*b.mult,CROW,el,b.plus,b.volley.get("origin",old),b.mult==1.0,hot)
 					if b.mult==1.0: strike_fuse(e)
 					if group.size()==1 and b.mult==1.0 and b.volley.get("hand",-1)==hand_revision:
 						weapon_landed(b.mask,e,b.volley.origin,b.v.normalized(),0.0,b.volley)
@@ -3092,13 +3095,18 @@ func update_shots(dt):
 						if crow_links.contact(self,b.volley,b.lane,e,b.v.normalized()):
 							show_crow_link(b.volley,e.p)
 					if b.heated: split_volley(b,e)
+					# A reserve may have lit this enemy after direct impact.
+					if live and not hot and e.burn>0 and carried==0 and b.mult==1.0 and b.weapon.pierce+b.volley.get("pierce",0)>1:
+						night.reactions.transfer(self,b,e,true)
 					if b.seen.size()>=b.weapon.pierce+b.volley.get("pierce",0):
-						b.t=0
+						if shape==12 and not b.get("returning",false): b.coast=true
+						else: b.t=0
 						break
+					if shape==13 and night.forms.bend(self,b,e): break
 				else:
 					var count = group.count(e)
 					if free_build.ranks.is_empty() and (count==3 or b.weapon.get("ignite",false)): ignite(e)
-					hit(e,shot_damage*b.mult,WOLF,-1 if count>1 and el==ICE else el,b.plus,b.volley.get("origin",old),b.mult==1.0)
+					hit(e,(shot_damage+carried)*b.mult,WOLF,-1 if count>1 and el==ICE else el,b.plus,b.volley.get("origin",old),b.mult==1.0,hot)
 					if count==1 and b.mult==1.0: strike_fuse(e)
 					if group.size()==1 and b.mult==1.0 and b.volley.get("hand",-1)==hand_revision:
 						weapon_landed(b.mask,e,b.volley.origin,b.v.normalized(),0.0,b.volley)
@@ -3121,9 +3129,12 @@ func update_shots(dt):
 							var sub=b.volley.sub
 							var name_tag=wolf_links.rule(sub,b.volley.form).name
 							fx("wolf_link",e.p,HUES[sub],feedback.life,sub,e.p,b.volley.form,0,name_tag)
+					if shape==12: night.forms.shell(self,e,b.mult)
 					if b.seen.size()>=b.weapon.get("pierce",1):
 						b.t=0
 						break
+			if shape==12 and b.mask==CROW and not b.get("returning",false) and (b.t<=0 or not FIELD.has_point(b.p)):
+				night.forms.reverse_arrow(self,b)
 		borrowed.armed=false
 		if b.t<=0 or not Rect2(-50,-50,1380,820).has_point(b.p):
 			shots.erase(b)
@@ -3942,6 +3953,7 @@ func step(dt):
 	if not free_build.ranks.is_empty():
 		night.thunder.tick_wire(self,dt)
 		night.paths.tick(self,dt)
+		night.forms.tick(self,dt)
 	elements_tool.tick(self,dt)
 	update_shots(dt)
 	if bell_kind==ALLEY: wall_echo.release(self)

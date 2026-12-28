@@ -21,15 +21,34 @@ func offers():
 	var original=n.draft.choices(g)
 	g.hunt_seed+=1
 	check(n.draft.choices(g)!=original,"new run changes gold")
-	g.growth.night_level=12
-	for mask in g.pair: study(mask,[1,3,5,9,11])
-	n.add_gold(g)
-	n.resolve(g)
-	check(f.offers.size()==3,"both masks still have shapes")
+	level_to(12)
+	study(g.CROW,[1,3,5,9,11])
+	study(g.WOLF,[1,3])
+	var partial=n.draft.choices(g)
+	check(partial.any(func(o):return o[0]==g.WOLF and not g.growth.is_shape(o[1])),"room for reserve passive")
+	study(g.WOLF,[5,9,11])
+	var seen={}
+	for mask in g.pair: seen[mask]=[]
+	for turn in 4:
+		n.add_gold(g)
+		n.resolve(g)
+		var row=f.offers.duplicate(true)
+		check(row.size()==3 and row[0]!=row[1] and row[1][0]!=row[2][0],"distinct forms for both masks")
+		for o in row:
+			check(g.growth.is_shape(o[1]),"only forms remain")
+			if o[1] not in seen[o[0]]: seen[o[0]].append(o[1])
+		key(KEY_R)
+		key(KEY_R)
+		check(g.mode=="growth" and f.offers==row,"opening E picker preserves forms")
+		if turn<3:
+			key(KEY_R)
+			key(KEY_1)
+	for mask in g.pair: check(seen[mask].size()==4,"all four forms rotate into view")
 	key(KEY_1)
 	n.add_gold(g)
 	n.resolve(g)
-	check(f.offers.size()==2 and f.offers[0][0]==g.WOLF,"two remaining forms")
+	check(f.offers.size()==3 and f.offers.all(func(o):return o[0]==g.WOLF),"last mask fills three slots")
+	check(f.offers[0]!=f.offers[1] and f.offers[1]!=f.offers[2] and f.offers[0]!=f.offers[2],"no repeated form")
 	key(KEY_2)
 	n.add_gold(g)
 	n.resolve(g)

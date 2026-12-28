@@ -6,13 +6,13 @@ var _rng=RandomNumberGenerator.new()
 
 # Weight indices match card IDs. Shapes use a separate guaranteed slot.
 # Rotating a seeded order keeps an E upgrade from repeating the same deal.
-func _ordered(g,mask:int,ids:Array,spent:int,slots:int,prefer_shape:bool,turn:int) -> Array:
+func _ordered(g,mask:int,ids:Array,spent:int,slots:int) -> Array:
 	if slots==0: return []
 	var cards=[]
 	var weights=PackedFloat32Array()
 	var shapes=[]
 	for id in ids:
-		if id==g.growth.WIDE or id==g.growth.FOCUSED:
+		if g.growth.is_shape(id):
 			shapes.append(id)
 		else:
 			cards.append(id)
@@ -32,16 +32,21 @@ func _ordered(g,mask:int,ids:Array,spent:int,slots:int,prefer_shape:bool,turn:in
 				var support=order.pop_at(i)
 				order.insert(slot,support)
 				break
-	var selected=[]
-	if not shapes.is_empty():
-		if (turn+_rng.randi_range(0,1))%2==1: shapes.reverse()
-		if prefer_shape: selected.append(shapes.pop_front())
-	var count=mini(slots-selected.size(),order.size())
-	for i in count:
-		selected.append(order[(spent*count+i)%order.size()])
-	while selected.size()<slots: selected.append(shapes.pop_front())
+	# This permutation is independent of the passive pool. All four forms
+	# appear in four consecutive deals even if other upgrades are taken.
 	var result=[]
-	for id in selected: result.append([mask,id])
+	if not shapes.is_empty():
+		_rng.seed=hash([g.hunt_seed,mask,0x464f524d])
+		for i in range(shapes.size()-1,0,-1):
+			var j=_rng.randi_range(0,i)
+			var temp=shapes[i]
+			shapes[i]=shapes[j]
+			shapes[j]=temp
+		for i in maxi(1,slots-order.size()):
+			result.append([mask,shapes[(spent+i)%shapes.size()]])
+	var count=slots-result.size()
+	for i in count:
+		result.append([mask,order[(spent*count+i)%order.size()]])
 	return result
 
 func choices(g) -> Array:
@@ -51,25 +56,18 @@ func choices(g) -> Array:
 	var b=g.growth.options(sub)
 	# Reserve one space for the other mask whenever it has a legal pick.
 	var front=mini(a.size(),int(rules.slots)-int(not b.is_empty()))
+	# If only the reserve can still learn a passive, leave room beside
+	# its guaranteed form so the three slots aren't all forms.
+	var forms=g.growth.SHAPES.size()
+	if g.growth.WIDE in a and a.size()==forms and g.growth.WIDE in b and b.size()>forms:
+		front=1
 	var back=mini(b.size(),int(rules.slots)-front)
 	var spent=g.growth.owned[lead].size()+g.growth.owned[sub].size()
 	for rank in g.free_build.ranks: spent+=rank
-	# Both forms unlock together. Alternate the guaranteed slot unless a
-	# mask has only those two forms left. Keep a passive on the other side.
-	var first=g.growth.WIDE in a
-	var second=g.growth.WIDE in b
-	var turn=spent
-	if first and second:
-		if a.size()==2: second=false
-		elif b.size()==2: first=false
-		else:
-			first=spent%2==0
-			second=not first
-			turn=spent>>1
-	var reserve=_ordered(g,sub,b,spent,back,second,turn)
+	var reserve=_ordered(g,sub,b,spent,back)
 	# Do not spend two of the three early slots on choices requiring Q.
 	if a.size()>front and not reserve.is_empty() and not reserve.any(func(o):return o[1] in _reserve):
 		a.erase(int(rules.reserve_only))
-	var result=_ordered(g,lead,a,spent,front,first,turn)
+	var result=_ordered(g,lead,a,spent,front)
 	result.append_array(reserve)
 	return result

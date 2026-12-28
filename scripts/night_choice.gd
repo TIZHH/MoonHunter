@@ -53,7 +53,7 @@ func _stat(g,slot):
 	g.mid(values,x,398,19,g.WHITE,true)
 	g.draw_rect(Rect2(x-120,420,240,1),g.BLUE)
 	g.mid(STAT_TIPS[i],x,455 if i in [4,8,9] else 467,17,g.PALE)
-	if i==4: g.mid("每满 100% 增加一倍伤害",x,480,17,g.PALE)
+	if i==4: g.mid("满 100% 暴击，燃敌爆炸",x,480,17,g.PALE)
 	elif i==8: g.mid("落雷波及范围扩大",x,480,17,g.PALE)
 	elif i==9: g.mid("赤狐和鸣鹿改为攻速 +%d%%"%roundi(rule.instant_step*100),x,480,17,g.PALE)
 	if selected: g.diamond(Vector2(x,509),7,col)

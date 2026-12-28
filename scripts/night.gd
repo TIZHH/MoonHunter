@@ -3,6 +3,8 @@ extends RefCounted
 const PAIRS=[[0,2],[0,3],[2,3],[0,1],[1,2],[1,3]]
 const Save=preload("res://scripts/night_save.gd")
 static var rules=JSON.parse_string(FileAccess.get_file_as_string("res://data/night.json"))
+var forms=preload("res://scripts/night_forms.gd").new()
+var reactions=preload("res://scripts/night_reactions.gd").new()
 var paths=preload("res://scripts/night_paths.gd").new()
 var draft=preload("res://scripts/night_draft.gd").new()
 var stat_draft=preload("res://scripts/night_stats.gd").new()

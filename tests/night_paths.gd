@@ -55,7 +55,9 @@ func branches():
 	n.add_gold(g)
 	n.resolve(g)
 	check(f.offers==offer and offer.size()==3,"same gold after load")
-	check(offer.any(func(x):return x[1] in [0,4]),"shape guarantee")
+	for mask in g.pair:
+		check(offer.any(func(x):return x[0]==mask and tree.is_shape(x[1])),"shape guarantee for each mask")
+	check(offer.any(func(x):return not tree.is_shape(x[1])),"still offers a passive")
 	key(KEY_LEFT)
 	check(f.focus==2,"wrap to third offer")
 	await snap("n130_three")
@@ -81,7 +83,13 @@ func branches():
 	g.new_hunt(true)
 	n.restore(g,saved)
 	check(tree.owned==saved.owned and tree.options(g.CROW).is_empty(),"mixed build loaded")
-	for bad in [[1,2,5,6,7,8],[1,5,0,4],[5,5],[5,12]]:
+	for id in [12,13]:
+		saved.owned[g.CROW]=[1,5,id,6,7,8]
+		check(g.RunSave.valid(g,saved),"new form alongside five passives")
+		for other in tree.SHAPES:
+			saved.owned[g.CROW]=[1,5,id,other]
+			check(not g.RunSave.valid(g,saved),"reject multiple or duplicate forms")
+	for bad in [[1,2,5,6,7,8],[1,5,0,4],[5,5],[5,12],[13,1,2],[1,2,14]]:
 		saved.owned[g.CROW]=bad
 		check(not g.RunSave.valid(g,saved),"invalid tree "+str(bad))
 
