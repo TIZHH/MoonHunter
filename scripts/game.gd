@@ -472,14 +472,9 @@ func _input(event):
 		activate("sound")
 		return
 	if mode in ["night_stat","night_skill"]:
-		var count=free_build.stats.size() if mode=="night_stat" else night.choices(self).size()
+		var count=night.stat_offers.size() if mode=="night_stat" else night.choices(self).size()
 		if k in [KEY_LEFT,KEY_UP,KEY_RIGHT,KEY_DOWN]:
-			if mode=="night_stat":
-				var row=night.focus%4
-				if k in [KEY_LEFT,KEY_RIGHT]: night.focus=(night.focus+4)%count
-				else: night.focus=night.focus-row+posmod(row+(-1 if k==KEY_UP else 1),4)
-			else:
-				night.focus=posmod(night.focus+(-1 if k in [KEY_LEFT,KEY_UP] else 1),count)
+			night.focus=posmod(night.focus+(-1 if k in [KEY_LEFT,KEY_UP] else 1),count)
 			hover=Vector2(-1,-1)
 		elif k>=KEY_1 and k<KEY_1+count: activate(mode,k-KEY_1)
 		elif k==KEY_ENTER: activate(mode,night.focus)

@@ -25,19 +25,33 @@ func combo(g):
 
 # The caller gates the first hit of each real swing/volley. Select the
 # partner by the attacker's mask, independent of the order on the pick screen.
-func strike(g,mask,e,origin,dir):
+func strike(g,mask,e,origin,dir,bonus=false):
 	if not enabled or g.pair.size()!=2 or mask not in g.pair: return false
 	count+=1
-	if count<rules.interval: return false
-	count=0
-	ready=true
+	var regular=count>=rules.interval
+	if regular:
+		count=0
+		ready=true
+	# A manual E can call the trained reserve once, independently of
+	# the four-hit rhythm. The extra aid never primes a dash on its own.
+	if not (regular or bonus): return false
+	var times=int(regular)+int(bonus)
+	for i in times:
+		_assist(g,mask,e,origin,dir,times if i==0 else 0,bonus)
+		if not g.free_build.ranks.is_empty(): g.night.paths.aided(g,mask)
+	return regular
+
+func _assist(g,mask,e,origin,dir,notice,bonus):
 	var partner=g.pair[1] if g.pair[0]==mask else g.pair[0]
 	var rule=rules.reserve[partner] if g.free_build.ranks.is_empty() else rules.night_reserve[partner]
 	var color=g.HUES[partner]
 	var target=e if e.hp>0 else g.nearest(e.p,rules.retarget)
 	var point=target.p if target!=null else e.p
-	g.fx("assist",point,color,rules.notice,partner,Vector2.ZERO,0,0,g.MASKS[partner]+" · "+rule.name)
-	g.play_fx(rule.cue)
+	if notice>0:
+		var tag=("E · " if bonus else "")+g.MASKS[partner]+" · "+rule.name
+		if notice>1: tag+=" ×2"
+		g.fx("assist",point,color,rules.notice,partner,Vector2.ZERO,0,0,tag)
+		g.play_fx(rule.cue)
 	match partner:
 		g.CROW:
 			g.fx("frost_ring",point,color,0.24,34)
@@ -53,7 +67,6 @@ func strike(g,mask,e,origin,dir):
 			if target!=null: _chain(g,target,rule,false)
 	if target!=null and partner!=g.STAG:
 		g.damage(target,rule.damage*g.power,false,partner)
-	return true
 
 func dash(g,start,finish):
 	if not enabled or not ready or start.is_equal_approx(finish): return false

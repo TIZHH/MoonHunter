@@ -17,40 +17,45 @@ func start():
 	g.hunt_seed=12801
 	key(KEY_TAB)
 	key(KEY_Q)
-	await snap("n128_select")
+	await snap("n129_select")
 	key(KEY_Q)
 	for i in 5: key(KEY_TAB)
 	key(KEY_G)
 	key(KEY_1)
-	await snap("n128_menu")
+	await snap("n129_menu")
 	key(KEY_ENTER)
 	check(g.glade.active and g.deck.is_empty() and g.other_deck.is_empty() and f.stats==[0,0,0,0,0,0,0,0],"no road, points or cards before launch")
 	check(g.mode=="fight" and not g.save_failed and g.checkpoint.has("night_version"),"new snapshot")
 	frames(175)
-	await snap("n128_forest")
+	await snap("n129_forest")
 	var blue=false
 	var golden=false
 	for turn in 8:
 		if golden and blue: break
 		wait_for_pick()
 		if g.mode=="night_stat":
-			if not blue: await snap("n128_stat")
+			if not blue: await snap("n129_stat")
 			var before=g.elapsed
-			var damage=g.power
+			var slot=maxi(0,n.stat_offers.find(0))
+			var chosen=n.stat_offers[slot]
+			var amount=f.stats[chosen]
+			check(n.stat_offers.size()==3,"three choices")
+			key(KEY_4)
+			check(g.mode=="night_stat","no unoffered fourth pick")
 			frames(6)
-			key(KEY_1)
-			check(g.power>damage and g.power==g.other_power and before==g.elapsed,"shared investment")
+			key(KEY_1+slot)
+			check(f.stats[chosen]==amount+1 and g.power==g.other_power and before==g.elapsed,"shared investment")
 			blue=true
 		elif g.mode=="growth":
-			await snap("n128_gold")
-			check(n.gold>0 and f.offers==[[g.CROW,1],[g.WOLF,1]],"first golden pickup")
+			await snap("n129_gold")
+			check(n.gold>0 and f.offers==[[g.CROW,1],[g.CROW,5],[g.WOLF,1],[g.WOLF,5]],"first golden pickup")
 			key(KEY_V)
 			check(g.trial_room!=null,"preview")
-			await snap("n128_trial")
+			await snap("n129_trial")
 			key(KEY_ESCAPE)
 			key(KEY_R)
 			key(KEY_Q)
-			await snap("n128_skill")
+			await snap("n129_skill")
 			key(KEY_2)
 			check(g.hand==0 and g.deck.is_empty() and f.mains==[-1,g.THROW],"reserve main without swapping")
 			golden=true
@@ -86,19 +91,21 @@ func start():
 	frames(2)
 	if g.mode=="night_stat":
 		key(KEY_RIGHT)
-		check(n.focus==4,"right column")
+		check(n.focus==1,"right column")
+		var chosen=n.stat_offers[n.focus]
+		var count_before=f.stats[chosen]
 		key(KEY_ENTER)
-		check(f.stats[4]==1,"focus selection")
+		check(f.stats[chosen]==count_before+1,"focus selection")
 	var elite=null
 	for e in g.enemies:
 		if e.get("night_elite",false): elite=e
 	check(elite!=null,"first elite")
 	if elite==null: return
-	await snap("n128_elite")
+	await snap("n129_elite")
 	var count=n.loot.totals[1]
 	g.damage(elite,1e5)
 	check(n.loot.totals[1]==count+1,"elite guaranteed gold")
-	await snap("n128_loot")
+	await snap("n129_loot")
 	g.hero=elite.p
 	frames(2)
 	check(g.mode=="growth","elite star offers attacks")
@@ -111,10 +118,10 @@ func start():
 	check(not g.save_failed and g.checkpoint.elapsed>=60,"minute saved")
 	var saved=g.checkpoint.duplicate(true)
 	key(KEY_ESCAPE)
-	await snap("n128_pause")
+	await snap("n129_pause")
 	key(KEY_T)
 	g.checkpoint=g.RunSave.read(g,g.save_path)
-	await snap("n128_resume")
+	await snap("n129_resume")
 	key(KEY_ENTER)
 	check(g.mode=="fight" and absf(g.elapsed-60)<0.05 and g.hand==1,"resume at minute")
 	check(n.loot.snapshot()==saved.loot and g.growth.owned==saved.owned and f.ranks==saved.ranks and f.stats==saved.stats,"resume rewards and loot")
@@ -123,12 +130,12 @@ func start():
 	n.director.resume(g)
 	frames(3)
 	check(g.enemies.filter(func(e): return e.get("night_elite",false)).size()==3,"late elite team")
-	await snap("n128_late")
+	await snap("n129_late")
 	g.elapsed=1199.99
 	g.impact_time=0
 	g._process(DT)
 	check(g.mode=="free_result" and g.win and g.checkpoint.is_empty(),"survive dawn")
-	await snap("n128_win")
+	await snap("n129_win")
 	key(KEY_ENTER)
 	check(g.mode=="free_result","no cycle")
 	key(KEY_R)
@@ -143,7 +150,7 @@ func run():
 	root.add_child(g)
 	g.set_process(false)
 	g.sound_on=false
-	g.save_path="res://.build/night128-"+DisplayServer.get_name()+".dat"
+	g.save_path="res://.build/night129-"+DisplayServer.get_name()+".dat"
 	f=g.free_build
 	n=g.night
 	await start()

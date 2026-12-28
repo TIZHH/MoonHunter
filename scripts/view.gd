@@ -298,8 +298,8 @@ func draw_help():
 		["挑选搭档","Tab 换搭档，Q 定首发。每命中四轮，后备自动支援。"],
 		["战斗","WASD 移动，自动瞄准。按住左键指向目标，空格冲刺。"],
 		["切换与施法","Q 换面，E 或右键放技能。两副面具各自冷却。"],
-		["蓝晶","靠近拾取，经验满后用 1–8 加点，可重复选择。"],
-		["金星","选普攻强化，或按 R 改造 E。金冠精英必掉。"],
+		["蓝晶","每次随机三项，按 1–3 选一项，可重复加点。"],
+		["金星","两条路线可混学，共三次。按 R 可改造 E。"],
 		["续玩","Esc 暂停，T 返回标题。每分钟保存，续玩时敌群重新出现。"]
 	]
 	for i in rows.size():
@@ -1359,6 +1359,7 @@ func draw_fight():
 		diamond(p,8,Color("1f7ebc66"))
 		diamond(p,4,Color("68e1ff"))
 	draw_hare_route()
+	if not free_build.ranks.is_empty(): night.thunder.draw_wire(self)
 	for z in zones:
 		if not raised_post or z.k!="wall": draw_area(z)
 	elements_tool.draw(self)
@@ -1368,6 +1369,7 @@ func draw_fight():
 		if wolf_links.pending: wolf_art.fuses(self)
 		if fox_links.armed: fox_art.path(self)
 		growth.draw(self)
+		if not free_build.ranks.is_empty(): night.paths.draw(self)
 	if wind_evo.kind!=0: wind_evo_art.draw(self)
 	if free_build.active and free_build.tier(hand)>=3 and card_cd<=0 and next_card()==WIND:
 		draw_wind_path()

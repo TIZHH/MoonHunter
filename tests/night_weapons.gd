@@ -25,7 +25,11 @@ func level_to(level):
 	while g.night.level<level:
 		g.night.add_xp(g,g.night.need())
 	g.night.resolve(g)
-	while g.mode=="night_stat": key(KEY_3)
+	while g.mode=="night_stat":
+		for i in g.night.stat_offers.size():
+			if g.night.stat_offers[i] not in [0,4]:
+				key(KEY_1+i)
+				break
 
 func ice():
 	arena(g.CROW,g.WOLF)
@@ -41,7 +45,7 @@ func ice():
 	g.chill(front,3)
 	g.chill(front,3)
 	check(front.ice<=0 and front.hp==184,"no freeze or shatter")
-	await snap("n128_chill")
+	await snap("n129_chill")
 	for i in 100: g.update_enemy(front,DT,null)
 	check(front.frost==0,"natural thaw")
 	g.traits.tick(g,DT,500)
@@ -58,7 +62,7 @@ func ice():
 	g.night.add_gold(g)
 	g.night.resolve(g)
 	check(f.offers.has([g.CROW,0]) and f.offers.has([g.CROW,4]),"two shape options at 12")
-	await snap("n128_shape")
+	await snap("n129_shape")
 	key(KEY_V)
 	check(g.trial_room.weapon(g.CROW).count==3 and g.weapon(g.CROW).count==1,"new shape isolated in practice")
 	key(KEY_ESCAPE)
@@ -78,7 +82,7 @@ func pellets():
 	for id in [1,2,3]: check(g.growth.take(g.WOLF,id),"learn fire skill")
 	shoot()
 	check(close.hp==118 and close.burn>3,"third pellet against a burning target")
-	await snap("n128_burn")
+	await snap("n129_burn")
 	g.traits.tick(g,1.0,0.0)
 	check(g.traits.progress(g)==1,"hold to charge a shell")
 	shoot()
@@ -108,7 +112,7 @@ func electricity():
 	check(center.hp==175 and side.hp==194,"tower direct single target")
 	var source=tower.p
 	g.hero-=Vector2(110,55)
-	await snap("n128_tower")
+	await snap("n129_tower")
 	key(KEY_Q)
 	for frame in 48: g.update_zones(DT)
 	check(center.hp==164 and tower.p==source,"tower remains after swap")
@@ -136,7 +140,7 @@ func electricity():
 	# The triangle additionally triggers one 5-damage frost assist.
 	check(g.stag_links.counters==1 and hp-center.hp==31 and center.frost>0 and center.ice<=0,
 		"one center, one tower bonus and one frost triangle, no adjacent splash")
-	await snap("n128_fork")
+	await snap("n129_fork")
 
 func attributes():
 	arena(g.CROW,g.WOLF)
@@ -144,11 +148,22 @@ func attributes():
 	var original=g.weapon(g.CROW).reach
 	var recovery=1.5
 	g.dash_cd=recovery
-	for k in [KEY_5,KEY_6,KEY_7,KEY_8]:
+	var wanted=[4,5,6,7]
+	# Each block contains every stat. At most four blocks to get these
+	# four, even if several of the desired attributes share the same row.
+	for i in 12:
+		if wanted.is_empty(): break
 		n.add_xp(g,n.need())
 		n.resolve(g)
-		key(k)
-	check(g.weapon(g.CROW).reach>original and f.stats.slice(4)==[1,1,1,1],"new keys")
+		var slot=0
+		for j in n.stat_offers.size():
+			if n.stat_offers[j] in wanted:
+				slot=j
+				wanted.erase(n.stat_offers[j])
+				break
+			if n.stat_offers[j] not in [0,4]: slot=j
+		key(KEY_1+slot)
+	check(g.weapon(g.CROW).reach>original and wanted.is_empty(),"offered stats by slot")
 	check(g.dash_cd<recovery and f.pickup()>1,"dash haste and attraction")
 	var e=dummy(95)
 	f.crit_meter=95
@@ -165,6 +180,7 @@ func attributes():
 	check(not g.RunSave.valid(g,saved),"reject bad meter")
 	saved.erase("crit_meter")
 	saved.night_version=1
+	saved.level=5
 	saved.stats=[4,0,0,0]
 	saved.owned[g.CROW]=[0]
 	check(g.RunSave.valid(g,saved),"legacy save with early form")

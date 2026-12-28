@@ -1,34 +1,49 @@
 {
   "shape_level": 12,
   "shape_upgrades": 2,
+  "path_limit": 3,
+  "offer_order": [0,4,1,2,3,5,6,7],
+  "paths": [["追猎","速射"],["回刃","闪袭"],["灼烧","集火"],["落雷","守塔"]],
   "cards": [
     [
       {"name":"多重射击","tip":"扇射三箭，分别减速沿途首敌","count":3,"spread":0.23},
       {"name":"迟霜","tip":"冰箭减速升至 50%，延长 0.7 秒","seconds":0.7,"speed_factor":0.5},
       {"name":"追猎","tip":"射中已减速的敌人，箭伤 +35%","need":1,"bonus":0.35},
       {"name":"猎心","tip":"减速敌血量不超 40% 时再加 50%","need":2,"threshold":0.4,"bonus":0.5},
-      {"name":"穿云箭","tip":"高速单箭，沿直线穿透五敌","profile":{"count":1,"spread":0,"damage":24,"speed":930,"reach":680,"pierce":5}}
+      {"name":"穿云箭","tip":"高速单箭，沿直线穿透五敌","profile":{"count":1,"spread":0,"damage":24,"speed":930,"reach":680,"pierce":5}},
+      {"name":"疾弦","tip":"E 后三轮攻速翻倍","rounds":3,"haste":2},
+      {"name":"借弦","tip":"后备援助时，弓弦立刻蓄满","need":5},
+      {"name":"连珠","tip":"满弦命中，再追射一箭","need":6,"damage":15,"speed":980,"retarget":165,"pool":6}
     ],
     [
       {"name":"满月斩","tip":"每刀环斩，刀锋更远","reach":159},
       {"name":"飞月","tip":"向前甩出剑气，追击首敌","reach":270,"speed":670,"damage":9,"width":20,"limit":1},
       {"name":"回旋月","tip":"剑气飞回身边，沿途再斩一敌","need":1,"speed":765},
       {"name":"照影反刃","tip":"回程截两枚敌弹，反击近敌","need":2,"limit":2,"reach":310,"damage":15},
-      {"name":"长锋刺","tip":"每刀向前长刺，直取刀尖目标","profile":{"reach":225,"arc":0.86,"damage":26}}
+      {"name":"长锋刺","tip":"每刀向前长刺，直取刀尖目标","profile":{"reach":225,"arc":0.86,"damage":26}},
+      {"name":"掠影","tip":"冲刺沿途斩击，至多两敌","damage":15,"width":18,"limit":2},
+      {"name":"借势","tip":"后备援助时，冲刺冷却减 1 秒","need":5,"seconds":1},
+      {"name":"返身","tip":"E 刷新冲刺，下一次冲刺双斩","need":6,"mult":2}
     ],
     [
       {"name":"七星铳","tip":"扇射七弹，同敌最多中五弹","count":7,"spread":0.14,"hit_cap":5},
       {"name":"长燃","tip":"火铳灼烧延长 1.5 秒","seconds":1.5},
       {"name":"添柴","tip":"射中燃烧中的敌人，弹伤 +25%","need":1,"bonus":0.25},
       {"name":"烙印","tip":"燃敌同轮第三弹 +12，贯火每击生效","need":2,"count":3,"damage":12},
-      {"name":"贯火弹","tip":"单弹直穿三敌，逐个点燃","profile":{"count":1,"spread":0,"damage":24,"speed":810,"reach":530,"pierce":3,"ignite":true,"shock":0}}
+      {"name":"贯火弹","tip":"单弹直穿三敌，逐个点燃","profile":{"count":1,"spread":0,"damage":24,"speed":810,"reach":530,"pierce":3,"ignite":true,"shock":0}},
+      {"name":"束火","tip":"E 后两枪收束，射程加半","rounds":2,"spread":0.45,"reach":1.5},
+      {"name":"续膛","tip":"后备援助时，补一发收束射击","need":5},
+      {"name":"熔芯","tip":"收束首击燃敌，追加 20 伤","need":6,"damage":20}
     ],
     [
       {"name":"分岔雷","tip":"同时落雷三处，波及同敌仅一次","count":3},
       {"name":"雷池","tip":"普攻落雷半径扩大 18 像素","radius_bonus":18},
       {"name":"重霄","tip":"首击点 0.32 秒后再落雷，伤害 9","need":1,"delay":0.32,"damage":9},
       {"name":"引塔","tip":"雷塔射程内，首击伤害 +12","need":2,"extra":12},
-      {"name":"贯雷束","tip":"沿直线轰击四敌，各自引下落雷","profile":{"count":4,"beam":true,"width":15}}
+      {"name":"贯雷束","tip":"沿直线轰击四敌，各自引下落雷","profile":{"count":4,"beam":true,"width":15}},
+      {"name":"速电","tip":"E 放置的雷塔射速提高 50%","haste":1.5},
+      {"name":"齐鸣","tip":"后备援助时，雷塔齐射一次","need":5},
+      {"name":"双极","tip":"双塔间拉起电线，持续电击","need":6,"width":12,"interval":0.7,"damage":9,"limit":3}
     ]
   ]
 }

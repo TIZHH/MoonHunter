@@ -41,18 +41,31 @@ func card(mask:int,id:int) -> Dictionary:
 		return night_rules.cards[mask][id]
 	return rules.cards[mask][id]
 
+func learned(mask:int) -> int:
+	var picks=owned[mask]
+	return picks.size()-int(WIDE in picks)-int(FOCUSED in picks)
+
+func path(mask:int,id:int) -> String:
+	if id==WIDE or id==FOCUSED: return "形态"
+	return night_rules.paths[mask][int(id>FOCUSED)]
+
 func shape_locked(mask:int) -> bool:
 	if night_level<=0 or WIDE in owned[mask] or FOCUSED in owned[mask]: return false
-	return night_level<night_rules.shape_level or owned[mask].size()<night_rules.shape_upgrades
+	return night_level<night_rules.shape_level or learned(mask)<night_rules.shape_upgrades
 
 func options(mask:int) -> Array[int]:
 	var result:Array[int]=[]
 	if mask<0 or mask>=owned.size(): return result
 	var picks=owned[mask]
 	var no_shape=WIDE in picks or FOCUSED in picks or shape_locked(mask)
-	for value in rules.offer_order:
+	var no_passive=night_level>0 and learned(mask)>=night_rules.path_limit
+	var order=night_rules.offer_order if night_level>0 else rules.offer_order
+	for value in order:
 		var id=int(value)
-		if id in picks or (no_shape and (id==WIDE or id==FOCUSED)): continue
+		if id in picks: continue
+		if id==WIDE or id==FOCUSED:
+			if no_shape: continue
+		elif no_passive: continue
 		var need=int(card(mask,id).get("need",-1))
 		if need<0 or need in picks: result.append(id)
 	return result

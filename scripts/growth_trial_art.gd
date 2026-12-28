@@ -6,12 +6,19 @@ func _card(g):
 	var accent=g.HUES[mask]
 	var state="原构筑"
 	var hue=g.PALE
+	var night=not g.free_build.ranks.is_empty()
+	var id=g.offer[1]
 	if g.enhanced:
 		state="试用中" if g.current()==mask else "Q 切回"
 		hue=g.MINT if g.current()==mask else g.GOLD
+		if night and id==5 and g.current()!=mask:
+			state="后备中"
+			hue=g.MINT
 	g.draw_rect(Rect2(20,6,86,27),Color(hue,0.14))
 	g.mid(state,63,26,17,hue,true)
 	g.label(g.MASKS[mask]+"  ·  "+card.name,121,28,22,accent,true)
+	if night and id not in [g.growth.WIDE,g.growth.FOCUSED]:
+		g.mid(g.growth.path(mask,id),364,27,17,g.MINT,true)
 	# Keep the offered card visible on both sides of the comparison. Its
 	# benefits apply only to the offered hunter in the enhanced loadout.
 	var prefix="" if g.enhanced else "未启用  ·  "
@@ -42,11 +49,44 @@ func _controls(g):
 	# if the player hugs the lower edge of the firing range.
 	var x=640
 	if g.hero.y>566: x=960 if g.hero.x<640 else 320
-	g.draw_rect(Rect2(x-273,616,546,30),Color("080e20e6"))
-	g.mid("WASD 移动    按住左键瞄准    R 重置    Tab 对照并重置    试打不选牌",x,637,16,g.PALE,true)
+	g.draw_rect(Rect2(x-309,616,618,30),Color("080e20e6"))
+	g.mid("WASD 移动   左键瞄准   Q 换面   E 施法   空格冲刺   R 重置   Tab 对照   试打不选牌",x,637,16,g.PALE,true)
+
+func _support(g,mask,id):
+	var x=1100 if g.hero.x<890 or g.hero.y>250 else 180
+	var action=""
+	if id==5:
+		match mask:
+			g.CROW: action="按 E 后连续射击"
+			g.FOX: action="按空格冲过靶群"
+			g.WOLF: action="按 E 后朝远靶开枪"
+			g.STAG: action="按 E 立塔，观察射击间隔"
+	elif id==6:
+		var sub=g.pair[1-g.pair.find(mask)]
+		var lead=["原地射击","先冲刺","持续射击","先按 E 立塔"][mask]
+		var follow="普攻命中 %d 轮"%int(g.bond.rules.interval)
+		if 5 in g.growth.owned[sub]: follow="普攻命中" if mask==g.STAG else "按 E 后普攻命中"
+		action=lead+"，"+follow
+	else:
+		action=["移动蓄满弓，再命中靶子","按 E 后冲刺穿过靶群","按 E 后射击着火的目标","E 放塔，移开后再按 E 放第二座"][mask]
+	var reserve=g.current()!=mask
+	if reserve:
+		action="主手按 E，再普攻命中" if id==5 else "按 Q 切回"+g.MASKS[mask]
+	g.draw_rect(Rect2(x-160,78,320,64),Color("080e20eb"))
+	g.mid(action,x,102,17,g.GOLD,true)
+	var hint=g.MASKS[mask]+"首轮直击  %d 靶"%g.opening_count()
+	if id==5:
+		var verb=g.bond.rules.night_reserve[mask].verb
+		hint="首击追加"+verb if reserve else "按 Q 换面，试后备"+verb+"援助"
+	elif id==6: hint="让后备援助"+g.MASKS[mask]+"，触发「"+g.growth.card(mask,id).name+"」"
+	if not g.enhanced: hint="原构筑未启用此项 · Tab 试用"
+	g.mid(hint,x,130,16,g.MINT if g.enhanced else g.PALE)
 
 func _opening(g):
 	var mask=g.offer[0]
+	if not g.free_build.ranks.is_empty() and g.offer[1]>g.growth.FOCUSED:
+		_support(g,mask,g.offer[1])
+		return
 	var links=g.free_build_art.attack_links(g,mask)
 	var form=links.form_for(g) if links!=null else -1
 	var preview=links!=null and form<0 and g.offer[1] in [g.growth.WIDE,g.growth.FOCUSED]

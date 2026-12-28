@@ -3,10 +3,10 @@
   "notice": 0.75,
   "retarget": 220,
   "night_reserve": [
-    {"name":"迟霜","damage":5,"layers":1,"cue":"frost"},
-    {"name":"截弹","damage":6,"radius":145,"limit":1,"cue":"slash"},
-    {"name":"引火","damage":3,"cue":"ember"},
-    {"name":"跳电","damage":5,"reach":140,"limit":2,"cue":"zap"}
+    {"name":"迟霜","verb":"减速","damage":5,"layers":1,"cue":"frost"},
+    {"name":"截弹","verb":"截弹","damage":6,"radius":145,"limit":1,"cue":"slash"},
+    {"name":"引火","verb":"点燃","damage":3,"cue":"ember"},
+    {"name":"跳电","verb":"跳电","damage":5,"reach":140,"limit":2,"cue":"zap"}
   ],
   "night_combos": {
     "01":{"name":"霜刃","tip":"穿过敌群，沿途斩击并减速","width":38,"layers":1,"damage":14,"shatter":0,"limit":5,"cue":"crack"},

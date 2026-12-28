@@ -3,6 +3,9 @@ extends RefCounted
 const PAIRS=[[0,2],[0,3],[2,3],[0,1],[1,2],[1,3]]
 const Save=preload("res://scripts/night_save.gd")
 static var rules=JSON.parse_string(FileAccess.get_file_as_string("res://data/night.json"))
+var paths=preload("res://scripts/night_paths.gd").new()
+var stat_draft=preload("res://scripts/night_stats.gd").new()
+var stat_offers=[]
 var loot=preload("res://scripts/night_loot.gd").new()
 var thunder=preload("res://scripts/night_thunder.gd").new()
 var director=preload("res://scripts/night_director.gd").new()
@@ -31,6 +34,7 @@ func weapon(g,mask):
 func prepare(g,enabled):
 	active=enabled
 	level=1
+	stat_offers.clear()
 	xp=0
 	pending=0
 	gold=0
@@ -45,6 +49,7 @@ func prepare(g,enabled):
 	loot.begin(g)
 
 func begin(g):
+	stat_draft.begin(g.hunt_seed)
 	director.begin(g)
 	loot.begin(g)
 
@@ -114,6 +119,8 @@ func resolve(g):
 			g.fx("note",g.hero,g.GOLD,0.85,0,Vector2.ZERO,0,0,"双面 E 就绪 · 吸取蓝晶")
 	if g.mode=="fight" and pending>0:
 		focus=0
+		# Resolve stacked pickups one level at a time, including after a gold pick.
+		stat_offers=stat_draft.choices(level-pending+1)
 		g.mode="night_stat"
 	if g.mode!="fight":
 		g.queued_card=false
@@ -146,8 +153,10 @@ func take_skill(g,index):
 	f.offers.clear()
 	done(g,g.MASKS[g.pair[editing]]+" · "+list[index][1])
 
-func take_stat(g,index):
-	if g.mode!="night_stat" or pending<=0 or index<0 or index>=g.free_build.stats.size(): return
+func take_stat(g,slot):
+	if g.mode!="night_stat" or pending<=0 or slot<0 or slot>=stat_offers.size(): return
+	var index=stat_offers[slot]
+	stat_offers.clear()
 	var f=g.free_build
 	var old_cd=f.cooldown()
 	var old_speed=f.haste()

@@ -40,7 +40,7 @@ func endurance():
 	for frame in 73000:
 		if g.mode=="free_result": break
 		if g.mode=="night_stat":
-			g.activate("night_stat",[0,1,0,1,3,2][levels%6])
+			g.activate("night_stat",levels%3)
 			levels+=1
 			continue
 		if g.mode=="growth":

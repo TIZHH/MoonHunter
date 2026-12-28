@@ -41,6 +41,19 @@ static func _skills(g,s) -> bool:
 		if not s.returns[i] is bool or s.returns[i]!=(rank>=3 and main==g.THROW): return false
 	return s.pair[0]!=s.pair[1]
 
+static func _growth(g,s) -> bool:
+	# V1 cards predate the shape gate. A carried shape can still be present
+	# after that run is re-saved as V2, so only new picks enforce the gate.
+	var growth=g.growth
+	var limit=int(growth.night_rules.path_limit)
+	var cards=growth.rules.cards if s.night_version==1 else growth.night_rules.cards
+	if not g.RunSave._growth_valid(s,(limit+1)*s.pair.size(),cards): return false
+	for mask in s.pair:
+		var picks=s.owned[mask]
+		var shape=int(growth.WIDE in picks or growth.FOCUSED in picks)
+		if picks.size()-shape>limit: return false
+	return true
+
 static func valid(g,s) -> bool:
 	if not s is Dictionary or not s.has_all(FIELDS): return false
 	if not g.RunSave._integer(s.night_version,1,VERSION): return false
@@ -57,7 +70,7 @@ static func valid(g,s) -> bool:
 	if not _timer(s.mask_cd,g.MaskPass.rules.switch_seconds) or not _timer(s.dash_cd,g.hunter.dash_cooldown): return false
 	for key in ["card_cd","other_card_cd"]:
 		if not _timer(s[key],g.hunter.cast_cooldowns[1]): return false
-	if not _skills(g,s) or not g.RunSave._growth_valid(s,8,g.growth.rules.cards): return false
+	if not _skills(g,s) or not _growth(g,s): return false
 	if not g.RunSave._integer(s.level,1,1000) or not g.RunSave._integer(s.xp,0,night.need(s.level)-1): return false
 	var attributes=g.free_build.rules.stats if legacy else g.free_build.rules.night_stats
 	if not g.RunSave._array(s.stats,attributes.size()): return false

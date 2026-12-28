@@ -674,6 +674,8 @@ func forest_route():
 
 func start_wave():
 	growth.begin_wave()
+	night.paths.reset()
+	night.thunder.reset()
 	partner_attack.reset()
 	crow_links.reset()
 	wolf_links.reset()
@@ -1596,7 +1598,7 @@ func discharge_post(post,dir):
 
 # Only a real weapon round may advance the pair. Resolve after the attack so that
 # area hits, borrowed attacks and shatters cannot start another round.
-func weapon_landed(mask,victim,origin,dir,reach=0.0):
+func weapon_landed(mask,victim,origin,dir,reach=0.0,volley=null):
 	if victim==null or mask!=current(): return
 	if free_build.active:
 		if free_build.ranks.is_empty(): partner_attack.strike(self,mask,pair[1-hand],victim,origin,dir)
@@ -1606,7 +1608,8 @@ func weapon_landed(mask,victim,origin,dir,reach=0.0):
 	if glint.ready: glint.contact(self,mask,victim,origin)
 	if not bond.enabled: return
 	var stored=bond.ready
-	if bond.strike(self,mask,victim,origin,dir) and not stored:
+	var extra=not free_build.ranks.is_empty() and night.paths.contact(self,mask,victim,volley)
+	if bond.strike(self,mask,victim,origin,dir,extra) and not stored:
 		play_fx("ready")
 
 func finish_resonance(start,finish):
@@ -1629,6 +1632,7 @@ func do_dash():
 	if dash_cd>0: return
 	dash_dir=dash_heading()
 	dash_owner=current()
+	if dash_owner==FOX and night.paths.FIRST in growth.owned[FOX]: night.paths.dash_start(self)
 	resonant_start=hero if bond.enabled and bond.ready else null
 	var post=dash_post(dash_dir)
 	var z=live_decoy()
@@ -1927,6 +1931,7 @@ func apply_link(card,point,wired=false,rounds=0):
 
 func cast_card():
 	if card_cd>0: return
+	if not free_build.ranks.is_empty(): night.paths.cast(self,current())
 	# Capture the reserve on the committed E, before the main skill hits.
 	if roller.phase=="stun": bank.launch(self,true)
 	if well.phase=="open": sling.cast(self)
@@ -2464,6 +2469,7 @@ func opener_name(mask,card):
 
 func next_weapon():
 	var m=current()
+	if not free_build.ranks.is_empty(): return night.paths.profile(self,m,weapon(m))
 	if mastery_ready(): return Armory.boosted(m,masteries[m])
 	if opener_pending[m]:
 		return Armory.boosted(m,forms[m])
@@ -2528,6 +2534,9 @@ func briar_aim():
 
 func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 	var w=weapon(mask) if profile==null else profile
+	var burst_haste=1.0
+	if profile==null and mult==1.0 and mask==current() and not free_build.ranks.is_empty():
+		w=night.paths.profile(self,mask,w)
 	var target = auto_target(p,mask) if not controlled and mult==1.0 else nearest(p)
 	if target==null and not controlled: return 0.05
 	if roller.phase=="stun" and controlled and mult==1.0 and mask==current(): bank.launch(self,false)
@@ -2719,6 +2728,7 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 					volley.sites=[]
 		if not free_build.ranks.is_empty() and mult==1.0 and current()==mask:
 			volley.charge=traits.release(self,mask)
+			burst_haste=night.paths.launch(self,mask,volley,w)
 		var half=int(w.count/2)
 		# When several arrows overlap at point-blank range, spend the central arrow first.
 		var lanes=range(-half,half+1)
@@ -2737,7 +2747,7 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 	if mult==1.0:
 		attack_fired=true
 		play_fx(["arrow","slash","gun","zap"][mask])
-	return w.interval / (free_build.haste() if free_build.active else 1.0+wave*hunter.wave_haste)
+	return w.interval / burst_haste / (free_build.haste() if free_build.active else 1.0+wave*hunter.wave_haste)
 
 func bound(p):
 	return p.clamp(FIELD.position,FIELD.end)
@@ -3048,6 +3058,11 @@ func update_shots(dt):
 						shot_damage*=growth.arrow_multiplier(self,e)
 					else:
 						shot_damage=shot_damage*growth.pellet_multiplier(self,e)+growth.pellet_bonus(e,group.count(e))
+						# Check before this pellet lights the target, once per entire volley.
+						if group.size()==1 and b.volley.get("core",false) and e.burn>0:
+							shot_damage+=growth.card(WOLF,night.paths.FINAL).damage
+							fx("cut",e.p,GOLD,0.25,30,Vector2.ZERO,b.v.angle())
+							play_fx("ember")
 						ignite(e)
 				if b.heated: ignite(e,0,b.mask)
 				if b.mask==CROW:
@@ -3055,7 +3070,7 @@ func update_shots(dt):
 					hit(e,shot_damage*b.mult,CROW,el,b.plus,b.volley.get("origin",old),b.mult==1.0)
 					if b.mult==1.0: strike_fuse(e)
 					if group.size()==1 and b.mult==1.0 and b.volley.get("hand",-1)==hand_revision:
-						weapon_landed(b.mask,e,b.volley.origin,b.v.normalized())
+						weapon_landed(b.mask,e,b.volley.origin,b.v.normalized(),0.0,b.volley)
 					if b.volley.has("form") and not b.volley.linked:
 						if crow_links.contact(self,b.volley,b.lane,e,b.v.normalized()):
 							show_crow_link(b.volley,e.p)
@@ -3069,7 +3084,7 @@ func update_shots(dt):
 					hit(e,shot_damage*b.mult,WOLF,-1 if count>1 and el==ICE else el,b.plus,b.volley.get("origin",old),b.mult==1.0)
 					if count==1 and b.mult==1.0: strike_fuse(e)
 					if group.size()==1 and b.mult==1.0 and b.volley.get("hand",-1)==hand_revision:
-						weapon_landed(b.mask,e,b.volley.origin,b.v.normalized())
+						weapon_landed(b.mask,e,b.volley.origin,b.v.normalized(),0.0,b.volley)
 					if b.heated: split_volley(b,e)
 					# The third contact triggers once per volley, including a single piercing slug.
 					if group.size()==3 and free_build.ranks.is_empty():
@@ -3846,6 +3861,7 @@ func step(dt):
 		effects.back().mask=current()
 		effects.back().flip=aim.x<0
 		hero+=dash_dir*dt*hunter.dash_speed
+		if dash_owner==FOX and night.paths.FIRST in growth.owned[FOX]: night.paths.dash_step(self,old_pos,bound(hero))
 		if brute.foe!=null: brute.dash(self,old_pos,bound(hero))
 		if pendulum.active: pendulum.cut(self,old_pos,bound(hero),PLAYER_RADIUS,dash_owner,"冲刺")
 		if reversal.valid(): reversal.cut(self,old_pos,bound(hero),PLAYER_RADIUS,dash_owner,"冲刺")
@@ -3906,6 +3922,9 @@ func step(dt):
 		wind_evo.tick(self,dt)
 		if gust_fire: elements_tool.extend_gust(wind_evo.p,wind_evo.kind==0)
 	update_zones(dt)
+	if not free_build.ranks.is_empty():
+		night.thunder.tick_wire(self,dt)
+		night.paths.tick(self,dt)
 	elements_tool.tick(self,dt)
 	update_shots(dt)
 	if bell_kind==ALLEY: wall_echo.release(self)

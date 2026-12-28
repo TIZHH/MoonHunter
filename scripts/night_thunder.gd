@@ -6,6 +6,16 @@ var _base
 var _profile:Dictionary={}
 var _direct:Array=[]
 var _centers:Array[Vector2]=[]
+var _wire_a=null
+var _wire_b=null
+var _wire_cd=0.0
+
+func reset():
+	_base=null
+	_profile={}
+	_direct.clear()
+	_centers.clear()
+	_clear_wire()
 
 func profile(g,w) -> Dictionary:
 	var r=rules.attack
@@ -131,16 +141,98 @@ func cast(g,origin,mult):
 func range_of(g) -> float:
 	return rules.tower.radius*g.free_build.reach()
 
+func _interval(g) -> float:
+	if 5 in g.growth.owned[g.STAG]:
+		return rules.tower.interval/g.growth.card(g.STAG,5).haste
+	return rules.tower.interval
+
+func _shoot(g,z) -> bool:
+	var target=g.nearest(z.p,range_of(g))
+	if target==null: return false
+	g.fx("bolt",z.p-Vector2(0,44),g.HUES[g.STAG],0.17,1,target.p)
+	g.damage(target,rules.tower.damage*z.mult*g.power,false,g.STAG)
+	return true
+
 func fire(g,z):
 	if z.t<=0 or z.cd>0: return
-	var r=rules.tower
-	var target=g.nearest(z.p,range_of(g))
-	if target==null:
-		z.cd=r.retry
+	z.cd=_interval(g) if _shoot(g,z) else rules.tower.retry
+
+# Reserve assistance adds an independent volley. It neither spends nor
+# resets a pending automatic shot, including a post waiting to retry.
+func salvo(g) -> int:
+	if 6 not in g.growth.owned[g.STAG]: return 0
+	var fired=0
+	for z in g.zones:
+		if z.t<=0 or not z.get("night_tower",false): continue
+		if _shoot(g,z):
+			fired+=1
+			g.fx("ring",z.p-Vector2(0,44),g.GOLD,0.21,21)
+	if fired>0: g.play_fx("zap")
+	return fired
+
+func _clear_wire():
+	_wire_a=null
+	_wire_b=null
+	_wire_cd=0.0
+
+func tick_wire(g,dt):
+	var first=null
+	var second=null
+	if 7 in g.growth.owned[g.STAG]:
+		for z in g.zones:
+			if z.t<=0 or not z.get("night_tower",false): continue
+			if first==null: first=z
+			else:
+				second=z
+				break
+	if second==null or first.p==second.p:
+		_clear_wire()
 		return
-	z.cd=r.interval
-	g.fx("bolt",z.p-Vector2(0,44),g.HUES[g.STAG],0.17,1,target.p)
-	g.damage(target,r.damage*z.mult*g.power,false,g.STAG)
+	# A replacement tower creates a new line. Refreshing the same post
+	# keeps the old cadence, so an echo cannot force an extra wire hit.
+	if not is_same(_wire_a,first) or not is_same(_wire_b,second):
+		_wire_a=first
+		_wire_b=second
+		_wire_cd=0.0
+	else:
+		_wire_cd-=dt
+		if _wire_cd>0.000001: return
+	var r=g.growth.card(g.STAG,7)
+	_wire_cd+=r.interval
+	var hits=0
+	for e in g.enemies:
+		if e.hp<=0: continue
+		var foot=Geometry2D.get_closest_point_to_segment(e.p,first.p,second.p)
+		if foot.distance_squared_to(e.p)>(r.width+e.r)**2: continue
+		g.damage(e,r.damage*g.power,false,g.STAG)
+		g.burst(e.p,g.HUES[g.STAG],3)
+		hits+=1
+		if hits>=r.limit: break
+
+func draw_wire(g):
+	if _wire_a==null or _wire_b==null or _wire_a.t<=0 or _wire_b.t<=0: return
+	var a:Vector2=_wire_a.p
+	var b:Vector2=_wire_b.p
+	var r=g.growth.card(g.STAG,7)
+	var tint=g.HUES[g.STAG]
+	var progress=clampf(1.0-_wire_cd/r.interval,0.0,1.0)
+	var pulse=maxf(0.0,1.0-4.0*progress)
+	g.draw_line(a,b,Color(tint,0.08+pulse*0.1),2*r.width)
+	g.draw_line(a,b,Color(tint,0.78),3)
+	if g.subtle:
+		g.draw_dashed_line(a,b,g.WHITE,1,8)
+		return
+	var side=a.direction_to(b).orthogonal()
+	var steps=maxi(2,ceili(a.distance_to(b)/20))
+	var last=a
+	for i in range(1,steps+1):
+		var vertex=a.lerp(b,float(i)/steps)
+		if i<steps:
+			vertex+=side*(2+3*pulse)*(1 if i%2 else -1)
+		g.draw_line(last,vertex,Color(g.WHITE,0.55+0.45*pulse),1.5)
+		last=vertex
+	g.diamond(a.lerp(b,0.5*progress),4,g.WHITE)
+	g.diamond(b.lerp(a,0.5*progress),4,g.WHITE)
 
 func draw(g,z):
 	var r=rules.tower
@@ -154,8 +246,9 @@ func draw(g,z):
 	g.draw_rect(Rect2(p-Vector2(11,7),Vector2(22,4)),color)
 	g.draw_rect(Rect2(tip-Vector2(5,0),Vector2(10,37)),g.INK)
 	g.draw_rect(Rect2(tip-Vector2(2,0),Vector2(4,37)),color)
+	var interval=_interval(g)
 	for i in 3:
-		var charged=z.cd<=r.interval*(2-i)/3.0
+		var charged=z.cd<=interval*(2-i)/3.0
 		g.draw_rect(Rect2(p-Vector2(7,14+i*7),Vector2(14,3)),g.WHITE if charged else color)
 	g.diamond(tip,17,g.GOLD if z.get("charged",false) else g.INK)
 	g.diamond(tip,12,color)
