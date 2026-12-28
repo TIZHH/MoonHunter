@@ -474,6 +474,13 @@ func menu(g):
 			tip="浮灯回响    避开两翼，从船后穿过。左键瞄船提前反射，或攒满三弹让守钟者易伤。"
 		elif f.stage==4 and not g.queen and g.ROLLER in g.bell_itinerary():
 			tip="回岩回响    躲开红道，撞墙后瞄准墙靶。按住左键或按 E，让滚石弹回金色岩心。"
+		elif f.stage==4 and not g.queen and g.POWDER in g.bell_itinerary():
+			tip="火药回响    躲两侧火星，点火后左键瞄桶反击。"
+			if g.CROW in g.pair: tip+="霜鸦先冻，换面踢桶可碎冰。"
+			elif f.mains[f.edit]==g.THROW: tip+="E 远投瞄桶也能踢回。"
+			elif f.mains[f.edit]==g.WIND: tip+="靠近桶按 E 聚风踢回。"
+			elif f.mains[f.edit]==g.FUSE: tip+="有引信可直接按 E。"
+			else: tip+="来不及就离开红圈。"
 		elif f.stage==4 and not g.queen and g.SAW in g.bell_itinerary():
 			tip="旋刃回响    左键打嵌墙刀盘，反斩打断环弹并破防。"
 			if f.mains[f.edit]==g.BAIT: tip+="假身也能拦飞盘夺刃。"

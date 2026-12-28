@@ -131,14 +131,18 @@ func _area(g,mask,p,rule):
 # the final blow. Blast kills can't re-enter. A crystal kill may burst once
 # but cannot release another generation of crystals.
 func death(g,victim,_owner):
-	if _bursting or not g.free_build.active or 1 not in owned[g.CROW]: return
 	if victim.ice<=0 and victim.get("growth_ice_at",-1)!=g.elapsed: return
+	ice_burst(g,victim.p)
+
+# A shattered, frozen barrel can trigger the same passive without a kill.
+func ice_burst(g,p) -> bool:
+	if _bursting or not g.free_build.active or 1 not in owned[g.CROW]: return false
 	_bursting=true
-	var p=victim.p
 	_area(g,g.CROW,p,card(g.CROW,1))
 	g.play_fx("crack")
 	if not _shard_hit and 2 in owned[g.CROW]: _scatter(g,g.CROW,p)
 	_bursting=false
+	return true
 
 # Fan out toward distinct targets, keeping the spare rays even in empty space.
 func _scatter(g,mask,p):

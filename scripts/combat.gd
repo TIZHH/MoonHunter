@@ -156,6 +156,9 @@ const ROLLER=2048
 const RIVER=4096
 const ALLEY=8192
 const GALE=16384
+const POWDER=262144
+var bell_powder=preload("res://scripts/bell_powder.gd").new()
+var kick=preload("res://scripts/keg_kick.gd").new()
 const SAW=131072
 var bell_saw=preload("res://scripts/bell_saw.gd").new()
 const TOMB=65536
@@ -576,7 +579,8 @@ func bell_itinerary():
 		elif free_build.active and sail_selected: result.append(SAIL)
 		elif cave_selected: result.append(CAVE)
 		for flag in [1,Outpost.FLAG,2]:
-			if flag==Outpost.FLAG and free_build.active and alley_selected: result.append(ALLEY)
+			if flag==Outpost.FLAG and free_build.active and powder_selected: result.append(POWDER)
+			elif flag==Outpost.FLAG and free_build.active and alley_selected: result.append(ALLEY)
 			elif flag==Outpost.FLAG and free_build.active and roller_selected: result.append(ROLLER)
 			elif flag==Outpost.FLAG and free_build.active and imprint_selected: result.append(IMPRINT)
 			elif flag==Outpost.FLAG and lance_selected: result.append(LANCE)
@@ -625,6 +629,7 @@ func clear_saw_echo():
 		if shots[i].has("saw_event"): shots.remove_at(i)
 
 func reset_bells():
+	bell_powder.clear(self)
 	clear_saw_echo()
 	bell_tomb.clear(self)
 	clear_dock_echo()
@@ -1935,6 +1940,7 @@ func cast_card():
 	if dock.active: chimes.cast(self,card,point)
 	if saw.active: saw_counter.cast(self,card,point)
 	if powder.active: kegs.reserve(self,card,point)
+	if bell_kind==POWDER: kick.cast(self,card,point)
 	if silent.active: howl.cast(self,card,point)
 	if marsh.active: marsh_surge.cast(self,card,point)
 	if gale.active: drift.cast(self,card,point)
@@ -2445,6 +2451,7 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 	if controlled and mult==1.0 and current()==mask and mask in [FOX,STAG]:
 		if saw.active: saw_counter.melee(self,mask,p,dir,w,index)
 		if powder.active: kegs.melee(self,mask,p,dir,w,index)
+		if bell_kind==POWDER: kick.melee(self,mask,p,dir,w,index)
 		if resin.active: sap.melee(self,mask,p,dir,w,index)
 		if mist.active: bloom.melee(self,mask,p,dir,w,index)
 		if dock.active: chimes.melee(self,mask,p,dir,w,index)
@@ -2581,6 +2588,7 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 			if controlled and eclipse.active and eclipse_reply.ready(self): volley.eclipse_event=eclipse.index
 			if controlled and saw.phase in ["out","stick"]: volley.saw_index=saw.index
 			if controlled and powder.phase=="burn": volley.powder_index=powder.index
+			if controlled and kick.ready(self): volley.kick_event=bell_index
 			if controlled and marsh.phase=="charge": volley.marsh_index=marsh.index
 			if controlled and gale.active and gale.phase in ["warn","blow"]:
 				volley.gale_index=gale.index
@@ -2866,6 +2874,8 @@ func update_shots(dt):
 				saw_counter.projectile(self,b,old)
 			if powder.active and b.volley.get("powder_index",-1)==powder.index:
 				kegs.projectile(self,b,old)
+			if bell_kind==POWDER and b.volley.get("kick_event",-1)==bell_index:
+				kick.projectile(self,b,old)
 			if resin.active and b.volley.get("resin_event",-1)==resin.index:
 				sap.projectile(self,b,old)
 			if not b.heated and (not zones.is_empty() or elements_tool.trail_count>0 or (resin.active and sap.partner==WOLF)):
@@ -3343,7 +3353,9 @@ func strike_ground(point):
 func start_bell(e,target):
 	bell_kind=next_bell()
 	bell_index+=1
-	if bell_kind==SAW:
+	if bell_kind==POWDER:
+		bell_windup=bell_powder.begin(self,target)
+	elif bell_kind==SAW:
 		bell_windup=bell_saw.begin(self,target)
 	elif bell_kind==TOMB:
 		bell_windup=bell_tomb.begin(self,target)
@@ -3402,7 +3414,10 @@ func tick_bell(e,dt):
 	# branch when a bell has an empty ray list, including on early capture.
 	var done=false
 	var resolved=false
-	if bell_kind==SAW:
+	if bell_kind==POWDER:
+		done=bell_powder.tick(self,dt)
+		resolved=done
+	elif bell_kind==SAW:
 		done=bell_saw.tick(self,dt)
 		resolved=done
 	elif bell_kind==TOMB:
@@ -3609,7 +3624,7 @@ func update_enemy(e,dt,lure):
 	var was_charging=e.charge>0
 	if e.k==BOSS and bell_kind:
 		# The approach is a positioning cue, not another body charge.
-		var stepping=bell_kind in [ALLEY,GALE,DOCK,TOMB,SAW] or (bell_kind==IMPRINT and imprint.phase=="step")
+		var stepping=bell_kind in [ALLEY,GALE,DOCK,TOMB,SAW,POWDER] or (bell_kind==IMPRINT and imprint.phase=="step")
 		tick_bell(e,dt)
 		if stepping or e.hp<=0: return
 	elif e.has("moth") and trial.seeking(e,elapsed):
@@ -3657,7 +3672,7 @@ func update_enemy(e,dt,lure):
 		if e.k==2 and dist<375: dir=dir.orthogonal()*0.42
 		e.p+=dir*speed*dt
 		if e.k!=0: e.p=bound(e.p)
-	if e.k==BOSS and bell_kind in [ALLEY,GALE,DOCK,TOMB,SAW]: return
+	if e.k==BOSS and bell_kind in [ALLEY,GALE,DOCK,TOMB,SAW,POWDER]: return
 	if e.p.distance_to(hero)<e.r+PLAYER_RADIUS:
 		if elapsed>=e.get("contact_after",0): hurt("守墓兽" if e.has("tomb_slot") else ("冲锋" if was_charging else "触碰敌人"),e.p-hero)
 		if e.k!=BOSS and not was_charging and e.windup<=0 and e.charge<=0: e.p+=hero.direction_to(e.p)*14
@@ -3781,8 +3796,9 @@ func step(dt):
 		# Separation can push either member of a crowd back into a slab.
 		for e in enemies:
 			if e.hp>0 and not is_same(e,alley.foe): e.p=rubble.slide(self,e.p,e.p,e.r)
-	if bell_kind in [GALE,DOCK,SAW] and (hp<=0 or boss==null or boss.hp<=0):
-		if bell_kind==SAW: clear_saw_echo()
+	if bell_kind in [GALE,DOCK,SAW,POWDER] and (hp<=0 or boss==null or boss.hp<=0):
+		if bell_kind==POWDER: bell_powder.clear(self)
+		elif bell_kind==SAW: clear_saw_echo()
 		elif bell_kind==DOCK: clear_dock_echo()
 		else: clear_gale_echo()
 		bell_kind=0

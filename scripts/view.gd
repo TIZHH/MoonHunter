@@ -12,6 +12,7 @@ var glade_art=preload("res://scripts/glade_art.gd").new()
 var spider_art=preload("res://scripts/loom_spiders_art.gd").new()
 var tomb_art=preload("res://scripts/twin_tomb_art.gd").new()
 var bell_tomb_art=preload("res://scripts/bell_tomb_art.gd").new()
+var bell_powder_art=preload("res://scripts/bell_powder_art.gd").new()
 var resin_art=preload("res://scripts/resin_slope_art.gd").new()
 var mist_art=preload("res://scripts/mist_grove_art.gd").new()
 var dock_art=preload("res://scripts/sunken_dock_art.gd").new()
@@ -72,7 +73,7 @@ var bell_roller_art=preload("res://scripts/bell_roller_art.gd").new()
 var bell_alley_art=preload("res://scripts/bell_alley_art.gd").new()
 var bell_gale_art=preload("res://scripts/bell_gale_art.gd").new()
 var bell_dock_art=preload("res://scripts/bell_dock_art.gd").new()
-const BELL_NAMES={131072:"旋刃",65536:"双生",32768:"沉钟",16384:"逆风",8192:"断垣",4096:"浮灯",2048:"回岩",1024:"引星",512:"照影",256:"矿场",128:"潮帆",64:"铁骑",32:"电索",16:"落星",8:"石窟",1:"涌潮",4:"月弩",2:"炉火"}
+const BELL_NAMES={262144:"火药",131072:"旋刃",65536:"双生",32768:"沉钟",16384:"逆风",8192:"断垣",4096:"浮灯",2048:"回岩",1024:"引星",512:"照影",256:"矿场",128:"潮帆",64:"铁骑",32:"电索",16:"落星",8:"石窟",1:"涌潮",4:"月弩",2:"炉火"}
 var post_art=preload("res://scripts/outpost_art.gd").new()
 var tow_art=preload("res://scripts/tide_tow_art.gd").new()
 var route_art=preload("res://scripts/route_art.gd").new()
@@ -1380,6 +1381,7 @@ func draw_fight():
 	if imprint.active: imprint_art.draw(self)
 	if cart.active: cart_art.draw(self)
 	if powder.active: powder_art.world(self)
+	if bell_kind==POWDER: bell_powder_art.world(self)
 	if spiders.active and spiders.phase!="idle": spider_art.draw(self)
 	if mill.active: mill_art.draw(self)
 	if tow.active: tow_art.draw(self)
@@ -1511,6 +1513,7 @@ func draw_fight():
 	if imprint.active: imprint_art.overlay(self)
 	if cart.active: cart_art.overlay(self)
 	if powder.active: powder_art.overlay(self)
+	if bell_kind==POWDER: bell_powder_art.overlay(self)
 	if spiders.active and spiders.phase!="idle": spider_art.overlay(self)
 	if mill.active: mill_art.overlay(self)
 	if tow.active: tow_art.overlay(self)
@@ -1879,7 +1882,7 @@ func draw_hud(slam_left=0.0):
 		elif bell_forge.active: bell_forge_art.clock(self)
 		elif bell_kind:
 			# The shared imprint HUD owns both the form clock and its warning.
-			if bell_kind not in [IMPRINT,WELL,ROLLER,RIVER,ALLEY,GALE,DOCK,TOMB,SAW]:
+			if bell_kind not in [IMPRINT,WELL,ROLLER,RIVER,ALLEY,GALE,DOCK,TOMB,SAW,POWDER]:
 				var hue=bell_art.TINT[bell_kind]
 				mid(BELL_NAMES[bell_kind]+"回响",892,39,18,hue,true)
 				draw_rect(Rect2(844,48,94*boss.windup/bell_windup,3),hue)
@@ -1944,6 +1947,7 @@ func draw_hud(slam_left=0.0):
 	elif spiders.active and spider_art.visible(self): spider_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif mill.active: mill_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif bell_kind==TOMB: bell_tomb_art.hud(self)
+	elif bell_kind==POWDER: bell_powder_art.hud(self)
 	elif tomb.active: tomb_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif resin.active and (resin.phase!="idle" or resin.index==0 or sap.notice_left>0):
 		resin_art.hud(self,raid.is_empty() and slam_left<=0)

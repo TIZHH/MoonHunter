@@ -1,0 +1,17 @@
+{
+  "barrel": 26,
+  "swap_window": 0.85,
+  "throw_range": 82,
+  "radius": 134,
+  "wide": 202,
+  "gather": 244,
+  "limit": 10,
+  "splash": 60,
+  "hit": 118,
+  "focused": 62,
+  "shatter": 74,
+  "slash": 20,
+  "arc": 30,
+  "reach": 220,
+  "tips": ["叠霜", "追斩", "点燃", "传电"]
+}
