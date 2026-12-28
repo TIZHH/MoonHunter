@@ -180,6 +180,7 @@ func update_roads():
 	gale_selected=selected_roads[1]=="gale"
 	marsh_selected=selected_roads[1]=="marsh"
 	silent_selected=selected_roads[1]=="silent"
+	market_selected=selected_roads[1]=="market"
 	puppet_selected=selected_roads[1]=="plain"
 	star_selected=selected_roads[2]=="star"
 	lance_selected=selected_roads[2]=="lance"
@@ -284,6 +285,9 @@ func activate(action,v=0,_right=false):
 			if powder.active:
 				powder.begin(false)
 				kegs.clear()
+			if market.active:
+				market.begin(false)
+				lamplight.clear()
 			if silent.active:
 				silent.begin(false)
 				howl.clear()

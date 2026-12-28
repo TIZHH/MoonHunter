@@ -257,6 +257,9 @@ func _skills(g):
 				hint="击飞雷鳗    ·    后备"+g.MASKS[sub]+g.marsh_surge.rules.tips[sub]+"，覆盖水洼和飞行沿途"
 			if g.silent_selected:
 				hint="脚步条满更新声源 · E 盖过脚步，诱犬撞墙让"+g.MASKS[g.pair[1-f.edit]]+"追击。"
+			if g.market_selected:
+				var sub=g.pair[1-f.edit]
+				hint="返灯沿途"+g.MASKS[sub]+g.lamplight.rules.tips[sub]+" · 灯飞回前站进另一盏光圈，双灯连线。"
 			if g.river_selected:
 				var sub=g.pair[1-f.edit]
 				hint="E 或攒满三箭    ·    后备"+g.MASKS[sub]+g.lantern.rules.tips[sub]
@@ -369,6 +372,12 @@ func menu(g):
 			else: tip+="来不及时，冲出红圈。"
 		if f.stage==1 and g.river_selected:
 			tip="浮灯河    跟船站进青带挡箭。手瞄船放箭，或攒满三箭和后备一起反击。"
+		if f.stage==1 and g.market_selected:
+			tip="风灯集    站亮灯圈避扑，或等狸偷灯后左键打它夺灯。"
+			match f.mains[f.edit]:
+				g.WIND: tip+="靠近狸按 E 聚风夺灯。"
+				g.THROW: tip+="E 远投瞄狸也能夺灯。"
+				g.BAIT: tip+="可先在金线上放蝉蜕。"
 		if f.stage==1 and g.silent_selected:
 			tip="静音回廊    等红线锁定后侧移。"
 			match f.mains[f.edit]:

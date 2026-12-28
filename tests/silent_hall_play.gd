@@ -21,7 +21,7 @@ func natural():
 		check(g.mode=="growth","first act draft")
 		key(KEY_2 if t==9 else KEY_1)
 	finish_act()
-	previous_road()
+	for i in range(g.free_build.rules.roads[1].size()-11): previous_road()
 	check(g.silent_selected and g.free_road_name()=="静音回廊","hall from reeds")
 	await snap("sn121_menu")
 	key(KEY_Q)
@@ -73,7 +73,7 @@ func rig(card,mask=0,sub=1,form=-1):
 	g.pair=[mask,sub]
 	g.free_build.advance()
 	g.wave=1
-	previous_road()
+	for i in range(g.free_build.rules.roads[1].size()-11): previous_road()
 	check(g.free_build.select(0,false,card),"second act kit")
 	if form>=0: check(g.growth.take(mask,form),"shape")
 	g.launch_wave()
