@@ -13,8 +13,8 @@ func reach(state,limit=230):
 func natural():
 	g.new_hunt()
 	g.hunt_seed=12001
-	previous_road()
-	check(g.eclipse_selected and g.free_road_name()=="月蚀庭","last first-act road")
+	for i in range(g.free_build.rules.roads[0].size()-9): previous_road()
+	check(g.eclipse_selected and g.free_road_name()=="月蚀庭","reverse route to eclipse court")
 	await snap("ec120_menu")
 	key(KEY_ENTER)
 	check(f.active and g.deck.is_empty() and g.other_deck.is_empty() and g.next_card()<0,"no cards")
@@ -45,7 +45,7 @@ func natural():
 func rig(mask,sub,form=-1,index=0):
 	g.new_hunt()
 	g.pair=[mask,sub]
-	previous_road()
+	for i in range(g.free_build.rules.roads[0].size()-9): previous_road()
 	if form>=0: check(g.growth.take(mask,form),"form")
 	g.launch_wave()
 	g.attack_cd=INF

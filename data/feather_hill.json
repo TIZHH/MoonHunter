@@ -1,0 +1,16 @@
+{
+  "name": "掠羽鸢",
+  "source": "掠羽鸢 · 飞羽",
+  "events": [2, 9.8, 16, 23],
+  "warn": 2.7,
+  "sweep": 1.25,
+  "rest": 1.6,
+  "hp": 340,
+  "foe_radius": 22,
+  "offset": 113,
+  "spacing": 102,
+  "lead": 48,
+  "radius": 14,
+  "speed": 365,
+  "reach": 410
+}

@@ -168,6 +168,7 @@ func update_roads():
 	resin_selected=selected_roads[0]=="resin"
 	tomb_selected=selected_roads[0]=="tomb"
 	eclipse_selected=selected_roads[0]=="eclipse"
+	plumes_selected=selected_roads[0]=="plumes"
 	ferry_enabled=selected_roads[0]=="ferry"
 	reed_selected=selected_roads[1]=="reed"
 	cave_selected=selected_roads[1]=="cave"
@@ -253,6 +254,9 @@ func activate(action,v=0,_right=false):
 		"title":
 			if imprint.echo or bell_kind in [WELL,ROLLER,RIVER,ALLEY,GALE,DOCK,TOMB,SAW,POWDER] or bell_river.notice_left>0 or bell_roller.notice_left>0 or bell_roller.broken: reset_bells()
 			elif wave==4: clear_saw_echo()
+			if plumes.active:
+				plumes.begin(false)
+				pluck.clear()
 			if eclipse.active:
 				eclipse.begin(false)
 				eclipse_reply.clear()

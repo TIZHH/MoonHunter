@@ -318,6 +318,13 @@ func menu(g):
 			var tip="月蚀庭    躲进石像青影，等光扫过，"+g.MASKS[sub]+"自动反击。也可绕侧面打断照月使。"
 			if g.pair[f.edit]==g.CROW: tip="月蚀庭    站进青影等"+g.MASKS[sub]+"反击，或按 E 影袭。冻碎追兵留下冰晶掩体。"
 			g.label(tip,56,616,19,g.GOLD,true)
+		elif g.plumes_selected:
+			var sub=g.pair[1-f.edit]
+			var main=g.pair[f.edit]
+			var tip="左键瞄羽，E 多截一枚。鸢掠过时"+g.MASKS[main]+g.pluck.rules.actions[main]+"，"+g.MASKS[sub]+g.pluck.rules.support[sub]+"。"
+			if main==g.WOLF and sub==g.STAG: tip="左键瞄羽，E 多截一枚。烬狼沿羽道铺火，鸣鹿电击两侧。"
+			if main==g.STAG and sub==g.WOLF: tip="左键瞄羽，E 多截一枚。鸣鹿连电，烬狼点燃电弧击中的敌人。"
+			g.label(tip,56,616,19,g.GOLD,true)
 		elif g.bamboo_selected:
 			g.label("听风竹林    手瞄打摇晃的竹丛，或进青影躲音波。狸现身后在青影按 E 传招。",56,616,19,g.GOLD,true)
 		elif g.mill_selected:

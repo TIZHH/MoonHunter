@@ -19,6 +19,7 @@ var dock_art=preload("res://scripts/sunken_dock_art.gd").new()
 var maw_art=preload("res://scripts/moon_maw_art.gd").new()
 var drum_art=preload("res://scripts/drum_art.gd").new()
 var eclipse_art=preload("res://scripts/eclipse_court_art.gd").new()
+var plume_art=preload("res://scripts/feather_hill_art.gd").new()
 var bamboo_art=preload("res://scripts/bamboo_art.gd").new()
 var mill_art=preload("res://scripts/windmill_art.gd").new()
 var lamp_art=preload("res://scripts/lamp_art.gd").new()
@@ -325,6 +326,7 @@ func wave_name():
 	if wave==0 and mist_selected and not trial_day: return "雾菇林"
 	if wave==0 and drum_selected and not trial_day: return "战鼓岭"
 	if wave==0 and eclipse_selected and not trial_day: return "月蚀庭"
+	if wave==0 and plumes_selected and not trial_day: return "落羽坡"
 	if wave==0 and bamboo_selected and not trial_day: return "听风竹林"
 	if wave==0 and mill_selected and not trial_day: return "风车岭"
 	if wave==0 and ferry_enabled and not trial_day: return "芦灯渡"
@@ -685,6 +687,7 @@ func draw_monster(e):
 	elif e.has("kite"): mill_art.enemy(self,e,p,tint)
 	elif e.has("drummer"): drum_art.enemy(self,e,p,tint)
 	elif e.has("moonlit"): eclipse_art.enemy(self,e,p,tint)
+	elif e.has("plume_hawk"): plume_art.enemy(self,e,p,tint)
 	elif e.has("bamboo_foe"): bamboo_art.enemy(self,e,p,tint)
 	elif e.has("wisp"): wisp_art.monster(self,e)
 	elif e.has("lamp_moth"): lamp_art.monster(self,e,p,tint)
@@ -875,6 +878,10 @@ func draw_effect(f):
 			if sail.active and sail.foe!=null and absf(x-sail.gate.x)<130 and absf(y-sail.gate.y)<80:
 				x=sail.gate.x-sail.dir.x*142
 			if y<141 and absf(x-640)<306: y=clampf(p.y+60,164,600)
+			if plumes.active and plumes.phase in ["warn","sweep"] and not plumes.spots.is_empty():
+				var row=plumes.spots[1]
+				if absf(y-row.y)<plumes.rules.spacing+45 and absf(x-row.x)<144:
+					x=clampf(row.x-plumes.dir.x*150,106,1174)
 			if rope_span.active and rope_span.phase in ["warn","gap"] and rope_span.rect.grow_individual(104,24,104,24).has_point(Vector2(x,y)):
 				var panel=rope_span.rect
 				x=panel.position.x-110 if x<panel.get_center().x else panel.end.x+110
@@ -1260,6 +1267,7 @@ func draw_fight():
 	elif mist.active: mist_art.floor_art(self)
 	elif drum.active: drum_art.floor_art(self)
 	elif eclipse.active: eclipse_art.floor_art(self)
+	elif plumes.active: plume_art.floor_art(self)
 	elif bamboo.active: bamboo_art.floor_art(self)
 	elif not bell_roads.is_empty(): bell_art.floor_art(self)
 	elif outpost.active: post_art.floor_art(self)
@@ -1400,6 +1408,7 @@ func draw_fight():
 	if mist.active: mist_art.world(self)
 	if drum.active: drum_art.draw(self)
 	if eclipse.active: eclipse_art.world(self)
+	if plumes.active: plume_art.world(self)
 	if bamboo.active: bamboo_art.draw(self)
 	# A lethal switch can freeze the frame before the next simulation cleanup.
 	for e in enemies:
@@ -1533,6 +1542,7 @@ func draw_fight():
 	if mist.active: mist_art.overlay(self)
 	if drum.active: drum_art.overlay(self)
 	if eclipse.active: eclipse_art.overlay(self)
+	if plumes.active: plume_art.overlay(self)
 	if bamboo.active: bamboo_art.overlay(self)
 	if thief.active: thief_art.overlay(self)
 	if valve.foe!=null: valve_art.overlay(self)
@@ -1967,6 +1977,8 @@ func draw_hud(slam_left=0.0):
 		drum_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif eclipse.active and (eclipse.phase!="idle" or eclipse.index==0 or eclipse_reply.notice_left>0):
 		eclipse_art.hud(self,raid.is_empty() and slam_left<=0)
+	elif plumes.active and (plumes.phase!="idle" or plumes.index==0 or pluck.notice_left>0):
+		plume_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif bamboo.active and (bamboo.phase!="idle" or bamboo.index==0 or bamboo.notice_left>0):
 		bamboo_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif glade.active and not glade.hint.is_empty():
