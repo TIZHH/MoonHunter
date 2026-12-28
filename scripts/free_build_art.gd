@@ -447,6 +447,12 @@ func menu(g):
 			if f.mains[f.edit]==g.WIND: tip="碎月矿场    侧移避开红道，靠近石头按 E 聚风，反推巨石碾敌。"
 			elif f.mains[f.edit]==g.THROW: tip="碎月矿场    按住左键瞄准石头，按 E 远投，让巨石滚回去。"
 		if f.stage==3 and g.guard_selected: tip="藏锋庭    正面打盾蓄能，绕后或远投到盾后，借力扫敌。"
+		if f.stage==3 and g.span_selected:
+			tip="左键打金结，"+g.MASKS[g.pair[f.edit]]+g.rigging.rules.actions[g.pair[f.edit]]+"保桥。"
+			if g.WIND in f.mains and g.THROW in f.mains: tip+="或聚风困敌，出框后换面远投砸桥。"
+			elif f.mains[f.edit]==g.WIND: tip+="或 E 聚风困住追兵，自己离开红框。"
+			elif f.mains[f.edit]==g.THROW: tip+="或离开红框，E 远投砸桥让追兵落水。"
+			else: tip+="也可离开红框，让追兵随断桥落水。"
 		if f.stage==3 and g.saw_selected:
 			var sub=g.pair[1-f.edit]
 			var form=_form(g,f.edit)

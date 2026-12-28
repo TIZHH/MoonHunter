@@ -194,6 +194,7 @@ func update_roads():
 	maw_selected=selected_roads[3]=="maw"
 	dock_selected=selected_roads[3]=="dock"
 	saw_selected=selected_roads[3]=="saw"
+	span_selected=selected_roads[3]=="span"
 	quarry_selected=selected_roads[3]=="quarry"
 	wire_selected=selected_roads[3]=="wire"
 	queen=selected_roads[4]=="queen"
@@ -270,6 +271,9 @@ func activate(action,v=0,_right=false):
 			if roller.active:
 				roller.begin(false)
 				bank.clear()
+			if rope_span.active:
+				rope_span.begin(false)
+				rigging.clear()
 			if saw.active:
 				saw.begin(false)
 				saw_counter.clear()

@@ -1,0 +1,16 @@
+{
+  "name": "割绳客",
+  "source": "悬桥渡口 · 落水",
+  "events": [2, 9.6, 16, 23],
+  "center": [640, 354],
+  "width": 246,
+  "height": 156,
+  "offset": 210,
+  "knot_offset": 65,
+  "landing": 16,
+  "hp": 360,
+  "foe_radius": 20,
+  "warn": 3.0,
+  "gap": 1.6,
+  "saved": 1.6
+}

@@ -28,7 +28,7 @@ func camp():
 			key(KEY_G)
 			check(g.free_road_name()=="荆棘围城","no earlier echo")
 		if act==2:
-			previous_road()
+			for i in range(g.free_build.rules.roads[3].size()-10): previous_road()
 			check(g.saw_selected and g.free_road_name()=="旋刃长廊","fourth act")
 			await snap("bs119_hall")
 		if act<3: key(KEY_ENTER)
@@ -100,7 +100,7 @@ func hall():
 	g.new_hunt()
 	for i in 3: g.free_build.advance()
 	g.wave=3
-	previous_road()
+	for i in range(g.free_build.rules.roads[3].size()-10): previous_road()
 	setup_kit()
 	await snap("bs119_kit")
 	key(KEY_ENTER)

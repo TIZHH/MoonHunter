@@ -1,0 +1,23 @@
+{
+  "approach": 182,
+  "safe": 150,
+  "guard_hp": 165,
+  "limit": 10,
+  "inset": 31,
+  "capture": 32,
+  "knot": 25,
+  "counter": 116,
+  "wide": 68,
+  "focused": 70,
+  "sweep": 40,
+  "conduct": 10,
+  "drag": 76,
+  "snap": 91,
+  "relay": 85,
+  "weak": 1.8,
+  "slash": 26,
+  "arc": 34,
+  "reach": 320,
+  "notice": 1.5,
+  "actions": ["冰封", "回斩", "烧索", "导电"]
+}
