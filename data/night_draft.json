@@ -1,0 +1,7 @@
+{
+  "slots": 3,
+  "reserve": [5,11],
+  "reserve_only": 11,
+  "support_window": 2,
+  "weights": [0, 14, 12, 10, 0, 13, 11, 10, 12, 12, 12, 12]
+}

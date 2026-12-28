@@ -487,7 +487,8 @@ func _input(event):
 			f.focus=posmod(f.focus+(1 if k==KEY_RIGHT else -1),f.offers.size())
 			hover=Vector2(-1,-1)
 		if k in [KEY_UP,KEY_DOWN]:
-			f.focus_other_mask()
+			if night.active: f.focus=posmod(f.focus+(1 if k==KEY_DOWN else -1),f.offers.size())
+			else: f.focus_other_mask()
 			hover=Vector2(-1,-1)
 		if k==KEY_V: _try_growth(f.focus)
 		if k==KEY_R: activate("night_e" if night.active else "growth_trade")

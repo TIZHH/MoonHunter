@@ -38,7 +38,7 @@ func strike(g,mask,e,origin,dir,bonus=false):
 	var times=int(regular)+int(bonus)
 	for i in times:
 		_assist(g,mask,e,origin,dir,times if i==0 else 0,bonus)
-		if not g.free_build.ranks.is_empty(): g.night.paths.aided(g,mask)
+		if not g.free_build.ranks.is_empty(): g.night.paths.aided(g,mask,e,origin,dir)
 	return regular
 
 func _assist(g,mask,e,origin,dir,notice,bonus):

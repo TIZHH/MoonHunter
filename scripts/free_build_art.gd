@@ -2,7 +2,8 @@ extends RefCounted
 
 const PALETTE=[
 	Color("ff8091"),Color("ffc775"),Color("78efcf"),Color("99c7ff"),
-	Color("ffaca2"),Color("f2dc82"),Color("7bdeff"),Color("ceafff")
+	Color("ffaca2"),Color("f2dc82"),Color("7bdeff"),Color("ceafff"),
+	Color("ffcb9c"),Color("a0ebff")
 ]
 const WINDS=["聚风","风盾","游龙"]
 const BLADES=["远投","回刃"]
@@ -86,6 +87,15 @@ func _tip(g,id,link):
 
 func _bonus(f,i):
 	return "+%d%%"%roundi(f.stats[i]*f.stat(i).step*100)
+
+func night_stats(g):
+	var f=g.free_build
+	var columns=ceili(f.rules.night_stats.size()*0.5)
+	var stride=1006.0/columns
+	for i in f.rules.night_stats.size():
+		var x=137+stride*(i%columns+0.5)
+		var text=f.stat(i).name+"    "+_bonus(f,i)
+		g.mid(text,x,440 if i<columns else 474,18,PALETTE[i],true)
 
 # Secondary controls share one quiet treatment. Enter stays the only red action.
 func _button(g,r,text,action,value=0,enabled=true):
@@ -230,16 +240,16 @@ func _growth(g,mask,x,y):
 		var used=g.growth.learned(mask)
 		var limit=int(g.growth.night_rules.path_limit)
 		g.label("被动 %d/%d"%[used,limit],x,y,17,g.MINT if used<limit else g.GOLD,true)
-		# Shape and partner combo are already shown on the two preceding lines.
-		for side in 2:
-			var first=1+side*4
-			var path=g.growth.path(mask,first)
-			var passives=PackedStringArray()
-			for id in range(first,first+limit):
-				if id in g.growth.owned[mask]: passives.append(g.growth.card(mask,id).name)
-			var detail="  ·  ".join(passives) if not passives.is_empty() else "—"
-			g.label(path,x+92,y-11+24*side,16,g.PALE)
-			g.label(detail,x+150,y-11+24*side,16,g.WHITE if not passives.is_empty() else g.BLUE)
+		# Show the five passive slots in acquisition order. The form has its own row.
+		var slot=0
+		for id in g.growth.owned[mask]:
+			if id in [g.growth.WIDE,g.growth.FOCUSED]: continue
+			var rule=g.growth.card(mask,id)
+			var center=x+123+slot*71
+			g.mid(rule.type,center,y-12,14,g.HUES[mask])
+			g.mid(rule.name,center,y+11,16,g.WHITE,true)
+			slot+=1
+		for empty in range(slot,limit): g.diamond(Vector2(x+123+empty*71,y-5),5,g.BLUE)
 		return
 	var names=PackedStringArray()
 	for id in g.growth.owned[mask]: names.append(g.growth.card(mask,id).name)
@@ -317,6 +327,11 @@ func _hand(g,i,x):
 		g.label(current+"   ·   "+g.traits.hint(g),x+160,702,15,g.PALE)
 	elif g.bond.enabled:
 		var remaining=int(g.bond.rules.interval)-g.bond.count
+		if not f.ranks.is_empty() and 11 in g.growth.owned[mask]:
+			var text=g.night.paths.reserve_hint(g,mask)
+			if 5 in g.growth.owned[mask]: text+=" · E 叫援"
+			g.label(text+" · 援助 %d"%remaining,x+160,702,16,g.MINT)
+			return
 		if not f.ranks.is_empty() and 5 in g.growth.owned[mask]:
 			g.label("E 后首击%s · 常规还差 %d 轮"%[g.bond.rules.night_reserve[mask].verb,remaining],x+160,702,16,g.MINT)
 			return

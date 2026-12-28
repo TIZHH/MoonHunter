@@ -4,6 +4,7 @@ const PAIRS=[[0,2],[0,3],[2,3],[0,1],[1,2],[1,3]]
 const Save=preload("res://scripts/night_save.gd")
 static var rules=JSON.parse_string(FileAccess.get_file_as_string("res://data/night.json"))
 var paths=preload("res://scripts/night_paths.gd").new()
+var draft=preload("res://scripts/night_draft.gd").new()
 var stat_draft=preload("res://scripts/night_stats.gd").new()
 var stat_offers=[]
 var loot=preload("res://scripts/night_loot.gd").new()
@@ -23,6 +24,10 @@ func weapon(g,mask):
 	var w=g.growth.profile(g,mask,rules.weapons[mask])
 	if mask==g.STAG: return thunder.profile(g,w)
 	var scale=g.free_build.reach()
+	# A full circle cannot gain more arc. Cache the resulting reach as
+	# part of the usual weapon profile, including its targeting preview.
+	if mask==g.FOX and w.arc==TAU:
+		scale*=1.0+(g.free_build.projectile_size()-1.0)*g.growth.card(mask,g.growth.WIDE).size_to_reach
 	if scale==1.0: return w
 	var cached=_profiles[mask]
 	if cached!=null and is_same(cached.base,w) and cached.scale==scale: return cached.weapon
@@ -101,10 +106,8 @@ func resolve(g):
 	if g.mode!="fight": return
 	var f=g.free_build
 	if gold>0:
-		f.offers.clear()
+		f.offers=draft.choices(g)
 		f.focus=0
-		for mask in [g.current(),g.pair[1-g.hand]]:
-			for id in g.growth.options(mask): f.offers.append([mask,id])
 		if not f.offers.is_empty():
 			g.mode="growth"
 		elif skills_left(g): open_skill(g)
@@ -182,7 +185,7 @@ func restore(g,s):
 	g.hunt_seed=s.hunt_seed
 	var f=g.free_build
 	for field in ["stats","mains","links","wind","returns","ranks"]: f.set(field,s[field].duplicate())
-	# 0.127 had four attributes. Keep spent points and existing forms.
+	# Pad pre-0.130 saves without reallocating their spent points.
 	while f.stats.size()<f.rules.night_stats.size(): f.stats.append(0)
 	f.crit_meter=s.get("crit_meter",0)
 	g.growth.night_level=s.level

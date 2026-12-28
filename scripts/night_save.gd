@@ -1,6 +1,6 @@
 extends RefCounted
 
-const VERSION=2
+const VERSION=3
 const FIELDS=["night_version","pair","hunt_seed","kills","hp","elapsed","hand","hero",
 	"card_cd","other_card_cd","mask_cd","dash_cd","stats","mains","links","wind","returns",
 	"ranks","owned","level","xp","loot"]
@@ -43,7 +43,7 @@ static func _skills(g,s) -> bool:
 
 static func _growth(g,s) -> bool:
 	# V1 cards predate the shape gate. A carried shape can still be present
-	# after that run is re-saved as V2, so only new picks enforce the gate.
+	# after that run is re-saved, so only new picks enforce the gate.
 	var growth=g.growth
 	var limit=int(growth.night_rules.path_limit)
 	var cards=growth.rules.cards if s.night_version==1 else growth.night_rules.cards
@@ -51,7 +51,10 @@ static func _growth(g,s) -> bool:
 	for mask in s.pair:
 		var picks=s.owned[mask]
 		var shape=int(growth.WIDE in picks or growth.FOCUSED in picks)
-		if picks.size()-shape>limit: return false
+		if picks.size()-shape>(limit if s.night_version>=3 else 3): return false
+		if s.night_version==2:
+			for id in picks:
+				if id>7: return false
 	return true
 
 static func valid(g,s) -> bool:
@@ -72,8 +75,9 @@ static func valid(g,s) -> bool:
 		if not _timer(s[key],g.hunter.cast_cooldowns[1]): return false
 	if not _skills(g,s) or not _growth(g,s): return false
 	if not g.RunSave._integer(s.level,1,1000) or not g.RunSave._integer(s.xp,0,night.need(s.level)-1): return false
-	var attributes=g.free_build.rules.stats if legacy else g.free_build.rules.night_stats
-	if not g.RunSave._array(s.stats,attributes.size()): return false
+	var count=g.free_build.rules.night_stats.size()
+	if s.night_version<3: count=4 if legacy else 8
+	if not g.RunSave._array(s.stats,count): return false
 	var left=s.level-1
 	for amount in s.stats:
 		if not g.RunSave._integer(amount,0,left): return false

@@ -17,24 +17,24 @@ func start():
 	g.hunt_seed=12801
 	key(KEY_TAB)
 	key(KEY_Q)
-	await snap("n129_select")
+	await snap("n130_select")
 	key(KEY_Q)
 	for i in 5: key(KEY_TAB)
 	key(KEY_G)
 	key(KEY_1)
-	await snap("n129_menu")
+	await snap("n130_menu")
 	key(KEY_ENTER)
-	check(g.glade.active and g.deck.is_empty() and g.other_deck.is_empty() and f.stats==[0,0,0,0,0,0,0,0],"no road, points or cards before launch")
+	check(g.glade.active and g.deck.is_empty() and g.other_deck.is_empty() and f.stats.size()==10 and f.stats.count(0)==10,"no road, points or cards before launch")
 	check(g.mode=="fight" and not g.save_failed and g.checkpoint.has("night_version"),"new snapshot")
 	frames(175)
-	await snap("n129_forest")
+	await snap("n130_forest")
 	var blue=false
 	var golden=false
 	for turn in 8:
 		if golden and blue: break
 		wait_for_pick()
 		if g.mode=="night_stat":
-			if not blue: await snap("n129_stat")
+			if not blue: await snap("n130_stat")
 			var before=g.elapsed
 			var slot=maxi(0,n.stat_offers.find(0))
 			var chosen=n.stat_offers[slot]
@@ -47,15 +47,21 @@ func start():
 			check(f.stats[chosen]==amount+1 and g.power==g.other_power and before==g.elapsed,"shared investment")
 			blue=true
 		elif g.mode=="growth":
-			await snap("n129_gold")
-			check(n.gold>0 and f.offers==[[g.CROW,1],[g.CROW,5],[g.WOLF,1],[g.WOLF,5]],"first golden pickup")
+			await snap("n130_gold")
+			var first=f.offers.duplicate(true)
+			check(n.gold>0 and first.size()==3 and first[0][0]==g.CROW and first[2][0]==g.WOLF,"first golden pickup")
+			key(KEY_4)
+			check(g.mode=="growth","no fourth choice")
 			key(KEY_V)
 			check(g.trial_room!=null,"preview")
-			await snap("n129_trial")
+			await snap("n130_trial")
 			key(KEY_ESCAPE)
 			key(KEY_R)
+			key(KEY_ESCAPE)
+			check(g.mode=="growth" and first==f.offers,"trial and skill tab preserve options")
+			key(KEY_R)
 			key(KEY_Q)
-			await snap("n129_skill")
+			await snap("n130_skill")
 			key(KEY_2)
 			check(g.hand==0 and g.deck.is_empty() and f.mains==[-1,g.THROW],"reserve main without swapping")
 			golden=true
@@ -101,16 +107,17 @@ func start():
 		if e.get("night_elite",false): elite=e
 	check(elite!=null,"first elite")
 	if elite==null: return
-	await snap("n129_elite")
+	await snap("n130_elite")
 	var count=n.loot.totals[1]
 	g.damage(elite,1e5)
 	check(n.loot.totals[1]==count+1,"elite guaranteed gold")
-	await snap("n129_loot")
+	await snap("n130_loot")
 	g.hero=elite.p
 	frames(2)
 	check(g.mode=="growth","elite star offers attacks")
+	var selected=f.offers.front()
 	key(KEY_1)
-	check(g.growth.owned[g.WOLF]==[1],"attack change")
+	check(selected[0]==g.WOLF and g.growth.owned[g.WOLF]==[selected[1]],"attack change")
 	while g.mode=="night_stat": key(KEY_3)
 	g.elapsed=59.999
 	g.impact_time=0
@@ -118,10 +125,10 @@ func start():
 	check(not g.save_failed and g.checkpoint.elapsed>=60,"minute saved")
 	var saved=g.checkpoint.duplicate(true)
 	key(KEY_ESCAPE)
-	await snap("n129_pause")
+	await snap("n130_pause")
 	key(KEY_T)
 	g.checkpoint=g.RunSave.read(g,g.save_path)
-	await snap("n129_resume")
+	await snap("n130_resume")
 	key(KEY_ENTER)
 	check(g.mode=="fight" and absf(g.elapsed-60)<0.05 and g.hand==1,"resume at minute")
 	check(n.loot.snapshot()==saved.loot and g.growth.owned==saved.owned and f.ranks==saved.ranks and f.stats==saved.stats,"resume rewards and loot")
@@ -130,12 +137,12 @@ func start():
 	n.director.resume(g)
 	frames(3)
 	check(g.enemies.filter(func(e): return e.get("night_elite",false)).size()==3,"late elite team")
-	await snap("n129_late")
+	await snap("n130_late")
 	g.elapsed=1199.99
 	g.impact_time=0
 	g._process(DT)
 	check(g.mode=="free_result" and g.win and g.checkpoint.is_empty(),"survive dawn")
-	await snap("n129_win")
+	await snap("n130_win")
 	key(KEY_ENTER)
 	check(g.mode=="free_result","no cycle")
 	key(KEY_R)

@@ -26,10 +26,15 @@ func level_to(level):
 		g.night.add_xp(g,g.night.need())
 	g.night.resolve(g)
 	while g.mode=="night_stat":
+		var chosen=-1
 		for i in g.night.stat_offers.size():
-			if g.night.stat_offers[i] not in [0,4]:
-				key(KEY_1+i)
-				break
+			var stat=g.night.stat_offers[i]
+			if stat in [0,4]: continue
+			chosen=i
+			if stat not in [8,9]: break
+		check(chosen>=0,"a non-damage option is available")
+		if chosen<0: return
+		key(KEY_1+chosen)
 
 func ice():
 	arena(g.CROW,g.WOLF)
@@ -61,15 +66,27 @@ func ice():
 	check(not growth.take(g.WOLF,4),"upgrade count belongs to one mask")
 	g.night.add_gold(g)
 	g.night.resolve(g)
-	check(f.offers.has([g.CROW,0]) and f.offers.has([g.CROW,4]),"two shape options at 12")
-	await snap("n129_shape")
+	# Only the crow is eligible. The draft guarantees a form, not a given
+	# form or card position. Compare and buy the same offered upgrade.
+	var slot=f.offers.find([g.CROW,growth.FOCUSED])
+	if slot<0: slot=f.offers.find([g.CROW,growth.WIDE])
+	check(slot>=0,"one eligible crow form offered at level 12")
+	if slot<0: return
+	var form=f.offers[slot][1]
+	var other=growth.WIDE if form==growth.FOCUSED else growth.FOCUSED
+	f.focus=slot
+	await snap("n130_shape")
 	key(KEY_V)
-	check(g.trial_room.weapon(g.CROW).count==3 and g.weapon(g.CROW).count==1,"new shape isolated in practice")
+	check(form in g.trial_room.growth.owned[g.CROW] and form not in growth.owned[g.CROW],"new shape isolated in practice")
 	key(KEY_ESCAPE)
-	key(KEY_2)
-	check(g.weapon(g.CROW).pierce==5 and not growth.take(g.CROW,0),"mutually exclusive straight line")
-	shoot()
-	check(back.hp<200,"paid penetration")
+	key(KEY_1+slot)
+	check(form in growth.owned[g.CROW] and not growth.take(g.CROW,other),"offered forms mutually exclusive")
+	if form==growth.FOCUSED:
+		shoot()
+		check(back.hp<200,"paid penetration")
+	else:
+		g.attack(g.CROW,g.hero,Vector2.RIGHT,0,1.0,-1,false,true)
+		check(g.shots.size()==growth.card(g.CROW,form).count,"paid arrow spread")
 
 func pellets():
 	arena(g.WOLF,g.CROW)
@@ -101,6 +118,7 @@ func pellets():
 func electricity():
 	arena(g.STAG,g.CROW)
 	var center=dummy(149)
+	g.cursor=center.p
 	var side=dummy(160,38)
 	var far=dummy(270,35)
 	shoot()
@@ -126,6 +144,7 @@ func electricity():
 	g.mask_cd=0
 	key(KEY_Q)
 	g.hero=source
+	g.cursor=center.p
 	for id in [1,2,3]: check(g.growth.take(g.STAG,id),"learn storm skill")
 	g.night.thunder.cast(g,source,1.0).cd=5
 	var hp=center.hp # direct damage is separate from tower shots
@@ -142,16 +161,80 @@ func electricity():
 		"one center, one tower bonus and one frost triangle, no adjacent splash")
 	await snap("n129_fork")
 
+func _projectile(mask):
+	arena(mask,g.FOX)
+	var w=g.weapon(mask)
+	var velocity=w.speed
+	var reach=w.reach
+	var size=1.0+4*f.stat(8).step
+	var speed=1.0+2*f.stat(9).step
+	# Stand just outside the outermost lane. Its widened edge must clip the
+	# dummy without an adjacent pellet or an earlier hit affecting the test.
+	var axis=Vector2.RIGHT.rotated(floori(w.count/2.0)*w.spread)
+	var edge=dummy(0)
+	var gap=edge.r+g.SHOT_RADIUS*(1.0+size)*0.5
+	edge.p=g.hero+axis*(velocity*speed*8*DT)+Vector2(-axis.y,axis.x)*gap
+	shoot()
+	check(edge.hp==edge.maxhp,"base projectile misses outside edge "+g.MASKS[mask])
+	g.shots.clear()
+	f.stats[8]=4
+	f.stats[9]=2
+	var interval=g.attack(mask,g.hero,Vector2.RIGHT,0,1.0,-1,false,true)
+	check(is_equal_approx(interval,w.interval) and g.weapon(mask).speed==velocity,"projectile speed leaves attack interval and base profile alone")
+	check(g.shots.size()==w.count,"real volley launched")
+	for shot in g.shots:
+		check(is_equal_approx(shot.v.length(),velocity*speed) and is_equal_approx(shot.t*shot.v.length(),reach),"faster shots keep their range")
+		check(is_equal_approx(shot.volley.get("scale",-1.0),size),"volley remembers hit radius")
+	f.stats[8]=0
+	for frame in 9: g.update_shots(DT)
+	check(edge.hp<edge.maxhp,"in-flight widening survives a build change "+g.MASKS[mask])
+
+func _fox_shape(form):
+	g.growth.night_level=int(g.growth.night_rules.shape_level)
+	for id in [5,6,form]: check(g.growth.take(g.FOX,id),"unlock fox form")
+
+func _instant(mask,focused=false):
+	arena(mask,g.CROW)
+	if focused: _fox_shape(g.growth.FOCUSED)
+	var w=g.weapon(mask)
+	var edge=dummy(0)
+	var scale=1+2*f.stat(8).step
+	if mask==g.FOX:
+		edge.p=g.hero+Vector2.RIGHT.rotated(w.arc*(1+scale)*0.25)*w.reach*0.75
+	else:
+		var center=dummy(100)
+		edge.p=center.p+Vector2.DOWN*(edge.r+g.night.thunder.rules.attack.radius*(1+scale)*0.5)
+		g.cursor=center.p
+	var normal=g.attack(mask,g.hero,Vector2.RIGHT,0,1.0,-1,false,true)
+	check(edge.hp==edge.maxhp,"original swing or splash misses "+g.MASKS[mask])
+	f.stats[8]=2
+	f.stats[9]=2
+	var faster=g.attack(mask,g.hero,Vector2.RIGHT,0,1.0,-1,false,true)
+	check(is_equal_approx(faster,normal/(1+2*f.stat(9).instant_step)),"converted projectile speed "+g.MASKS[mask])
+	check(edge.hp<edge.maxhp,"wider swing or splash hits "+g.MASKS[mask])
+
+func _full_moon():
+	arena(g.FOX,g.CROW)
+	_fox_shape(g.growth.WIDE)
+	var reach=g.weapon(g.FOX).reach
+	f.stats[8]=2
+	var bonus=2*f.stat(8).step
+	var near=dummy(0)
+	var far=dummy(0)
+	near.p=g.hero+Vector2.LEFT*(near.r+reach*(1+bonus*0.25))
+	far.p=g.hero+Vector2.LEFT*(far.r+reach*(1+bonus*0.75))
+	g.attack(g.FOX,g.hero,Vector2.RIGHT,0,1.0,-1,false,true)
+	check(near.hp<near.maxhp and far.hp==far.maxhp,"full moon converts half the size bonus into reach")
+
 func attributes():
 	arena(g.CROW,g.WOLF)
 	var n=g.night
 	var original=g.weapon(g.CROW).reach
 	var recovery=1.5
 	g.dash_cd=recovery
-	var wanted=[4,5,6,7]
-	# Each block contains every stat. At most four blocks to get these
-	# four, even if several of the desired attributes share the same row.
-	for i in 12:
+	var wanted=[4,5,6,7,8,9]
+	# Each four-level block contains every stat, even if wanted cards collide.
+	for i in 4*wanted.size():
 		if wanted.is_empty(): break
 		n.add_xp(g,n.need())
 		n.resolve(g)
@@ -171,13 +254,25 @@ func attributes():
 	check(e.hp==168 and f.crit_meter==0,"guaranteed critical hit")
 	f.crit_meter=60
 	var saved=g.RunSave.snapshot(g)
-	check(g.RunSave.valid(g,saved),"new save")
+	check(saved.night_version==3 and saved.stats.size()==10 and g.RunSave.valid(g,saved),"ten-stat V3 save")
 	f.crit_meter=0
 	g.new_hunt(true)
 	n.restore(g,saved)
 	check(f.stats==saved.stats and f.crit_meter==60,"crit meter persists")
 	saved.crit_meter=100
 	check(not g.RunSave.valid(g,saved),"reject bad meter")
+	saved.crit_meter=60
+	saved.night_version=2
+	saved.level=9
+	saved.stats=[1,1,1,1,1,1,1,1]
+	check(g.RunSave.valid(g,saved),"eight-stat V2 checkpoint")
+	g.new_hunt(true)
+	n.restore(g,saved)
+	check(f.stats==saved.stats+[0,0] and f.crit_meter==60,"V2 retains all points and crit remainder")
+	var upgraded=g.RunSave.snapshot(g)
+	check(upgraded.night_version==3 and g.RunSave.valid(g,upgraded),"V2 can be re-saved as V3")
+	upgraded.stats.resize(8)
+	check(not g.RunSave.valid(g,upgraded),"V3 rejects a truncated stat array")
 	saved.erase("crit_meter")
 	saved.night_version=1
 	saved.level=5
@@ -186,9 +281,10 @@ func attributes():
 	check(g.RunSave.valid(g,saved),"legacy save with early form")
 	g.new_hunt(true)
 	n.restore(g,saved)
-	check(f.stats==[4,0,0,0,0,0,0,0] and g.weapon(g.CROW).count==3,"legacy points and form stay")
+	check(f.stats==[4,0,0,0,0,0,0,0,0,0] and f.crit_meter==0 and g.weapon(g.CROW).count==3,"V1 retains points and early form")
+	check(g.RunSave.valid(g,g.RunSave.snapshot(g)),"V1 can be re-saved as V3")
 	g.new_hunt(false)
-	check(f.stats.size()==4 and g.growth.night_level==0,"archived rules reset")
+	check(f.stats.size()==4 and g.growth.night_level==0 and f.projectile_size()==1 and f.projectile_speed()==1 and f.instant_haste()==1,"archived rules reset")
 
 func run():
 	g=load("res://main.tscn").instantiate()
@@ -200,6 +296,12 @@ func run():
 	await ice()
 	await pellets()
 	await electricity()
+	_projectile(g.CROW)
+	_projectile(g.WOLF)
+	_instant(g.FOX)
+	_instant(g.FOX,true)
+	_instant(g.STAG)
+	_full_moon()
 	attributes()
 	print("night weapons failures: ",errors)
 	quit(int(errors>0))

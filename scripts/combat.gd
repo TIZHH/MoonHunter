@@ -1608,7 +1608,7 @@ func weapon_landed(mask,victim,origin,dir,reach=0.0,volley=null):
 	if glint.ready: glint.contact(self,mask,victim,origin)
 	if not bond.enabled: return
 	var stored=bond.ready
-	var extra=not free_build.ranks.is_empty() and night.paths.contact(self,mask,victim,volley)
+	var extra=not free_build.ranks.is_empty() and night.paths.contact(self,mask,victim,origin,volley)
 	if bond.strike(self,mask,victim,origin,dir,extra) and not stored:
 		play_fx("ready")
 
@@ -2298,7 +2298,8 @@ func slash(p,dir,r,arc,amount,element,plus,backhand=false,inscribe=false):
 			if flashes<6 and e.hp>0:
 				fx("cut",p+(e.p-p).limit_length(r),GOLD if edge else WHITE,0.12,13 if edge else 8,Vector2.ZERO,(e.p-p).angle())
 				flashes+=1
-			hit(e,amount*(1.35 if edge else 1.0),FOX,element,plus,p)
+			var bonus=night.paths.blade_bonus(self,e) if weapon_swing and not free_build.ranks.is_empty() else 0
+			hit(e,amount*(1.35 if edge else 1.0)+bonus,FOX,element,plus,p)
 			if e.k!=BOSS and e.windup<=0 and e.charge<=0:
 				e.push=p.direction_to(e.p)*(31 if arc==TAU else 15)
 
@@ -2496,7 +2497,7 @@ func thunder_beam(origin,target,w,mult,element,plus,feed=null):
 
 func blade_arc(w,index):
 	if free_build.ranks.is_empty() and index%3==2 and not w.has("title") and not w.get("focused",false): return TAU
-	return w.arc
+	return minf(TAU,w.arc*free_build.projectile_size())
 
 func drum_aim():
 	return manual and drum_beat.preview(self)
@@ -2569,6 +2570,7 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 			fx("bolt",p,HUES[STAG],0.19,1,at)
 	if mask==FOX:
 		if not controlled and p.distance_to(target.p)>w.reach-2+target.r: return 0.04
+		if not free_build.ranks.is_empty() and current()==mask and mult==1.0: night.paths.begin_blade()
 		var paired=free_build.active and current()==FOX and mult==1.0 and fox_links.form_for(self)>=0
 		# Resolve the previous blade before this swing. Echoes, E and aid never enter here.
 		var returning=paired and fox_links.start(self,p,dir,w.reach)
@@ -2729,6 +2731,8 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 		if not free_build.ranks.is_empty() and mult==1.0 and current()==mask:
 			volley.charge=traits.release(self,mask)
 			burst_haste=night.paths.launch(self,mask,volley,w)
+		var speed=w.speed*free_build.projectile_speed()
+		volley.scale=free_build.projectile_size()
 		var half=int(w.count/2)
 		# When several arrows overlap at point-blank range, spend the central arrow first.
 		var lanes=range(-half,half+1)
@@ -2736,8 +2740,8 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 			lanes.erase(0)
 			lanes.push_front(0)
 		for i in lanes:
-			shots.append({"p":p,"v":dir.rotated(i*w.spread)*w.speed,"mask":mask,"weapon":w,
-				"t":w.reach/w.speed,"seen":[],"volley":volley,"lane":i,"heated":false,"mult":mult,"element":element,"plus":plus})
+			shots.append({"p":p,"v":dir.rotated(i*w.spread)*speed,"mask":mask,"weapon":w,
+				"t":w.reach/speed,"seen":[],"volley":volley,"lane":i,"heated":false,"mult":mult,"element":element,"plus":plus})
 	if w.has("title"):
 		fx("note",p,GOLD,0.82,0,Vector2.ZERO,0,0,w.title)
 		fx("ring",p,GOLD,0.22,54)
@@ -2747,6 +2751,7 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 	if mult==1.0:
 		attack_fired=true
 		play_fx(["arrow","slash","gun","zap"][mask])
+	if mask in [FOX,STAG]: burst_haste*=free_build.instant_haste()
 	return w.interval / burst_haste / (free_build.haste() if free_build.active else 1.0+wave*hunter.wave_haste)
 
 func bound(p):
@@ -3026,8 +3031,18 @@ func update_shots(dt):
 			if reversal.valid() and b.volley.get("aimed",false):
 				reversal.cut(self,old,b.p,0,b.mask,"冰箭" if b.mask==CROW else "火铳")
 			var group=b.volley.hits
+			var radius=SHOT_RADIUS*b.volley.get("scale",1.0)
+			var sweep=not free_build.ranks.is_empty() and b.p!=old
+			var travel=b.p.distance_to(old) if sweep else 0.0
 			for e in enemies:
-				if e.hp<=0 or (e.p.distance_to(b.p)>e.r+SHOT_RADIUS and (lifted==null or not is_same(e,lifted))) or e in b.seen: continue
+				if e.hp<=0 or e in b.seen: continue
+				# Test only nearby candidates against the full step, so fast rounds cannot skip a foe.
+				var reach=e.r+radius
+				var dist=e.p.distance_squared_to(b.p)
+				if dist>reach*reach and (lifted==null or not is_same(e,lifted)):
+					if not sweep or dist>(reach+travel)*(reach+travel): continue
+					var foot=Geometry2D.get_closest_point_to_segment(e.p,old,b.p)
+					if e.p.distance_squared_to(foot)>reach*reach: continue
 				if b.mask==CROW and e in group: continue
 				if b.weapon.has("hit_cap") and group.count(e)>=b.weapon.hit_cap: continue
 				if e.has("puppeteer") and b.mult==1.0: sever_puppet(b.seen,b.mask)
@@ -3054,13 +3069,15 @@ func update_shots(dt):
 				var shot_damage=b.weapon.damage
 				if not free_build.ranks.is_empty():
 					shot_damage*=b.volley.get("charge",1.0)
+					if b.mult==1.0: shot_damage*=night.paths.shot_bonus(self,b,e,b.volley.get("origin",old))
 					if b.mask==CROW:
 						shot_damage*=growth.arrow_multiplier(self,e)
 					else:
 						shot_damage=shot_damage*growth.pellet_multiplier(self,e)+growth.pellet_bonus(e,group.count(e))
 						# Check before this pellet lights the target, once per entire volley.
 						if group.size()==1 and b.volley.get("core",false) and e.burn>0:
-							shot_damage+=growth.card(WOLF,night.paths.FINAL).damage
+							var core=growth.card(WOLF,night.paths.FINAL)
+							shot_damage+=core.damage if b.weapon.get("tight",false) else core.base_damage
 							fx("cut",e.p,GOLD,0.25,30,Vector2.ZERO,b.v.angle())
 							play_fx("ember")
 						ignite(e)
@@ -3075,7 +3092,7 @@ func update_shots(dt):
 						if crow_links.contact(self,b.volley,b.lane,e,b.v.normalized()):
 							show_crow_link(b.volley,e.p)
 					if b.heated: split_volley(b,e)
-					if b.seen.size()>=b.weapon.pierce:
+					if b.seen.size()>=b.weapon.pierce+b.volley.get("pierce",0):
 						b.t=0
 						break
 				else:

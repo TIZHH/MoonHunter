@@ -157,9 +157,7 @@ func _summary(g,finished):
 	g.label("击杀   %d"%g.kills,970,119,20,g.GOLD,true)
 	var ui=g.free_build_art
 	for i in 2: ui._summary_mask(g,i,137+i*516)
-	for i in 8:
-		var text=g.free_build.stat(i).name+"    "+ui._bonus(g.free_build,i)
-		g.mid(text,260+(i%4)*255,440 if i<4 else 474,18,ui.PALETTE[i],true)
+	ui.night_stats(g)
 	g.draw_rect(Rect2(137,488,1006,2),g.BLUE)
 	if finished:
 		var collected=g.night.loot.totals.duplicate()

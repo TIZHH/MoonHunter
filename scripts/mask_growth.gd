@@ -46,8 +46,7 @@ func learned(mask:int) -> int:
 	return picks.size()-int(WIDE in picks)-int(FOCUSED in picks)
 
 func path(mask:int,id:int) -> String:
-	if id==WIDE or id==FOCUSED: return "形态"
-	return night_rules.paths[mask][int(id>FOCUSED)]
+	return card(mask,id).get("type","形态" if id==WIDE or id==FOCUSED else "普攻")
 
 func shape_locked(mask:int) -> bool:
 	if night_level<=0 or WIDE in owned[mask] or FOCUSED in owned[mask]: return false
@@ -84,8 +83,9 @@ func burn_bonus() -> float:
 	return card(WOLF,1).seconds if night_level>0 and 1 in owned[WOLF] else 0.0
 
 func arrow_multiplier(g,e) -> float:
-	if night_level<=0 or e.frost<=0 or 2 not in owned[g.CROW]: return 1.0
-	var scale=1.0+card(g.CROW,2).bonus
+	if night_level<=0 or e.frost<=0: return 1.0
+	var scale=1.0
+	if 2 in owned[g.CROW]: scale+=card(g.CROW,2).bonus
 	var finisher=card(g.CROW,3)
 	if 3 in owned[g.CROW] and e.hp<=e.maxhp*finisher.threshold: scale+=finisher.bonus
 	return scale
@@ -147,22 +147,28 @@ func _release(index):
 	a.clear()
 	pool.append(a)
 
-func strike(g,mask,victim,origin,dir):
-	if not g.free_build.active or 1 not in owned[mask] or mask==g.CROW: return
-	if night_level>0 and mask!=g.FOX: return
-	var rule=card(mask,1)
-	var a=_acquire(mask,origin if mask==g.FOX else victim.p)
+func sword(g,origin,dir,return_only=false):
+	var tip=g.bound(origin+dir.normalized()*card(g.FOX,1).reach)
+	var a=_acquire(g.FOX,tip if return_only else origin)
 	if a==null: return
+	a.dest=g.hero if return_only else tip
+	a.back=return_only
+	a.seen=[]
+	a.parries=0
+
+func strike(g,mask,victim,origin,dir):
+	if not g.free_build.active or mask==g.CROW: return
 	if mask==g.FOX:
-		a.dest=g.bound(origin+dir.normalized()*rule.reach)
-		a.back=false
-		a.seen=[]
-		a.parries=0
-	else:
-		a.left=rule.delay
-		if mask==g.STAG:
-			a.ice=victim.ice>0 or victim.frost>0
-			a.fire=victim.burn>0
+		if 1 in owned[mask]: sword(g,origin,dir)
+		elif night_level>0 and 2 in owned[mask]: sword(g,origin,dir,true)
+		return
+	if night_level>0 or 1 not in owned[mask]: return
+	var a=_acquire(mask,victim.p)
+	if a==null: return
+	a.left=card(mask,1).delay
+	if mask==g.STAG:
+		a.ice=victim.ice>0 or victim.frost>0
+		a.fire=victim.burn>0
 
 func _area(g,mask,p,rule):
 	var hue=g.HUES[mask]

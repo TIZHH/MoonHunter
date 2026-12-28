@@ -299,7 +299,7 @@ func draw_help():
 		["战斗","WASD 移动，自动瞄准。按住左键指向目标，空格冲刺。"],
 		["切换与施法","Q 换面，E 或右键放技能。两副面具各自冷却。"],
 		["蓝晶","每次随机三项，按 1–3 选一项，可重复加点。"],
-		["金星","两条路线可混学，共三次。按 R 可改造 E。"],
+		["金星","随机选一项，每面可学五项被动。V 试打，R 改造 E。"],
 		["续玩","Esc 暂停，T 返回标题。每分钟保存，续玩时敌群重新出现。"]
 	]
 	for i in rows.size():
@@ -1471,16 +1471,18 @@ func draw_fight():
 	# Keep the player's volley beneath enemy warnings and incoming shots.
 	for b in shots:
 		if b.mask>=0:
+			var scale_shot=b.volley.get("scale",1.0)
 			var heavy_shot=b.mask in [CROW,WOLF] and (forms[b.mask]==2 or b.weapon.get("focused",false))
 			if b.heated:
 				var tail=b.p-b.v*0.068
 				draw_line(b.p,tail,FLAME,8 if not subtle else 5)
 				draw_line(b.p,tail.lerp(b.p,0.2),GOLD,4)
 				diamond(b.p,10,FLAME)
-			draw_line(b.p,b.p-b.v*(0.06 if heavy_shot else 0.035),HUES[b.mask],9 if heavy_shot else 5)
+			var tail_size=minf(b.v.length()*(0.06 if heavy_shot else 0.035),70.0)
+			draw_line(b.p,b.p-b.v.normalized()*tail_size,HUES[b.mask],(9 if heavy_shot else 5)*scale_shot)
 			if heavy_shot: draw_line(b.p,b.p-b.v*0.046,WHITE,3)
 			if b.mask==CROW and b.volley.has("form"): crow_art.feather(self,b)
-			diamond(b.p,5,WHITE)
+			diamond(b.p,5*scale_shot,WHITE)
 	if card_cd<=0 and next_card()==FUSE:
 		var victim=fuse_target()
 		if victim!=null: draw_fuse_lock(victim)
@@ -1493,7 +1495,7 @@ func draw_fight():
 			draw_dashed_line(hero+aim*44,hero+aim*w.reach,Color(HUES[current()],0.65),2,9)
 		elif w.get("focused",false) and current()==FOX:
 			for side in [-1,1]:
-				var edge=aim.rotated(side*w.arc*0.5)
+				var edge=aim.rotated(side*blade_arc(w,combo)*0.5)
 				draw_dashed_line(hero+edge*44,hero+edge*w.reach,Color(GOLD,0.5),2,9)
 		elif not bent and current() in [WOLF,CROW] and w.get("radial",false):
 			for i in int(w.count):

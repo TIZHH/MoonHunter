@@ -178,8 +178,7 @@ func _night_preview(g,m,id,start,p,t):
 		else: tag="+%d"%rule.damage
 		g.mid(tag,at.x+67,at.y+6,17,g.MINT if id==1 else g.GOLD,true)
 
-# The support path can be used from either hand. Show the partner stepping
-# in for the middle upgrade, and the upgraded action for the final one.
+# Show the partner stepping in for upgrades triggered by an assist.
 func _support(g,m,id,p,t):
 	var hue=g.HUES[m]
 	var start=p+Vector2(-80,0)
@@ -228,9 +227,104 @@ func _support(g,m,id,p,t):
 			g.draw_arc(at,23,0,TAU,20,g.FLAME,3)
 			g.diamond(at+Vector2.UP*19,9,g.GOLD)
 
+# On a reserve-only card the other hunter is the one in front.
+func _special(g,m,id,p,t):
+	var rule=g.growth.card(m,id)
+	var ally=g.pair[1-g.pair.find(m)]
+	var hue=g.HUES[m]
+	var start=p+Vector2.LEFT*87
+	var target=p+Vector2.RIGHT*51
+	var k=1.0 if g.subtle else minf(1.0,t*1.7)
+	if id>=10:
+		var sub=m if id==11 else ally
+		g.sprite(g.players[sub],start+Vector2(-32,-20),2,Color.WHITE)
+		g.diamond(start+Vector2(-32,6),5,g.HUES[sub])
+	g.sprite(g.players[ally if id==11 else m],start,3)
+	if m==g.FOX and id!=9: target.x-=47
+	if m==g.WOLF and id==8: target.x-=49-32*maxf(0,k-0.5)
+	var tip=start.lerp(target,k)
+	if m!=g.STAG or id!=9: g.sprite(g.mobs[0],target,2,g.WHITE if k>=0.9 else Color("b2afc5"))
+	if id==11:
+		g.draw_dashed_line(start+Vector2.RIGHT*22,tip,Color(g.HUES[ally],0.6),2,6)
+		if k<0.9: return
+		match m:
+			g.CROW:
+				for j in 3:
+					var at=target+Vector2(19+j*6,-6+7*j)
+					g.draw_line(at,at+Vector2(17,0),hue,4)
+			g.FOX: g.mid("−%.1f 秒"%rule.seconds,target.x+68,target.y+6,18,g.MINT,true)
+			g.WOLF: _flame(g,target)
+			g.STAG:
+				var side=target+Vector2(63,-23)
+				g.sprite(g.mobs[0],side,2)
+				_bolt(g,target,side,hue)
+		return
+	match m:
+		g.CROW:
+			var end=target
+			if id==9:
+				end.x+=73
+				for j in 2: g.sprite(g.mobs[0],target+Vector2.RIGHT*(j+1)*36,2)
+			if id==10:
+				start=target
+				end+=Vector2(65,-22)
+				g.sprite(g.mobs[0],end,2)
+			tip=start.lerp(end,k)
+			g.draw_line(start,tip,Color(hue,0.5),2)
+			g.draw_line(tip-Vector2.RIGHT*23,tip,hue,4)
+			g.diamond(tip,5,g.WHITE)
+			if id==8: g.mid("+%d%%"%roundi(100*rule.bonus),target.x+46,target.y+6,17,g.GOLD,true)
+		g.FOX:
+			if id==9:
+				g.draw_line(start,start+Vector2.RIGHT*86,g.PALE,3)
+				g.draw_line(start+Vector2.RIGHT*86,target,hue,5)
+			if id==10: tip=start.lerp(p+Vector2.RIGHT*99,k)
+			g.draw_arc(tip-Vector2(22,0),29,-1.05,1.05,15,hue,7)
+			if id==8 and k>0.65:
+				g.draw_line(target+Vector2(-16,-20),target+Vector2(16,20),g.GOLD,5)
+				g.mid("+%d"%rule.damage,target.x+57,target.y+7,18,g.WHITE,true)
+		g.WOLF:
+			if id==10:
+				for side in [-1,1]:
+					var at=target+Vector2(58,side*24)
+					g.sprite(g.mobs[0],at,2)
+					g.draw_line(target,target.lerp(at,k),g.FLAME,3)
+					if k>0.8: _flame(g,at)
+			else:
+				for j in range(-2,3):
+					var bullet=tip+Vector2(-6*absi(j),j*6)
+					g.draw_line(bullet-Vector2(11,0),bullet,g.GOLD,3)
+				if id==9 and k>=0.8:
+					g.draw_arc(target,10+130*(k-0.8),0,TAU,20,g.FLAME,4)
+					_flame(g,target)
+		g.STAG:
+			if id==8:
+				g.draw_arc(target,40,0,TAU,24,Color(hue,0.7),2)
+				_bolt(g,target+Vector2(-8,-43),target,hue)
+				g.mid("+%d%%"%roundi(100*rule.bonus),target.x+69,target.y+5,16,g.GOLD,true)
+			else:
+				var tower=p+Vector2.RIGHT*7
+				g.draw_rect(Rect2(tower.x-5,tower.y-14,10,34),hue)
+				g.diamond(tower+Vector2.UP*14,10,g.GOLD)
+				if id==9:
+					for side in [-1,1]:
+						var at=tower+Vector2(side*(71-38*k),side*20)
+						g.sprite(g.mobs[0],at,2)
+				else:
+					g.draw_arc(tower,27,0,TAU*k,20,g.MINT,3)
+					g.mid("+%.1f 秒"%rule.seconds,target.x+43,p.y-20,16,g.MINT,true)
+					if k>0.85: _bolt(g,tower+Vector2.UP*14,target,hue)
+
+func _flame(g,p):
+	g.draw_rect(Rect2(p.x-6,p.y-25,12,18),g.FLAME)
+	g.draw_rect(Rect2(p.x-3,p.y-17,6,12),g.GOLD)
+
 func _preview(g,m,id,p):
 	var hue=g.HUES[m]
 	var t=0.6 if g.subtle else fposmod(g.clock_time*0.83,1.0)
+	if id>=8 and g.growth.night_level>0:
+		_special(g,m,id,p,t)
+		return
 	if id>g.growth.FOCUSED and g.growth.night_level>0:
 		_support(g,m,id,p,t)
 		return
@@ -317,8 +411,6 @@ func _card(g,index,x,y,half):
 	var card=g.growth.card(mask,id)
 	var hue=g.HUES[mask]
 	var focused=index==f.focus
-	var night=g.growth.night_level>0
-	var compact=half<179
 	var rect=Rect2(x-half,y,half*2,206)
 	# Keep the hit area still when switching between keyboard and mouse.
 	g.click_area(rect,"growth_take",index)
@@ -327,22 +419,14 @@ func _card(g,index,x,y,half):
 	g.draw_rect(Rect2(x-half+5,y+5,half*2-10,43),Color(hue,0.12))
 	g.draw_rect(Rect2(x-half+15,y+12,28,29),g.GOLD if focused else g.INK)
 	g.mid(str(index+1),x-half+29,y+34,20,g.INK if focused else g.GOLD,true)
-	g.label(card.name,x-half+53,y+35,21 if compact else 23,g.WHITE,true)
+	g.label(card.name,x-half+53,y+35,23,g.WHITE,true)
 	var shape=id in [g.growth.WIDE,g.growth.FOCUSED]
 	var tag="连锁  %d / 3"%id
-	if night and not shape:
-		tag=g.growth.path(mask,id)+"  "+["Ⅰ","Ⅱ","Ⅲ"][(id-1)%4]
 	if id==g.growth.WIDE: tag="形态 · 范围"
 	if id==g.growth.FOCUSED: tag="形态 · 前刺" if mask==g.FOX else "形态 · 直线"
-	g.mid(tag,x+half-65,y+33,16 if compact else 17,hue if shape else g.MINT,true)
+	g.mid(tag,x+half-65,y+33,17,hue if shape else g.MINT,true)
 	var links=g.free_build_art.attack_links(g,mask)
-	var preview_y=y+(87 if shape or (night and id==5) else 105)
-	# Only scale the animated sprite strip. All labels keep native resolution.
-	if compact:
-		g.draw_set_transform(Vector2(x,preview_y),0,Vector2(0.83,0.83))
-		_preview(g,mask,id,Vector2.ZERO)
-		g.draw_set_transform(Vector2.ZERO)
-	else: _preview(g,mask,id,Vector2(x,preview_y))
+	_preview(g,mask,id,Vector2(x,y+(87 if shape else 105)))
 	var line_width=half*2-20
 	var color=g.WHITE if focused else g.PALE
 	if links!=null and shape:
@@ -353,10 +437,6 @@ func _card(g,index,x,y,half):
 		var trigger=g.free_build_art.link_trigger(g,mask,id,true)
 		_caption(g,trigger+"  →  "+g.MASKS[sub]+" · "+link.name,x,y+170,line_width,16,g.HUES[sub],true)
 		if focused: _caption(g,g.free_build_art.link_tip(g,link),x,y+192,line_width,16,g.WHITE)
-	elif night and id==5:
-		_caption(g,card.tip,x,y+144,line_width,18,color)
-		g.draw_rect(Rect2(x-half+7,y+155,half*2-14,40),Color(g.MINT,0.09))
-		_caption(g,"后备时，主手 E 后首击追加"+g.bond.rules.night_reserve[mask].verb,x,y+181,line_width,16,g.MINT,true)
 	else:
 		_caption(g,card.tip,x,y+186,line_width,18,color)
 	if focused:
@@ -367,8 +447,8 @@ func _row(g,start,count,y):
 	var f=g.free_build
 	var mask=f.offers[start][0]
 	var hue=g.HUES[mask]
-	var stride=292 if count>3 else 392
-	var half=136 if count>3 else 179
+	var stride=392
+	var half=179
 	var x=640-(count-1)*stride*0.5
 	var left=x-half
 	var names=PackedStringArray()
@@ -379,35 +459,12 @@ func _row(g,start,count,y):
 	# independently of the heading so the full list always fits.
 	var header=minf(300,left)
 	g.label(g.MASKS[mask]+("  ·  上场" if g.current()==mask else "  ·  后备"),header,y-14,20,hue,true)
-	if g.growth.night_level>0:
-		var available=int(g.growth.night_rules.path_limit)-g.growth.learned(mask)
-		var budget="可学 %d 次被动"%available if available else "被动已满"
-		g.label(budget,header+147,y-14,17,g.MINT if available else g.GOLD,true)
-		if not line.is_empty(): g.label("已学    "+line,header+290,y-14,17,g.PALE)
-	else: g.label(line,header+158,y-14,17,g.PALE)
+	g.label(line,header+158,y-14,17,g.PALE)
 	for j in count: _card(g,start+j,x+j*stride,y,half)
 	if count>1 and f.offers[start][1]==g.growth.WIDE and f.offers[start+1][1]==g.growth.FOCUSED:
 		var middle=Vector2(x+stride*0.5,y+103)
-		g.diamond(middle,14 if count>3 else 19,g.INK)
+		g.diamond(middle,19,g.INK)
 		g.mid("或",middle.x,middle.y+6,16,g.GOLD,true)
-
-func _after_pick(g,mask,id):
-	var growth=g.growth
-	var rules=growth.night_rules
-	var shape=id in [growth.WIDE,growth.FOCUSED]
-	var used=growth.learned(mask)+int(not shape)
-	var left=int(rules.path_limit)-used
-	var line="选后还可学 %d 次被动"%left if left>0 else "选后被动已满"
-	if shape:
-		var other=growth.FOCUSED if id==growth.WIDE else growth.WIDE
-		return "与「"+growth.card(mask,other).name+"」互斥    ·    "+line
-	if left>0:
-		var next=growth.card(mask,id+1)
-		return "下一阶「"+next.name+"」  "+next.tip+"    ·    "+line
-	var picks=growth.owned[mask]
-	if growth.WIDE in picks or growth.FOCUSED in picks: return line
-	var timing="达到 %d 级后"%int(rules.shape_level) if growth.night_level<rules.shape_level else "下颗金星"
-	return line+"    ·    "+timing+"可选形态"
 
 func _choice(g):
 	var f=g.free_build
@@ -415,29 +472,102 @@ func _choice(g):
 	var mask=choice[0]
 	var id=choice[1]
 	var text=""
-	if g.growth.night_level>0:
-		text=_after_pick(g,mask,id)
-	elif id in [g.growth.WIDE,g.growth.FOCUSED]:
+	if id in [g.growth.WIDE,g.growth.FOCUSED]:
 		var other=g.growth.FOCUSED if id==g.growth.WIDE else g.growth.WIDE
 		text="与「"+g.growth.card(mask,other).name+"」互斥"
 	elif id==3: text="完成"+g.MASKS[mask]+"连锁"
 	else: text="下次可选「"+g.growth.card(mask,id+1).name+"」"
 	g.mid(text,640,641,19,g.GOLD,true)
 
+func _night_card(g,i,x):
+	var f=g.free_build
+	var mask=f.offers[i][0]
+	var id=f.offers[i][1]
+	var card=g.growth.card(mask,id)
+	var hue=g.HUES[mask]
+	var focus=f.focus==i
+	var shape=id in [g.growth.WIDE,g.growth.FOCUSED]
+	var role="上场" if mask==g.current() else "后备"
+	var rect=Rect2(x-179,150,358,376)
+	g.click_area(rect,"growth_take",i)
+	g.box(rect,Color("172c49") if focus else g.PANEL,g.GOLD if focus else hue.darkened(0.36))
+	g.draw_rect(Rect2(x-174,155,348,54),Color(hue,0.12))
+	g.draw_rect(Rect2(x-160,166,32,32),g.GOLD if focus else g.INK)
+	g.mid(str(i+1),x-144,190,22,g.INK if focus else g.GOLD,true)
+	g.sprite(g.players[mask],Vector2(x-93,182),2)
+	g.label(g.MASKS[mask],x-69,190,22,hue,true)
+	g.label(role,x-10,189,17,g.PALE)
+	g.mid("后备专属" if id==11 else card.type,x+118,189,18,g.GOLD if shape else g.MINT,true)
+	g.mid(card.name,x,256,30,g.WHITE,true)
+	g.draw_rect(Rect2(x-156,273,312,104),Color(g.INK,0.47))
+	_preview(g,mask,id,Vector2(x,326))
+	_caption(g,card.tip,x,414,326,19,g.WHITE,true)
+	g.draw_rect(Rect2(x-153,436,306,1),Color(hue,0.36))
+	if shape:
+		var sub=g.pair[1-g.pair.find(mask)]
+		var link=g.free_build_art.attack_links(g,mask).rule(sub,id)
+		var trigger=g.free_build_art.link_trigger(g,mask,id,true)
+		_caption(g,trigger+"  →  "+g.MASKS[sub]+" · "+link.name,x,468,324,17,g.HUES[sub],true)
+		_caption(g,g.free_build_art.link_tip(g,link),x,499,324,17,g.PALE)
+	else:
+		var used=g.growth.learned(mask)
+		var limit=int(g.growth.night_rules.path_limit)
+		var y=491 if id in [5,11] else 472
+		if id==5:
+			var verb=g.bond.rules.night_reserve[mask].verb
+			_caption(g,"后备时，主手 E 后首击追加"+verb,x,464,326,17,g.MINT,true)
+		elif id==11:
+			var lead=g.pair[1-g.pair.find(mask)]
+			var action="按 Q 切到" if g.current()==mask else "保持"
+			_caption(g,action+g.MASKS[lead]+"上场，"+g.MASKS[mask]+"在后备生效",x,464,326,17,g.MINT,true)
+		g.label("被动  %d → %d / %d"%[used,used+1,limit],x-135,y+7,17,g.PALE,true)
+		for j in limit:
+			var at=Vector2(x+31+j*24,y)
+			g.diamond(at,8,hue if j<used else (g.GOLD if j==used else g.BLUE))
+			if j>=used: g.diamond(at,4,g.INK)
+	if focus:
+		g.diamond(Vector2(x,524),9,g.GOLD)
+		g.diamond(Vector2(x,524),4,g.INK)
+
+func _night(g):
+	var f=g.free_build
+	var n=f.offers.size()
+	var rules=g.growth.night_rules
+	g.draw_rect(g.SCREEN,Color("03091969"))
+	g.sprite(g.night_art.stamps[1],Vector2(87,78),3)
+	g.label("面具强化",120,90,33,g.WHITE,true)
+	var info="%d 级    ·    任选一项    ·    形态需 %d 级及本面具 %d 项被动"
+	g.mid(info%[g.growth.night_level,int(rules.shape_level),int(rules.shape_upgrades)],595,85,18,g.PALE)
+	if g.night.skills_left(g): g.button(Rect2(943,52,271,49),"改造 E    R","night_e")
+	g.draw_rect(Rect2(68,117,1144,2),g.BLUE)
+	for i in n:
+		_night_card(g,i,640+(2*i-n+1)*196)
+	var mask=f.offers[f.focus][0]
+	var id=f.offers[f.focus][1]
+	var names=PackedStringArray()
+	for learned in g.growth.owned[mask]: names.append(g.growth.card(mask,learned).name)
+	var text=g.MASKS[mask]+"  ·  "+("尚未强化" if names.is_empty() else "已学   "+"  /  ".join(names))
+	if id in [g.growth.WIDE,g.growth.FOCUSED]:
+		var other=g.growth.FOCUSED if id==g.growth.WIDE else g.growth.WIDE
+		text+="     ·     与「"+g.growth.card(mask,other).name+"」互斥"
+	elif g.growth.learned(mask)+1>=rules.path_limit: text+="     ·     最后一个被动名额"
+	g.mid(text,640,588,19,g.HUES[mask],true)
+	g.draw_rect(Rect2(68,625,1144,2),g.BLUE)
+	g.label("已暂停",72,674,17,g.PALE)
+	var keys="1 – %d 选取      ·      ← → 选牌      ·      Enter 确认"%n if n>1 else "1 或 Enter 确认"
+	g.mid(keys,580,674,19,g.WHITE,true)
+	g.label("V 或右键试打",989,675,21,g.MINT,true)
+
 func draw(g):
 	var f=g.free_build
 	if f.offers.is_empty(): return
 	g.draw_rect(g.SCREEN,Color("030919b8"))
-	var night=g.growth.night_level>0
-	g.label("面 具 强 化" if night else "普 攻 强 化",68,59,33,g.WHITE,true)
 	if g.growth.night_level>0:
-		var rule=g.growth.night_rules
-		var info="%d 级    ·    两路可混学    ·    形态需 %d 级及本面具 %d 项被动"
-		g.mid(info%[g.growth.night_level,int(rule.shape_level),int(rule.shape_upgrades)],593,55,18,g.PALE)
-	else: g.mid("选一张立即生效",640,55,20,g.PALE)
-	if g.night.active:
-		if g.night.skills_left(g): g.button(Rect2(943,18,271,49),"改造 E    R","night_e")
-	else: g.button(Rect2(943,18,271,49),"换 %d 点，下波用    R"%f.rules.trade_points,"growth_trade")
+		_night(g)
+		return
+	g.label("普 攻 强 化",68,59,33,g.WHITE,true)
+	g.mid("选一张立即生效",640,55,20,g.PALE)
+	g.button(Rect2(943,18,271,49),"换 %d 点，下波用    R"%f.rules.trade_points,"growth_trade")
 	g.draw_rect(Rect2(68,77,1144,2),g.BLUE)
 	var split=1
 	while split<f.offers.size() and f.offers[split][0]==f.offers[0][0]: split+=1
@@ -449,9 +579,7 @@ func draw(g):
 		var done=g.pair[1] if g.pair[0]==f.offers[0][0] else g.pair[0]
 		var names=PackedStringArray()
 		for id in g.growth.owned[done]: names.append(g.growth.card(done,id).name)
-		var state="已满"
-		if g.growth.shape_locked(done): state="达到 %d 级可选形态"%int(g.growth.night_rules.shape_level)
-		g.mid(g.MASKS[done]+" "+state+"    ·    "+"  /  ".join(names),640,526,18,g.HUES[done],true)
+		g.mid(g.MASKS[done]+" 已满    ·    "+"  /  ".join(names),640,526,18,g.HUES[done],true)
 	_choice(g)
 	var keys="1 – %d"%f.offers.size() if f.offers.size()>1 else "1"
 	var move="← → 选牌     ↑ ↓ 换面具" if two else "← → 选牌"

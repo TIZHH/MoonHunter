@@ -8,7 +8,9 @@ const STAT_TIPS=[
 	"普攻命中累积，保留余量",
 	"扩大武器和雷塔的攻击范围",
 	"从更远处吸取掉落物",
-	"缩短空格冲刺的冷却"
+	"缩短空格冲刺的冷却",
+	"箭弹更大，狐刀更宽",
+	"霜鸦和烬狼的箭弹飞得更快"
 ]
 
 const SIGNS=[
@@ -19,7 +21,9 @@ const SIGNS=[
 	["....a....",".a..w..a.","..aawaa..","..awwwa..","awwwwwwwa","..awwwa..","..aawaa..",".a..w..a.","....a...."],
 	["....w....","..aawaa..",".a..a..a.",".a.....a.","wwa.w.aww",".a.....a.",".a..a..a.","..aawaa..","....w...."],
 	["ww.....ww","ww.....ww","aa..a..aa","aa.awa.aa","aa..a..aa","aa.....aa","aaa...aaa",".aaaaaaa.","..aaaaa.."],
-	[".........","wa..wa...",".wa..wa..","..wa..wa.","...wa..wa","..wa..wa.",".wa..wa..","wa..wa...","........."]
+	[".........","wa..wa...",".wa..wa..","..wa..wa.","...wa..wa","..wa..wa.",".wa..wa..","wa..wa...","........."],
+	["aaa...aaa","aa.....aa","a..awa..a","..awwaa..","..wwaaa..","..aaaaa..","a..aaa..a","aa.....aa","aaa...aaa"],
+	[".........","......a..","..aa..aa.","....wwwa.","aaaawwwwa","....aaaa.","..aa..aa.","......a..","........."]
 ]
 var _icons={}
 
@@ -33,7 +37,8 @@ func _stat(g,slot):
 	if i in [3,7]:
 		var base=g.hunter.cast_cooldowns[1] if i==3 else g.hunter.dash_cooldown
 		values="%.2f 秒  →  %.2f 秒"%[base/(1+now),base/(1+after)]
-	var col=g.free_build_art.PALETTE[i]
+	var colors=g.free_build_art.PALETTE
+	var col=colors[i]
 	var x=640+(slot-1)*352
 	var rect=Rect2(x-164,219,328,294)
 	g.click_area(rect,"night_stat",slot)
@@ -47,8 +52,10 @@ func _stat(g,slot):
 	g.mid(rule.name+"   +%d%%"%roundi(rule.step*100),x,360,26,col,true)
 	g.mid(values,x,398,19,g.WHITE,true)
 	g.draw_rect(Rect2(x-120,420,240,1),g.BLUE)
-	g.mid(STAT_TIPS[i],x,455 if i==4 else 467,17,g.PALE)
+	g.mid(STAT_TIPS[i],x,455 if i in [4,8,9] else 467,17,g.PALE)
 	if i==4: g.mid("每满 100% 增加一倍伤害",x,480,17,g.PALE)
+	elif i==8: g.mid("落雷波及范围扩大",x,480,17,g.PALE)
+	elif i==9: g.mid("赤狐和鸣鹿改为攻速 +%d%%"%roundi(rule.instant_step*100),x,480,17,g.PALE)
 	if selected: g.diamond(Vector2(x,509),7,col)
 
 func _stats(g):
@@ -94,6 +101,6 @@ func draw(g):
 		g.label(item[1],432,y+44,22,col,true)
 		g.label(item[2],589,y+43,18,g.WHITE)
 	if not f.offers.is_empty():
-		g.free_build_art._button(g,Rect2(287,572,242,48),"返回普攻强化    R","night_back")
+		g.free_build_art._button(g,Rect2(287,572,242,48),"返回面具强化    R","night_back")
 	else: g.label("战斗已暂停",290,605,17,g.PALE)
 	g.label("数字键直选    ·    方向键 + Enter",695,605,18,g.PALE)

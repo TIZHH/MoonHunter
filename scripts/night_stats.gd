@@ -1,7 +1,7 @@
 extends RefCounted
 
-# Indices match free_build.json's night_stats. In each group of three levels
-# the eight stats appear once and a ninth slot is drawn by weight.
+# Each four-level group contains all ten night_stats and two weighted extras.
+# One extra guarantees a fourth offensive pick. The other can be any other stat.
 static var rules=JSON.parse_string(FileAccess.get_file_as_string("res://data/night_stats.json"))
 var _rng=RandomNumberGenerator.new()
 var _rows=[]
@@ -28,23 +28,28 @@ func _append_group():
 		if i not in offense: support.append(i)
 	_shuffle(offense)
 	_shuffle(support)
-	var bonus=_rng.rand_weighted(PackedFloat32Array(rules.weights))
-	# Only the last row has a free slot. Move a potential duplicate into
-	# another row of its own pool, preserving the offensive guarantee.
-	if offense[2]==bonus: _swap(offense,2,_rng.randi_range(0,1))
-	if support[4]==bonus: _swap(support,4,_rng.randi_range(0,3))
+	var weights=PackedFloat32Array(rules.weights)
+	var attack_weights=PackedFloat32Array()
+	for id in offense: attack_weights.append(weights[id])
+	var attack=offense[_rng.rand_weighted(attack_weights)]
+	weights[attack]=0
+	var bonus=_rng.rand_weighted(weights)
+	# The extras share the fourth row. Move a matching support pick to
+	# another row so no level ever presents two copies of the same stat.
+	if support[6]==bonus: _swap(support,6,_rng.randi_range(0,5))
 	var group=[
 		[offense[0],support[0],support[1]],
 		[offense[1],support[2],support[3]],
-		[offense[2],support[4],bonus]
+		[offense[2],support[4],support[5]],
+		[attack,support[6],bonus]
 	]
 	_shuffle(group)
-	# Within a group no two rows can share more than the bonus. Check
-	# the group boundary by membership, independent of display order.
+	# Two extras cannot repeat a whole row. Only the group boundary needs
+	# checking, independently of the order displayed on the three cards.
 	if not _rows.is_empty():
 		var last=_rows.back()
 		if group[0][0] in last and group[0][1] in last and group[0][2] in last:
-			_swap(group,0,_rng.randi_range(1,2))
+			_swap(group,0,_rng.randi_range(1,group.size()-1))
 	for row in group:
 		_shuffle(row)
 		_rows.append(row)

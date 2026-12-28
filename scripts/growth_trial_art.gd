@@ -11,18 +11,23 @@ func _card(g):
 	if g.enhanced:
 		state="试用中" if g.current()==mask else "Q 切回"
 		hue=g.MINT if g.current()==mask else g.GOLD
-		if night and id==5 and g.current()!=mask:
+		if night and id in [5,11] and g.current()!=mask:
 			state="后备中"
 			hue=g.MINT
+		elif night and id==11:
+			state="Q 换面"
+			hue=g.GOLD
 	g.draw_rect(Rect2(20,6,86,27),Color(hue,0.14))
 	g.mid(state,63,26,17,hue,true)
 	g.label(g.MASKS[mask]+"  ·  "+card.name,121,28,22,accent,true)
 	if night and id not in [g.growth.WIDE,g.growth.FOCUSED]:
-		g.mid(g.growth.path(mask,id),364,27,17,g.MINT,true)
+		g.mid(card.type,364,27,17,g.MINT,true)
 	# Keep the offered card visible on both sides of the comparison. Its
 	# benefits apply only to the offered hunter in the enhanced loadout.
 	var prefix="" if g.enhanced else "未启用  ·  "
-	g.label(prefix+card.tip,21,55,17,g.WHITE if g.enhanced else g.PALE)
+	var tip=prefix+card.tip
+	var size=17 if g.font.get_string_size(tip,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x<383 else 15
+	g.label(tip,21,55,size,g.WHITE if g.enhanced else g.PALE)
 
 func _partner(g):
 	var main=g.current()
@@ -54,31 +59,49 @@ func _controls(g):
 
 func _support(g,mask,id):
 	var x=1100 if g.hero.x<890 or g.hero.y>250 else 180
+	var rule=g.growth.card(mask,id)
+	var reserve=g.current()!=mask
+	var sub=g.pair[1-g.pair.find(mask)]
 	var action=""
-	if id==5:
+	if id==11:
+		action="按 Q 换成"+g.MASKS[sub]+"，让"+g.MASKS[mask]+"后备"
+		if reserve:
+			match mask:
+				g.CROW: action="距离超过 %d 再命中"%rule.distance
+				g.FOX: action="冲刺后在 %d 内命中"%rule.distance
+				_: action="主手普攻命中 %d 轮"%rule.rounds
+	elif reserve:
+		action="主手按 E，再普攻命中" if id==5 else "按 Q 切回"+g.MASKS[mask]
+	elif id==5:
 		match mask:
 			g.CROW: action="按 E 后连续射击"
 			g.FOX: action="按空格冲过靶群"
 			g.WOLF: action="按 E 后朝远靶开枪"
 			g.STAG: action="按 E 立塔，观察射击间隔"
-	elif id==6:
-		var sub=g.pair[1-g.pair.find(mask)]
+	elif id in [6,10]:
 		var lead=["原地射击","先冲刺","持续射击","先按 E 立塔"][mask]
+		if id==10 and mask!=g.STAG: lead="瞄准靶群"
 		var follow="普攻命中 %d 轮"%int(g.bond.rules.interval)
 		if 5 in g.growth.owned[sub]: follow="普攻命中" if mask==g.STAG else "按 E 后普攻命中"
 		action=lead+"，"+follow
-	else:
-		action=["移动蓄满弓，再命中靶子","按 E 后冲刺穿过靶群","按 E 后射击着火的目标","E 放塔，移开后再按 E 放第二座"][mask]
-	var reserve=g.current()!=mask
-	if reserve:
-		action="主手按 E，再普攻命中" if id==5 else "按 Q 切回"+g.MASKS[mask]
+	elif id==7:
+		action=["移动蓄满弓，再命中靶子","按 E 后冲刺穿过靶群","对着火的目标连续射击","E 放塔，移开后再按 E 放第二座"][mask]
+	elif id==8:
+		match mask:
+			g.CROW: action="拉开至 %d 以外再射击"%rule.distance
+			g.FOX: action="连续两刀斩中同一靶"
+			g.WOLF: action="贴近到 %d 以内开枪"%rule.distance
+			g.STAG: action="瞄准落单的靶子"
+	elif id==9:
+		action=["按 E 后射穿一列靶子","按 E 再攻击远靶","按 E 后射击密集靶群","在靶群附近按 E 立塔"][mask]
 	g.draw_rect(Rect2(x-160,78,320,64),Color("080e20eb"))
 	g.mid(action,x,102,17,g.GOLD,true)
 	var hint=g.MASKS[mask]+"首轮直击  %d 靶"%g.opening_count()
 	if id==5:
 		var verb=g.bond.rules.night_reserve[mask].verb
 		hint="首击追加"+verb if reserve else "按 Q 换面，试后备"+verb+"援助"
-	elif id==6: hint="让后备援助"+g.MASKS[mask]+"，触发「"+g.growth.card(mask,id).name+"」"
+	elif id in [6,10]: hint="让后备援助"+g.MASKS[mask]+"，触发「"+rule.name+"」"
+	elif id==11: hint="仅"+g.MASKS[mask]+"作为后备时生效"
 	if not g.enhanced: hint="原构筑未启用此项 · Tab 试用"
 	g.mid(hint,x,130,16,g.MINT if g.enhanced else g.PALE)
 

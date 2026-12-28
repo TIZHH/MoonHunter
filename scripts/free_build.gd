@@ -177,6 +177,16 @@ func pickup() -> float:
 func dash_haste() -> float:
 	return _factor(7)
 
+func projectile_size() -> float:
+	return 1.0 if ranks.is_empty() else _factor(8)
+
+func projectile_speed() -> float:
+	return 1.0 if ranks.is_empty() else _factor(9)
+
+func instant_haste() -> float:
+	if not active or ranks.is_empty() or stats.size()<=9: return 1.0
+	return 1.0+stats[9]*stat(9).instant_step
+
 # Accumulate the fraction on actual contacts only. At 125% each hit
 # already doubles and every fourth hit triples. A miss spends nothing.
 func crit() -> int:

@@ -62,12 +62,19 @@ func strike(g,origin,target,w,mult,element,plus,feed):
 	var r=rules.attack
 	var radius=r.radius
 	if 1 in learned: radius+=g.growth.card(g.STAG,1).radius_bonus
+	radius*=g.free_build.projectile_size()
 	var point:Vector2=target.p
 	for e in _direct:
 		if e.hp<=0: continue
 		_centers.append(e.p)
 		_bolt(g,e.p,radius)
-		g.staff_hit(e,w.damage*mult,element,plus,feed,origin)
+		var amount=w.damage*mult
+		if g.weapon_swing and 8 in learned:
+			var solo=g.growth.card(g.STAG,8)
+			if g.nearest(e.p,solo.radius,[e])==null:
+				amount*=1.0+solo.bonus
+				g.fx("bolt",e.p-Vector2(28,94),g.GOLD,0.18,1,e.p)
+		g.staff_hit(e,amount,element,plus,feed,origin)
 	_splash(g,r.splash*g.power*mult,radius)
 	_centers.clear()
 	_direct.clear()

@@ -15,8 +15,8 @@ func draft():
 		row.sort()
 		check(row!=last,"no repeated triple")
 		last=row
-		if (level-1)%3==0:
-			check(seen.size()==8,"all stats available every block")
+		if (level-1)%4==0:
+			check(seen.size()==10,"all stats available every block")
 			seen.clear()
 	var untouched=n.loot.snapshot()
 	n.stat_draft.begin(g.hunt_seed+1)
@@ -45,38 +45,43 @@ func branches():
 	var n=g.night
 	var tree=g.growth
 	for mask in g.pair:
-		check(tree.options(mask)==[1,5],"two paths from first drop")
-		check(not tree.take(mask,6) and tree.take(mask,5) and tree.take(mask,1),"learn both roots")
-		check(tree.options(mask)==[2,6],"either second tier")
+		check(tree.options(mask).size()==10,"ten independent choices")
+		study(mask,[6,3])
 	level_to(12)
+	var before=g.RunSave.snapshot(g)
+	var offer=n.draft.choices(g)
+	g.new_hunt(true)
+	n.restore(g,before)
 	n.add_gold(g)
 	n.resolve(g)
-	check(f.offers.size()==8,"four options for each mask")
-	key(KEY_DOWN)
-	check(f.focus==4,"other hand keeps column")
-	key(KEY_RIGHT)
-	key(KEY_RIGHT)
-	key(KEY_RIGHT)
-	await snap("n129_eight")
+	check(f.offers==offer and offer.size()==3,"same gold after load")
+	check(offer.any(func(x):return x[1] in [0,4]),"shape guarantee")
+	key(KEY_LEFT)
+	check(f.focus==2,"wrap to third offer")
+	await snap("n130_three")
 	key(KEY_V)
 	var trial=g.trial_room
-	check(6 in trial.growth.owned[g.STAG] and 6 not in tree.owned[g.STAG],"trial isolates passive")
+	var picked=offer[2]
+	check(picked[1] in trial.growth.owned[picked[0]] and picked[1] not in tree.owned[picked[0]],"isolated preview")
 	key(KEY_E)
 	trial.step(DT)
-	await snap("n129_preview")
+	await snap("n130_preview")
 	key(KEY_ESCAPE)
-	key(KEY_8)
-	check(tree.owned[g.STAG]==[5,1,6] and tree.options(g.STAG)==[0,4],"limited mix and eighth shortcut")
-	check(tree.take(g.CROW,4) and tree.take(g.CROW,2) and not tree.take(g.CROW,6),"shape separate from third passive")
+	key(KEY_3)
+	check(picked[1] in tree.owned[picked[0]],"third shortcut")
+	for mask in g.pair:
+		while not tree.options(mask).is_empty():
+			if not tree.take(mask,tree.options(mask).front()): break
+		check(tree.learned(mask)==5 and tree.owned[mask].size()==6,"five passives plus one shape")
 	key(KEY_ESCAPE)
-	await snap("n129_mixed")
+	await snap("n130_mixed")
 	key(KEY_ESCAPE)
 	var saved=g.RunSave.snapshot(g)
 	check(g.RunSave.valid(g,saved),"valid mixed save")
 	g.new_hunt(true)
 	n.restore(g,saved)
 	check(tree.owned==saved.owned and tree.options(g.CROW).is_empty(),"mixed build loaded")
-	for bad in [[1,2,5,6],[6,5],[1,5,0,4],[5,5],[5,7]]:
+	for bad in [[1,2,5,6,7,8],[1,5,0,4],[5,5],[5,12]]:
 		saved.owned[g.CROW]=bad
 		check(not g.RunSave.valid(g,saved),"invalid tree "+str(bad))
 
@@ -95,7 +100,7 @@ func frost():
 	check(paths.rapid==3 and slow==interval,"manual cast primes three shots")
 	for i in 35: g.update_shots(DT)
 	check(target.burn<=0 and g.bond.count==1,"pre-cast arrow does not spend reserve")
-	await snap("n129_rapid")
+	await snap("n130_rapid")
 	var fast=g.attack(g.CROW,g.hero,Vector2.RIGHT,0,1.0,-1,false,true)
 	for i in 35: g.update_shots(DT)
 	check(fast==interval*0.5 and paths.rapid==2,"fast bow")
@@ -128,7 +133,7 @@ func fire():
 	g.cursor=e.p
 	g.attack(g.WOLF,g.hero,Vector2.RIGHT,0,1.0,-1,false,true)
 	for i in 16: g.update_shots(DT)
-	await snap("n129_choke")
+	await snap("n130_choke")
 	for i in 32: g.update_shots(DT)
 	check(e.hp==169 and e.frost>0 and paths.shells==2,"20 extra on first burning hit, ice aid reloads once")
 	shoot()
@@ -178,6 +183,7 @@ func towers():
 	check(is_equal_approx(tower.cd,0.73/1.5),"faster tower")
 	var cd=tower.cd
 	var hp=target.hp
+	g.cursor=target.p
 	shoot()
 	check(hp-target.hp==30 and tower.cd==cd and target.frost>0,"E aid calls one immediate independent shot")
 	g.hero+=Vector2(345,0)
@@ -189,7 +195,7 @@ func towers():
 	th.tick_wire(g,DT)
 	check(hp-target.hp==9 and more[2].hp==194,"wire hits at most three")
 	key(KEY_Q)
-	await snap("n129_wire")
+	await snap("n130_wire")
 	for i in 41: th.tick_wire(g,DT)
 	check(hp-target.hp==9,"no double pulse")
 	th.tick_wire(g,DT)
