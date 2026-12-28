@@ -202,6 +202,7 @@ var star=preload("res://scripts/starfall.gd").new()
 var relic=preload("res://scripts/star_relic.gd").new()
 var bell_star=preload("res://scripts/bell_star.gd").new()
 const REED=64
+var waves=preload("res://scripts/hunt_waves.gd").new()
 var free_build=preload("res://scripts/free_build.gd").new()
 var glint_enabled=false
 var glint=preload("res://scripts/glint.gd").new()
@@ -358,6 +359,7 @@ var subtle=false
 var dash_cd = 0.0
 var dash = 0.0
 var dash_dir = Vector2.RIGHT
+var attack_fired=false
 var attack_cd = 0.0
 var combo = 0
 var buff = -1
@@ -752,6 +754,9 @@ func start_wave():
 	thread_plus=false
 	trial.reset(self)
 	encounter_rng.seed=hunt_seed*10+wave
+	if free_build.active:
+		encounter_rng.seed+=10*(free_build.cycle*int(free_build.rules.legs_per_stage)+free_build.leg)
+		waves.begin(self)
 	raid={}
 	raid_index=0
 	tick_effects(INF)
@@ -795,9 +800,17 @@ func start_wave():
 			boss.maxhp=boss.hp
 			boss.speed=91.0
 			boss.cd=0.7
+		if free_build.active:
+			boss.hp*=waves.cycle_scale(self)*hunter.boss_scale
+			boss.maxhp=boss.hp
 		if trial_day:
 			boss.hp+=800
 			boss.maxhp=boss.hp
+	elif free_build.active and free_build.leg>0:
+		# Let the new formation lead the wave, before route events start.
+		waves.pack(self,4,1.0)
+		waves.pack(self,2+wave,1.0)
+		for e in enemies: e.contact_after=hunter.opening_contact_delay
 	elif wave<2:
 		# A short line and an offset flank let the first volley pierce, spread or chain.
 		var angle=0.32 if wave==0 else -0.57
@@ -918,7 +931,7 @@ func finish_wave():
 		if win or hp<=0:
 			mode="free_result"
 		else:
-			free_build.advance()
+			free_build.next_round()
 			wave=free_build.stage
 			hp=mini(8,hp+hunter.camp_heal)
 			mode="free_menu"
@@ -942,6 +955,7 @@ func finish_wave():
 func spawn(kind, pos):
 	var stats=Book.balance.enemies[kind]
 	var health = stats.hp * (1.0+wave*0.16 if kind<BOSS else 1.0)
+	if free_build.active and kind<BOSS: health*=waves.health_scale(self)
 	var e = {"k":kind,"p":pos,"hp":health,"maxhp":health,"r":int(stats.radius),
 		"speed":stats.speed*encounter_rng.randf_range(0.90,1.12)+wave*4,
 		"phase":encounter_rng.randf()*TAU,"hurt":0.0,"ice":0.0,"immune":0.0,"frost":0,"burn":0.0,
@@ -1925,7 +1939,7 @@ func cast_card():
 			previous_turn=-1
 			shown_link=-1
 	var plus=has_card and id==awake
-	if free_build.active: plus=free_build.stage>=3 and card in [BAIT,FUSE]
+	if free_build.active: plus=free_build.tier()>=3 and card in [BAIT,FUSE]
 	var rounds=0
 	# A standalone skill leaves the other mask's queued card effects intact.
 	if has_card:
@@ -2685,7 +2699,9 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 		play_fx("split")
 	if imprint.phase=="record" and mult==1.0 and current()==mask:
 		imprint.record(self,mask,p,dir,imprint_form(mask),controlled)
-	if mult==1.0: play_fx(["arrow","slash","gun","zap"][mask])
+	if mult==1.0:
+		attack_fired=true
+		play_fx(["arrow","slash","gun","zap"][mask])
 	return w.interval / (free_build.haste() if free_build.active else 1.0+wave*hunter.wave_haste)
 
 func bound(p):
@@ -3370,12 +3386,16 @@ func spawn_pack():
 		n-=paid
 	if outpost.active: n-=int(outpost.rules.fewer_reinforcements)
 	if boss!=null: n=2
+	if n<=0: return
 	if reed.active:
 		var count=reed.reinforce(self)
 		if count>0:
 			# Early packs contain a single mob. Spend the following slot as well.
 			next_spawn=elapsed+rate*count/float(n)
 			return
+	if free_build.active:
+		waves.pack(self,n,rate)
+		return
 	for i in mini(n,MOB_LIMIT-enemies.size()):
 		var origin = CENTER+Vector2(605,290)*Vector2.from_angle(encounter_rng.randf()*TAU)
 		if origin.distance_to(hero)<245: origin = CENTER*2-origin
@@ -3807,8 +3827,13 @@ func step(dt):
 	if elapsed>=next_spawn: spawn_pack()
 	choose_aim()
 	if attack_cd<=0:
+		# Failed auto-aim retries used to be identified by a short cooldown.
+		# A stacked attack speed can now fire a real swing just as quickly.
+		attack_fired=false
+		var overshoot=attack_cd if free_build.active and attack_cd>-dt else 0.0
 		attack_cd=attack(current(),hero,aim,combo,1.0,buff if elapsed<buff_end else -1,buff_plus,manual,next_weapon())
-		if attack_cd>0.1:
+		if attack_fired:
+			attack_cd=maxf(0,attack_cd+overshoot)
 			var m=current()
 			# If a different third strike takes this shot, keep the opener for the next one.
 			if not mastery_ready() or masteries[m]==forms[m]: opener_pending[m]=false

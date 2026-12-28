@@ -134,6 +134,7 @@ func cleanup():
 	g.enemies.clear()
 	advance(f.rules.events[0]+DT)
 	check(f.phase=="listen" and f.noise==g.hero and f.steps==0,"fresh trail after retry")
+	g.free_build.leg=g.free_build.rules.legs_per_stage-1
 	g.finish_wave()
 	check(not f.active and f.phase=="idle" and f.foe==null and f.noise==Vector2.ZERO,"camp discards the current sound")
 	g.launch_wave()

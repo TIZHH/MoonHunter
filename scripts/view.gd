@@ -221,6 +221,11 @@ func menu_back():
 	if mode!="title":
 		draw_rect(SCREEN,Color("091025cf"))
 
+func saved_wave():
+	var index=checkpoint.wave*free_build.rules.legs_per_stage+checkpoint.get("leg",0)
+	var cycle=checkpoint.get("cycle",0)
+	return ("第 %d 轮  "%(cycle+1) if cycle else "")+"第 %d 波"%(index+1)
+
 func draw_title():
 	var face=FontVariation.new()
 	face.base_font=brush
@@ -235,8 +240,8 @@ func draw_title():
 	var saved=not checkpoint.is_empty()
 	var start=1 if saved else 0
 	if saved:
-		button(Rect2(163,345,292,57),"继续第 "+str(checkpoint.wave+1)+" 幕","restore",0,title_index==0,0)
-		var place="本幕起点" if checkpoint.mode=="fight" else "幕间整备"
+		button(Rect2(163,345,292,57),"继续  "+saved_wave(),"restore",0,title_index==0,0)
+		var place="本波起点" if checkpoint.mode=="fight" else "波间整备"
 		mid(MASKS[checkpoint.pair[0]]+" + "+MASKS[checkpoint.pair[1]]+"    /    "+place,309,427,16,GOLD)
 	for i in 3:
 		var r=Rect2(163,442+i*63 if saved else 371+i*76,292,54 if saved else 57)
@@ -273,7 +278,7 @@ func draw_site():
 func draw_replace():
 	box(Rect2(275,191,730,339),PANEL,BLUE)
 	mid("开始新的狩猎？",640,260,34,WHITE,true)
-	mid("将替换第 "+str(checkpoint.wave+1)+" 幕的本地进度，原有记录无法继续。",640,325,20,PALE)
+	mid("将替换"+saved_wave()+"的本地进度。",640,325,20,PALE)
 	mid("最高击杀与设置会保留。",640,362,17,PALE)
 	button(Rect2(337,414,294,60),"保留进度  N","title",0,true)
 	button(Rect2(651,414,294,60),"开始新局  Y","replace")
@@ -285,14 +290,14 @@ func heading(s,hint):
 	button(Rect2(33,31,112,46),"返回","title")
 
 func draw_help():
-	heading("猎人手册","双面具无牌出发   ·   普攻在战斗中成长，E 在幕间改造")
+	heading("猎人手册","12 波生存战   ·   第 13 波迎战首领")
 	var rows=[
-		["挑选搭档","Tab 选两张面具，Q 定首发。后备从第一轮普攻就会出手相助。"],
+		["挑选搭档","Tab 换搭档，Q 定首发。开局无牌，后备改变普攻。"],
 		["战斗","WASD 移动，自动瞄准。按住左键指向目标，空格冲刺。"],
-		["切换与施法","Q 换面，E 或右键施放当前招式。两面分别冷却，换面不会施法。"],
-		["专属成长","战斗中选 6 次强化。右键或 V 先试打，Tab 对照原构筑，Esc 返回选牌。"],
-		["幕间整备","Q 选编辑对象，A / D 选主招，W / S 选联动，第四幕起按 F 切换形态。"],
-		["通关","前四幕各生存 30 秒，第五幕击败首领。Esc 暂停，续玩会从幕首重来。"]
+		["切换与施法","Q 换面，E 或右键放技能。两副面具各自冷却。"],
+		["专属成长","选一张强化普攻，或按 R 换 2 点。右键或 V 试打。"],
+		["波间整备","1–4 加点，R 全退。第 4 波选主招，第 7 波选联动，第 10 波进化。"],
+		["通关","胜利后按 Enter 保留构筑再战。中途退出从本波起点续玩。"]
 	]
 	for i in rows.size():
 		var y=211+i*63
@@ -311,6 +316,7 @@ func draw_settings():
 	button(Rect2(510,620,260,58),"完成  Enter","title",0,true)
 
 func wave_info():
+	if free_build.active: return "第 %d 波   /   "%(free_build.round_index()+1)+wave_name()
 	return "第 "+str(wave+1)+" 幕   /   "+wave_name()
 
 func wave_name():
@@ -1341,7 +1347,7 @@ func draw_fight():
 		if fox_links.armed: fox_art.path(self)
 		growth.draw(self)
 	if wind_evo.kind!=0: wind_evo_art.draw(self)
-	if free_build.active and free_build.stage>=3 and card_cd<=0 and next_card()==WIND:
+	if free_build.active and free_build.tier()>=3 and card_cd<=0 and next_card()==WIND:
 		draw_wind_path()
 	var heading_dir=dash_heading()
 	var charged_post=dash_post(heading_dir)
@@ -2138,7 +2144,7 @@ func draw_hud(slam_left=0.0):
 	elif hunt.route==1 and hunt.active() and (hunt.ward>0 or hunt.lantern.count>0 or hunt.lantern.notice_left>0):
 		ward_art.hud(self)
 	elif hunt.route==2 and hunt.active(): briar_art.hud(self)
-	elif hunt.victory_time>0: mid("精英已击败   ·   坚持到幕末",640,118,21,GOLD,true)
+	elif hunt.victory_time>0: mid("精英已击败   ·   坚持到本波结束",640,118,21,GOLD,true)
 	elif trial_day and trial.notice_time>0: mid(trial.notice,640,118,23,GOLD,true)
 	elif (not raid.is_empty() and raid.style==BANNER) or elapsed<banner_until:
 		var text=banner_notice

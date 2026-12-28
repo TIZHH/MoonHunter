@@ -1,6 +1,7 @@
 extends "res://tests/ferry_play.gd"
 
 func skip_to_camp():
+	g.free_build.leg=g.free_build.rules.legs_per_stage-1
 	g.elapsed=29.99
 	g.impact_time=0
 	g._process(DT)

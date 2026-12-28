@@ -104,6 +104,7 @@ func edges_and_reset():
 		check(t.steer(g,corner-t.p) and t.p.is_equal_approx(corner),"knot can reach corner")
 		check(t.targets.size()==3 and t.targets.all(func(e):return g.bound(e.p)==e.p),"all members remain in arena")
 		check(t.targets.size()==3 and t.targets[1].p!=t.targets[2].p,"wall folds the outer slot inward")
+	g.free_build.leg=g.free_build.rules.legs_per_stage-1
 	g.finish_wave()
 	g.launch_wave()
 	check(not t.active and not t.latched and t.partner==-1 and t.targets.is_empty() and t.goal==null,"next act starts clean")

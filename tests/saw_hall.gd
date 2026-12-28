@@ -127,6 +127,7 @@ func cleanup():
 	advance(f.rules.events[0]+DT)
 	advance(f.left)
 	check(f.phase=="out" and f.index==1,"retry starts a fresh outward pass")
+	g.free_build.leg=g.free_build.rules.legs_per_stage-1
 	g.finish_wave()
 	check(not f.active and f.phase=="idle" and f.foe==null and f.p==Vector2.ZERO,"no moving blade in camp")
 	g.launch_wave()

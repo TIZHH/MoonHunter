@@ -23,6 +23,9 @@ func setup(host,selection:Array,with_upgrade:bool):
 		"pair":host.pair.duplicate(),
 		"owned":host.growth.owned.duplicate(true),
 		"stage":host.free_build.stage,
+		"cycle":host.free_build.cycle,
+		"traded":host.free_build.traded,
+		"leg":host.free_build.leg,
 		"stats":host.free_build.stats.duplicate(),
 		"mains":host.free_build.mains.duplicate(),
 		"links":host.free_build.links.duplicate(),
@@ -42,6 +45,9 @@ func _restart_range():
 	# checkpoint or pickup is imported from the paused encounter.
 	begin_hunt(true,false,false)
 	free_build.stage=_snapshot.stage
+	free_build.cycle=_snapshot.cycle
+	free_build.traded=_snapshot.traded
+	free_build.leg=_snapshot.leg
 	free_build.stats=_snapshot.stats.duplicate()
 	free_build.mains=_snapshot.mains.duplicate()
 	free_build.links=_snapshot.links.duplicate()
@@ -51,8 +57,7 @@ func _restart_range():
 	growth.owned=_snapshot.owned.duplicate(true)
 	if enhanced: growth.take(offer[0],offer[1])
 	free_build.apply(self)
-	if free_build.stage<free_build.rules.rewards.size():
-		free_build.picks=free_build.rules.rewards[free_build.stage].size()
+	free_build.picks=free_build.reward_times().size()
 	# Keep the true unlock stage for E evolutions, without loading a boss.
 	wave=mini(free_build.stage,3)
 	hand_revision=0
@@ -106,7 +111,7 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 	_watch_swing=first and mask in [FOX,STAG]
 	var wait=super.attack(mask,p,dir,index,mult,element,plus,controlled,profile)
 	_watch_swing=false
-	if first and wait>0.1:
+	if first and attack_fired:
 		_opening=false
 		if mask==FOX: _opening_volley={"linked":fox_links.armed}
 		if mask==STAG: _opening_volley={"linked":stag_links.counters>previous}

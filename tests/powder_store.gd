@@ -121,6 +121,7 @@ func cleanup():
 	advance(f.rules.events[0]+DT)
 	advance(f.left)
 	check(f.claim(g),"claim available again on retry")
+	g.free_build.leg=g.free_build.rules.legs_per_stage-1
 	g.finish_wave()
 	check(not f.active and f.phase=="idle" and f.foe==null and f.spark==Vector2.ZERO,"camp discards the claimed fuse")
 	g.launch_wave()

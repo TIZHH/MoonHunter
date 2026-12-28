@@ -100,6 +100,7 @@ func cleanup():
 	g.enemies.clear()
 	advance(f.rules.events[0]+DT)
 	check(f.phase=="warn" and f.slot==1 and f.index==1,"retry starts on center span")
+	g.free_build.leg=g.free_build.rules.legs_per_stage-1
 	g.finish_wave()
 	check(not f.active and f.phase=="idle" and f.foe==null and g.wave==4,"camp clears the warning")
 	g.launch_wave()

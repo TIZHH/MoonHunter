@@ -148,6 +148,7 @@ func cleanup():
 	advance(DT)
 	advance(f.left)
 	check(f.phase=="lock" and f.rays.size()==7,"retry can lock a fresh volley")
+	g.free_build.leg=g.free_build.rules.legs_per_stage-1
 	g.finish_wave()
 	g.launch_wave()
 	check(not f.active and f.phase=="idle" and f.foe==null and f.members.is_empty() and f.rays.is_empty() and f.eaten==0,"keeper act clears the locked fan")

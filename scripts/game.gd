@@ -223,18 +223,22 @@ func camp_action(action,v):
 	var f=free_build
 	match action:
 		"free_pair":
-			if f.stage==0:
+			if f.cycle==0 and f.round_index()==0:
 				pair=Ledger.PAIRS[(Ledger.PAIRS.find(pair)+1)%Ledger.PAIRS.size()].duplicate()
 		"free_edit": f.edit=v
 		"free_road":
 			f.roads[wave]=posmod(f.roads[wave]+v,f.rules.roads[wave].size())
 			update_roads()
 		"free_blade":
-			if f.stage>=3 and f.mains[f.edit]==THROW:
+			if f.tier()>=3 and f.mains[f.edit]==THROW:
 				f.returns[f.edit]=not f.returns[f.edit]
 		"free_wind":
-			if f.stage>=3 and f.mains[f.edit]==WIND:
+			if f.tier()>=3 and f.mains[f.edit]==WIND:
 				f.wind[f.edit]=posmod(f.wind[f.edit]+v,3)
+		"free_refund": f.refund()
+		"free_bulk":
+			var i=absi(v)-1
+			if i>=0 and i<f.stats.size(): f.adjust(i,f.remaining() if v>0 else -f.stats[i])
 		"free_stat": f.adjust(absi(v)-1,signi(v))
 		"free_main","free_link":
 			var link=action=="free_link"
@@ -244,7 +248,7 @@ func camp_action(action,v):
 		"free_start":
 			launch_wave()
 			return
-	if wave>0: save_boundary()
+	if f.cycle>0 or f.round_index()>0: save_boundary()
 
 func activate(action,v=0,_right=false):
 	if action=="free_leave": action="title"
@@ -337,6 +341,15 @@ func activate(action,v=0,_right=false):
 			else: new_hunt()
 		"replace":
 			if mode=="replace": new_hunt()
+		"free_continue":
+			if mode!="free_result" or not win: return
+			free_build.continue_run()
+			wave=free_build.stage
+			hp=8
+			win=false
+			mode="free_menu"
+			update_roads()
+			save_boundary()
 		"free_retry":
 			if mode=="free_result": new_hunt()
 		"help","settings": mode=action
@@ -346,6 +359,14 @@ func activate(action,v=0,_right=false):
 				mode="pause"
 		"resume":
 			if mode=="pause": mode="fight"
+		"growth_trade":
+			if mode!="growth" or free_build.offers.is_empty(): return
+			free_build.traded+=1
+			free_build.offers.clear()
+			fx("note",hero,GOLD,1.0,0,Vector2.ZERO,0,0,"下波 +%d 点"%free_build.rules.trade_points)
+			mode="fight"
+			accumulator=0.0
+			play_fx("ready")
 		"growth_take":
 			if mode!="growth" or v<0 or v>=free_build.offers.size(): return
 			var item=free_build.offers[v]
@@ -391,6 +412,12 @@ func _input(event):
 	if event is InputEventMouseButton and event.pressed:
 		var right=event.button_index==MOUSE_BUTTON_RIGHT
 		if not right and event.button_index!=MOUSE_BUTTON_LEFT: return
+		if mode=="free_menu" and right:
+			for b in buttons:
+				if b[1]=="free_stat" and b[0].has_point(event.position):
+					activate("free_bulk",b[2])
+					break
+			return
 		if mode=="growth" and right:
 			for b in buttons:
 				if b[1]=="growth_take" and b[0].has_point(event.position):
@@ -425,6 +452,7 @@ func _input(event):
 			f.focus_other_mask()
 			hover=Vector2(-1,-1)
 		if k==KEY_V: _try_growth(f.focus)
+		if k==KEY_R: activate("growth_trade")
 		if k>=KEY_1 and k<KEY_1+f.offers.size(): activate("growth_take",k-KEY_1)
 		if k==KEY_ENTER: activate("growth_take",f.focus)
 		return
@@ -432,6 +460,7 @@ func _input(event):
 		if k>=KEY_1 and k<=KEY_4: activate("free_stat",(k-KEY_1+1)*(-1 if event.shift_pressed else 1))
 		if k in [KEY_A,KEY_D]: activate("free_main",-1 if k==KEY_A else 1)
 		if k in [KEY_W,KEY_S]: activate("free_link",-1 if k==KEY_W else 1)
+		if k==KEY_R: activate("free_refund")
 		if k==KEY_TAB: activate("free_pair")
 		if k==KEY_G: activate("free_road",-1 if event.shift_pressed else 1)
 		if k==KEY_Q: activate("free_edit",1-free_build.edit)
@@ -443,6 +472,7 @@ func _input(event):
 		return
 	match mode:
 		"free_result":
+			if k==KEY_ENTER and win: activate("free_continue")
 			if k==KEY_R: activate("free_retry")
 			if k in [KEY_ESCAPE,KEY_T]: activate("title")
 		"title":

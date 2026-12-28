@@ -152,6 +152,7 @@ func cleanup():
 	advance(DT)
 	advance(f.left)
 	check(f.turn(g),"retry allows a new interrupt")
+	g.free_build.leg=g.free_build.rules.legs_per_stage-1
 	g.finish_wave()
 	g.launch_wave()
 	check(not f.active and f.phase=="idle" and f.index==0 and not f.turn(g) and f.slow(g)==1,"act two clears turned resin")

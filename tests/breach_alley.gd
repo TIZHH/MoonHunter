@@ -133,6 +133,7 @@ func cleanup():
 	advance(f.left)
 	advance(f.left)
 	check(f.phase=="stun" and f.broken==1 and f.index==1,"retry can break the center slab again")
+	g.free_build.leg=g.free_build.rules.legs_per_stage-1
 	g.finish_wave()
 	g.launch_wave()
 	check(not f.active and f.phase=="idle" and f.foe==null and f.broken==-1 and f.pieces.is_empty(),"act four drops the gap and stunned beast")

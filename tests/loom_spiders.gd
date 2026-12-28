@@ -158,6 +158,7 @@ func cleanup():
 	g.start_wave()
 	check(f.active and f.phase=="idle" and f.index==0 and f.counters==0 and f.owner<0 and f.spiders.is_empty(),"restart clears moving web")
 	check(f.lit==[false,false] and not f.friendly and f.hits==0,"restart clears all marks")
+	g.free_build.leg=g.free_build.rules.legs_per_stage-1
 	g.finish_wave()
 	g.launch_wave()
 	check(not f.active and f.phase=="idle" and f.notice_left==0,"new act disables webs")

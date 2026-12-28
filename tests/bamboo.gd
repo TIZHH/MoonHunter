@@ -126,6 +126,7 @@ func boosted():
 	check(f.phase=="idle" and f.foe==null and g.kills==1,"retreat awards no kill")
 	event(2)
 	release()
+	g.free_build.leg=g.free_build.rules.legs_per_stage-1
 	g.finish_wave()
 	g.launch_wave()
 	check(not f.active and f.phase=="idle" and f.counters==0 and f.foe==null,"next stage clears live wave")

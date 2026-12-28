@@ -139,6 +139,7 @@ func deaths():
 	g.elapsed=f.rules.events[2]-DT*0.5
 	frames(1)
 	check(f.index==3 and f.phase=="track" and f.owner<0 and f.hits==0,"third launch starts fresh")
+	g.free_build.leg=g.free_build.rules.legs_per_stage-1
 	g.finish_wave()
 	g.launch_wave()
 	check(not f.active and f.phase=="idle" and f.foe==null and f.counters==0 and f.blocked==0 and f.notice_left==0,"boss clears quarry")

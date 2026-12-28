@@ -58,6 +58,7 @@ func play(sub):
 		key(KEY_ESCAPE)
 		await snap("fox_pause")
 		key(KEY_ESCAPE)
+	g.free_build.leg=g.free_build.rules.legs_per_stage-1
 	g.elapsed=29.999
 	g.impact_time=0
 	g._process(DT)

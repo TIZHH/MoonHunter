@@ -78,6 +78,7 @@ func run():
 		frames(50)
 	check(lamp.counters==2,"second lamp countered by return")
 	check(f.picks==1 and g.mode=="fight","growth interrupts and resumes action")
+	g.free_build.leg=g.free_build.rules.legs_per_stage-1
 	g.elapsed=29.99
 	g.impact_time=0
 	g._process(DT)

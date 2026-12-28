@@ -98,6 +98,7 @@ func play():
 	check(f.breaks==2 and f.phase=="idle","full moon catches the column from the side")
 	frames(7)
 	await snap("lance_wide")
+	g.free_build.leg=g.free_build.rules.legs_per_stage-1
 	g.elapsed=29.99
 	g.impact_time=0
 	g._process(DT)

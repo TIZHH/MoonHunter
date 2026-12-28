@@ -148,6 +148,7 @@ func cleanup():
 	advance(DT)
 	pull()
 	team=f.members.duplicate()
+	g.free_build.leg=g.free_build.rules.legs_per_stage-1
 	g.finish_wave()
 	g.launch_wave()
 	check(not f.active and f.foe==null and f.members.is_empty() and f.hits==0,"boss act leaves no well")

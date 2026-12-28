@@ -130,6 +130,7 @@ func cleanup():
 	kill(f.members[0])
 	kill(f.members[1])
 	check(g.soul.pending,"sweep queued before leaving")
+	g.free_build.leg=g.free_build.rules.legs_per_stage-1
 	g.finish_wave()
 	cleared()
 	g.launch_wave()

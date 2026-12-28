@@ -143,6 +143,7 @@ func cleanup():
 	setup()
 	check(f.route(g,g.WIND,g.wind_center(),g.CROW),"claim before wave transition")
 	if not wait_for("return"): return
+	g.free_build.leg=g.free_build.rules.legs_per_stage-1
 	g.finish_wave()
 	g.launch_wave()
 	check(not f.active and f.phase=="idle" and not f.routed and not f.passed and f.route_hits==0 and f.route_card<0,"next act clears active route")

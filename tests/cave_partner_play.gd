@@ -64,6 +64,7 @@ func run():
 	frames(2)
 	check(g.mode=="growth","normal draft")
 	key(KEY_1)
+	g.free_build.leg=g.free_build.rules.legs_per_stage-1
 	g.elapsed=29.99
 	g.impact_time=0
 	g._process(DT)

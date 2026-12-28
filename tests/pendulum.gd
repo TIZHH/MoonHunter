@@ -172,6 +172,7 @@ func cleanup():
 	g.elapsed=22.0-DT*0.5
 	if not until_phase("lock"): return
 	check(lamp.index==3 and lamp.foe!=null,"third round")
+	g.free_build.leg=g.free_build.rules.legs_per_stage-1
 	g.finish_wave()
 	g.launch_wave()
 	check(g.wave==4 and not lamp.active and lamp.foe==null and lamp.phase=="idle","boss wave clears the corridor")

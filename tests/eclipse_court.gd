@@ -145,6 +145,7 @@ func cleanup():
 	g.enemies.clear()
 	advance(f.rules.events[0]+DT)
 	check(f.index==1 and f.phase=="warn" and f.dir==Vector2.RIGHT,"retry starts west again")
+	g.free_build.leg=g.free_build.rules.legs_per_stage-1
 	g.finish_wave()
 	check(not f.active and f.foe==null and f.statues.is_empty() and f.blocker==null,"camp has no leftover caster or shadow")
 	g.launch_wave()

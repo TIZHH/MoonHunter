@@ -71,6 +71,7 @@ func play():
 	frames(1)
 	check(g.mode=="growth","original reward time")
 	key(KEY_1)
+	g.free_build.leg=g.free_build.rules.legs_per_stage-1
 	g.elapsed=29.999
 	g.impact_time=0
 	g._process(DT)

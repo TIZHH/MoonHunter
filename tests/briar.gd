@@ -167,6 +167,7 @@ func cleanup():
 	setup(g.CROW,g.WOLF)
 	b.open(g,g.CENTER,g.CROW,g.WOLF)
 	activate()
+	g.free_build.leg=g.free_build.rules.legs_per_stage-1
 	g.finish_wave()
 	g.launch_wave()
 	check(not g.hunt.active() and g.hunt.snare==0 and not g.hunt.briar.opened and g.hunt.briar.hits==0,"next stage resets briar")

@@ -155,6 +155,7 @@ func cleanup():
 	check(l.count==0 and l.left==0 and not l.cast(g),"priest death removes orbit")
 	setup(g.FOX)
 	steal()
+	g.free_build.leg=g.free_build.rules.legs_per_stage-1
 	g.finish_wave()
 	g.launch_wave()
 	check(g.hunt.lantern.count==0 and g.hunt.lantern.steals==0 and g.hunt.relights==0,"new stage clears lamps")

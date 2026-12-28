@@ -146,6 +146,7 @@ func cleanup():
 	check(f.phase=="record" and not f.sampled and f.index==2,"fresh second recording")
 	advance(f.left)
 	check(f.phase=="lock" and f.shape.mask==g.CROW,"unsampled fallback still locks")
+	g.free_build.leg=g.free_build.rules.legs_per_stage-1
 	g.finish_wave()
 	g.launch_wave()
 	check(not f.active and f.phase=="idle" and f.foe==null and f.counters==0,"new stage discards locked shape")

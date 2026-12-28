@@ -137,6 +137,7 @@ func cleanup():
 	for fish in f.fish:
 		check(fish.p==g.bound(fish.p) and fish.to==g.bound(fish.to),"corner lanes stay inside arena")
 	advance(f.left)
+	g.free_build.leg=g.free_build.rules.legs_per_stage-1
 	g.finish_wave()
 	g.launch_wave()
 	check(not f.active and f.phase=="idle" and f.fish.is_empty() and f.hits==0 and f.notice_left<=0,"change of act discards an in-flight ambush")

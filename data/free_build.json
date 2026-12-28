@@ -1,16 +1,19 @@
 {
   "stages": 5,
+  "legs_per_stage": 3,
   "opening_points": 3,
-  "points_per_stage": 2,
+  "points_per_round": 1,
+  "trade_points": 2,
   "rewards": [[9,21],[9,21],[14],[14],[]],
+  "second_rewards": [14],
   "roads": [["glade","ferry","forest","mill","bamboo","drum","mist","resin","tomb","eclipse","plumes"],["reed","cave","bridge","plain","sail","twin","honey","shoal","river","gale","marsh","silent","market"],["star","outpost","plain","priest","trapper","lance","cart","imprint","roller","alley","powder"],["wire","forge","plain","pendulum","guard","quarry","lake","well","maw","dock","saw","span"],["keeper","queen"]],
   "first_mains": [0,1],
   "first_links": [2,4],
   "stats": [
-    {"name": "攻击", "step": 0.12, "cap": 5},
-    {"name": "攻速", "step": 0.10, "cap": 5},
-    {"name": "移速", "step": 0.06, "cap": 5},
-    {"name": "冷却", "step": -0.06, "cap": 5}
+    {"name": "攻击", "step": 0.12},
+    {"name": "攻速", "step": 0.10},
+    {"name": "移速", "step": 0.06},
+    {"name": "技能急速", "step": 0.10}
   ],
   "mains": [0, 1, 6, 7, -1],
   "links": [2, 4, 3],

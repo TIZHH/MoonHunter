@@ -94,6 +94,7 @@ func armor():
 	check(not b.echo(g,b.foe,g.FOX) and b.left==left,"no second armour break")
 	setup([g.CROW,g.FOX])
 	charge()
+	g.free_build.leg=g.free_build.rules.legs_per_stage-1
 	g.finish_wave()
 	g.launch_wave()
 	check(not f.active and f.charge_left==0 and f.uses==0 and f.notice_left==0,"clear on next act")

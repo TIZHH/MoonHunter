@@ -109,6 +109,7 @@ func cleanup():
 	check(f.launch(g,goal) and f.phase=="fly" and f.friendly,"charge can be interrupted once")
 	advance(f.left*0.5)
 	check(f.foe.p.is_equal_approx(f.p.lerp(goal,0.5)) and not f.launch(g,g.hero),"airborne eel keeps one trajectory")
+	g.free_build.leg=g.free_build.rules.legs_per_stage-1
 	g.finish_wave()
 	check(not f.active and f.foe==null and not f.friendly and f.phase=="idle","leaving mid-flight cancels the landing")
 	g.launch_wave()

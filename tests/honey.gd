@@ -142,6 +142,7 @@ func cleanup():
 	advance()
 	check(f.phase=="warn" and f.owner<0 and f.foe!=null,"fresh second warning")
 	check(f.transfer(g,f.foe,g.FOX),"beekeeper can receive pollen")
+	g.free_build.leg=g.free_build.rules.legs_per_stage-1
 	g.finish_wave()
 	g.launch_wave()
 	check(not f.active and f.phase=="idle" and f.victim==null and f.foe==null and f.counters==0,"new stage clears return")

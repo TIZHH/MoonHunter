@@ -121,6 +121,7 @@ func cleanup():
 	g.enemies.clear()
 	advance(f.rules.events[0]+DT)
 	check(f.phase=="warn" and f.index==1 and not f.taken.has(true),"fresh warning on retry")
+	g.free_build.leg=g.free_build.rules.legs_per_stage-1
 	g.finish_wave()
 	check(not f.active and f.foe==null and f.spots.is_empty(),"camp removes the flock")
 	g.launch_wave()

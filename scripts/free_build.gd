@@ -3,6 +3,9 @@ extends RefCounted
 static var rules=_load_rules()
 var active=false
 var stage=0
+var leg=0
+var cycle=0
+var traded=0
 var edit=0
 var stats=[0,0,0,0]
 var returns=[false,false]
@@ -20,6 +23,19 @@ static func _load_rules():
 	# Card IDs must compare as integers when the editor cycles via Array.find.
 	for options in [config.mains,config.links]:
 		for i in options.size(): options[i]=int(options[i])
+	# The final act has only one round. Prefix counts also bound save rewards.
+	config.legs_per_stage=int(config.legs_per_stage)
+	config.schedule=[]
+	config.rewards_before=[0]
+	for act in int(config.stages):
+		config.schedule.append(config.rewards[act])
+		if act+1<config.stages:
+			config.schedule.append(config.second_rewards)
+			for extra in range(2,config.legs_per_stage): config.schedule.append([])
+	for times in config.schedule:
+		config.rewards_before.append(config.rewards_before.back()+times.size())
+	config.rounds=config.schedule.size()
+	config.reward_count=config.rewards_before.back()
 	return config
 
 func _init():
@@ -28,6 +44,9 @@ func _init():
 func reset():
 	active=false
 	stage=0
+	leg=0
+	cycle=0
+	traded=0
 	edit=0
 	returns.fill(false)
 	wind.fill(0)
@@ -35,10 +54,7 @@ func reset():
 	mains=[-1,-1]
 	links=[-1,-1]
 	roads.fill(0)
-	picks=0
-	offers.clear()
-	focus=0
-	casts=0
+	_reset_round()
 
 func begin(g):
 	reset()
@@ -46,16 +62,55 @@ func begin(g):
 	g.growth.reset()
 	apply(g)
 
-func advance():
+func round_index() -> int:
+	return stage*rules.legs_per_stage+leg
+
+func tier() -> int:
+	return int(rules.stages)-1 if cycle>0 else stage
+
+func reward_times() -> Array:
+	return rules.schedule[round_index()]
+
+func _reset_round():
+	picks=0
+	offers.clear()
+	focus=0
+	casts=0
+
+func advance() -> bool:
+	if stage+1>=rules.stages: return false
 	stage+=1
-	if stage==1:
+	leg=0
+	_reset_round()
+	if cycle==0 and stage==1:
 		for i in 2: mains[i]=int(rules.first_mains[i])
-	if stage==2:
+	if cycle==0 and stage==2:
 		for i in 2: links[i]=int(rules.first_links[i])
+	return true
+
+func next_round() -> bool:
+	if stage+1>=rules.stages: return false
+	if leg+1<rules.legs_per_stage:
+		leg+=1
+		roads[stage]=(roads[stage]+1)%rules.roads[stage].size()
+		_reset_round()
+	else:
+		advance()
+		roads[stage]=0
+	return true
+
+func continue_run() -> bool:
+	if not active or stage!=int(rules.stages)-1: return false
+	cycle+=1
+	stage=0
+	leg=0
+	roads.fill(0)
+	_reset_round()
+	return true
 
 func draft(g):
-	if not active or stage>=rules.rewards.size(): return
-	var times=rules.rewards[stage]
+	if not active: return
+	var times=reward_times()
 	if picks>=times.size() or g.elapsed<times[picks]: return
 	picks+=1
 	offers.clear()
@@ -63,7 +118,10 @@ func draft(g):
 	for m in [g.current(),g.pair[1-g.hand]]:
 		for id in g.growth.options(m):
 			offers.append([m,id])
-	if offers.is_empty(): return
+	if offers.is_empty():
+		traded+=1
+		g.fx("note",g.hero,g.GOLD,1.0,0,Vector2.ZERO,0,0,"下波 +%d 点"%rules.trade_points)
+		return
 	g.queued_card=false
 	g.mode="growth"
 	g.play_fx("ready")
@@ -79,8 +137,11 @@ func focus_other_mask():
 	var offset=roundi((2*width-offers.size())*0.5)
 	focus=target+clampi(focus-source+offset,0,width-1)
 
+func points_at(index:int,cycles:int,trades:int) -> int:
+	return int(rules.opening_points)+(cycles*rules.rounds+index)*int(rules.points_per_round)+trades*int(rules.trade_points)
+
 func budget() -> int:
-	return int(rules.opening_points)+int(rules.points_per_stage)*stage
+	return points_at(round_index(),cycle,traded)
 
 func remaining() -> int:
 	var points_left=budget()
@@ -89,9 +150,8 @@ func remaining() -> int:
 
 func adjust(i:int,delta:int) -> bool:
 	if not active or i<0 or i>=stats.size() or delta==0: return false
-	var value=stats[i]+delta
-	if value<0 or value>rules.stats[i].cap or delta>remaining(): return false
-	stats[i]=value
+	if delta < -stats[i] or delta>remaining(): return false
+	stats[i]+=delta
 	return true
 
 func refund():
@@ -109,12 +169,15 @@ func haste() -> float:
 func speed() -> float:
 	return _factor(2)
 
-func cooldown() -> float:
+func skill_haste() -> float:
 	return _factor(3)
+
+func cooldown() -> float:
+	return 1.0/skill_haste()
 
 func select(slot:int,is_link:bool,card:int) -> bool:
 	if not active or slot<0 or slot>1: return false
-	if stage<(2 if is_link else 1): return false
+	if tier()<(2 if is_link else 1): return false
 	var options=rules.links if is_link else rules.mains
 	if not options.has(card): return false
 	if is_link: links[slot]=card
@@ -131,8 +194,7 @@ func apply(g):
 	g.hand=0
 	g.slot=0
 	g.other_slot=0
-	picks=0
-	offers.clear()
+	_reset_round()
 	g.collection=[]
 	g.deck=[]
 	g.other_deck=[]
@@ -142,7 +204,6 @@ func apply(g):
 		order.append(g.collection.size())
 		g.collection.append(mains[i])
 	g.awake=-1
-	casts=0
 
 func _shade(g,mask,dir):
 	var helper=g.zone("shade",g.hero,g.shade_rules.lifetime)
@@ -150,18 +211,18 @@ func _shade(g,mask,dir):
 	helper.partner=mask
 	helper.anchor=g.hero
 	helper.armed=true
-	helper.follow=stage>=4
+	helper.follow=tier()>=4
 	helper.facing=dir
 	helper.attack_at=-1.0
 	if g.outpost.active: g.outpost.station(g,helper.anchor,helper.mask)
 
 func blade_ready(g) -> bool:
-	return active and stage>=3 and mains[g.hand]==g.THROW and returns[g.hand]
+	return active and tier()>=3 and mains[g.hand]==g.THROW and returns[g.hand]
 
 func cast(g,mask,card,origin,dir,point) -> bool:
 	if not active or mask!=g.current() or card!=mains[g.hand]: return false
 	var link=links[g.hand]
-	var form=wind[g.hand] if stage>=3 and card==g.WIND else 0
+	var form=wind[g.hand] if tier()>=3 and card==g.WIND else 0
 	casts+=1
 	if link<0: return true
 	# Dispatch only the linked effect. The main attack has already resolved;
@@ -174,12 +235,12 @@ func cast(g,mask,card,origin,dir,point) -> bool:
 				origin=g.wind_evo.dest
 				point=origin
 				delay=g.wind_evo.duration
-			for i in (2 if stage>=4 else 1):
+			for i in (2 if tier()>=4 else 1):
 				g.delayed.append([g.elapsed+delay*(i+1),mask,origin,dir,point,card])
 			g.fx("ring",origin,g.Book.COLORS[link],delay,42)
 		g.FIRE:
 			g.buff=g.FIRE
-			g.buff_plus=stage>=4
+			g.buff_plus=tier()>=4
 			g.buff_end=g.elapsed+g.ElementTools.rules.duration
 			g.elements_tool.cast(g,g.FIRE,g.buff_plus)
 			if form==2: g.elements_tool.start_gust(g.wind_evo.start)

@@ -132,6 +132,7 @@ func cleanup():
 	advance(DT)
 	advance(f.until_shot())
 	check(f.blocks==1 and g.lantern.stock==1,"retry starts an independent collection")
+	g.free_build.leg=g.free_build.rules.legs_per_stage-1
 	g.finish_wave()
 	g.launch_wave()
 	check(not f.active and f.phase=="idle" and f.foe==null and f.sweep_flash<=0 and g.lantern.stock==0,"next act clears the river")

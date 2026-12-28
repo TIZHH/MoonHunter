@@ -102,6 +102,7 @@ func play():
 	frames(5)
 	key(KEY_1)
 	check(g.mode=="fight" and is_equal_approx(f.left,before),"shield clock paused")
+	g.free_build.leg=g.free_build.rules.legs_per_stage-1
 	g.elapsed=29.99
 	g.impact_time=0
 	g._process(DT)

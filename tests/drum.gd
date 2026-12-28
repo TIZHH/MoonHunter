@@ -179,6 +179,7 @@ func cleanup():
 	advance(DT)
 	var drummer=f.foe
 	team=f.members.duplicate()
+	g.free_build.leg=g.free_build.rules.legs_per_stage-1
 	g.finish_wave()
 	g.launch_wave()
 	released(team)

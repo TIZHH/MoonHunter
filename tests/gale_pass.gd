@@ -149,6 +149,7 @@ func cleanup():
 	advance(DT)
 	advance(f.left)
 	check(f.index==1 and f.shots==1 and rounds().size()==5,"retry opens with a fresh volley")
+	g.free_build.leg=g.free_build.rules.legs_per_stage-1
 	g.finish_wave()
 	g.launch_wave()
 	check(not f.active and f.phase=="idle" and not f.band.has_area() and f.rays.is_empty() and g.shots.is_empty(),"act three clears the gust")

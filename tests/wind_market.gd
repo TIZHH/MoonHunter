@@ -115,6 +115,7 @@ func cleanup():
 	advance(f.rules.events[0]+DT)
 	check(f.index==1 and f.phase=="warn" and f.lit(f.path[0]),"fresh warning after retry")
 	advance(f.left)
+	g.free_build.leg=g.free_build.rules.legs_per_stage-1
 	g.finish_wave()
 	check(not f.active and f.phase=="idle" and f.foe==null,"no bandit in camp")
 	g.launch_wave()

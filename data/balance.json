@@ -1,5 +1,6 @@
 {
   "hunter": {
+    "boss_scale": 1.45,
     "walk_speed": 230, "dash_speed": 930, "dash_duration": 0.145,
     "dash_cooldown": 1.65, "dash_invulnerability": 0.26, "hurt_invulnerability": 1.05,
     "gem_power": 0.001, "gem_cap":250, "wave_power": 0.05, "wave_haste": 0.025, "camp_heal":1,

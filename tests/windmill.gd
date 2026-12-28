@@ -60,6 +60,7 @@ func crossings():
 	g.hero=f.mills[0]
 	frames(1)
 	check(f.waves==4 and not f.lit[0],"leaving and returning consumes restored light")
+	g.free_build.leg=g.free_build.rules.legs_per_stage-1
 	g.finish_wave()
 	g.launch_wave()
 	check(not f.active and f.phase=="idle" and f.foe==null and f.waves==0 and f.owner<0,"new act clears in-flight wave")

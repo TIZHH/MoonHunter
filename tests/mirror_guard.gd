@@ -128,6 +128,7 @@ func cleanup():
 	check(g.hp==hp and f.counters==0,"no strike after death")
 	e=setup()
 	front(e)
+	g.free_build.leg=g.free_build.rules.legs_per_stage-1
 	g.finish_wave()
 	g.launch_wave()
 	check(not f.active and f.foe==null and f.energy==0 and f.counters==0,"next act resets guard")

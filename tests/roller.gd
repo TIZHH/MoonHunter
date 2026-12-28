@@ -131,6 +131,7 @@ func cleanup():
 	advance(f.left)
 	advance(f.left)
 	check(f.index==1 and f.phase=="stun" and f.hits==1,"first event on retry can hit normally")
+	g.free_build.leg=g.free_build.rules.legs_per_stage-1
 	g.finish_wave()
 	g.launch_wave()
 	check(not f.active and f.phase=="idle" and f.hits==0 and f.index==0 and not f.lured,"act four discards the stunned roller")

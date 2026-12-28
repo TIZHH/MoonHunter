@@ -230,9 +230,9 @@ func _card(g,index,x,y):
 		_preview(g,mask,id,Vector2(x,y+86))
 		g.mid(card.tip,x,y+143,17,g.WHITE if focused else g.PALE)
 		g.draw_rect(Rect2(x-172,y+151,344,48),Color(g.HUES[sub],0.09))
-		var trigger=g.free_build_art.link_trigger(g,mask,id)
+		var trigger=g.free_build_art.link_trigger(g,mask,id,true)
 		g.mid(trigger+"  →  "+g.MASKS[sub]+" · "+link.name,x,y+170,16,g.HUES[sub],true)
-		g.mid(("下刀 · " if mask==g.FOX else "")+link.tip,x,y+192,16,g.WHITE)
+		if focused: g.mid(link.tip,x,y+192,16,g.WHITE)
 	else:
 		_preview(g,mask,id,Vector2(x,y+105))
 		g.mid(card.tip,x,y+186,18,g.WHITE if focused else g.PALE)
@@ -249,7 +249,7 @@ func _row(g,start,count,y):
 	var names=PackedStringArray()
 	for id in g.growth.owned[mask]:
 		names.append(g.growth.card(mask,id).name)
-	var line="尚未强化" if names.is_empty() else "已选    "+"  /  ".join(names)
+	var line="  ·  ".join(names)
 	# A short row can have three previous upgrades. Centre the cards
 	# independently of the heading so the full list always fits.
 	var header=minf(300,left)
@@ -261,38 +261,17 @@ func _row(g,start,count,y):
 		g.diamond(middle,19,g.INK)
 		g.mid("或",middle.x,middle.y+6,17,g.GOLD,true)
 
-func _choice(g,last):
+func _choice(g):
 	var f=g.free_build
 	var choice=f.offers[f.focus]
 	var mask=choice[0]
 	var id=choice[1]
-	var text=g.MASKS[mask]+" · "+g.growth.card(mask,id).name
-	if last:
-		text+="    /    本局最后一次强化，选好后将带入首领战"
-	elif id in [g.growth.WIDE,g.growth.FOCUSED]:
+	var text=""
+	if id in [g.growth.WIDE,g.growth.FOCUSED]:
 		var other=g.growth.FOCUSED if id==g.growth.WIDE else g.growth.WIDE
-		var excluded=g.growth.card(mask,other).name
-		text+="    /    本局放弃「"+excluded+"」，仍可搭配连锁强化"
-	else:
-		if id==3: text+="    /    完成这条连锁"
-		else: text+="    /    下次可选「"+g.growth.card(mask,id+1).name+"」"
-		if g.growth.WIDE not in g.growth.owned[mask] and g.growth.FOCUSED not in g.growth.owned[mask]:
-			text+="，仍可选择形态"
-	if mask==g.FOX and id in [g.growth.WIDE,g.growth.FOCUSED]:
-		text+="    ·    留印后走位，下一刀收回刀印"
-	if mask==g.WOLF:
-		if g.ferry.active:
-			if id==g.growth.WIDE: text+="    ·    近身集火，点灯后扇形扫敌"
-			if id==g.growth.FOCUSED: text+="    ·    纵列回燃，点灯后沿直线重击"
-		else:
-			if id==g.growth.WIDE: text+="    ·    贴近敌人，让多弹命中同一目标"
-			if id==g.growth.FOCUSED: text+="    ·    瞄准纵列，从第三敌向第一敌回燃"
-	if mask==g.STAG:
-		if g.grass_wire.active:
-			if id==g.growth.WIDE: text+="    ·    萤草雷网可向两侧跳雷"
-			if id==g.growth.FOCUSED: text+="    ·    借草也能折射，雷网向两端延长"
-		elif id==g.growth.FOCUSED:
-			text+="    ·    借柱或假身直击 %d 敌也能折向旁敌"%int(g.stag_links.rules.relay_count)
+		text="与「"+g.growth.card(mask,other).name+"」互斥"
+	elif id==3: text="完成"+g.MASKS[mask]+"连锁"
+	else: text="下次可选「"+g.growth.card(mask,id+1).name+"」"
 	g.mid(text,640,641,19,g.GOLD,true)
 
 func draw(g):
@@ -300,12 +279,8 @@ func draw(g):
 	if f.offers.is_empty(): return
 	g.draw_rect(g.SCREEN,Color("030919b8"))
 	g.label("普 攻 强 化",68,59,33,g.WHITE,true)
-	g.mid("每次选一张    ·    每副面具的两种形态二选一，连锁可另选",640,55,19,g.PALE)
-	var total=0
-	for m in g.pair: total+=g.growth.owned[m].size()
-	var limit=0
-	for events in f.rules.rewards: limit+=events.size()
-	g.label("第 %d / %d 次"%[total+1,limit],1084,56,21,g.GOLD,true)
+	g.mid("选一张立即生效",640,55,20,g.PALE)
+	g.button(Rect2(943,18,271,49),"换 %d 点，下波用    R"%f.rules.trade_points,"growth_trade")
 	g.draw_rect(Rect2(68,77,1144,2),g.BLUE)
 	var split=1
 	while split<f.offers.size() and f.offers[split][0]==f.offers[0][0]: split+=1
@@ -318,11 +293,11 @@ func draw(g):
 		var names=PackedStringArray()
 		for id in g.growth.owned[done]: names.append(g.growth.card(done,id).name)
 		g.mid(g.MASKS[done]+" 已满    ·    "+"  /  ".join(names),640,526,18,g.HUES[done],true)
-	_choice(g,total+1>=limit)
+	_choice(g)
 	var keys="1 – %d"%f.offers.size() if f.offers.size()>1 else "1"
 	var move="← → 选牌     ↑ ↓ 换面具" if two else "← → 选牌"
 	g.draw_rect(Rect2(69,655,1142,2),g.BLUE)
-	g.label("战斗已暂停",72,691,17,g.PALE)
-	g.mid("左键或 "+keys+" 选取     ·     "+move+"     ·     Enter 确认",563,691,18,g.WHITE,true)
+	g.label("已暂停",72,691,17,g.PALE)
+	g.mid(keys+" 选取     ·     "+move+"     ·     Enter 确认",563,691,18,g.WHITE,true)
 	g.diamond(Vector2(964,684),6,g.MINT)
 	g.label("V 或右键试打",987,692,21,g.MINT,true)

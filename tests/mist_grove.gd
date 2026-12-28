@@ -163,6 +163,7 @@ func cleanup():
 	f.prime(g,f.caps[1],g.CROW,g.FOX)
 	advance(f.rules.fuse)
 	check(f.phase=="chain","center ignition reaches both neighbors")
+	g.free_build.leg=g.free_build.rules.legs_per_stage-1
 	g.finish_wave()
 	g.launch_wave()
 	check(not f.active and f.phase=="idle" and f.caps.is_empty() and f.index==0,"act change releases all chain records")

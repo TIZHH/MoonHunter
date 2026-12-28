@@ -187,6 +187,7 @@ func cap_and_reset():
 	g.card_cd=0
 	g.cast_card()
 	check(f.relayed,"committed cast relays")
+	g.free_build.leg=g.free_build.rules.legs_per_stage-1
 	g.finish_wave()
 	g.launch_wave()
 	check(not g.valve.active and not f.active and not f.safe and not f.relayed and f.partner==-1,"boss stage clears both devices")
