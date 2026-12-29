@@ -52,6 +52,10 @@ var coil_warning=""
 var blade_art=preload("res://scripts/return_blade_art.gd").new()
 var wind_evo_art=preload("res://scripts/wind_evolution_art.gd").new()
 var growth_art=preload("res://scripts/growth_art.gd").new()
+var creature_art=preload("res://scripts/night_creature_art.gd").new()
+var creature_cues=preload("res://scripts/night_creature_cues.gd").new()
+var bestiary=preload("res://scripts/night_bestiary.gd").new()
+var creature_index=5
 var night_art=preload("res://scripts/night_art.gd").new()
 var night_choice=preload("res://scripts/night_choice.gd").new()
 var free_build_art=preload("res://scripts/free_build_art.gd").new()
@@ -669,7 +673,17 @@ func draw_monster(e):
 	if e.has("knot"):
 		draw_knot(e)
 		return
-	if e.has("crystal"): brute_art.monster(self,e,p,tint)
+	if e.has("species"):
+		var pose=0 if e.ice>0 else int(elapsed*(10 if e.windup>0 else 5)+e.phase)%2
+		if e.species=="spider" and e.charge>0:
+			p.y-=sin(PI*e.charge/night.creatures.by_id.spider.duration)*30
+		creature_art.draw(self,e.species,p,3,tint,e.dir.x<0,pose)
+		if e.species=="beetle":
+			var face=e.dir.angle()
+			var angle=night.creatures.by_id.beetle.angle
+			draw_arc(p,e.r+5,face-angle,face+angle,12,INK,6)
+			draw_arc(p,e.r+5,face-angle,face+angle,12,GOLD,3)
+	elif e.has("crystal"): brute_art.monster(self,e,p,tint)
 	elif e.has("burrow"): burrow_art.monster(self,e,p,tint)
 	elif e.has("tomb_slot"): tomb_art.enemy(self,e,p,tint)
 	elif e.has("bell_striker"): dock_art.enemy(self,e,p,tint)
@@ -742,6 +756,9 @@ func draw_monster(e):
 	else: sprite(mobs[e.k],p,size,tint,e.p.x>hero.x)
 	if marsh.active and not e.has("eel"): marsh_art.contact(self,e,p)
 	if e.has("thorn_run"): briar_art.runner(self,e,p)
+	if e.has("rank_until") and elapsed<e.rank_until:
+		var towards=p.direction_to(hero)
+		if towards!=Vector2.ZERO: night.forms.chevron(self,p+towards*(e.r+12),towards,5,FLAME if e.wing else GOLD)
 	if e.get("standard",false):
 		draw_standard(p+Vector2(-14,-18),GOLD)
 		draw_arc(p,31,-PI/2,TAU*e.windup/banner.windup-PI/2,44,GOLD,3)
@@ -943,6 +960,8 @@ func draw_effect(f):
 				draw_rect(Rect2(x-80,y-22,160,30),Color(INK,0.92*c.a))
 			mid(f.text,x,y+2,18,Color(INK,c.a),true)
 			mid(f.text,x,y,18,c,true)
+		"night_slice": draw_arc(p,f.r*(0.7+0.3*t),f.a-f.arc,f.a+f.arc,24,c,6)
+		"night_ring": draw_arc(p,(f.r+f.arc)*0.5,0,TAU,60,Color(c,c.a*0.4),f.r-f.arc)
 		"ring": draw_arc(p,maxf(f.r*t,1),0,TAU,44,c,4)
 		"pulse","frost_ring":
 			draw_arc(p,f.r,0,TAU,64,c,3)
@@ -1740,6 +1759,9 @@ func draw_fight():
 	if mode=="fight": draw_hud(slam_guard.windup if slam_guard!=null and in_slam(slam_guard.slam) else 0.0)
 
 func draw_warning(e):
+	if e.has("species"):
+		creature_cues.warning(self,e,night.creatures.by_id[e.species])
+		return
 	if e.has("lamplighter") or e.has("valve") or fixed_caster(e): return
 	if e.k==BOSS and bell_kind:
 		bell_art.warning(self)
@@ -2065,6 +2087,10 @@ func draw_hud(slam_left=0.0):
 	elif bamboo.active and (bamboo.phase!="idle" or bamboo.index==0 or bamboo.notice_left>0):
 		bamboo_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif night.active and night_art.hammer_hint(self): pass
+	elif night.active and glade.phase not in ["flank","track","lock","rush"] and not night.director.pincer_hint(self).is_empty():
+		draw_encounter_label(night.director.pincer_hint(self),GOLD)
+	elif night.active and elapsed<night.creatures.until and glade.phase not in ["flank","track","lock","rush"]:
+		draw_encounter_label(night.creatures.hint,GOLD)
 	elif glade.active and not glade.hint.is_empty():
 		var message=glade.hint
 		var color=MINT if glade.aligned or glade.phase=="stun" else GOLD
@@ -2593,6 +2619,7 @@ func _draw():
 		match mode:
 			"growth": growth_art.draw(self)
 			"night_stat","night_skill": night_choice.draw(self)
+			"creatures": bestiary.draw(self,night.creatures.rows,creature_index)
 			"free_menu":
 				if night.active: night_art.menu(self)
 				else: free_build_art.menu(self)

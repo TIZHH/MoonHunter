@@ -378,6 +378,12 @@ func activate(action,v=0,_right=false):
 				mode="pause"
 		"resume":
 			if mode=="pause": mode="fight"
+		"creatures":
+			if mode=="free_menu" and night.active: mode="creatures"
+		"creature_pick":
+			if mode=="creatures": creature_index=posmod(v,night.creatures.rows.size())
+		"creature_back":
+			if mode=="creatures": mode="free_menu"
 		"night_drill":
 			if night.active and mode=="free_menu":
 				_open_range([pair[free_build.edit],-1],true)
@@ -509,7 +515,12 @@ func _input(event):
 		if k>=KEY_1 and k<KEY_1+f.offers.size(): activate("growth_take",k-KEY_1)
 		if k==KEY_ENTER: activate("growth_take",f.focus)
 		return
+	if mode=="creatures":
+		if k in [KEY_LEFT,KEY_RIGHT]: activate("creature_pick",creature_index+(-1 if k==KEY_LEFT else 1))
+		if k in [KEY_ESCAPE,KEY_B]: activate("creature_back")
+		return
 	if mode=="free_menu":
+		if k==KEY_B: activate("creatures")
 		if k==KEY_V and night.active: activate("night_practice")
 		if k>=KEY_1 and k<=KEY_4: activate("free_stat",(k-KEY_1+1)*(-1 if event.shift_pressed else 1))
 		if k in [KEY_A,KEY_D]: activate("free_main",-1 if k==KEY_A else 1)

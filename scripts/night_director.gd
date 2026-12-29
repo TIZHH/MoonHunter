@@ -11,6 +11,7 @@ var _minute=0
 var _batch=0
 var _cursor=0
 var _due=INF
+var _anchor=Vector2.ZERO
 
 func _profile(i):
 	return rules.minutes[clampi(i,0,rules.minutes.size()-1)]
@@ -38,6 +39,13 @@ func _next_elite(g,now):
 		base+=rules.minute
 	return INF
 
+func _pack_at(row,batch):
+	var r=rules.pincer
+	var index=batch-int(r.first)
+	if _minute==r.minute and index>=0 and index<r.offsets.size():
+		return _minute*rules.minute+r.offsets[index]
+	return (_minute+(batch+rules.rhythm[batch%rules.rhythm.size()])/row.packs)*rules.minute
+
 func _schedule(g):
 	var row=_profile(_minute)
 	if _batch>=row.packs:
@@ -45,7 +53,7 @@ func _schedule(g):
 		_batch=0
 		_cursor=0
 		row=_profile(_minute)
-	_due=(_minute+(_batch+rules.rhythm[_batch%rules.rhythm.size()])/row.packs)*rules.minute
+	_due=_pack_at(row,_batch)
 	if _due>=g.night.rules.duration: _due=INF
 	g.next_spawn=_due
 
@@ -63,6 +71,7 @@ func begin(g):
 	resume(g)
 
 func _seek_pack(g):
+	_anchor=Vector2.ZERO
 	_minute=floori(g.elapsed/rules.minute)
 	_batch=0
 	_cursor=0
@@ -75,6 +84,7 @@ func _next_panther(g,now):
 	return at if at<g.night.rules.duration else INF
 
 func resume(g):
+	g.night.creatures.reset()
 	# All three schedules use the absolute night clock. Restoring a minute
 	# does not roll enemies or consume random values from earlier minutes.
 	_seek_pack(g)
@@ -175,6 +185,32 @@ func _flank_site(g,room,guard,index):
 	if p.distance_squared_to(g.hero)<_layout.rules.safe**2 or not _layout._free(g,p,0): return null
 	return p
 
+# Hold each rank's origin between its two batches. Recheck the live hunter
+# position so moving towards a formation never spawns a body on the player.
+func _rank_site(g,room,index,slot):
+	var r=rules.pincer
+	var axis=0 if index<2 else 1
+	var across=1-axis
+	var signum=1 if _anchor[axis]<=g.CENTER[axis] else -1
+	var p=_anchor
+	p[axis]=clampf(_anchor[axis]+signum*r.depth[axis],room.position[axis],room.end[axis])
+	var margin=r.spacing*2
+	var middle=clampf(_anchor[across],room.position[across]+margin,room.end[across]-margin)
+	var line=middle+r.spacing*r.rows[index][slot]
+	for shift in _layout.rules.alternates:
+		p[across]=clampf(line+shift,room.position[across],room.end[across])
+		if p.distance_squared_to(g.hero)>=_layout.rules.safe**2 and _layout._free(g,p,0): return p
+	return null
+
+func pincer_hint(g):
+	var r=rules.pincer
+	var t=g.elapsed-r.minute*rules.minute
+	if t<r.offsets[0]-r.intro or t>=r.resume: return ""
+	if t<r.offsets[2]: return "追兵排成一线 · 绕到队尾，沿着一排打"
+	if t<r.offsets[4]: return "侧面也来追兵了 · 从两队之间穿出去"
+	if t>=r.rest: return "增援暂歇 · 留意残敌，趁机捡蓝晶"
+	return ""
+
 func pack(g):
 	if not g.night.active or g.elapsed>=g.night.rules.duration: return
 	if g.elapsed-_due>rules.minute/_profile(_minute).packs:
@@ -200,11 +236,20 @@ func pack(g):
 	_alive.fill(0)
 	for e in g.enemies:
 		if e.hp>0 and e.k>0 and e.k<g.BOSS: _alive[e.k]+=1
+	var previous=_pack_at(row,_batch-1) if _batch>0 else _minute*rules.minute
+	var r=rules.pincer
+	var index=_batch-int(r.first)
+	var rank=_minute==r.minute and index>=0 and index<r.rows.size()
+	if rank and (index%2==0 or _anchor==Vector2.ZERO): _anchor=g.hero
+	var species="" if escort!=null or rank else g.night.creatures.choose(g,_minute,_batch,previous,_due)
 	var armored=false
 	for i in count:
 		var kind=int(pattern.kinds[(_cursor+i)%pattern.kinds.size()])
 		if (kind==3 and armored) or (kind>0 and _alive[kind]>=pattern.caps[kind-1]): kind=0
 		var point=null
+		if rank:
+			kind=0
+			point=_rank_site(g,room,index,i)
 		if kind==0 and escort!=null and flank_index<rules.hammer.flank_offsets.size():
 			point=_flank_site(g,room,escort,flank_index)
 			flank_index+=1
@@ -214,9 +259,15 @@ func pack(g):
 			point=_layout._site(g,room,side,lane,jitter,formation[i],kind)
 		if point==null: continue
 		var e=g.spawn(kind,point)
-		e.hp*=scale
+		e.hp*=scale*(r.health if rank else 1.0)
 		e.maxhp=e.hp
 		e.speed*=speed
+		if rank:
+			e.rank_until=g.elapsed+r.mark
+			e.wing=index>=2
+		if not species.is_empty() and kind==0:
+			g.night.creatures.assign(g,e,species,scale,speed)
+			species=""
 		_alive[kind]+=1
 		if kind==3: armored=true
 	g.encounter_rng.state=state

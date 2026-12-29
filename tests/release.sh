@@ -44,7 +44,11 @@ diff -qr "$build/$name" "$package"
 test -x "$package/$exe"
 # Run the extracted binary from outside the source tree, without the editor.
 args=(--verbose --quit-after 120)
-if [[ -z ${WAYLAND_DISPLAY:-} && -z ${DISPLAY:-} ]]; then args+=(--headless); fi
+if [[ -n ${DISPLAY_DRIVER:-} ]]; then
+    args+=(--display-driver "$DISPLAY_DRIVER")
+elif [[ -z ${WAYLAND_DISPLAY:-} && -z ${DISPLAY:-} ]]; then
+    args+=(--headless)
+fi
 (cd "$build/unpack" && run_checked startup "$package/$exe" "${args[@]}")
 for resource in scripts/game.gdc art/linux_fonts/{body.otf,bold.otf,title.otf,star.ttf}; do
     if ! grep -Fq "res://$resource" "$build/startup.log"; then

@@ -1071,6 +1071,9 @@ func ignite(e,gen=0,owner=WOLF,react=true):
 	if react and fresh and e.ice>0: element_reaction(e,false,owner)
 
 func interrupt_attack(e,color):
+	if e.has("species"):
+		night.creatures.interrupt(self,e,color)
+		return
 	if e.has("crystal") and brute.interrupt(self,e,color): return
 	if e.has("crab") and crab.interrupt(self,e,color): return
 	if e.has("breed") and foes.interrupt(self,e,color): return
@@ -1272,6 +1275,7 @@ func damage(e,amount,direct=true,owner=-1,origin=null):
 	if e.has("wirer"): amount=wire.absorb(e,amount)
 	if e.has("coil"): amount=coil.absorb(e,amount)
 	if e.has("lamp_moth"): amount=lamp.absorb(e,amount)
+	if direct and e.get("species","")=="beetle": amount=night.creatures.shield(self,e,amount,origin)
 	if e.has("panther"): amount=glade.absorb(e,amount)
 	if e.has("crystal"): amount=brute.intercept(self,e,amount,owner,origin)
 	if e.has("mirror_guard"):
@@ -1347,6 +1351,7 @@ func damage(e,amount,direct=true,owner=-1,origin=null):
 	if night.active: night.loot.drop(self,e)
 	final_hits[owner]+=1
 	if free_build.active: growth.death(self,e,owner)
+	if e.get("species","")=="bomb" and e.windup>0: night.creatures.detonate(self,e,owner)
 	if e.has("breed"): foes.on_death(self,e,owner)
 	burst(e.p,RED if e.k!=BOSS else GOLD,6)
 	if not free_build.active: drops.append(e.p)
@@ -2991,6 +2996,7 @@ func update_shots(dt):
 				pass
 			elif b.p.distance_to(hero)<SHOT_HIT_RADIUS:
 				var source="月弩齐射" if b.get("outpost_arrow",false) else "敌方弹幕"
+				if b.has("night_source"): source=b.night_source
 				if b.has("maw_spit"): source=maw.rules.source
 				if b.has("mist_spore"): source=mist.rules.source
 				if b.has("kite"): source=mill.rules.source
@@ -3815,6 +3821,9 @@ func update_enemy(e,dt,lure):
 	var speed=e.speed
 	if e.frost>0: speed*=e.get("slow_factor",0.72)
 	e.cd-=dt
+	if e.has("species"):
+		night.creatures.update(self,e,dt,target,lured,speed)
+		return
 	if e.has("breed"):
 		foes.update(self,e,dt,target,lured)
 		return

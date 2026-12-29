@@ -1,6 +1,6 @@
 # 月影猎手
 
-**0.134.0 试玩版 · Godot 4.6.1 · Windows x64 / Linux x86_64**
+**0.135.0 试玩版 · Godot 4.6.1 · Windows x64 / Linux x86_64**
 
 [操作说明](试玩说明.txt) · [搭配与成长](面具与循环牌.md)
 
@@ -8,14 +8,18 @@
 
 | 平台 | 启动 | 离线包 |
 | --- | --- | --- |
-| Windows x64 | [MoonHunter.exe](dist/MoonHunter.exe) | [Win64.zip](dist/MoonHunter-0.134.0-Win64.zip) |
-| Linux x86_64 | `./dist/MoonHunter.x86_64` | [Linux-x86_64.tar.gz](dist/MoonHunter-0.134.0-Linux-x86_64.tar.gz) |
+| Windows x64 | [MoonHunter.exe](dist/MoonHunter.exe) | [Win64.zip](dist/MoonHunter-0.135.0-Win64.zip) |
+| Linux x86_64 | `./dist/MoonHunter.x86_64` | [Linux-x86_64.tar.gz](dist/MoonHunter-0.135.0-Linux-x86_64.tar.gz) |
 
-Linux 玩家下载离线包后完整解压，在解压出的目录执行 `./MoonHunter.x86_64`。首次连按两次 Enter 开局。F11 切换全屏。Hyprland 下推荐默认的 XWayland 路径。纯 Wayland 桌面可加 `--display-driver wayland`，在 Hyprland 平铺窗口下 F11 可能无效。
+Linux 玩家完整解压，在解压目录执行 `./MoonHunter.x86_64`。首次连按两次 Enter 开局。F11 切换全屏。若启动日志显示 `llvmpipe`，表示正在用 CPU 绘图。Wayland 桌面可改用 `./MoonHunter.x86_64 --display-driver wayland`，看 `Using Device` 后面是否出现显卡型号。Hyprland 平铺窗口下原生 Wayland 的 F11 可能无效，可去掉这个参数试用 XWayland。
 
 Linux 存档和设置分别是 `firefly-night.dat` 和 `hunter-v2.cfg`，默认保存在 `~/.local/share/godot/app_userdata/月影猎手/`。设置了 `XDG_DATA_HOME` 时，根目录从 `~/.local/share` 改为该变量指向的目录。
 
 ## 萤火林 · 守到天亮
+
+**准备页按 B 打开怪物图鉴**。点击图标或按左右方向键，查看 13 种敌人的动作、躲法和预计首次出场时间。Esc 返回。图鉴按开局后经过的时间标注，战斗上方显示剩余时间。
+
+开局约 20 秒，暮翼蝠会绕到你身边。随后是盾甲虫、跳蛛、灯灵、月蛾、火囊兽、刃螳和咒铃师。第一次遇见时有应对提示。剩余 15:52 左右，五只追兵先排成一列，约两秒后第二队从侧面压上。可以绕到队尾用穿云箭，或横穿两队之间的缺口。随后增援会停六秒多，找机会捡蓝晶。
 
 开局 Tab 换搭档，Q 换首发，Enter 出发。默认霜鸦和烬狼。无牌开局，在萤火林生存 20 分钟。
 
@@ -46,8 +50,8 @@ WASD 移动，自动普攻。按住左键瞄准，空格冲刺。Q 换面具，E
 使用 Bash 和 Godot **4.6.1**。从 [Godot 官方 4.6.1 发布页](https://github.com/godotengine/godot-builds/releases/tag/4.6.1-stable) 获取 Linux x86_64 标准编辑器和同版本标准导出模板。编辑器放在 `.build/godot-4.6.1/Godot_v4.6.1-stable_linux.x86_64` 或使用 PATH 里的 `godot`。将模板包内的 `templates/linux_release.x86_64` 解压至 `.build/godot-4.6.1/`，也可以通过编辑器安装标准模板。`GODOT` 和 `GODOT_TEMPLATE` 可分别指定两个文件的路径。
 
 ```bash
-./tests/verify.sh              # 九组萤火林无窗口回归
-./tests/verify.sh --window     # 额外验证字体、全屏、鼠标、试武器、换面与躲锤练习、存档续玩并截图
+./tests/verify.sh              # 十一组萤火林无窗口回归
+./tests/verify.sh --window     # 加测字体、全屏、鼠标、图鉴、练习、攻击预警、包夹及续玩
 ./tests/release.sh             # 导出、核对 JSON、解压校验、启动试玩包
 ```
 

@@ -71,7 +71,11 @@ func endurance():
 			if minute in [1,5,10,15,19]: print("minute ",minute," level ",n.level," kills ",g.kills," in field ",g.enemies.size()," stars ",stars)
 	print("end at ",g.elapsed," peak ",peak," drops ",n.loot.totals," xp level ",n.level," gold spent ",stars)
 	check(g.mode=="free_result" and g.win and peak<=g.MOB_LIMIT and minute==19,"uninterrupted 20-minute clock")
-	check(stars==16 and f.ranks==[4,4] and n.loot.active.size()<=n.loot.rules.capacity,"all ranks and overflow")
+	var limit=int(g.growth.night_rules.path_limit)
+	for mask in g.pair:
+		check(g.growth.learned(mask)==limit and g.growth.shape_id(mask)>=0,"all passives and one weapon shape")
+	check(stars==g.pair.size()*(limit+1+4) and f.ranks==[4,4],"gold spent on both weapons and all skill ranks")
+	check(n.loot.active.size()<=n.loot.rules.capacity,"overflow remains bounded")
 	# Isolate a pickup beyond the last evolution without changing the result above.
 	g.mode="fight"
 	var card=g.next_card()

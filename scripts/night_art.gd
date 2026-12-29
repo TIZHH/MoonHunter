@@ -98,6 +98,7 @@ func menu(g):
 	g.buttons.clear()
 	g.label("萤火林",138,105,41,g.WHITE,true)
 	g.label("生存 %d 分钟"%roundi(g.night.rules.duration/60.0),317,101,23,g.GOLD,true)
+	g.free_build_art._button(g,Rect2(548,62,184,51),"怪物图鉴   B","creatures")
 	g.free_build_art._button(g,Rect2(755,62,211,51),"换面 / 躲锤   R","night_drill")
 	g.free_build_art._button(g,Rect2(989,62,151,51),"返回   Esc","free_leave")
 	_mask(g,0,138)

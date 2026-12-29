@@ -17,12 +17,14 @@ func enabled(g,guard):
 func can_raise(g):
 	if not g.night.active: return true
 	if g.glade.phase in ["flank","track","lock","rush"]: return false
+	for e in g.enemies:
+		if e.hp>0 and e.has("species") and e.species!="lantern" and (e.windup>0 or e.charge>0): return false
 	# Leave the panther on its absolute clock. Only delay a hammer that has
 	# not locked on yet, never interrupt an existing countdown.
 	return g.night.director.next_panther-g.elapsed>g.SLAM_WINDUP+g.night.director.rules.hammer.warning_gap
 
 func in_blast(g,point,e):
-	if e.k!=0 or e.hp<=0 or e.windup>0 or e.charge>0: return false
+	if e.k!=0 or e.has("species") or e.hp<=0 or e.windup>0 or e.charge>0: return false
 	if e.get("night_elite",false) or e.has("panther") or e.has("retired_panther"): return false
 	return e.p.distance_squared_to(point)<=g.SLAM_RADIUS*g.SLAM_RADIUS
 
