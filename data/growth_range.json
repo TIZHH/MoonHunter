@@ -18,6 +18,9 @@
   "pincer_drill": {
     "exit_x": 204, "exit_half_height": 90
   },
+  "duet": {
+    "hearts": 2, "break_time": 0.85, "result_delay": 0.42, "runner_health": 1.25
+  },
   "crossfire_drill": {
     "guard_x": 190, "guard_speed": 0, "delay": 1.4,
     "offsets": [[-49,-44],[57,75]], "speed": 0, "hp": 120,

@@ -86,7 +86,7 @@ func handle(event):
 			if lesson!=Lesson.NONE: _practice()
 			else: open(get_parent(),offer,enhanced)
 		KEY_TAB:
-			if king_drill: return false
+			if king_drill or duet_drill: return false
 			if lesson!=Lesson.NONE: _practice(true)
 			else: open(get_parent(),offer,not enhanced)
 		KEY_LEFT,KEY_RIGHT:

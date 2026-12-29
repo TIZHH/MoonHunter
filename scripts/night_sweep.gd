@@ -1,14 +1,14 @@
 extends RefCounted
 
 var _hit=[]
-var _hold_until=-INF
+var opened_at=-INF
 
 func reset():
 	_hit.clear()
-	_hold_until=-INF
+	opened_at=-INF
 
 func defer_choices(g):
-	if g.elapsed<_hold_until: return true
+	if g.elapsed-opened_at<g.night.creatures.by_id.mantis.breath: return true
 	for e in g.enemies:
 		if e.hp>0 and e.windup>0 and e.get("species","")=="mantis": return true
 	return false
@@ -53,7 +53,7 @@ func open_lane(g,e,r):
 		foe.bound_until=maxf(foe.get("bound_until",0.0),g.elapsed+r.stagger)
 		g.fx("sweep_aside",foe.p,g.MINT,r.trail,foe.r,Vector2.ZERO,foe.push.angle(),foe.push.length())
 	_hit.clear()
-	_hold_until=g.elapsed+r.breath
+	opened_at=g.elapsed
 	g.night.recap.record(g,"sweep")
 	g.play_fx("crack")
 	if not g.subtle: g.impact_time=maxf(g.impact_time,r.stop)

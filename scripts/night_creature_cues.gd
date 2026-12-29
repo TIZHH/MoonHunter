@@ -91,7 +91,7 @@ func warning(g,e,r):
 			_slice(g,e,r,clampf(e.windup/r.windup,0,1))
 		"oracle":
 			_zone(g,e.lock,r.radius,r.inner,clampf(e.windup/r.windup,0,1))
-			if g.night.active: _chime(g,e,r)
+			if g.night.active or e.has("practice_cast"): _chime(g,e,r)
 
 func _bell(g,hue):
 	if hue==g.MINT:
@@ -482,7 +482,7 @@ func _slice(g,e,r,left):
 	var wash=Color(g.RED,0.19 if left<0.25 else 0.11)
 	g.draw_arc(e.p,(r.reach+e.r)*0.5,start,end,32,wash,r.reach-e.r)
 	# Keep the red border and countdown above the rescue marks.
-	if g.night.active:
+	if g.night.active or e.has("practice_cast"):
 		var sweep=g.night.creatures.sweep
 		var lift=0 if g.subtle else roundi(3*sin(left*TAU*2))
 		for runner in sweep.targets(g,e):

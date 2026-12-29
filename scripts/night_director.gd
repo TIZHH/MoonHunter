@@ -55,6 +55,22 @@ func _pack_at(row,batch):
 		return _minute*rules.minute+r.offsets[index]
 	return (_minute+(batch+rules.rhythm[batch%rules.rhythm.size()])/row.packs)*rules.minute
 
+# Use the trial's own director and RNG. Only the scheduled spawn sees the
+# debut time. Nothing advances the real hunt or runs the night save loop.
+func practice_pack(g,id):
+	var intro=rules[id+"_intro"]
+	var now=g.elapsed
+	_minute=int(intro.minute)
+	g.elapsed=_pack_at(_profile(_minute),int(intro.batch))
+	g.night.active=true
+	resume(g)
+	pack(g)
+	g.night.active=false
+	g.elapsed=now
+	g.next_spawn=INF
+	next_panther=INF
+	next_elite=INF
+
 func _schedule(g):
 	var row=_profile(_minute)
 	if _batch>=row.packs:

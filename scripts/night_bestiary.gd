@@ -1,5 +1,8 @@
 extends RefCounted
 
+func has_duet(row):
+	return row.id in ["mantis","oracle"]
+
 # Use the glade's cached body with a standing pose independent of the live hunt.
 func _panther(g,p,px):
 	var body=p+Vector2(2,-2)*px
@@ -63,6 +66,10 @@ func draw(g,rows:Array,selected:int):
 	g.button(Rect2(1006,50,210,55),"返回准备页   Esc","creature_back")
 	for i in rows.size():
 		_tile(g,rows[i],i,i==selected)
-	g.mid("点击图标查看",532,537,19,g.PALE)
-	g.mid("←   →   切换",532,578,22,g.WHITE,true)
+	if has_duet(rows[selected]):
+		g.mid("←   →   切换",532,521,19,g.PALE)
+		g.button(Rect2(418,548,228,56),"镰铃连战   Enter","creature_duet",0,true)
+	else:
+		g.mid("点击图标查看",532,537,19,g.PALE)
+		g.mid("←   →   切换",532,578,22,g.WHITE,true)
 	_details(g,rows[selected],selected)

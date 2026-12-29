@@ -484,6 +484,86 @@ func _king(g):
 	else:
 		g.mid("WASD 移动     左键瞄准     Q 换面     E 技能     空格冲刺",640,637,16,g.PALE,true)
 
+func _duet_foe(g,id,x,scored):
+	var active=g.duet.phase==id
+	var hue=g.MINT if scored else (g.GOLD if active else g.PALE)
+	var icon=Vector2(x,32)
+	g.creature_art.draw(g,id,icon,2,g.WHITE if active or scored else g.PALE,false,0)
+	g.label(g.night.creatures.by_id[id].name,x+26,40,20,hue,true)
+	if active: g.draw_rect(Rect2(x-17,58,116,4),hue)
+	if scored: g.diamond(icon+Vector2(100,0),6,g.MINT)
+
+func _duet_cue(g):
+	var d=g.duet
+	var cue="等红扇亮起，再侧移"
+	var hue=g.WHITE
+	if d.phase=="mantis" and d.foe!=null and d.foe.windup>0:
+		var c=g.night.creatures
+		var inside=c.sweep.contains(d.foe,g.hero,c.by_id.mantis)
+		cue="快走出红扇" if inside else "等横扫推开追兵"
+		hue=g.RED if inside else g.MINT
+	elif d.phase=="break":
+		cue="诱镰开路成功" if d.swept else "先拉开距离，再守环心"
+		hue=g.MINT if d.swept else g.GOLD
+	elif d.phase=="oracle":
+		var chime=g.night.creatures.chime
+		var e=chime.caster
+		cue="留在环心直到铃响"
+		if d.answered:
+			cue="守住环心成功"
+			hue=g.MINT
+		elif d.foe!=null and (d.foe.hp<=0 or d.foe.practice_cast):
+			cue="已击败咒铃师" if d.foe.hp<=0 else "铃声已过"
+		elif e!=null:
+			var r=g.night.creatures.by_id.oracle
+			var dist=g.hero.distance_to(e.lock)
+			if dist>=r.inner and dist<=r.radius:
+				cue="快离开红环"
+				hue=g.RED
+			elif chime.tower(g,e)!=null:
+				cue="雷塔守环 · 避开红色"
+				hue=g.MINT
+			elif dist>r.radius:
+				cue="环外安全"
+				hue=g.MINT
+	g.mid(cue,686,41,22,hue,true)
+
+func _duet(g):
+	var d=g.duet
+	var score=int(d.swept)+int(d.answered)
+	g.label("镰铃连战",24,26,19,g.WHITE,true)
+	for i in int(d.rules.hearts):
+		g.sprite(g.emblems[3],Vector2(37+i*31,45),3,g.RED if g.hp>i else Color("394362"))
+	g.draw_rect(Rect2(130,11,2,43),g.BLUE)
+	_duet_foe(g,"mantis",168,d.swept)
+	g.night.forms.chevron(g,Vector2(298,32),Vector2.RIGHT,7,g.BLUE)
+	_duet_foe(g,"oracle",331,d.answered)
+	g.draw_rect(Rect2(455,11,2,43),g.BLUE)
+	g.mid("反击",508,25,16,g.PALE,true)
+	g.mid("%d / 2"%score,508,51,21,g.MINT if score>0 else g.WHITE,true)
+	g.button(Rect2(896,9,142,46),"重试   R","trial_reset")
+	g.button(Rect2(1051,9,209,46),"返回图鉴   Esc","trial_leave")
+	g.draw_rect(Rect2(0,616,1280,104),Color("080e20f7"))
+	g.free_build_art.hud(g)
+	if not g.practice_finished():
+		_duet_cue(g)
+		g.mid("WASD 移动     左键瞄准     Q 换面     E 技能     空格冲刺",640,637,16,g.PALE,true)
+		return
+	var won=d.phase=="win"
+	var edge=g.GOLD if won else g.RED
+	g.draw_rect(Rect2(0,65,1280,551),Color("050b208c"))
+	g.box(Rect2(400,226,480,226),g.PANEL,edge)
+	g.mid("连战通过" if won else "挑战失败",640,278,32,edge,true)
+	g.mid("反击  %d / 2"%score,640,316,21,g.WHITE,true)
+	for i in 2:
+		var scored=d.swept if i==0 else d.answered
+		var name="诱镰开路" if i==0 else "守住环心"
+		var x=538+i*204
+		var hue=g.MINT if scored else g.PALE
+		g.diamond(Vector2(x-82,356),6,hue if scored else g.BLUE)
+		g.mid(name+("  成功" if scored else "  未触发"),x+9,363,18,hue,true)
+	g.mid("R 再战     Esc 返回图鉴",640,422,18,g.PALE,true)
+
 func _practice_controls(g):
 	var sub=g.pair[1-g.hand]
 	var next="躲锤"
@@ -513,6 +593,9 @@ func _practice_controls(g):
 func hud(g):
 	g.draw_rect(Rect2(0,0,1280,65),Color("080e20f7"))
 	g.draw_rect(Rect2(0,63,1280,2),g.BLUE)
+	if g.duet_drill:
+		_duet(g)
+		return
 	if g.king_drill:
 		_king(g)
 		return

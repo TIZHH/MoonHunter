@@ -208,6 +208,7 @@ func _can_warn(g,e,r):
 	return true
 
 func _resolve(g,e,r):
+	if e.has("practice_cast"): e.practice_cast=true
 	e.lured=false
 	e.cd=r.get("cooldown",0.0)
 	var point=e.p

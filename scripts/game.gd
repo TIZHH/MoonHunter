@@ -280,6 +280,9 @@ func camp_action(action,v):
 
 func activate(action,v=0,_right=false):
 	if action=="free_leave": action="title"
+	if action=="creature_duet":
+		if mode!="creatures" or not night.active or trial_room!=null: return
+		if not bestiary.has_duet(night.creatures.rows[creature_index]): return
 	play_fx("click")
 	buttons.clear()
 	match action:
@@ -398,6 +401,8 @@ func activate(action,v=0,_right=false):
 			if mode=="free_menu" and night.active: mode="creatures"
 		"creature_pick":
 			if mode=="creatures": creature_index=posmod(v,night.creatures.rows.size())
+		"creature_duet":
+			_open_range([pair[free_build.edit],-1],TrialRoom.Lesson.DUET)
 		"creature_back":
 			if mode=="creatures": mode="free_menu"
 		"night_drill":
@@ -536,6 +541,7 @@ func _input(event):
 		return
 	if mode=="creatures":
 		if k in [KEY_LEFT,KEY_RIGHT]: activate("creature_pick",creature_index+(-1 if k==KEY_LEFT else 1))
+		if k==KEY_ENTER: activate("creature_duet")
 		if k in [KEY_ESCAPE,KEY_B]: activate("creature_back")
 		return
 	if mode=="free_menu":
