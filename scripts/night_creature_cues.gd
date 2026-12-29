@@ -2,6 +2,15 @@ extends RefCounted
 
 const SIDES=[-1,1]
 const WINGS=[Color("ffbc65"),Color("ff92dc")]
+const FEATHER=[
+	"bbbb....",
+	"bwwab...",
+	".bwaab..",
+	".bbcabb.",
+	"..bdaacb",
+	"...bbccb",
+	".....bbb"
+]
 const CAUGHT=[
 	"........bb.",
 	".......bwwb",
@@ -24,6 +33,7 @@ const LEAF=[
 var _shield:Texture2D
 var _check:Texture2D
 var _leaf:Texture2D
+var _feather:Texture2D
 
 func warning(g,e,r):
 	match e.species:
@@ -252,7 +262,58 @@ func heal_cut(g,f,t):
 			var pos=(f.p+ray*(23+snap*(20+8*i))).round()
 			g.draw_rect(Rect2(pos-Vector2(2,2),Vector2(5,5)),Color(g.WHITE if i==1 else f.c,1-t))
 
+func wing_order(g,e):
+	# Only the marks are visible on the waiting moth. One or two stars
+	# identify the firing order even when the pair spawns on opposite sides.
+	if _feather==null: _feather=g.Pixels.texture(FEATHER,g.PALE)
+	var p=(e.p+Vector2.UP*(e.r+29)).round()
+	if p.y<g.FIELD.position.y or (p.distance_to(g.hero)<40 and e.p.y<g.FIELD.end.y-40):
+		p=(e.p+Vector2.DOWN*(e.r+22)).round()
+	var active=e.windup>0
+	var lift=0 if g.subtle or not active else roundi(sin(g.elapsed*20)*2)
+	for side in SIDES:
+		g.sprite(_feather,p+Vector2(side*(9+5*e.wing_order),lift),2,Color.WHITE if active else g.PALE,side>0)
+	for i in e.wing_order:
+		var at=p+Vector2(12*i-6*(e.wing_order-1),0)
+		g.diamond(at,8,g.INK)
+		g.diamond(at,6,WINGS[e.wing_order-1])
+		if active: g.diamond(at,3,g.WHITE)
+
+func wing_tail(g,b):
+	var axis=b.v.normalized()
+	for i in 2:
+		var at=(b.p-axis*19+axis.orthogonal()*SIDES[i]*7).round()
+		g.diamond(at,6,g.INK)
+		g.diamond(at,4,WINGS[i])
+
+func has_gap(g,e,r):
+	var distance=clampf((e.lock-e.p).dot(e.dir),0,r.preview)
+	return distance*sin(r.angle)-g.SHOT_HIT_RADIUS>=15 and g.FIELD.has_point(e.p+e.dir*distance)
+
+func _wing_gap(g,e,r):
+	# Project the lock onto the actual bisector. A tilted second shot
+	# moves the gate across the lock, while the first gate frames it.
+	if not has_gap(g,e,r): return
+	var distance=clampf((e.lock-e.p).dot(e.dir),0,r.preview)
+	var clearance=distance*sin(r.angle)-g.SHOT_HIT_RADIUS
+	var gap=e.p+e.dir*distance
+	var normal=e.dir.orthogonal()
+	var extent=minf(31,clearance-12)
+	if not g.subtle: extent-=2*sin(g.elapsed*14)
+	for side in SIDES:
+		var pos=gap+normal*(side*extent)
+		g.night.forms.chevron(g,pos,-side*normal,7,g.MINT)
+	if e.wing_order==2:
+		var toward=e.lock.direction_to(gap)
+		g.diamond(gap,11,g.INK)
+		g.diamond(gap,8,g.MINT)
+		g.diamond(gap,4,g.WHITE)
+		if clearance>48:
+			g.night.forms.chevron(g,gap-toward*(extent+13),toward,7,g.MINT)
+
 func _wings(g,e,r,left):
+	var paired=e.get("wing_order",0)>0
+	if paired: _wing_gap(g,e,r)
 	for i in 2:
 		var dir=e.dir.rotated(SIDES[i]*r.angle)
 		var start=e.p+dir*e.r
@@ -263,6 +324,7 @@ func _wings(g,e,r,left):
 		var tip=(start+dir*10).lerp(end,left)
 		for side in SIDES:
 			g.draw_line(tip,tip-dir.rotated(side*0.6)*10,g.WHITE,3)
+	if paired: return
 	var gap=e.p+e.dir*(r.preview*0.5)
 	for side in SIDES:
 		g.draw_line(gap,gap-e.dir.rotated(side*0.65)*12,g.MINT,3)

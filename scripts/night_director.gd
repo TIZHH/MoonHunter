@@ -309,6 +309,36 @@ func _lantern_sites(g,room):
 			return {"points":points,"hint":r.hints[index]}
 	return {}
 
+# Keep the second volley horizontal so a vertical sidestep still works.
+# Near a wall the opener can use a diagonal, even from the inside corner.
+func _moth_sites(g,room):
+	var r=rules.moth_pair
+	var creatures=g.night.creatures
+	var slots=int(creatures.rules.limit)
+	var moths=int(creatures.by_id.moth.cap)
+	for e in g.enemies:
+		if e.hp<=0 or not e.has("species"): continue
+		slots-=1
+		if e.species=="moth": moths-=1
+	if slots<2 or moths<2: return []
+	var y=clampf(g.hero.y,room.position.y,room.end.y-1)
+	for side in [1,-1]:
+		var second=null
+		for depth in r.depths:
+			var p=Vector2(g.hero.x+side*depth,y)
+			if depth<_layout.rules.safe or not room.has_point(p): continue
+			if _layout._free(g,p,0):
+				second=p
+				break
+		if second==null: continue
+		for offset in r.offsets:
+			for dy in [1,-1]:
+				var first=Vector2(g.hero.x-side*offset[0],y+dy*offset[1])
+				if not room.has_point(first) or first.distance_squared_to(g.hero)<_layout.rules.safe**2: continue
+				if first.distance_squared_to(second)<_layout.rules.spacing**2: continue
+				if _layout._free(g,first,0): return [first,second]
+	return []
+
 # The faster bomb catches up with the shield just as its fuse starts.
 # Place all three or leave the original formation intact.
 func _shell_sites(g,room,side,lane):
@@ -430,6 +460,19 @@ func pack(g):
 		debut=_spider_sites(g,room)
 	elif species=="lantern" and count==3 and previous<g.night.creatures.by_id.lantern.start:
 		debut=_lantern_sites(g,room)
+	var wings=rules.moth_pair
+	var wing_sites=[]
+	var opener=null
+	var wing_flank=false
+	if _minute==wings.minute and escort==null and not king:
+		if _batch==wings.batch:
+			if count==2: wing_sites=_moth_sites(g,room)
+		elif absi(_batch-int(wings.batch))<=wings.clear_batches:
+			# Adjacent packs retain their bodies and timing. Approach from
+			# the flanks without aiming an extra charge or arrow at the gap.
+			wing_flank=true
+			flank=true
+			species=""
 	var shell=rules.shell_pair
 	var sites=[]
 	if _minute==shell.minute and escort==null:
@@ -445,10 +488,13 @@ func pack(g):
 	if volley and not archer: _recruit_archer(g,escort)
 	var armored=false
 	for i in count:
-		var kind=int(pattern.kinds[(_cursor+i)%pattern.kinds.size()])
+		var kind=0 if wing_flank else int(pattern.kinds[(_cursor+i)%pattern.kinds.size()])
 		if (kind==3 and armored) or (kind>0 and _alive[kind]>=pattern.caps[kind-1]): kind=0
 		var point=null
-		if not debut.is_empty():
+		if not wing_sites.is_empty():
+			kind=0
+			point=wing_sites[i]
+		elif not debut.is_empty():
 			kind=0
 			point=debut.points[i]
 		elif not sites.is_empty():
@@ -490,7 +536,12 @@ func pack(g):
 		if rank:
 			e.rank_until=g.elapsed+r.mark
 			e.wing=index>=2
-		if not debut.is_empty() and species=="lantern":
+		if not wing_sites.is_empty():
+			g.night.creatures.assign(g,e,"moth",scale*wings.health,speed)
+			e.cd=0.0
+			if i==0: opener=e
+			else: g.night.creatures.wings.begin(g,opener,e)
+		elif not debut.is_empty() and species=="lantern":
 			var intro=rules.lantern_intro
 			if i==0:
 				g.night.creatures.assign(g,e,"lantern",scale*intro.health,speed)

@@ -1304,6 +1304,7 @@ func damage(e,amount,direct=true,owner=-1,origin=null):
 	e.hurt = 0.075
 	if e.hp>0: return
 	if is_same(e,night.snare.spider): night.snare.cancel(e)
+	if e.has("wing_order"): night.creatures.wings.release(e)
 	if is_same(e,night.creatures.heal_cut.lamp): night.creatures.heal_cut.cancel(e)
 	if e.has("clash_pair"): night.clash.cancel()
 	if e.k==2 and e.has("volley_guard"): night.crossfire.release(e)
@@ -2305,10 +2306,12 @@ func deflect(origin,mult,move=null,dir=Vector2.RIGHT,beam_end=null):
 			coil_round.reflect(self,b)
 			continue
 		if count<=3:
+			var reflected=16.0*power*mult
+			if b.has("wing_source") and night.creatures.wings.reflect(self,b,reflected): continue
 			var target=lamp.foe if b.has("lamp_spark") and lamp.foe!=null else nearest(b.p,550)
 			if target!=null:
 				fx("bolt",b.p,GOLD,0.18,0,target.p)
-				damage(target,16.0*power*mult,true,FOX)
+				damage(target,reflected,true,FOX)
 	if count>0:
 		impact_time=maxf(impact_time,0.055)
 		fx("note",origin if beam_end==null else origin.lerp(beam_end,0.55),GOLD,0.64,0,Vector2.ZERO,0,0,"弹反 × "+str(count))
@@ -3845,7 +3848,7 @@ func update_enemy(e,dt,lure):
 	if e.frost>0: speed*=e.get("slow_factor",0.72)
 	# Pause the countdown of the next attack, never a live warning.
 	# Keeping the remaining cooldowns avoids a synchronized volley on release.
-	if e.k in [1,2,3] and e.windup<=0 and e.charge<=0 and (night.clash.hold_warnings() or night.king.hold_warnings() or night.director.king_lead(self)):
+	if e.k in [1,2,3] and e.windup<=0 and e.charge<=0 and (night.creatures.wings.busy(self) or night.clash.hold_warnings() or night.king.hold_warnings() or night.director.king_lead(self)):
 		e.cd=maxf(e.cd,dt)
 	else: e.cd-=dt
 	if e.has("species"):

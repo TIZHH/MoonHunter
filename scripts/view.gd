@@ -683,6 +683,7 @@ func draw_monster(e):
 		if e.get("snared_until",0)>elapsed: pose=0
 		var skin="beetle_open" if e.get("shell_until",0)>elapsed else e.species
 		creature_art.draw(self,skin,p,3,tint,e.dir.x<0,pose)
+		if e.get("wing_order",0)>0: creature_cues.wing_order(self,e)
 		if skin=="beetle":
 			var face=e.dir.angle()
 			var angle=night.creatures.by_id.beetle.angle
@@ -1731,6 +1732,7 @@ func draw_fight():
 			draw_arc(site,28,0,TAU,20,GOLD,3)
 	for b in shots:
 		if b.mask<0:
+			if b.has("wing_source"): creature_cues.wing_tail(self,b)
 			if b.get("gold_tail",false):
 				draw_line(b.p,b.p-b.v*0.13,GOLD,6)
 				draw_line(b.p,b.p-b.v*0.1,WHITE,2)
@@ -2160,6 +2162,7 @@ func draw_hud(slam_left=0.0):
 	elif night.active and night_art.hammer_hint(self): pass
 	elif night.active and night_art.shell_hint(self): pass
 	elif night.active and night_art.spider_hint(self): pass
+	elif night.active and night_art.wings_hint(self): pass
 	elif night.active and elapsed<night.king.notice_until and not night.king.notice.is_empty():
 		draw_encounter_label(night.king.notice,MINT)
 	elif night.active and night_art.pincer_notice(self): pass

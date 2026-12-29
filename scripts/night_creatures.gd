@@ -7,6 +7,7 @@ var hint=""
 var until=-INF
 var introduced={}
 var heal_cut=preload("res://scripts/night_heal_cut.gd").new()
+var wings=preload("res://scripts/night_wings.gd").new()
 var fuse=null
 var shell_at=-INF
 var _preview=[]
@@ -23,6 +24,7 @@ func reset():
 	until=-INF
 	introduced.clear()
 	heal_cut.reset()
+	wings.reset()
 	fuse=null
 	shell_at=-INF
 	_preview.clear()
@@ -82,6 +84,9 @@ func interrupt(g,e,color):
 	if is_same(fuse,e): fuse=null
 	if e.species=="spider": g.night.snare.cancel(e)
 	if e.species=="lantern": heal_cut.cancel(e)
+	if e.has("wing_order"):
+		wings.release(e)
+		e.cd=maxf(e.cd,by_id.moth.cooldown)
 	if e.charge>0 or e.windup>0: g.fx("interrupt",e.p,color,0.34)
 	e.windup=0.0
 	e.charge=0.0
@@ -128,7 +133,7 @@ func prefer(g,p,mask,nearest):
 	return fuse if p.distance_to(fuse.p)<reach else nearest
 
 func defer_choices(g):
-	return g.elapsed-shell_at<by_id.beetle.stagger or crack_target(g,fuse)!=null or heal_cut.defer_choices(g)
+	return g.elapsed-shell_at<by_id.beetle.stagger or crack_target(g,fuse)!=null or heal_cut.defer_choices(g) or wings.busy(g)
 
 func _break_shell(g,e):
 	var r=by_id.beetle
@@ -186,11 +191,13 @@ func _can_warn(g,e,r):
 		if patient==null: return false
 		e.patient=patient
 		return true
+	if not e.has("wing_order") and wings.busy(g): return false
 	if g.glade.phase in ["flank","track","lock","rush"]: return false
 	if g.night.crossfire.archer!=null or g.night.clash.hold_warnings(): return false
 	if g.night.director.next_panther-g.elapsed<=r.windup+r.get("duration",0.0): return false
 	for other in g.enemies:
 		if other.hp<=0 or (other.windup<=0 and other.charge<=0): continue
+		if e.has("wing_order") and other.k in [1,2,3]: return false
 		if other.has("slam") or (other.has("species") and other.species!="lantern"): return false
 	return true
 
@@ -216,6 +223,8 @@ func _resolve(g,e,r):
 			for side in [-1,1]:
 				g.projectile(e.p,e.dir.rotated(r.angle*side)*r.shot_speed)
 				g.shots.back().night_source=r.name
+				if e.has("wing_order"): g.shots.back().wing_source=e
+			if e.has("wing_order"): wings.fired(g,e,r)
 			g.play_fx("arrow")
 			return
 		"bomb":
@@ -268,6 +277,7 @@ func update(g,e,dt,target:Vector2,lured,speed):
 			e.p=g.bound(e.p+g.hero.direction_to(e.p)*14)
 		return
 	e.dir=aim
+	if e.has("wing_order") and wings.waiting(g,e): return
 	if e.cd<=0 and (dist<=r.reach or e.species=="lantern") and _can_warn(g,e,r):
 		e.windup=r.windup
 		if e.species=="bomb":
@@ -278,6 +288,7 @@ func update(g,e,dt,target:Vector2,lured,speed):
 		e.launch=e.p
 		e.lock=e.patient.p if e.has("patient") else g.bound(target)
 		if e.species=="spider": g.night.snare.begin(g,e)
+		if e.has("wing_order"): wings.aim(g,e,r)
 		if e.has("patient"): heal_cut.begin(g,e,r)
 		else: g.play_fx("raise")
 		return

@@ -219,6 +219,30 @@ func _clash_hint(g,c) -> bool:
 			return true
 	return false
 
+func wings_hint(g) -> bool:
+	if g.glade.phase in ["flank","track","lock","rush"]: return false
+	var c=g.night.creatures
+	var w=c.wings
+	if not w.busy(g) and g.elapsed-w.returned>=c.by_id.moth.notice: return false
+	var e=w.first if w.first!=null else w.second
+	var fox=g.current()==g.FOX and g.card_cd<=0 and g.next_card()!=g.THROW
+	if e!=null and e.windup>0:
+		var tip="双蛾夹射 · 留在两线之间"
+		if e.wing_order==2:
+			tip="第二轮 · 走向青色缺口"
+			if fox: tip+=" · 或用 E 弹反"
+		if not g.creature_cues.has_gap(g,e,c.by_id.moth): tip="双蛾夹射 · 躲开红线"
+		g.draw_encounter_label(tip,g.GOLD,e.lock.y<170)
+		return true
+	if g.elapsed-w.returned<c.by_id.moth.notice:
+		g.draw_encounter_label("弹反命中月蛾",g.MINT)
+		return true
+	if g.elapsed<w.clear_at:
+		if w.second!=null: g.draw_encounter_label("等弹丸飞过 · 看另一侧",g.MINT)
+		elif fox: g.draw_encounter_label("弹丸亮金圈时按 E 弹反",g.MINT)
+		return true
+	return false
+
 func heal_hint(g) -> bool:
 	if g.glade.phase in ["flank","track","lock","rush"]: return false
 	var c=g.night.creatures
