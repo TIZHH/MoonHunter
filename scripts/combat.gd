@@ -1367,7 +1367,7 @@ func damage(e,amount,direct=true,owner=-1,origin=null):
 	if night.active: night.loot.drop(self,e)
 	final_hits[owner]+=1
 	if free_build.active: growth.death(self,e,owner)
-	if e.has("shell_pair"): night.creatures.end_pair_hint(self,e)
+	if e.has("shell_pair") or e.has("bat_pair"): night.creatures.end_pair_hint(self,e)
 	if e.get("species","")=="bomb" and e.windup>0: night.creatures.detonate(self,e,owner)
 	if e.has("breed"): foes.on_death(self,e,owner)
 	burst(e.p,RED if e.k!=BOSS else GOLD,6)

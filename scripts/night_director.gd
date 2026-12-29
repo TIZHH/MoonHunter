@@ -325,18 +325,23 @@ func _lantern_sites(g,room):
 			return {"points":points,"hint":r.hints[index]}
 	return {}
 
+func _room_for_pair(g,first,second):
+	var creatures=g.night.creatures
+	var slots=int(creatures.rules.limit)
+	var a=int(creatures.by_id[first].cap)
+	var b=int(creatures.by_id[second].cap)
+	for e in g.enemies:
+		if e.hp<=0 or not e.has("species"): continue
+		slots-=1
+		if e.species==first: a-=1
+		if e.species==second: b-=1
+	return slots>=2 and a>=(2 if first==second else 1) and b>=1
+
 # Keep the second volley horizontal so a vertical sidestep still works.
 # Near a wall the opener can use a diagonal, even from the inside corner.
 func _moth_sites(g,room):
 	var r=rules.moth_pair
-	var creatures=g.night.creatures
-	var slots=int(creatures.rules.limit)
-	var moths=int(creatures.by_id.moth.cap)
-	for e in g.enemies:
-		if e.hp<=0 or not e.has("species"): continue
-		slots-=1
-		if e.species=="moth": moths-=1
-	if slots<2 or moths<2: return []
+	if not _room_for_pair(g,"moth","moth"): return []
 	var y=clampf(g.hero.y,room.position.y,room.end.y-1)
 	for side in [1,-1]:
 		var second=null
@@ -355,20 +360,26 @@ func _moth_sites(g,room):
 				if _layout._free(g,first,0): return [first,second]
 	return []
 
+# Aim across the hunter, leaving both sides of the line open. Never
+# squeeze either spawn against a wall or spend just half the pair.
+func _bat_sites(g,room):
+	var r=rules.bat_pair
+	if not _room_for_pair(g,"bat","beetle"): return []
+	if minf(r.bat_depth,r.beetle_depth)<_layout.rules.safe: return []
+	for side in [1,-1]:
+		for angle in r.angles:
+			var axis=Vector2.RIGHT.rotated(deg_to_rad(angle))*side
+			var shield=g.hero+axis*r.beetle_depth
+			var bat=g.hero-axis*r.bat_depth
+			if not room.has_point(shield) or not room.has_point(bat): continue
+			if _layout._free(g,shield,0) and _layout._free(g,bat,0): return [shield,bat]
+	return []
+
 # The faster bomb catches up with the shield just as its fuse starts.
 # Place all three or leave the original formation intact.
 func _shell_sites(g,room,side,lane):
 	var r=rules.shell_pair
-	var creatures=g.night.creatures
-	var slots=int(creatures.rules.limit)
-	var beetles=int(creatures.by_id.beetle.cap)
-	var bombs=int(creatures.by_id.bomb.cap)
-	for e in g.enemies:
-		if e.hp<=0 or not e.has("species"): continue
-		slots-=1
-		if e.species=="beetle": beetles-=1
-		if e.species=="bomb": bombs-=1
-	if slots<2 or beetles<=0 or bombs<=0: return []
+	if not _room_for_pair(g,"beetle","bomb"): return []
 	if minf(r.beetle_depth,r.bomb_depth)<_layout.rules.safe: return []
 	var column=(g.hero.x-room.get_center().x)/(room.size.x*0.5)
 	for edge in [side,2-side]:
@@ -510,15 +521,19 @@ func pack(g):
 	elif species=="oracle" and count==4 and previous<g.night.creatures.by_id.oracle.start:
 		debut=_guarded_sites(g,room,rules.oracle_intro,count)
 	var wings=rules.moth_pair
+	var pair=rules.bat_pair
+	var bat_sites=[]
 	var wing_sites=[]
 	var opener=null
 	var plain_flank=false
 	if escort==null and not king:
+		if _minute==pair.minute and _batch==pair.batch and count==2:
+			bat_sites=_bat_sites(g,room)
 		if _minute==wings.minute and _batch==wings.batch and count==2:
 			wing_sites=_moth_sites(g,room)
 		# Adjacent packs retain their bodies and timing. Approach from
 		# the flanks without aiming an extra charge or arrow at the gap.
-		for intro in [wings,rules.mantis_intro,rules.oracle_intro]:
+		for intro in [wings,pair,rules.mantis_intro,rules.oracle_intro]:
 			if _minute!=intro.minute or _batch==intro.batch or absi(_batch-int(intro.batch))>intro.clear_batches: continue
 			plain_flank=true
 			flank=true
@@ -542,7 +557,10 @@ func pack(g):
 		var kind=0 if plain_flank else int(pattern.kinds[(_cursor+i)%pattern.kinds.size()])
 		if (kind==3 and armored) or (kind>0 and _alive[kind]>=pattern.caps[kind-1]): kind=0
 		var point=null
-		if not wing_sites.is_empty():
+		if not bat_sites.is_empty():
+			kind=0
+			point=bat_sites[i]
+		elif not wing_sites.is_empty():
 			kind=0
 			point=wing_sites[i]
 		elif not debut.is_empty():
@@ -587,7 +605,13 @@ func pack(g):
 		if rank:
 			e.rank_until=g.elapsed+r.mark
 			e.wing=index>=2
-		if not wing_sites.is_empty():
+		if not bat_sites.is_empty():
+			var id="beetle" if i==0 else "bat"
+			g.night.creatures.assign(g,e,id,scale*pair[id+"_health"],speed)
+			e.bat_pair=true
+			if i==0: e.brace_by=g.elapsed+pair.max_approach
+			else: e.pair_turn=pair.turn
+		elif not wing_sites.is_empty():
 			g.night.creatures.assign(g,e,"moth",scale*wings.health,speed)
 			e.cd=0.0
 			if i==0: opener=e
@@ -627,7 +651,10 @@ func pack(g):
 			species=""
 		_alive[kind]+=1
 		if kind==3: armored=true
-	if not sites.is_empty():
+	if not bat_sites.is_empty():
+		g.night.creatures.hint=pair.hint
+		g.night.creatures.until=g.elapsed+g.night.creatures.rules.hint_seconds
+	elif not sites.is_empty():
 		g.night.creatures.hint=shell.hint
 		g.night.creatures.until=g.elapsed+g.night.creatures.rules.hint_seconds
 	g.encounter_rng.state=state

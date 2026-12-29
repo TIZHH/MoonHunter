@@ -74,6 +74,7 @@ const BADGE_DIRS=[Vector2.DOWN,Vector2.RIGHT,Vector2.LEFT,Vector2.UP]
 var _gold_bell:Texture2D
 var _tower_bell:Texture2D
 var _shield:Texture2D
+var _bat_shield:Texture2D
 var _check:Texture2D
 var _leaf:Texture2D
 var _sweep_leaf:Texture2D
@@ -107,7 +108,28 @@ func warning(g,e,r):
 			_zone(g,e.lock,r.radius,r.inner,clampf(e.windup/r.windup,0,1))
 			if g.night.active or e.has("practice_cast"): _chime(g,e,r)
 
+# Gold predicts a break. The mint shield and timer only appear on contact.
+# Keep this marker off the remaining flight path, even at the field edge.
+func _swoop_shield(g,e,beetle):
+	if _bat_shield==null: _bat_shield=g.Pixels.texture(g.impact_art.BROKEN_SHIELD,g.GOLD)
+	var best=-INF
+	var side=Vector2.DOWN
+	for dir in BADGE_DIRS:
+		var p=beetle.p+dir*(beetle.r+39)
+		if not g.FIELD.has_point(p): continue
+		var path=Geometry2D.get_closest_point_to_segment(p,e.p,e.lock)
+		var gap=minf(p.distance_squared_to(path),p.distance_squared_to(g.hero))
+		if gap>best:
+			best=gap
+			side=dir
+		if gap>=46*46: break
+	var badge=(beetle.p+side*(beetle.r+39)).round()
+	g.sprite(_bat_shield,badge,2)
+	g.night.forms.chevron(g,badge-side*21,-side,5,g.MINT)
+
 func _swoop(g,e,r):
+	var beetle=g.night.creatures.bat.preview(g,e)
+	if beetle!=null: _swoop_shield(g,e,beetle)
 	# Only the remaining segment is dangerous. The two rounded ends follow
 	# the same swept contact radius as the bat, including at a clipped wall.
 	var start=e.launch if e.windup>0 else e.p

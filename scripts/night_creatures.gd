@@ -13,6 +13,7 @@ var sweep=preload("res://scripts/night_sweep.gd").new()
 var chime=preload("res://scripts/night_chime.gd").new()
 var fuse=null
 var shell_at=-INF
+var shell_source=""
 var _preview=[]
 
 func _init():
@@ -32,6 +33,7 @@ func reset():
 	chime.reset()
 	fuse=null
 	shell_at=-INF
+	shell_source=""
 	_preview.clear()
 
 # Reconstruct the role at any batch from the absolute timetable. No random
@@ -89,6 +91,7 @@ func interrupt(g,e,color):
 	if is_same(fuse,e): fuse=null
 	if e.species=="bat":
 		e.erase("bat_hit")
+		end_pair_hint(g,e)
 		if e.windup>0 or e.charge>0:
 			e.bound_until=maxf(e.get("bound_until",0.0),g.elapsed+by_id.bat.rest)
 			e.cd=maxf(e.cd,by_id.bat.cooldown)
@@ -150,8 +153,10 @@ func defer_choices(g):
 		if e.hp>0 and (e.windup>0 or e.charge>0) and e.get("species","")=="bat": return true
 	return heal_cut.defer_choices(g) or wings.busy(g) or sweep.defer_choices(g) or chime.defer_choices(g)
 
-func _break_shell(g,e):
+func _break_shell(g,e,source="shell"):
 	var r=by_id.beetle
+	e.erase("brace_by")
+	e.erase("brace_until")
 	e.shell_until=g.elapsed+r.opening
 	e.bound_until=maxf(e.get("bound_until",0),g.elapsed+r.stagger)
 	g.fx("shell_break",e.p,g.MINT,0.36,e.r,Vector2.ZERO,e.dir.angle())
@@ -159,9 +164,12 @@ func _break_shell(g,e):
 		g.play_fx("crack")
 		if not g.subtle: g.impact_time=maxf(g.impact_time,r.stop)
 	shell_at=g.elapsed
-	g.night.recap.record(g,"shell")
+	shell_source=source
+	g.night.recap.record(g,source)
 
 func end_pair_hint(g,e):
+	if e.get("bat_pair",false) and hint==g.night.director.rules.bat_pair.hint:
+		until=-INF
 	if e.get("shell_pair",false) and hint==g.night.director.rules.shell_pair.hint:
 		until=-INF
 
@@ -273,6 +281,7 @@ func update(g,e,dt,target:Vector2,lured,speed):
 		var ready=e.cd<=0 and e.windup<=0 and e.charge<=0 and e.p.distance_squared_to(target)<=r.reach*r.reach
 		var rate=maxf(r.min_dive_speed,e.get("slow_factor",1.0)) if e.charge>0 and e.frost>0 else 1.0
 		bat.update(g,e,r,dt*rate,target,lured,speed,ready and _can_warn(g,e,r))
+		if e.get("bat_pair",false) and e.cd>0: end_pair_hint(g,e)
 		return
 	if e.charge>0:
 		e.charge=maxf(0,e.charge-dt)
@@ -299,8 +308,16 @@ func update(g,e,dt,target:Vector2,lured,speed):
 	var dist=e.p.distance_to(target)
 	var aim=e.p.direction_to(target) if dist>0 else e.dir
 	if e.species=="beetle":
-		e.dir=e.dir.rotated(clampf(e.dir.angle_to(aim),-r.turn*dt,r.turn*dt))
-		e.p=g.bound(e.p+e.dir*speed*dt)
+		if g.elapsed<e.get("brace_by",0):
+			var pair=g.night.director.rules.bat_pair
+			if dist<=pair.brace:
+				e.erase("brace_by")
+				e.brace_until=g.elapsed+pair.hold
+			else: speed*=pair.approach
+		# A planted shield holds its facing, but remains solid and vulnerable.
+		if g.elapsed>=e.get("brace_until",0):
+			e.dir=e.dir.rotated(clampf(e.dir.angle_to(aim),-r.turn*dt,r.turn*dt))
+			e.p=g.bound(e.p+e.dir*speed*dt)
 		if e.p.distance_to(g.hero)<e.r+g.PLAYER_RADIUS and g.elapsed>=e.get("contact_after",0):
 			g.hurt(r.name,e.p-g.hero)
 			e.p=g.bound(e.p+g.hero.direction_to(e.p)*14)

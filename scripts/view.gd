@@ -691,7 +691,7 @@ func draw_monster(e):
 			var angle=night.creatures.by_id.beetle.angle
 			draw_arc(p,e.r+5,face-angle,face+angle,12,INK,6)
 			draw_arc(p,e.r+5,face-angle,face+angle,12,GOLD,3)
-			if e.get("shell_pair",false):
+			if e.get("shell_pair",false) or e.get("brace_until",0)>elapsed:
 				draw_arc(p,e.r+10,face-angle*0.75,face+angle*0.75,10,INK,5)
 				draw_arc(p,e.r+10,face-angle*0.75,face+angle*0.75,10,GOLD,2)
 	elif e.has("crystal"): brute_art.monster(self,e,p,tint)
@@ -2185,7 +2185,7 @@ func draw_hud(slam_left=0.0):
 	elif night.active and elapsed-night.creatures.sweep.trap.caught_at<night.creatures.by_id.mantis.grass_notice and glade.phase not in ["flank","track","lock","rush"]:
 		draw_encounter_label("横扫入草",MINT)
 	elif night.active and elapsed<night.creatures.until and glade.phase not in ["flank","track","lock","rush"]:
-		draw_encounter_label(night.creatures.hint,GOLD)
+		night_art.creature_hint(self)
 	elif glade.active and not glade.hint.is_empty():
 		var message=glade.hint
 		var color=MINT if glade.aligned or glade.phase=="stun" else GOLD

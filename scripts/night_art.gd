@@ -310,6 +310,16 @@ func spider_hint(g) -> bool:
 		return true
 	return false
 
+func creature_hint(g):
+	var c=g.night.creatures
+	if c.hint==g.night.director.rules.bat_pair.hint:
+		for e in g.enemies:
+			if not e.get("bat_pair",false) or e.species!="bat" or (e.windup<=0 and e.charge<=0): continue
+			var aligned=c.bat.preview(g,e)!=null
+			g.draw_encounter_label("现在侧移 · 引蝠撞盾" if aligned else "侧移躲开扑击",g.GOLD)
+			return
+	g.draw_encounter_label(c.hint,g.GOLD)
+
 func shell_hint(g) -> bool:
 	var c=g.night.creatures
 	if g.glade.phase in ["flank","track","lock","rush"]: return false
@@ -317,7 +327,7 @@ func shell_hint(g) -> bool:
 		g.draw_encounter_label("击杀火囊兽破盾 · 或走出红圈",g.GOLD)
 		return true
 	if g.elapsed-c.shell_at<c.by_id.beetle.notice:
-		var message="借火破盾"
+		var message="引翼撞盾" if c.shell_source=="bat_shell" else "借火破盾"
 		for e in g.enemies:
 			if e.hp<=0 or e.get("shell_until",0)<=g.elapsed: continue
 			message+=" · 靠近出刀" if g.current()==g.FOX else " · 正面追击"
