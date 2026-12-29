@@ -15,6 +15,7 @@
     "carry": {"priority":4,"text":"穿透传火 · 穿过燃烧目标，点燃后排"},
     "relay": {"priority":4,"text":"跳电传火 · 雷光把火带给另一只敌人"},
     "storm": {"priority":5,"text":"雷火暴击 · 鸣鹿暴击燃敌，跳电传火"},
+    "spider": {"priority":5.5,"text":"引蛛落草 · 借萤草或雷网截停跳蛛"},
     "shatter": {"priority":6,"text":"换面碎冰 · 霜鸦减速，烬狼首枪击伤周围敌人"},
     "shell": {"priority":6.5,"text":"借火破盾 · 击杀蓄爆的火囊兽，炸开盾甲虫的金盾"},
     "clash": {"priority":7,"text":"引冲破甲 · 冲锋怪撞上重甲，两敌破甲"},

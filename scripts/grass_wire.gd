@@ -30,7 +30,7 @@ func _locked(g) -> bool:
 func tick(g,dt):
 	if not active: return
 	rest=maxf(0.0,rest-dt)
-	if left>0 and not _locked(g):
+	if left>0 and not _locked(g) and not g.night.snare.holds_wire(g):
 		left=maxf(0.0,left-dt)
 		if left<=0.000001: left=0.0
 		elif form!=g.stag_links.form_for(g):
@@ -103,7 +103,7 @@ func _collect(g,panther):
 		if _victims.size()>=rules.limit: _victims.pop_back()
 		_victims.insert(slot,e)
 
-func trip(g,panther):
+func trip(g,panther,stun=-1.0):
 	if not active or left<=0: return
 	left=0.0
 	rest=rules.rest
@@ -120,7 +120,7 @@ func trip(g,panther):
 	# The panther's death may clear the glade during this call. The wire
 	# has already been spent, and its discharge still reaches the bystanders.
 	g.damage(panther,rules.damage,false,g.STAG)
-	if panther.hp>0: panther.weak=maxf(panther.weak,g.glade.attack_rules.stun)
+	if panther.hp>0: panther.weak=maxf(panther.weak,stun if stun>=0 else g.glade.attack_rules.stun)
 	for e in _victims:
 		if e.hp<=0: continue
 		hits+=1

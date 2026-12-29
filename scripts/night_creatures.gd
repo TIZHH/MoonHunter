@@ -78,6 +78,7 @@ func shield(g,e,amount,origin):
 
 func interrupt(g,e,color):
 	if is_same(fuse,e): fuse=null
+	if e.species=="spider": g.night.snare.cancel(e)
 	if e.charge>0 or e.windup>0: g.fx("interrupt",e.p,color,0.34)
 	e.windup=0.0
 	e.charge=0.0
@@ -235,6 +236,7 @@ func update(g,e,dt,target:Vector2,lured,speed):
 		e.charge=maxf(0,e.charge-dt)
 		e.p=e.launch.lerp(e.lock,1-e.charge/r.duration)
 		if e.charge<=0:
+			if g.night.snare.land(g,e,r): return
 			g.fx("ring",e.p,g.RED,0.22,r.radius)
 			g.play_fx("thud")
 			if g.hero.distance_to(e.p)<=r.radius: g.hurt(r.name,e.p-g.hero)
@@ -268,6 +270,7 @@ func update(g,e,dt,target:Vector2,lured,speed):
 		e.lured=lured
 		e.launch=e.p
 		e.lock=e.patient.p if e.has("patient") else g.bound(target)
+		if e.species=="spider": g.night.snare.begin(g,e)
 		if not e.has("patient"): g.play_fx("raise")
 		return
 	var hold=r.get("hold",r.reach*0.62)

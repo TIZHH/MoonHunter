@@ -128,7 +128,7 @@ func hud(g):
 	var need=maxi(1,n.need())
 	g.mid(_clock(remaining),640,36,33,g.GOLD if remaining<=60 else g.WHITE,true)
 	g.mid("等级  %d"%n.level,486,33,19,ICE,true)
-	if n.gold+n.pending>0 and (g.pincer_live() or n.clash.active() or n.creatures.defer_choices(g)):
+	if n.gold+n.pending>0 and n.defer_choices(g):
 		g.mid("稍后选 ×%d"%(n.gold+n.pending),767,33,17,g.GOLD,true)
 	else:
 		g.mid("%d / %d"%[n.xp,need],767,33,17,g.PALE)
@@ -217,6 +217,25 @@ func _clash_hint(g,c) -> bool:
 		if (c.guard!=null and c.guard.hp>0) or (c.charger!=null and c.charger.hp>0):
 			g.draw_encounter_label("破甲 · 趁现在回身反击",g.MINT)
 			return true
+	return false
+
+func spider_hint(g) -> bool:
+	var snare=g.night.snare
+	if g.glade.phase in ["flank","track","lock","rush"]: return false
+	if snare.spider!=null:
+		var kind=snare.kind(g,snare.spider)
+		var text="跳蛛锁定 · 走出红圈"
+		match kind:
+			"grass": text="萤草能截停跳蛛 · 准备反击"
+			"ice": text="冰草能截停跳蛛 · 落地减速"
+			"fire": text="火草能截停跳蛛 · 落地爆燃"
+			"both": text="跳蛛落草 · 冰火齐发"
+			"wire": text="雷网能截停跳蛛 · 落地放电"
+		g.draw_encounter_label(text,g.MINT if kind!="" else g.GOLD,snare.spider.lock.y<180)
+		return true
+	if g.elapsed-snare.caught_at<g.night.creatures.by_id.spider.stun:
+		g.draw_encounter_label("跳蛛已截停",g.MINT)
+		return true
 	return false
 
 func shell_hint(g) -> bool:

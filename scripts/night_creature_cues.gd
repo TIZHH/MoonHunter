@@ -2,14 +2,38 @@ extends RefCounted
 
 const SIDES=[-1,1]
 const WINGS=[Color("ffbc65"),Color("ff92dc")]
+const CAUGHT=[
+	"........bb.",
+	".......bwwb",
+	"......bwwab",
+	".bb..bwwab.",
+	"bwwbbwwab..",
+	"bawwwwab...",
+	".baaaab....",
+	"..baab.....",
+	"...bb......"
+]
+const LEAF=[
+	"..bbbb",
+	".baawb",
+	"bawacb",
+	"bwacb.",
+	"bacb..",
+	"bb...."
+]
 var _shield:Texture2D
+var _check:Texture2D
+var _leaf:Texture2D
 
 func warning(g,e,r):
 	match e.species:
 		"spider":
 			var remaining=e.windup+(e.charge if e.charge>0 else r.duration)
-			_jump(g,e.launch,e.lock)
-			_zone(g,e.lock,r.radius,0,clampf(remaining/(r.windup+r.duration),0,1))
+			var left=clampf(remaining/(r.windup+r.duration),0,1)
+			var kind=g.night.snare.kind(g,e) if g.night.active else ""
+			_jump(g,e,r)
+			if kind.is_empty(): _zone(g,e.lock,r.radius,0,left)
+			else: _snare_zone(g,e.lock,r.radius,left,kind)
 		"lantern":
 			_heal(g,e,clampf(e.windup/r.windup,0,1))
 		"moth":
@@ -100,15 +124,71 @@ func _zone(g,p,radius,inner,left,bomb_radius=0.0):
 			for side in SIDES:
 				g.draw_line(tip,tip+dir.rotated(side*0.72)*9,light,3)
 
-func _jump(g,start,landing):
-	var lift=clampf(start.distance_to(landing)*0.25,24,64)
+func jump_lift(g,e):
+	var room=maxf(0.0,minf(e.launch.y,e.lock.y)-g.FIELD.position.y)
+	return minf(room,clampf(e.launch.distance_to(e.lock)*0.22,24,60))
+
+func _jump(g,e,r):
+	# Only the endpoint can spring a trap. The path stays gold across grass.
+	var lift=jump_lift(g,e)
+	var progress=1.0-e.charge/r.duration if e.charge>0 else 0.0
 	for i in 10:
 		var t=i*0.1
+		if t<progress: continue
 		var u=t+0.06
-		var a=start.lerp(landing,t)+Vector2.UP*(4*lift*t*(1-t))
-		var b=start.lerp(landing,u)+Vector2.UP*(4*lift*u*(1-u))
+		var a=e.launch.lerp(e.lock,t)+Vector2.UP*(4*lift*t*(1-t))
+		var b=e.launch.lerp(e.lock,u)+Vector2.UP*(4*lift*u*(1-u))
 		g.draw_line(a,b,g.INK,5)
 		g.draw_line(a,b,g.GOLD,2)
+
+func _snare_zone(g,p,radius,left,kind):
+	# Inward teeth and a tick also distinguish the safe landing by shape.
+	if _check==null: _check=g.Pixels.texture(CAUGHT,g.MINT)
+	var hue=g.MINT
+	if kind=="wire": hue=g.HUES[g.STAG]
+	elif kind=="ice": hue=g.HUES[g.CROW]
+	elif kind=="fire" or kind=="both": hue=g.GOLD
+	if not g.subtle: g.draw_circle(p,radius,Color(g.MINT,0.10))
+	_arc(g,p,radius,g.MINT)
+	_arc(g,p,radius-7,g.WHITE,-PI/2,-PI/2+TAU*left)
+	for i in 4:
+		var dir=Vector2.from_angle(PI*0.25+i*PI*0.5)
+		g.night.forms.chevron(g,p+dir*(radius-12),-dir,8,hue)
+	var badge=p+Vector2.UP*radius
+	if badge.y<g.FIELD.position.y: badge=p+Vector2.DOWN*radius
+	if badge.distance_to(g.hero)<36:
+		badge=p+Vector2.RIGHT*(radius if p.x<g.CENTER.x else -radius)
+	g.sprite(_check,badge,3)
+
+func snared(g,e):
+	# Bind the legs while keeping the spider's eyes and health visible.
+	var p=e.p.round()+Vector2.DOWN*7
+	for s in SIDES:
+		var d=Vector2(18,s*7)
+		g.draw_line(p-d,p+d,g.INK,6)
+		g.draw_line(p-d,p+d,g.MINT,3)
+		g.diamond(p+d,3,g.WHITE)
+	g.diamond(p,5,g.INK)
+	g.diamond(p,3,g.WHITE)
+
+func web_catch(g,f,t):
+	var alpha=minf(1.0,(1-t)*3)
+	var shade=Color(f.c,alpha)
+	var spread=1.0-pow(1.0-t,3)
+	var radius=lerpf(f.r,22.0,spread)
+	var prev=f.p+Vector2.RIGHT*radius
+	for i in range(1,9):
+		var axis=Vector2.from_angle(TAU*i/8.0)
+		var vertex=(f.p+axis*radius).round()
+		var point=f.p.direction_to(prev.lerp(vertex,0.5))*(radius*0.76)+f.p
+		g.draw_line(prev,point,shade,2)
+		g.draw_line(point,vertex,shade,2)
+		prev=vertex
+		if g.subtle: continue
+		if _leaf==null: _leaf=g.Pixels.texture(LEAF,g.MINT)
+		var leaf=f.p+axis*(22+spread*(23+10*(i%3)))-Vector2.DOWN*21*sin(t*PI)
+		g.sprite(_leaf,leaf,2,Color(Color.WHITE,alpha),axis.x<0)
+		g.diamond(vertex,3,Color(g.WHITE,alpha))
 
 func _heal(g,e,left):
 	g.draw_line(e.p,e.lock,g.INK,5)

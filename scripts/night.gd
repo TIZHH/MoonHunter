@@ -13,6 +13,7 @@ var loot=preload("res://scripts/night_loot.gd").new()
 var thunder=preload("res://scripts/night_thunder.gd").new()
 var director=preload("res://scripts/night_director.gd").new()
 var creatures=preload("res://scripts/night_creatures.gd").new()
+var snare=preload("res://scripts/night_snare.gd").new()
 var hammer=preload("res://scripts/night_hammer.gd").new()
 var crossfire=preload("res://scripts/night_crossfire.gd").new()
 var clash=preload("res://scripts/night_clash.gd").new()
@@ -126,10 +127,13 @@ func open_skill(g):
 	focus=0
 	g.mode="night_skill"
 
+func defer_choices(g):
+	return director.pincer_active(g) or clash.active() or king.defer_choices() or creatures.defer_choices(g) or snare.defer_choices(g)
+
 func resolve(g):
 	if g.mode!="fight": return
 	# Loot still lands during timed counters. Only defer the choice screen.
-	if (gold>0 or pending>0) and (director.pincer_active(g) or clash.active() or king.defer_choices() or creatures.defer_choices(g)): return
+	if (gold>0 or pending>0) and defer_choices(g): return
 	var f=g.free_build
 	if gold>0:
 		f.offers=draft.choices(g)

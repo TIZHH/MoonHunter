@@ -120,7 +120,7 @@ func tick(g,dt):
 	for i in g.glade.patches.size():
 		rest[i]=maxf(0.0,rest[i]-dt)
 		var committed=g.glade.phase in ["lock","rush"] and i==g.glade.patch_index
-		if not committed:
+		if not committed and not g.night.snare.holds_patch(g,i):
 			left[i]=maxf(0,left[i]-dt)
 			frost[i]=maxf(0,frost[i]-dt)
 		var p=g.glade.patches[i]

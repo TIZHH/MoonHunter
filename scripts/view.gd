@@ -678,7 +678,9 @@ func draw_monster(e):
 	elif e.has("species"):
 		var pose=0 if e.ice>0 else int(elapsed*(10 if e.windup>0 else 5)+e.phase)%2
 		if e.species=="spider" and e.charge>0:
-			p.y-=sin(PI*e.charge/night.creatures.by_id.spider.duration)*30
+			var flight=e.charge/night.creatures.by_id.spider.duration
+			p.y-=4*creature_cues.jump_lift(self,e)*flight*(1-flight)
+		if e.get("snared_until",0)>elapsed: pose=0
 		var skin="beetle_open" if e.get("shell_until",0)>elapsed else e.species
 		creature_art.draw(self,skin,p,3,tint,e.dir.x<0,pose)
 		if skin=="beetle":
@@ -894,6 +896,7 @@ func draw_effect(f):
 	match f.k:
 		"critical","carry_fire","arc_fire","flare","chain_label": impact_art.draw(self,f)
 		"shell_break": creature_cues.shell_break(self,f,t)
+		"web_catch": creature_cues.web_catch(self,f,t)
 		"shatter": impact_art.draw_shatter(self,f,t)
 		"arrow_hit","arrow_turn","arrow_bend": impact_art.draw_arrow(self,f,t)
 		"bridge_splash": bridge_art.splash(self,p,t,f.r)
@@ -1686,6 +1689,7 @@ func draw_fight():
 	var slam_guard=null
 	for e in enemies:
 		if e.hp>0 and e.get("shell_until",0)>elapsed: creature_cues.open_shell(self,e)
+		if e.hp>0 and e.get("snared_until",0)>elapsed: creature_cues.snared(self,e)
 		if e.hp>0 and e.has("crab") and e.crab_phase!="chase": crab_art.warning(self,e)
 		if e.hp<=0 or (e.windup<=0 and e.charge<=0): continue
 		if e.has("slam"): slam_guard=e
@@ -2149,6 +2153,7 @@ func draw_hud(slam_left=0.0):
 		bamboo_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif night.active and night_art.hammer_hint(self): pass
 	elif night.active and night_art.shell_hint(self): pass
+	elif night.active and night_art.spider_hint(self): pass
 	elif night.active and elapsed<night.king.notice_until and not night.king.notice.is_empty():
 		draw_encounter_label(night.king.notice,MINT)
 	elif night.active and night_art.pincer_notice(self): pass

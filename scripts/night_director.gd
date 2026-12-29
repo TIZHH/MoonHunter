@@ -94,6 +94,7 @@ func _next_panther(g,now):
 
 func resume(g):
 	g.night.creatures.reset()
+	g.night.snare.reset()
 	# All three schedules use the absolute night clock. Restoring a minute
 	# does not roll enemies or consume random values from earlier minutes.
 	_seek_pack(g)
@@ -256,6 +257,25 @@ func _can_add_lantern(g):
 		total+=1
 	return total<g.night.creatures.rules.limit
 
+# On the first jump, leave a clear walk to the nearer patch. A runner
+# approaches from behind so moving to the plant also opens a retreat.
+func _spider_sites(g,room):
+	if not g.glade.active: return {}
+	var r=rules.spider_intro
+	var patches=g.glade.patches
+	var index=0 if g.hero.distance_squared_to(patches[0])<=g.hero.distance_squared_to(patches[1]) else 1
+	var plant=patches[index]
+	if g.hero.distance_to(plant)>r.walk: return {}
+	var side=1 if index==0 else -1
+	var runner=g.hero-Vector2.RIGHT*(side*r.runner)
+	if r.runner<_layout.rules.safe or not room.has_point(runner) or not _layout._free(g,runner,0): return {}
+	for offset in r.offsets:
+		var p=plant+Vector2(offset[0],offset[1])*side
+		if not room.has_point(p) or p.distance_to(g.hero)<_layout.rules.safe: continue
+		if p.distance_to(runner)<_layout.rules.spacing or not _layout._free(g,p,0): continue
+		return {"patch":index,"points":[p,runner]}
+	return {}
+
 # The faster bomb catches up with the shield just as its fuse starts.
 # Place all three or leave the original formation intact.
 func _shell_sites(g,room,side,lane):
@@ -372,6 +392,9 @@ func pack(g):
 	var rank=_minute==r.minute and index>=0 and index<r.rows.size()
 	if rank and (index%2==0 or _anchor==Vector2.ZERO): _anchor=g.hero
 	var species="" if king or escort!=null or rank else g.night.creatures.choose(g,_minute,_batch,previous,_due)
+	var spider={}
+	if species=="spider" and count==2 and previous<g.night.creatures.by_id.spider.start:
+		spider=_spider_sites(g,room)
 	var shell=rules.shell_pair
 	var sites=[]
 	if _minute==shell.minute and escort==null:
@@ -390,7 +413,10 @@ func pack(g):
 		var kind=int(pattern.kinds[(_cursor+i)%pattern.kinds.size()])
 		if (kind==3 and armored) or (kind>0 and _alive[kind]>=pattern.caps[kind-1]): kind=0
 		var point=null
-		if not sites.is_empty():
+		if not spider.is_empty():
+			kind=0
+			point=spider.points[i]
+		elif not sites.is_empty():
 			kind=0
 			point=sites[i]
 		elif king:
@@ -433,7 +459,14 @@ func pack(g):
 			g.night.creatures.assign(g,e,"beetle" if i==0 else "bomb",scale*shell.beetle_health if i==0 else scale,speed)
 			e.shell_pair=true
 		elif not species.is_empty() and kind==0:
-			g.night.creatures.assign(g,e,species,scale,speed)
+			var health=scale if spider.is_empty() else scale*rules.spider_intro.health
+			g.night.creatures.assign(g,e,species,health,speed)
+			if not spider.is_empty():
+				e.spider_intro=true
+				e.intro_patch=spider.patch
+				e.cd=rules.spider_intro.delay
+				g.night.creatures.hint=rules.spider_intro.hints[spider.patch]
+				g.night.creatures.until=g.elapsed+e.cd
 			species=""
 		_alive[kind]+=1
 		if kind==3: armored=true
