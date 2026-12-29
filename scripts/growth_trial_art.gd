@@ -280,9 +280,47 @@ func _showcase(g):
 		g.label(g.growth.card(mask,id).name,area.position.x+94,689,22,g.WHITE if chosen else g.PALE,true)
 		if chosen: g.diamond(area.end-Vector2(25,27),5,g.GOLD)
 
+func _drill(g):
+	var mask=g.current()
+	var sub=g.pair[1-g.hand]
+	var fx=g.night.reactions
+	var title="换面练习    ·    "+g.MASKS[mask]+"上场"
+	var tip=g.night.rules.weapons[mask].tip+"。按 Q 换"+g.MASKS[sub]+"，原来的靶子会留下。"
+	var color=g.PALE
+	if g.CROW in g.pair and g.WOLF in g.pair:
+		if g.elapsed-fx.last_shatter<fx.rules.shatter.notice:
+			title="碎冰成功    ·    波及 %d 只靶"%fx.splash_count
+			tip="首轮命中减速目标，碎冰向外炸开。按 R 可再次练习。"
+			color=g.GOLD
+		elif mask==g.CROW:
+			if g.swap_cue:
+				tip="现在按 Q 换烬狼，第一枪打中冰蓝标记的目标就能炸开碎冰。"
+				color=g.MINT
+			else:
+				tip="靠近一群靶子，用霜鸦的箭或 E 减速，等冰蓝标记亮起。"
+		elif g.swap_cue:
+			tip="让第一枪打中金色标记的目标，看看周围哪几只靶被击退。"
+			color=g.GOLD
+		elif g.mask_cd>0:
+			tip="只有换上烬狼的第一枪能碎冰。按 R 重练，或等 Q 冷却后换回霜鸦。"
+		else:
+			tip="按 Q 换霜鸦，靠近靶群用箭或 E 减速，再换烬狼打第一枪。"
+	g.label(title,30,28,21,g.HUES[mask],true)
+	g.label(tip,30,53,17,color)
+	var wait="%.1f 秒"%g.mask_cd if g.mask_cd>0 else "Q"
+	g.button(Rect2(702,9,181,46),"换"+g.MASKS[sub]+"   "+wait,"trial_swap")
+	g.button(Rect2(896,9,142,46),"重置   R","trial_reset")
+	g.button(Rect2(1051,9,209,46),"返回准备   V / Esc","trial_leave")
+	g.draw_rect(Rect2(0,616,1280,104),Color("080e20f7"))
+	g.mid("WASD 移动     左键瞄准     Q 换面     E 技能     空格冲刺     练习不影响正式开局",640,637,16,g.PALE,true)
+	g.free_build_art.hud(g)
+
 func hud(g):
 	g.draw_rect(Rect2(0,0,1280,65),Color("080e20f7"))
 	g.draw_rect(Rect2(0,63,1280,2),g.BLUE)
+	if g.swap_drill:
+		_drill(g)
+		return
 	g.draw_rect(Rect2(411,8,2,48),g.BLUE)
 	_card(g)
 	_partner(g)

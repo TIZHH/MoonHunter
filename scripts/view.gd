@@ -123,6 +123,7 @@ var clock_time = 0.0
 var sound_on = true
 var shake_on = true
 var guide=true
+var swap_cue=false
 var trained=false
 var buttons = []
 var hover = Vector2(-1,-1)
@@ -303,7 +304,7 @@ func heading(s,hint):
 func draw_help():
 	heading("猎人手册","萤火林   ·   守到天亮，生存 20 分钟")
 	var rows=[
-		["准备","Tab 换搭档，Q 选谁先上场。战斗时按 Q 交换上场和后备。"],
+		["准备","Tab 换搭档，Q 选首发。准备页按 V 试武器，按 R 练习换面。"],
 		["战斗","WASD 移动，自动普攻。按住左键瞄准，按空格冲刺。"],
 		["放技能","按 E 或右键释放上场面具的技能。换面后可用另一副面具的 E。"],
 		["搭档出手","普攻每命中 %d 轮，后备自动帮忙，下次冲刺有额外效果。一轮多箭只算一次。"%bond.rules.interval],
@@ -869,6 +870,7 @@ func draw_effect(f):
 	var p=f.p
 	match f.k:
 		"critical","carry_fire","arc_fire","flare","chain_label": impact_art.draw(self,f)
+		"shatter": impact_art.draw_shatter(self,f,t)
 		"arrow_hit","arrow_turn","arrow_bend": impact_art.draw_arrow(self,f,t)
 		"bridge_splash": bridge_art.splash(self,p,t,f.r)
 		"keg_burst": kegs.draw_burst(self,f,t)
@@ -1482,6 +1484,9 @@ func draw_fight():
 			if f.k in ["reaction","chain_label"]: draw_effect(f)
 		for f in effects:
 			if f.k=="critical": draw_effect(f)
+	var marked=night.reactions.opportunity(self)
+	swap_cue=marked!=null
+	if swap_cue: impact_art.draw_frost_mark(self,marked,night.reactions.armed)
 	if wind_evo.kind==wind_evo.DRAGON: wind_evo_art.head(self)
 	if fox_links.armed: fox_art.marks(self)
 	if blade.phase!="idle": blade_art.draw(self)

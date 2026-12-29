@@ -8,7 +8,7 @@ var ui_pressed=false
 func _ready():
 	prepare_view()
 
-func open(host,choice,apply_card):
+func open(host,choice,apply_card,drill=false):
 	residue=0.0
 	hover=Vector2(-1,-1)
 	buttons.clear()
@@ -18,7 +18,7 @@ func open(host,choice,apply_card):
 
 	# Pitch variation shares audio channels, never the hunt's random stream.
 	sound_hook=host.emit_sound.bind(visual_rng) if host.sound_hook.is_valid() else Callable()
-	setup(host,choice,apply_card)
+	setup(host,choice,apply_card,drill)
 	show()
 	queue_redraw()
 
@@ -51,6 +51,8 @@ func handle(event):
 					if not button_info[0].has_point(event.position): continue
 					ui_pressed=true
 					if button_info[1]=="trial_leave": return true
+					if button_info[1]=="trial_swap": switch_mask()
+					if button_info[1]=="trial_reset": open(get_parent(),offer,false,true)
 					if button_info[1]=="trial_toggle": open(get_parent(),offer,not enhanced)
 					if button_info[1]=="trial_shape": _show_shape(offer[0],button_info[2])
 					return false
@@ -61,8 +63,9 @@ func handle(event):
 	if not event is InputEventKey or not event.pressed or event.echo: return false
 	match event.keycode:
 		KEY_ESCAPE,KEY_V: return true
-		KEY_R: open(get_parent(),offer,enhanced)
-		KEY_TAB: open(get_parent(),offer,not enhanced)
+		KEY_R: open(get_parent(),offer,enhanced,swap_drill)
+		KEY_TAB:
+			if not swap_drill: open(get_parent(),offer,not enhanced)
 		KEY_LEFT,KEY_RIGHT:
 			if showcase:
 				var i=growth.SHAPES.find(offer[1])

@@ -560,6 +560,7 @@ func exchange_decks():
 func switch_mask():
 	if mask_cd>0: return
 	exchange_decks()
+	if not free_build.ranks.is_empty(): night.reactions.switched(self)
 	if glint.active: glint.tick(self,0.0)
 	mask_cd=MaskPass.rules.switch_seconds
 	queued_card=false
@@ -1090,8 +1091,14 @@ func chill(e,layers,owner=CROW,react=true,arrow=false):
 	if e.hp<=0 or e.immune>0 or e.ice>0: return
 	if not free_build.ranks.is_empty():
 		var bonus=growth.arrow_slow() if arrow else null
+		var duration=night.rules.slow_duration+(bonus.seconds if bonus!=null else 0)
 		e.frost=1
-		e.slow_left=maxf(e.get("slow_left",0.0),night.rules.slow_duration+(bonus.seconds if bonus!=null else 0))
+		if owner==CROW and current()==CROW and WOLF in pair:
+			# Reserve slows can extend movement penalties, never the Q window.
+			var until=e.get("frost_until",0.0) if e.get("frost_turn",-1)==hand_revision else 0.0
+			e.frost_turn=hand_revision
+			e.frost_until=maxf(until,elapsed+duration)
+		e.slow_left=maxf(e.get("slow_left",0.0),duration)
 		# A weaker secondary hit must not overwrite an enhanced arrow.
 		e.slow_factor=minf(e.get("slow_factor",1.0),bonus.speed_factor if bonus!=null else night.rules.slow_factor)
 		return
@@ -2739,6 +2746,7 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 		if not free_build.ranks.is_empty() and mult==1.0 and current()==mask:
 			volley.charge=traits.release(self,mask)
 			burst_haste=night.paths.launch(self,mask,volley,w)
+			if mask==WOLF: night.reactions.launch(self,volley)
 		var speed=w.speed*free_build.projectile_speed()
 		volley.scale=free_build.projectile_size()
 		var half=int(w.count/2)
@@ -3111,6 +3119,7 @@ func update_shots(dt):
 					var count = group.count(e)
 					if free_build.ranks.is_empty() and (count==3 or b.weapon.get("ignite",false)): ignite(e)
 					hit(e,(shot_damage+carried)*b.mult,WOLF,-1 if count>1 and el==ICE else el,b.plus,b.volley.get("origin",old),b.mult==1.0,hot)
+					if b.volley.has("frost_turn"): night.reactions.shatter(self,b,e)
 					if count==1 and b.mult==1.0: strike_fuse(e)
 					if group.size()==1 and b.mult==1.0 and b.volley.get("hand",-1)==hand_revision:
 						weapon_landed(b.mask,e,b.volley.origin,b.v.normalized(),0.0,b.volley)
@@ -3727,6 +3736,8 @@ func update_enemy(e,dt,lure):
 		e.slow_left=e.get("slow_left",0.0)-dt
 		if e.slow_left<=0:
 			e.frost=0
+			e.erase("frost_turn")
+			e.erase("frost_until")
 			e.slow_factor=1.0
 	if e.burn>0:
 		e.burn-=dt

@@ -16,13 +16,13 @@ func _try_growth(index):
 	free_build.focus=index
 	_open_range(free_build.offers[index])
 
-func _open_range(choice):
+func _open_range(choice,drill=false):
 	if _range_cache==null:
 		_range_cache=preload("res://scripts/growth_trial.gd").new()
 		add_child(_range_cache)
 	trial_room=_range_cache
 	trial_room.ui_pressed=false
-	trial_room.open(self,choice,true)
+	trial_room.open(self,choice,not drill,drill)
 
 func _leave_trial():
 	if trial_room==null: return
@@ -74,7 +74,7 @@ func make_audio():
 		channels.append(player)
 	var specs={"critical":[2100,145,0.14,0.23],"arrow":[880,260,0.09,0.45],"slash":[380,65,0.14,0.64],"zap":[940,110,0.11,0.35],
 		"ember":[1160,96,0.16,0.54],"split":[480,1570,0.12,0.24],
-		"frost":[1860,320,0.23,0.32],
+		"frost":[1860,320,0.23,0.32],"shatter":[1930,118,0.21,0.52],
 		"weave":[410,1010,0.32,0.08],"pluck":[1540,198,0.21,0.16],
 		"pursuit":[330,1130,0.19,0.14],"silk":[1250,175,0.22,0.18],
 		"raise":[210,548,0.32,0.10],"thud":[155,37,0.28,0.29],"lantern":[600,1420,0.44,0.01],
@@ -97,6 +97,9 @@ func make_audio():
 			var sample_value=lerpf(sin(phase),visual_rng.randf_range(-1,1),s[3])
 			if id=="critical":
 				sample_value=sample_value*0.56+sin(phase*0.18)*0.74+sin(phase*1.65)*0.22
+			if id=="shatter":
+				# A short brittle attack followed by the low impact of the shot.
+				sample_value=sample_value*exp(-4*t)+0.66*sin(phase*0.078)*minf(1,t*18)
 			if id=="bell":
 				var overtones=sin(phase*2.72)*0.52+sin(phase*4.13)*0.39+sin(phase*6.8)*0.19
 				sample_value=sin(phase)*0.93+overtones*exp(-3*t)
@@ -108,7 +111,7 @@ func emit_sound(id,rng=null):
 	if not sound_on: return
 	var ch=channels[channel]
 	ch.stream=sounds[id]
-	ch.volume_db=-7 if id in ["arrow","gun","zap","slash","crack","split"] else -3
+	ch.volume_db=-7 if id in ["arrow","gun","zap","slash","crack","split","shatter"] else -3
 	ch.pitch_scale=(visual_rng if rng==null else rng).randf_range(0.96,1.04)
 	ch.play()
 	channel=(channel+1)%channels.size()
@@ -375,6 +378,9 @@ func activate(action,v=0,_right=false):
 				mode="pause"
 		"resume":
 			if mode=="pause": mode="fight"
+		"night_drill":
+			if night.active and mode=="free_menu":
+				_open_range([pair[free_build.edit],-1],true)
 		"night_practice":
 			if night.active and mode=="free_menu":
 				_open_range([pair[free_build.edit],growth.SHAPES[0]])
@@ -508,7 +514,7 @@ func _input(event):
 		if k>=KEY_1 and k<=KEY_4: activate("free_stat",(k-KEY_1+1)*(-1 if event.shift_pressed else 1))
 		if k in [KEY_A,KEY_D]: activate("free_main",-1 if k==KEY_A else 1)
 		if k in [KEY_W,KEY_S]: activate("free_link",-1 if k==KEY_W else 1)
-		if k==KEY_R: activate("free_refund")
+		if k==KEY_R: activate("night_drill" if night.active else "free_refund")
 		if k==KEY_TAB: activate("free_pair")
 		if k==KEY_G: activate("free_road",-1 if event.shift_pressed else 1)
 		if k==KEY_Q: activate("free_edit",1-free_build.edit)

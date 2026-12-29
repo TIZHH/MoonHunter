@@ -332,7 +332,9 @@ func _hand(g,i,x):
 	g.label("E   "+_loadout(g,i),x+160,676,18,g.WHITE,true)
 	g.mid(state,x+381,676,17,g.MINT if cd<=0 else g.PALE,true)
 	var action="上场" if active else ("Q 换面" if g.mask_cd<=0 else "Q %.1f"%g.mask_cd)
-	g.label(action,x+79,702,16,g.PALE)
+	var chance=g.swap_cue and mask==g.WOLF
+	if chance: action="首枪" if active else "Q 碎冰"
+	g.label(action,x+79,702,16,g.GOLD if chance else g.PALE,chance)
 	var msg=_effect_hint(g,mask,f.links[i])
 	var bait=g.live_decoy()
 	if bait!=null and bait.mask==mask: msg="空格引爆假身" if g.dash_cd<=0 else "假身挡弹"
@@ -341,6 +343,8 @@ func _hand(g,i,x):
 	elif mask==g.WOLF and g.wolf_links.pending>0: msg="倒序回燃 ×%d"%g.wolf_links.pending
 	elif active and g.blade.phase=="aim": msg="走位调线  %.1f 秒"%(ceilf(g.blade.left*10)/10)
 	elif active and g.wind_evo.kind==g.wind_evo.SHIELD: msg="风盾 ×%d"%g.wind_evo.remaining
+	if msg=="" and chance:
+		msg="首轮近射命中冰标，炸开追兵" if active else "换烬狼，近射冰标炸开追兵"
 	if msg=="" and active and not f.ranks.is_empty(): msg=g.night.paths.hint(g,mask)
 	if msg!="":
 		g.label(msg,x+160,702,16,g.GOLD)

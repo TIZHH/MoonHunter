@@ -98,6 +98,7 @@ func menu(g):
 	g.buttons.clear()
 	g.label("萤火林",138,105,41,g.WHITE,true)
 	g.label("生存 %d 分钟"%roundi(g.night.rules.duration/60.0),317,101,23,g.GOLD,true)
+	g.free_build_art._button(g,Rect2(755,62,211,51),"换面练习   R","night_drill")
 	g.free_build_art._button(g,Rect2(989,62,151,51),"返回   Esc","free_leave")
 	_mask(g,0,138)
 	_mask(g,1,658)
@@ -212,7 +213,10 @@ func _summary(g,finished):
 		g.button(Rect2(629,575,427,60),"重新开始   R","free_retry",0,true)
 	else:
 		if not _inspect(g,0,137) and not _inspect(g,1,653):
-			g.mid("鼠标移到 E 技能或已学的被动上，查看效果",640,520,19,g.WHITE,true)
+			var tip="鼠标移到 E 技能或已学的被动上，查看效果"
+			if g.CROW in g.pair and g.WOLF in g.pair:
+				tip="霜鸦减速后按 Q，烬狼近射第一枪能炸开追兵    ·    鼠标移到 E 或被动上看效果"
+			g.mid(tip,640,520,19,g.WHITE,true)
 			var combo=g.bond.combo(g)
 			g.mid("普攻命中 %d 轮后，下次冲刺触发%s    ·    %s"%[g.bond.rules.interval,combo.name,combo.tip],640,550,17,g.PALE)
 		g.button(Rect2(222,575,378,60),"返回标题   T","free_leave")

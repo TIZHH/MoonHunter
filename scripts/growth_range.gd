@@ -4,6 +4,7 @@ var range_rules=JSON.parse_string(FileAccess.get_file_as_string("res://data/grow
 var offer=[]
 var enhanced=false
 var showcase=false
+var swap_drill=false
 var restarts=0
 var _snapshot={}
 var _refill_at=INF
@@ -14,7 +15,8 @@ var _opening_volley={}
 var _opening=true
 var _watch_swing=false
 
-func setup(host,selection:Array,with_upgrade:bool):
+func setup(host,selection:Array,with_upgrade:bool,drill=false):
+	swap_drill=drill
 	if not _snapshot.is_empty(): restarts+=1
 	offer=selection.duplicate()
 	enhanced=with_upgrade
@@ -108,9 +110,10 @@ func burning_trial() -> bool:
 
 func _place_targets():
 	_refill_at=INF
-	for offset in range_rules.offsets:
+	var layout=range_rules.swap_drill if swap_drill else range_rules
+	for offset in layout.offsets:
 		var e=spawn(0,CENTER+Vector2(offset[0],offset[1]))
-		e.hp=range_rules.hp
+		e.hp=layout.hp
 		e.maxhp=e.hp
 		e.speed=0
 		# Stay still even on contact, but retain normal DoTs, mark expiry,

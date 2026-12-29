@@ -51,6 +51,29 @@ const FLASH=[
 	".awa.....",
 	".aa......"
 ]
+# The same ice core sits between open wings or a pair of closing fangs.
+const FROST_WINGS=[
+	"...........",
+	"bb...b...bb",
+	"bab.bab.bab",
+	"baabawabaab",
+	".bwbwaabwb.",
+	"..bbaadbb..",
+	"....bab....",
+	".....b.....",
+	"..........."
+]
+const FROST_FANGS=[
+	".b.......b.",
+	"byb..b..byb",
+	"byybbabbyyb",
+	"bybbawabbyb",
+	"bybbwaabbyb",
+	".bybaadbyb.",
+	".bybbabbyb.",
+	"..bwwbwwb..",
+	"...bb.bb..."
+]
 const GOLD=Color("ffe960")
 const AMBER=Color("ff8e2c")
 const ORANGE=Color("ff5e23")
@@ -59,6 +82,8 @@ var _labels={}
 var _star:Texture2D
 var _fire:Texture2D
 var _bolt:Texture2D
+var _wings:Texture2D
+var _fangs:Texture2D
 
 func _label(mult:int):
 	if _labels.has(mult): return _labels[mult]
@@ -101,6 +126,69 @@ func draw(g,f):
 			g.draw_rect(Rect2(x-46,y-18,92,26),Color(g.INK,alpha*0.87))
 			g.draw_rect(Rect2(x-46,y-13,3,16),Color(f.c,alpha))
 			g.mid(f.text,x+2,y+1,17,Color(f.c,alpha),true)
+
+func draw_frost_mark(g,e,armed):
+	if _wings==null:
+		_wings=g.Pixels.texture(FROST_WINGS,g.HUES[g.CROW])
+		_fangs=g.Pixels.texture(FROST_FANGS,g.HUES[g.CROW])
+	# Bracket the actual target even when a crowd leaves no room for a stamp.
+	var color=g.GOLD if armed else g.HUES[g.CROW]
+	for side in [-1,1]:
+		for height in [-1,1]:
+			var p=(e.p+Vector2(side*(e.r+5),height*10)).round()
+			var tip=p-Vector2(side*6,0)
+			var foot=p-Vector2(0,height*6)
+			g.draw_line(p,tip,g.INK,6)
+			g.draw_line(p,foot,g.INK,6)
+			g.draw_line(p,tip,color,3)
+			g.draw_line(p,foot,color,3)
+	var lift=e.r+(51 if e.get("night_elite",false) else 37)
+	for direction in [Vector2.UP,Vector2(-0.75,-0.75),Vector2(0.75,-0.75),Vector2.DOWN]:
+		var at=(e.p+direction*lift).round()
+		if not g.FIELD.has_point(at) or at.distance_squared_to(g.hero)<42*42: continue
+		var clear=true
+		for other in g.enemies:
+			if other.hp>0 and not is_same(other,e) and at.distance_squared_to(other.p)<(other.r+23)**2:
+				clear=false
+				break
+		if clear:
+			g.sprite(_fangs if armed else _wings,at,3)
+			break
+
+func draw_shatter(g,f,t):
+	if t<0 or t>=1: return
+	var p:Vector2=f.p.round()
+	var spread=1.0-pow(1.0-t,3)
+	var alpha=minf(1.0,(1.0-t)*2.3)
+	var ice=Color(g.HUES[g.CROW],alpha)
+	var light=Color(g.WHITE,alpha)
+	var ember=Color(g.HUES[g.WOLF],alpha)
+	var count=4 if g.subtle else 8
+	var step=TAU/count
+	# Open gaps in the true hit boundary as the splinters fly through them.
+	var gap=step*(0.06+0.36*spread)
+	var rim=Color(ice,0.72*(1.0-t))
+	for i in count:
+		var angle=f.a+i*step
+		g.draw_arc(p,f.r,angle+gap,angle+step-gap,8,rim,2)
+		var axis=Vector2.from_angle(angle)
+		var reach=f.r*(0.34+spread*(0.66 if i%2==0 else 0.43))
+		var tip=p+axis*reach
+		var length=minf(reach-f.r*0.18,(24 if i%2==0 else 16)*(1.0-t))
+		var heel=tip-axis*length
+		var ridge=heel+axis*length*0.3
+		g.draw_line(heel.round(),ridge.round(),ice,6)
+		g.draw_line(ridge.round(),tip.round(),ice,3)
+		g.draw_line((ridge+axis.orthogonal()*2).round(),tip.round(),light,2)
+		# The sparks on the outgoing side carry farther along the shot.
+		var offset=(i+0.5)*step
+		var spark_axis=Vector2.from_angle(f.a+offset)
+		var spark=(p+spark_axis*f.r*(0.31+spread*(0.47+0.17*cos(offset)))).round()
+		g.draw_line(spark-spark_axis*minf(f.r*0.13,12-10*t),spark,Color(ORANGE,alpha),3)
+		g.draw_rect(Rect2(spark-Vector2(2,2),Vector2(4,4)),ember)
+		if not g.subtle:
+			var chip=(heel+axis.orthogonal()*(5+10*t)).round()
+			g.draw_rect(Rect2(chip,Vector2(3,3)),ice)
 
 func draw_arrow(g,f,t):
 	if t<0: return

@@ -4,11 +4,85 @@ static var rules=JSON.parse_string(FileAccess.get_file_as_string("res://data/nig
 var sound_at=-1.0
 var label_at=-1.0
 var pause_at=-1.0
+var armed=false
+var last_shatter=-INF
+var splash_count=0
+var _near=[]
 
 func reset():
 	sound_at=-1.0
 	label_at=-1.0
 	pause_at=-1.0
+	armed=false
+	last_shatter=-INF
+	splash_count=0
+	_near.clear()
+
+# hand_revision also advances on automatic deck changes. Only the Q action
+# may arm a shot, and only slows from the immediately preceding turn qualify.
+func switched(g):
+	armed=g.current()==g.WOLF and g.pair[1-g.hand]==g.CROW
+
+func launch(g,volley):
+	if not armed: return
+	armed=false
+	volley.frost_turn=g.hand_revision-1
+
+func _marked(g,e,turn):
+	return e.frost>0 and e.get("frost_turn",-1)==turn and g.elapsed<e.get("frost_until",0.0)
+
+func _inside(center,e):
+	return e.hp>0 and e.p.distance_squared_to(center)<=rules.shatter.radius**2
+
+# Show one actionable target. Single enemies do not gain a damage bonus.
+func opportunity(g):
+	if g.free_build.ranks.is_empty() or g.CROW not in g.pair or g.WOLF not in g.pair: return null
+	if g.current()==g.CROW:
+		if g.mask_cd>0: return null
+	elif not armed: return null
+	var turn=g.hand_revision-int(armed)
+	var closest=null
+	var best=rules.shatter.reach**2
+	for e in g.enemies:
+		if e.hp<=0 or not _marked(g,e,turn): continue
+		var distance=e.p.distance_squared_to(g.hero)
+		if distance>best: continue
+		for other in g.enemies:
+			if is_same(e,other) or not _inside(e.p,other): continue
+			closest=e
+			best=distance
+			break
+	return closest
+
+# Resolve after the direct pellet, even on a lethal hit. Every pellet and
+# penetration shares one volley. No recursive hit, crit, transfer or aid.
+func shatter(g,b,target):
+	var r=rules.shatter
+	var volley=b.volley
+	if not _marked(g,target,volley.frost_turn): return
+	if target.p.distance_squared_to(volley.origin)>r.reach**2: return
+	var center=target.p
+	for e in g.enemies:
+		if is_same(e,target) or not _inside(center,e): continue
+		var distance=e.p.distance_squared_to(center)
+		var index=_near.size()
+		while index>0 and _near[index-1].p.distance_squared_to(center)>distance: index-=1
+		if index>=r.limit: continue
+		if _near.size()>=r.limit: _near.pop_back()
+		_near.insert(index,e)
+	if _near.is_empty(): return
+	volley.erase("frost_turn")
+	splash_count=_near.size()
+	last_shatter=g.elapsed
+	for e in _near:
+		if e.k<g.BOSS and not e.get("night_elite",false) and not e.has("panther") and e.windup<=0 and e.charge<=0:
+			e.push=volley.origin.direction_to(e.p)*r.push
+		g.damage(e,r.damage*g.power,false,g.WOLF,center)
+	_near.clear()
+	g.fx("shatter",center,g.HUES[g.CROW],r.life,r.radius,Vector2.ZERO,b.v.angle())
+	_show(g,center,"碎冰 %d 敌"%splash_count,g.GOLD)
+	g.play_fx("shatter")
+	if not g.subtle: g.impact_time=maxf(g.impact_time,r.stop)
 
 func _show(g,p,text,color):
 	if g.elapsed<label_at or g.subtle: return
