@@ -683,6 +683,9 @@ func draw_monster(e):
 			p.y-=4*creature_cues.jump_lift(self,e)*flight*(1-flight)
 		if e.get("snared_until",0)>elapsed: pose=0
 		var skin="beetle_open" if e.get("shell_until",0)>elapsed else e.species
+		if skin=="reaver":
+			if e.windup>0: pose=2
+			elif night.creatures.reaver.active() and is_same(night.creatures.reaver.blade.reaver,e): pose=3
 		if skin=="bat": creature_art.bat(self,e,p,tint,pose)
 		elif skin=="mouse": creature_art.mouse(self,e,p,tint,pose)
 		else: creature_art.draw(self,skin,p,3,tint,e.dir.x<0,pose)
@@ -1765,6 +1768,12 @@ func draw_fight():
 			var parry=slash_ready and in_technique(guard_move,protect,aim,b.p)
 			if dual_guard: parry=parry or in_technique(guard_move,hero,aim,b.p)
 			if not aid.is_empty(): parry=parry or in_technique(guard_move,aid[0],aid[1],b.p)
+			if b.has("reaver"):
+				creature_cues.reaver_blade(self,b)
+				if not b.spent and (can_counter or parry):
+					draw_arc(b.p,18,0,TAU,16,INK,5)
+					draw_arc(b.p,18,0,TAU,16,GOLD,3)
+				continue
 			if can_counter or parry:
 				draw_arc(b.p,14,0,TAU,12,INK,4)
 				draw_arc(b.p,14,0,TAU,12,GOLD,2)
@@ -2195,6 +2204,8 @@ func draw_hud(slam_left=0.0):
 		draw_encounter_label(night.king.notice,MINT)
 	elif night.active and night_art.pincer_notice(self): pass
 	elif night.active and night_art.chime_hint(self): pass
+	elif night.active and night.creatures.reaver.dangerous() and night.creatures.reaver.blade.stage!="out" and glade.phase not in ["flank","track","lock","rush"]:
+		draw_encounter_label("飞刃折返 · 躲开回程红线",GOLD)
 	elif night.active and night_art.heal_hint(self): pass
 	elif night.active and night_art.mouse_hint(self): pass
 	elif night.active and night_art.ember_prompt and glade.phase not in ["flank","track","lock","rush"]:

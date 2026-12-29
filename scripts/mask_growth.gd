@@ -323,6 +323,9 @@ func _parry(g,a,old,width):
 		g.parries+=1
 		if b.get("gold_tail",false): g.reward_banner("回刃截弹")
 		g.fx("ring",b.p,g.GOLD,0.17,17)
+		if b.has("reaver"):
+			g.night.creatures.reaver.reflect(g,b,rule.damage*g.power)
+			continue
 		if b.has("wing_source") and g.night.creatures.wings.reflect(g,b,rule.damage*g.power): continue
 		var e=g.nearest(b.p,rule.reach)
 		if e!=null:

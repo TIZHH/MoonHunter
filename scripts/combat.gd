@@ -1306,6 +1306,7 @@ func damage(e,amount,direct=true,owner=-1,origin=null):
 	e.hurt = 0.075
 	if e.hp>0: return
 	if is_same(e,night.creatures.runner): night.creatures.runner=null
+	if e.get("species","")=="reaver": night.creatures.reaver.cancel(self,e)
 	if is_same(e,night.snare.spider): night.snare.cancel(e)
 	if e.has("wing_order"): night.creatures.wings.release(e)
 	if is_same(e,night.creatures.heal_cut.lamp): night.creatures.heal_cut.cancel(e)
@@ -2351,6 +2352,9 @@ func deflect(origin,mult,move=null,dir=Vector2.RIGHT,beam_end=null):
 			continue
 		if count<=3:
 			var reflected=16.0*power*mult
+			if b.has("reaver"):
+				night.creatures.reaver.reflect(self,b,reflected)
+				continue
 			if b.has("wing_source") and night.creatures.wings.reflect(self,b,reflected): continue
 			var target=lamp.foe if b.has("lamp_spark") and lamp.foe!=null else nearest(b.p,550)
 			if target!=null:
@@ -2513,6 +2517,7 @@ func ground_shot(p,post):
 		if b.p.distance_squared_to(point)>relay.width*relay.width: continue
 		if closest==null or p.distance_squared_to(b.p)<p.distance_squared_to(closest.p): closest=b
 	if closest==null: return
+	closest.t=0
 	shots.erase(closest)
 	if closest.get("gold_tail",false): reward_banner("雷柱截弹")
 	fx("ring",closest.p,MINT,0.18,26)
@@ -3037,6 +3042,10 @@ func update_shots(dt):
 	for b in shots.duplicate():
 		# A borrowed fox blade can parry a later bullet during this same pass.
 		if b.t<=0: continue
+		if b.has("reaver"):
+			night.creatures.reaver.travel(self,b,dt,bait)
+			if b.t<=0: shots.erase(b)
+			continue
 		var old=b.p
 		if gale.active and gale.phase in ["blow","reverse"]:
 			if drift.advance(self,b,minf(b.t,dt)): continue

@@ -55,6 +55,10 @@
     "beetle_depth": 258, "beetle_health": 1.65, "bomb_depth": 344, "angles": [36, -36],
     "hint": "火囊兽亮红圈再击杀 · 爆炸能破盾"
   },
+  "reaver_intro": {
+    "minute": 9, "batch": 7, "clear_batches": 2,
+    "depth": 390, "lead": 316, "spread": 64, "health": 1.55
+  },
   "mantis_intro": {
     "minute": 10, "batch": 7, "clear_batches": 1,
     "depth": 334, "lead": 245, "spread": 25

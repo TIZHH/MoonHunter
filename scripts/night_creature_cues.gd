@@ -1,6 +1,37 @@
 extends RefCounted
 
 const SIDES=[-1,1]
+const BLADES=[[
+	"....bbbbbb...",
+	"..bbwwwwwab..",
+	".bwwbaaaaab..",
+	"bwbb.bccaab..",
+	"bb...bbbabb..",
+	".....bawab...",
+	"....bawab....",
+	"...bawab.....",
+	"..bbabbb...bb",
+	"..baaccb.bbwb",
+	"..baaaaabwwb.",
+	"..bawwwwwbb..",
+	"...bbbbbb...."
+],[
+	"....bbbb.....",
+	"....bwwwbb...",
+	".....bbawwb..",
+	"......bbaawb.",
+	"......bbcaawb",
+	".....baabcaab",
+	"..bbbawabbb..",
+	"baacbaab.....",
+	"bwaacbb......",
+	".bwaabb......",
+	"..bwwabb.....",
+	"...bbwwwb....",
+	".....bbbb...."
+]]
+var _blades=[]
+var _spent_blades=[]
 const WINGS=[Color("ffbc65"),Color("ff92dc")]
 const FEATHER=[
 	"bbbb....",
@@ -104,6 +135,9 @@ var _gold_feather:Texture2D
 
 func warning(g,e,r):
 	match e.species:
+		"reaver":
+			_blade_lane(g,e.p,e.lock,r.radius,false)
+			_blade_clock(g,e.lock,r.radius,e.windup/r.windup)
 		"bat":
 			if not e.get("bat_hit",false): _swoop(g,e,r)
 		"spider":
@@ -126,6 +160,60 @@ func warning(g,e,r):
 		"oracle":
 			_zone(g,e.lock,r.radius,r.inner,clampf(e.windup/r.windup,0,1))
 			if g.night.active or e.has("practice_cast"): _chime(g,e,r)
+
+func _blade_clock(g,at,radius,left):
+	var turn=clampf(left,0,1)*TAU
+	g.draw_arc(at,radius,0,TAU,28,g.INK,5)
+	if turn>0:
+		g.draw_arc(at,radius,-PI/2,turn-PI/2,28,g.RED if left>0.25 else g.WHITE,3)
+
+func _blade_lane(g,start,end,radius,returning):
+	var length=start.distance_to(end)
+	if length<1: return
+	var axis=start.direction_to(end)
+	var edge=axis.orthogonal()*radius
+	g.draw_line(start,end,Color(g.RED,0.13),radius*2)
+	for side in SIDES:
+		g.draw_line(start+edge*side,end+edge*side,Color(g.RED,0.58),1.5)
+	if length<46: return
+	var a=start+axis*19
+	var b=end-axis*16
+	g.draw_dashed_line(a,b,g.INK,5,8)
+	g.draw_dashed_line(a,b,g.RED,2,8)
+	if length<72: return
+	var point=start.lerp(end,0.62)
+	g.night.forms.chevron(g,point,axis,7,g.WHITE)
+	if returning: g.night.forms.chevron(g,point-axis*11,axis,7,g.GOLD)
+
+# Two hand-drawn angles and their quarter turns. Cache the spent palette
+# separately so a harmless returning blade never flashes dangerous red.
+func _blade_frames(g,frames,hue):
+	frames.resize(4)
+	for i in 2:
+		var image=g.Pixels.bitmap(BLADES[i],hue)
+		frames[i]=ImageTexture.create_from_image(image)
+		image.rotate_90(CLOCKWISE)
+		frames[i+2]=ImageTexture.create_from_image(image)
+
+func reaver_blade(g,b):
+	var r=g.night.creatures.by_id.reaver
+	var spent=b.get("spent",false)
+	var outbound=b.stage=="out"
+	var target=b.tip if outbound else b.home
+	var frames=_spent_blades if spent else _blades
+	if frames.is_empty(): _blade_frames(g,frames,g.PALE if spent else g.RED)
+	var p=b.p.round()
+	if not spent:
+		_blade_lane(g,b.p,target,r.radius,not outbound)
+		if b.stage=="wait": _blade_clock(g,p,r.radius,b.left/r.pause)
+		elif outbound: g.diamond(target,5,g.RED)
+		if not g.subtle:
+			var spin=g.elapsed*14
+			for side in SIDES:
+				var angle=spin+PI*0.5*side
+				g.draw_arc(p,14,angle-1.1,angle,6,Color(g.RED,0.78),3)
+	var index=floori(g.elapsed*(10 if g.subtle else 18))%4
+	g.sprite(frames[index],p,2,Color("8ea9cbba") if spent else g.WHITE)
 
 # Gold predicts a break. The mint shield and timer only appear on contact.
 # Keep this marker off the remaining flight path, even at the field edge.

@@ -7,12 +7,12 @@
     {"minute":3,"step":2,"ids":["lantern","beetle","bat","spider","beetle","bat"]},
     {"minute":5,"step":2,"ids":["moth","spider","bat","lantern","beetle","moth","bat"]},
     {"minute":7,"step":2,"ids":["bomb","bat","beetle","moth","spider","bomb","lantern"]},
-    {"minute":9,"step":2,"ids":["spider","bomb","beetle","lantern","moth","bat"]},
-    {"minute":10,"step":2,"ids":["mantis","bat","moth","mantis","beetle","bomb","lantern","spider"]},
-    {"minute":12,"step":2,"ids":["beetle","lantern","bat","mantis","spider","bomb","moth"]},
-    {"minute":13,"step":2,"ids":["oracle","bat","beetle","bomb","spider","mantis","oracle","moth","lantern"]},
-    {"minute":15,"step":2,"ids":["mantis","lantern","beetle","bat","spider","moth","bomb","mantis","oracle"]},
-    {"minute":17,"step":2,"ids":["moth","spider","bomb","bat","oracle","lantern","beetle","mantis","bat"]},
+    {"minute":9,"step":2,"ids":["spider","bomb","beetle","lantern","moth","bat","reaver"]},
+    {"minute":10,"step":2,"ids":["mantis","bat","moth","mantis","beetle","bomb","lantern","spider","reaver"]},
+    {"minute":12,"step":2,"ids":["beetle","lantern","bat","mantis","spider","bomb","moth","reaver"]},
+    {"minute":13,"step":2,"ids":["oracle","bat","beetle","bomb","spider","mantis","oracle","moth","lantern","reaver"]},
+    {"minute":15,"step":2,"ids":["mantis","lantern","beetle","bat","spider","moth","bomb","mantis","oracle","reaver"]},
+    {"minute":17,"step":2,"ids":["moth","spider","bomb","bat","oracle","lantern","beetle","mantis","bat","reaver"]},
     {"minute":19,"step":2,"ids":["bomb","mantis","bat","spider","beetle","lantern","oracle","moth"]}
   ],
   "rows": [
@@ -49,6 +49,10 @@
     {"id":"mouse","name":"逐晶鼠","start":171,"role":"带晶逃跑","action":"背着蓝晶跑向另一边的萤草","tip":"抢到菱形处拦住它，击杀多掉蓝晶",
       "hp":94,"speed":173,"body":12,"cap":1,"approach":[86,140,200],"bend":104,
       "pause":0.45,"stumble":1.28,"hide":0.33,"catch_radius":32,"bonus":4,"scatter":26,"notice":1.1,
-      "return_margin":0.25,"return_flash":0.28}
+      "return_margin":0.25,"return_flash":0.28},
+    {"id":"reaver","name":"回刃兽","start":550,"role":"回旋","action":"投出飞刃后侧移，飞刃停一下再返回","tip":"侧移后看回程红线，赤狐可以弹反",
+      "hp":53,"speed":70,"body":16,"cap":1,"delay":0.48,"windup":0.84,"reach":435,"hold":290,
+      "out_speed":410,"back_speed":460,"pause":0.58,"overshoot":112,"flank":110,
+      "radius":21,"cooldown":4.4,"warning_gap":0.18,"flash":0.32}
   ]
 }

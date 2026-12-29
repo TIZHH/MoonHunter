@@ -7,6 +7,7 @@ var hint=""
 var until=-INF
 var introduced={}
 var bat=preload("res://scripts/night_bat.gd").new()
+var reaver=preload("res://scripts/night_reaver.gd").new()
 var mouse=preload("res://scripts/night_mouse.gd").new()
 var runner=null
 var heal_cut=preload("res://scripts/night_heal_cut.gd").new()
@@ -30,6 +31,7 @@ func reset():
 	until=-INF
 	introduced.clear()
 	runner=null
+	reaver.reset()
 	heal_cut.reset()
 	wings.reset()
 	sweep.reset()
@@ -155,9 +157,10 @@ func prefer(g,p,mask,nearest):
 	return fuse if p.distance_to(fuse.p)<reach else nearest
 
 func defer_choices(g):
+	if reaver.dangerous(): return true
 	if g.elapsed-shell_at<by_id.beetle.stagger or crack_target(g,fuse)!=null: return true
 	for e in g.enemies:
-		if e.hp>0 and (e.windup>0 or e.charge>0) and e.get("species","")=="bat": return true
+		if e.hp>0 and (e.windup>0 or e.charge>0) and e.get("species","") in ["bat","reaver"]: return true
 	return heal_cut.defer_choices(g) or wings.busy(g) or sweep.defer_choices(g) or chime.defer_choices(g)
 
 func _break_shell(g,e,source="shell"):
@@ -222,11 +225,13 @@ func _can_warn(g,e,r):
 		e.patient=patient
 		return true
 	if not e.has("wing_order") and wings.busy(g): return false
+	if reaver.dangerous(): return false
 	if g.glade.phase in ["flank","track","lock","rush"]: return false
 	if g.night.crossfire.archer!=null or g.night.clash.hold_warnings(): return false
 	# Leave room for a frost arrow landing after the attack locks.
 	var duration=r.get("duration",0.0)
 	if e.species=="bat": duration=duration/r.min_dive_speed+r.warning_gap
+	if e.species=="reaver": duration=reaver.duration(r)
 	if g.night.director.next_panther-g.elapsed<=r.windup+duration: return false
 	for other in g.enemies:
 		if other.hp<=0 or (other.windup<=0 and other.charge<=0): continue
@@ -241,6 +246,9 @@ func _resolve(g,e,r):
 	var point=e.p
 	var hit=false
 	match e.species:
+		"reaver":
+			reaver.launch(g,e,r)
+			return
 		"spider":
 			e.charge=r.duration
 			g.play_fx("dash")
@@ -284,6 +292,7 @@ func _resolve(g,e,r):
 
 func update(g,e,dt,target:Vector2,lured,speed):
 	var r=by_id[e.species]
+	if e.species=="reaver" and reaver.sidestep(g,e,dt,speed): return
 	if e.species=="mouse":
 		var previous=e.mouse_state
 		var returning=e.mouse_returned
@@ -364,6 +373,7 @@ func update(g,e,dt,target:Vector2,lured,speed):
 		e.lured=lured
 		e.launch=e.p
 		e.lock=e.patient.p if e.has("patient") else g.bound(target)
+		if e.species=="reaver": reaver.aim(g,e,r)
 		if e.species=="oracle":
 			chime.caster=e
 			if hint==r.name+" · "+r.tip: until=-INF

@@ -445,8 +445,7 @@ func _shell_sites(g,room,side,lane):
 	return []
 
 # The bat flies beside one runner. The mantis catches two runners in its
-# fan. The oracle brings a rank of three that cannot reach the ring
-# centre before the first cast.
+# fan. The reaver and the oracle throw from behind a rank of three.
 # Keep the vertical exit clear, shifting the rank together near a wall.
 func _guarded_sites(g,room,r,count):
 	var gap=r.spread if count==4 else 2*r.spread
@@ -567,6 +566,8 @@ func pack(g):
 		debut=_spider_sites(g,room)
 	elif species=="lantern" and count==3 and previous<g.night.creatures.by_id.lantern.start:
 		debut=_lantern_sites(g,room)
+	elif species=="reaver" and count==4 and previous<g.night.creatures.by_id.reaver.start:
+		debut=_guarded_sites(g,room,rules.reaver_intro,count)
 	elif species=="mantis" and count==3 and previous<g.night.creatures.by_id.mantis.start:
 		debut=_guarded_sites(g,room,rules.mantis_intro,count)
 	elif species=="oracle" and count==4 and previous<g.night.creatures.by_id.oracle.start:
@@ -587,7 +588,7 @@ func pack(g):
 			wing_sites=_moth_sites(g,room)
 		# Adjacent packs retain their bodies and timing. Approach from
 		# the flanks without aiming an extra charge or arrow at the gap.
-		for intro in [wings,pair,rules.mantis_intro,rules.oracle_intro]:
+		for intro in [wings,pair,rules.reaver_intro,rules.mantis_intro,rules.oracle_intro]:
 			if _minute!=intro.minute or _batch==intro.batch or absi(_batch-int(intro.batch))>intro.clear_batches: continue
 			plain_flank=true
 			flank=true
@@ -700,7 +701,7 @@ func pack(g):
 				e.maxhp*=intro.patient_health
 				e.hp=e.maxhp*intro.remaining
 				e.bound_until=g.elapsed+intro.patient_rest
-		elif not debut.is_empty() and species in ["bat","mantis","oracle"]:
+		elif not debut.is_empty() and species in ["bat","reaver","mantis","oracle"]:
 			if i==0:
 				var health=scale*rules[species+"_intro"].get("health",1.0)
 				g.night.creatures.assign(g,e,species,health,speed)
