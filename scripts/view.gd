@@ -1389,9 +1389,11 @@ func draw_fire_guide():
 	fire_hint=hint+"  %.1f 秒"%left
 
 func draw_fight():
+	var web_live=night.web.active(self)
 	draw_texture_rect(COURT if queen and boss!=null else FOREST,SCREEN,false)
 	if mirror!=null: mirror_art.ground(self)
 	elif glade.active:
+		if web_live: creature_cues.web_floor(self,night.web)
 		glade_art.floor_art(self)
 		if night.king.active: king_art.ground(self)
 		if wisp.active: wisp_art.ground(self)
@@ -1558,6 +1560,7 @@ func draw_fight():
 		if e.hp<=0: continue
 		if e.has("fire_origin"): creature_cues.fire_charge(self,e)
 		draw_monster(e)
+		if web_live and night.web.catches(self,e): creature_cues.web_feet(self,e.p,e.r,false)
 		if e.windup>0 and e.has("patient"): healer=e
 	# Draw above the ground shadows but below attacks and warnings.
 	if pincer_live(): night_art.pincer_marks(self)
@@ -1842,6 +1845,7 @@ func draw_fight():
 			draw_circle(b.p,8,RED)
 			diamond(b.p,5,WHITE)
 	actor(current(),hero,aim,Color(1,1,1,0.52 if invul>0 and not subtle and int(elapsed*16)%2 else 1.0))
+	if web_live and dash<=0 and night.web.contains(hero): creature_cues.web_feet(self,hero,PLAYER_RADIUS,true)
 	if borrowed.left>0:
 		for i in borrowed.left:
 			var dot=hero+Vector2((i-(borrowed.left-1)*0.5)*13,30)
@@ -2255,6 +2259,7 @@ func draw_hud(slam_left=0.0):
 	elif night.active and night_art.mouse_hint(self): pass
 	elif night.active and night_art.ember_prompt and glade.phase not in ["flank","track","lock","rush"]:
 		draw_encounter_label("侧移躲箭 · 让它点燃萤草",GOLD)
+	elif night.active and slam_left<=0 and not wire_notice and night_art.web_hint(self): pass
 	elif night.active and elapsed-night.creatures.sweep.trap.caught_at<night.creatures.by_id.mantis.grass_notice and glade.phase not in ["flank","track","lock","rush"]:
 		draw_encounter_label("横扫入草",MINT)
 	elif night.active and elapsed<night.creatures.until and glade.phase not in ["flank","track","lock","rush"]:

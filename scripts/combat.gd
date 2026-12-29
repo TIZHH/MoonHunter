@@ -681,6 +681,7 @@ func start_wave():
 	night.forms.reset()
 	night.reactions.reset()
 	night.fox_return.reset()
+	night.web.reset()
 	night.hammer.reset()
 	night.crossfire.reset()
 	night.clash.reset()
@@ -3980,6 +3981,7 @@ func update_enemy(e,dt,lure):
 		return
 	var speed=e.speed
 	if e.frost>0: speed*=e.get("slow_factor",0.72)
+	if e.k==0 and elapsed<night.web.until: speed=night.web.slow(self,e,speed)
 	# Pause the countdown of the next attack, never a live warning.
 	# Keeping the remaining cooldowns avoids a synchronized volley on release.
 	var hold_for_arrow=e.k==1 and night.active and night.creatures.heal_cut.teaching(self)
@@ -4121,6 +4123,7 @@ func step(dt):
 		if reed.active: reed.dash(self,old_pos,bound(hero))
 	else:
 		var pace=resin.slow(self) if resin.active else 1.0
+		if night.web.active(self) and night.web.contains(hero): pace=minf(pace,night.web.rules.hunter)
 		hero+=walking.normalized()*dt*hunter.walk_speed*free_build.speed()*pace
 	hero=bound(hero)
 	if alley.active: hero=rubble.move_hunter(self,old_pos,hero)
@@ -4195,6 +4198,7 @@ func step(dt):
 		if z.k=="bait": lure=z.p
 	if queen and boss!=null: loom.tick(self,dt,lure)
 	if night.clash.phase!="idle": night.clash.tick(self,dt,lure)
+	if night.active: night.web.begin_step(self)
 	for i in enemies.size():
 		var e=enemies[i]
 		if e.hp<=0: continue

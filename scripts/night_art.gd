@@ -355,6 +355,11 @@ func spider_hint(g) -> bool:
 	if snare.spider!=null:
 		var kind=snare.kind(g,snare.spider)
 		var text="跳蛛锁定 · 走出红圈"
+		if kind.is_empty() and g.elapsed>=g.night.web.rules.start:
+			text="走出红圈 · 引追兵踩网"
+			var spider=snare.spider
+			if g.elapsed<spider.get("web_lesson",0) and not spider.lured:
+				text="往左退 · 引追兵踩网" if spider.launch.x>spider.lock.x else "往右退 · 引追兵踩网"
 		match kind:
 			"grass": text="萤草能截停跳蛛 · 准备反击"
 			"ice": text="冰草能截停跳蛛 · 落地减速"
@@ -367,6 +372,19 @@ func spider_hint(g) -> bool:
 		g.draw_encounter_label("跳蛛已截停",g.MINT)
 		return true
 	return false
+
+func web_hint(g) -> bool:
+	var web=g.night.web
+	if not web.active(g) or g.glade.phase in ["flank","track","lock","rush"]: return false
+	var below=web.p.y<180
+	if g.dash<=0 and web.contains(g.hero):
+		g.draw_encounter_label("踩到蛛网 · 空格冲出" if g.dash_cd<=0 else "走出蛛网 · 追兵更慢",g.GOLD,below)
+	elif web.count>0:
+		g.draw_encounter_label("蛛网减速 · 追兵 × %d"%web.count,g.MINT,below)
+	elif g.elapsed-web.born_at<web.rules.notice:
+		g.draw_encounter_label("绕到网后 · 让追兵减速",g.GOLD,below)
+	else: return false
+	return true
 
 func begin_arrows():
 	_marked_grass=0

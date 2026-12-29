@@ -18,6 +18,7 @@
     "relay": {"priority":4,"text":"跳电传火 · 雷光把火带给另一只敌人"},
     "storm": {"priority":5,"text":"雷火暴击 · 鸣鹿暴击燃敌，跳电传火"},
     "spider": {"priority":5.5,"text":"引蛛落草 · 借萤草或雷网截停跳蛛"},
+    "web": {"priority":5.54,"text":"蛛网拦追 · 引追兵踏进跳蛛留下的网"},
     "heal_cut": {"priority":5.75,"text":"截断绿线 · 穿过灯灵的绿线，阻止治疗"},
     "arrow_cut": {"priority":5.85,"text":"引箭断疗 · 引射手的箭穿过绿线，打断治疗"},
     "tower_cut": {"priority":5.8,"text":"雷塔截流 · 鸣鹿截断治疗，向两端放电"},

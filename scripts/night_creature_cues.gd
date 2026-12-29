@@ -91,6 +91,16 @@ const CAUGHT=[
 	"..baab.....",
 	"...bb......"
 ]
+const WEB_KNOT=[
+	".bb.............bb.",
+	"bawb...........bwab",
+	".baabbb.....bbbaab.",
+	"..bbbaabbbbbaabbb..",
+	".bb..bbbawabbb..bb.",
+	"baabbbaaabaaabbbaab",
+	".bbaaabb...bbaaabb.",
+	"...bbb.......bbb..."
+]
 const LEAF=[
 	"..bbbb",
 	".baawb",
@@ -177,6 +187,9 @@ var _tower_bell:Texture2D
 var _shield:Texture2D
 var _bat_shield:Texture2D
 var _check:Texture2D
+var _web_mat:Texture2D
+var _web_hunter:Texture2D
+var _web_runner:Texture2D
 var _leaf:Texture2D
 var _sweep_leaf:Texture2D
 var _spark:Texture2D
@@ -633,6 +646,68 @@ func snared(g,e):
 		g.diamond(p+d,3,g.WHITE)
 	g.diamond(p,5,g.INK)
 	g.diamond(p,3,g.WHITE)
+
+# Rasterize the sagging cross threads once on a two-pixel grid. Knots
+# stay fixed on the ground even as the outer lifetime ring runs down.
+func _weave():
+	var img=Image.create(77,77,false,Image.FORMAT_RGBA8)
+	var mid=Vector2(38,38)
+	for i in 8:
+		var a=Vector2.from_angle(i*PI/4)
+		var b=Vector2.from_angle((i+1)*PI/4)
+		for radius in [8,16,25,36]:
+			var start=mid+a*radius
+			var end=mid+b*radius
+			var sag=mid+(a+b)*radius*0.35
+			for j in 41:
+				var t=j/40.0
+				var point=start.lerp(sag,t).lerp(sag.lerp(end,t),t)
+				var thread=Color("898cd8") if j<5 or j>35 else Color("6269ac")
+				img.set_pixelv(Vector2i(point.round()),thread)
+		for j in 39:
+			var point=Vector2i((mid+a*j).round())
+			var hue=Color("969fe3") if i%2==0 else Color("afb9f1")
+			if j==16 or j==25 or j==36: hue=Color("e0eaff")
+			img.set_pixelv(point,hue)
+	return ImageTexture.create_from_image(img)
+
+func web_floor(g,web):
+	if _web_mat==null: _web_mat=_weave()
+	var p=web.p.round()
+	var radius=web.rules.radius
+	var left=clampf((web.until-g.elapsed)/web.rules.duration,0,1)
+	var alpha=0.32+0.68*minf(1,left*5)
+	var occupied=web.count>0
+	var tint=Color("affff5") if occupied else Color.WHITE
+	var hue=g.MINT if occupied else Color("bbbcff")
+	var scale=radius/38.0
+	g.draw_circle(p,radius,Color(Color("151539"),0.56*alpha))
+	g.sprite(_web_mat,p+Vector2.DOWN*2,scale,Color(g.INK,alpha))
+	g.sprite(_web_mat,p,scale,Color(tint,0.86*alpha))
+	g.draw_arc(p,radius,0,TAU,48,Color(Color("4c5180"),alpha),2)
+	if left>0: g.draw_arc(p,radius,-PI/2,TAU*left-PI/2,48,Color(hue,alpha),2)
+	if g.subtle: return
+	# A short ripple follows the landing. The solid boundary never moves.
+	var age=g.elapsed-web.born_at
+	if age<0.28:
+		var t=clampf(age/0.28,0,1)
+		g.draw_arc(p,radius*(0.28+0.72*t),0,TAU,32,Color(hue,1-t),3)
+	for i in 8:
+		var axis=Vector2.from_angle(i*PI/4)
+		var knot=(p+axis*radius).round()
+		g.draw_rect(Rect2(knot-Vector2(3,3),Vector2(6,6)),Color(g.INK,alpha))
+		g.draw_rect(Rect2(knot-Vector2(2,2),Vector2(4,4)),Color(hue,alpha))
+		var glint=fposmod(age*0.68+i*0.375,1.0)
+		if glint>0.32: continue
+		var at=(p+axis*radius*(0.34+glint*1.7)).round()
+		g.draw_rect(Rect2(at-Vector2(2,2),Vector2(4,4)),Color(g.WHITE,alpha*sin(glint*PI/0.32)))
+
+func web_feet(g,p,r,hunter):
+	if _web_hunter==null:
+		_web_hunter=g.Pixels.texture(WEB_KNOT,g.GOLD)
+		_web_runner=g.Pixels.texture(WEB_KNOT,g.MINT)
+	var foot=p+Vector2.DOWN*(r+11 if hunter else r+4)
+	g.sprite(_web_hunter if hunter else _web_runner,foot,2)
 
 func web_catch(g,f,t):
 	var alpha=minf(1.0,(1-t)*3)

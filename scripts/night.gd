@@ -17,6 +17,7 @@ var fire_guard=preload("res://scripts/night_fire_guard.gd").new()
 var fire_charge=preload("res://scripts/night_fire_charge.gd").new()
 var fox_return=preload("res://scripts/night_fox_return.gd").new()
 var snare=preload("res://scripts/night_snare.gd").new()
+var web=preload("res://scripts/night_web.gd").new()
 var hammer=preload("res://scripts/night_hammer.gd").new()
 var crossfire=preload("res://scripts/night_crossfire.gd").new()
 var clash=preload("res://scripts/night_clash.gd").new()
@@ -53,6 +54,7 @@ func prepare(g,enabled):
 	fire_guard.reset()
 	fire_charge.reset()
 	fox_return.reset()
+	web.reset()
 	recap.reset()
 	level=1
 	stat_offers.clear()
@@ -143,6 +145,7 @@ func double_order(g) -> int:
 	return stage
 
 func defer_choices(g):
+	if web.defer_choices(g): return true
 	if not fox_return.active.is_empty(): return true
 	if double_order(g)>0: return true
 	if g.grass_wire.active and g.elapsed-g.grass_wire.charge_at<g.grass_wire.rules.charge_flash: return true

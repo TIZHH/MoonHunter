@@ -24,10 +24,10 @@ func cancel(e):
 		spider=null
 		owner=-1
 
-func _site(g):
+func _site(g,include_reserved=false):
 	if spider==null or spider.hp<=0 or not g.night.active or not g.glade.active: return MISS
 	var field=g.glade
-	var reserved=field.phase in ["lock","rush"]
+	var reserved=not include_reserved and field.phase in ["lock","rush"]
 	# Only the centre of the landing counts. The warning radius describes
 	# damage to the hunter, not a sweep through every plant on the way.
 	for i in field.patches.size():
@@ -57,6 +57,10 @@ func land(g,e,r):
 	if not is_same(e,spider): return false
 	var site=_site(g)
 	var credit=owner
+	# A reserved plant or wire still occupies the ground, even though
+	# the spider cannot consume it. Only a clean miss leaves silk.
+	if site==MISS and g.hero.distance_squared_to(e.lock)>r.radius*r.radius and _site(g,true)==MISS:
+		g.night.web.spin(g,e.lock)
 	cancel(e)
 	if site==MISS: return false
 	# Release before applying a potentially lethal trap or its area effects.

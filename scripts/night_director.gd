@@ -123,6 +123,7 @@ func _next_panther(g,now):
 func resume(g):
 	g.night.creatures.reset()
 	g.night.snare.reset()
+	g.night.web.reset()
 	# All three schedules use the absolute night clock. Restoring a minute
 	# does not roll enemies or consume random values from earlier minutes.
 	_seek_pack(g)
@@ -277,11 +278,11 @@ func _support_site(g,room,guard,offsets):
 		if _layout._free(g,p,0): return p
 	return null
 
-func _can_add_lantern(g):
+func _can_introduce(g,id):
 	var total=0
 	for e in g.enemies:
 		if e.hp<=0 or not e.has("species"): continue
-		if e.species=="lantern": return false
+		if e.species==id: return false
 		total+=1
 	return total<g.night.creatures.rules.limit
 
@@ -351,6 +352,48 @@ func _spider_at(g,room,index):
 		return {"patch":index,"points":[p,runner]}
 	return {}
 
+# A short lead lets the spider land first. The two runners then converge
+# on the hunter's old position as the hunter retreats down the lane.
+func _web_sites(g,room):
+	var r=rules.web_intro
+	var spider=g.night.creatures.by_id.spider
+	if not g.glade.active or g.glade.phase in ["flank","track","lock","rush"]: return []
+	if next_panther-g.elapsed<=spider.delay+spider.windup+spider.duration: return []
+	if not _can_introduce(g,"spider") or g.live_decoy()!=null: return []
+	if 2*r.spread<_layout.rules.spacing: return []
+	var patches=g.glade.patches
+	var wire=g.grass_wire
+	if wire.left>0 and g.hero.distance_to(Geometry2D.get_closest_point_to_segment(g.hero,patches[0],patches[1]))<=wire.rules.width: return []
+	for i in patches.size():
+		var radius=g.glade.rules.frost_radius if g.grass.frost[i]>0 else g.glade.rules.radius
+		if g.hero.distance_to(patches[i])<=radius: return []
+	for side in [1,-1]:
+		var exit_point=g.hero-Vector2.RIGHT*side*r.exit
+		if not room.has_point(exit_point): continue
+		var clear=true
+		for e in g.enemies:
+			if e.hp<=0: continue
+			var near=Geometry2D.get_closest_point_to_segment(e.p,g.hero,exit_point)
+			# A free path now can be blocked by the time the cue appears.
+			# Allow for approaching bodies throughout the warning and leap.
+			var closing=e.speed*(spider.delay+spider.windup+spider.duration) if e.k!=2 and (e.p.x-g.hero.x)*side<0 else 0.0
+			if e.p.distance_squared_to(near)<(r.clearance+e.r+closing)**2:
+				clear=false
+				break
+		if not clear: continue
+		for lane in r.lanes:
+			var front=Vector2(side*lane[0],lane[2])
+			if front.length()<_layout.rules.safe or front.length()>spider.reach or lane[1]-lane[0]<_layout.rules.spacing: continue
+			var rear=g.hero+Vector2(side*lane[1],lane[2])
+			var points=[g.hero+front,rear+Vector2.UP*r.spread,rear+Vector2.DOWN*r.spread]
+			clear=true
+			for p in points:
+				if not room.has_point(p) or not _layout._free(g,p,0):
+					clear=false
+					break
+			if clear: return points
+	return []
+
 # Give the first healer a wounded companion and leave the middle of
 # their link open. The third runner follows from behind or to one side.
 func _lantern_sites(g,room):
@@ -392,7 +435,7 @@ func _archer_sites(g,room,r,fox):
 	if fox:
 		if minf(r.rear-r.front,r.archer-r.rear)<_layout.rules.spacing: return []
 	else:
-		if not _can_add_lantern(g): return []
+		if not _can_introduce(g,"lantern"): return []
 		if r.spread*2>g.night.creatures.by_id.lantern.reach or r.archer-r.depth<_layout.rules.spacing: return []
 	for signum in [1,-1]:
 		for angle in r.angles:
@@ -661,6 +704,8 @@ func pack(g,reaver_from_left=false):
 	elif species=="oracle" and count==4 and previous<g.night.creatures.by_id.oracle.start:
 		debut=_guarded_sites(g,room,rules.oracle_intro,count)
 	var wings=rules.moth_pair
+	var web=rules.web_intro
+	var web_sites=[]
 	var pair=rules.bat_pair
 	var duo=rules.double_charge
 	var arrow=rules.arrow_cut
@@ -674,6 +719,9 @@ func pack(g,reaver_from_left=false):
 	var plain_flank=false
 	var ember={}
 	if escort==null and not king:
+		if _minute==web.minute and _batch==web.batch:
+			species=""
+			if count==3: web_sites=_web_sites(g,room)
 		if count==3 and species.is_empty() and _alive[2]<pattern.caps[1]:
 			if fox_lane: arrow_sites=_archer_sites(g,room,lane_rule,true)
 			elif _minute==arrow.minute and _batch==arrow.batch: arrow_sites=_archer_sites(g,room,arrow,false)
@@ -687,7 +735,7 @@ func pack(g,reaver_from_left=false):
 			wing_sites=_moth_sites(g,room)
 		# Adjacent packs retain their bodies and timing. Approach from
 		# the flanks without aiming an extra charge or arrow at the gap.
-		for intro in [duo,arrow,wings,pair,rules.bomb_intro,rules.reaver_intro,rules.mantis_intro,rules.oracle_intro]:
+		for intro in [duo,arrow,web,wings,pair,rules.bomb_intro,rules.reaver_intro,rules.mantis_intro,rules.oracle_intro]:
 			if _minute!=intro.minute or _batch==intro.batch or absi(_batch-int(intro.batch))>intro.clear_batches: continue
 			plain_flank=true
 			flank=true
@@ -721,7 +769,10 @@ func pack(g,reaver_from_left=false):
 		if kind==2 and _minute==rules.ember_intro.minute and _batch+1==rules.ember_intro.batch: kind=0
 		if (kind==3 and armored) or (kind>0 and _alive[kind]>=pattern.caps[kind-1]): kind=0
 		var point=null
-		if not arrow_sites.is_empty():
+		if not web_sites.is_empty():
+			kind=0
+			point=web_sites[i]
+		elif not arrow_sites.is_empty():
 			kind=2 if i==2 else 0
 			point=arrow_sites[i]
 		elif not duo_sites.is_empty():
@@ -759,7 +810,7 @@ func pack(g,reaver_from_left=false):
 				point=_support_site(g,room,escort,rules.escort.archer)
 				if point!=null: kind=2
 				else: _recruit_archer(g,escort)
-			elif i==1 and count>=3 and _can_add_lantern(g):
+			elif i==1 and count>=3 and _can_introduce(g,"lantern"):
 				point=_support_site(g,room,escort,rules.escort.lantern)
 				if point!=null and point.distance_to(escort.p)<=g.night.creatures.by_id.lantern.reach:
 					species="lantern"
@@ -781,7 +832,15 @@ func pack(g,reaver_from_left=false):
 		if rank:
 			e.rank_until=g.elapsed+r.mark
 			e.wing=index>=2
-		if fox_lane and not arrow_sites.is_empty():
+		if not web_sites.is_empty():
+			e.web_intro=true
+			if i==0:
+				g.night.creatures.assign(g,e,"spider",scale*web.health,speed)
+				var jump=g.night.creatures.by_id.spider
+				e.web_lesson=g.elapsed+e.cd+jump.windup+jump.duration
+				g.night.creatures.hint="等红圈亮起 · 再退开"
+				g.night.creatures.until=g.elapsed+e.cd
+		elif fox_lane and not arrow_sites.is_empty():
 			e.fox_lane=true
 			if kind==2:
 				var bait=g.live_decoy()

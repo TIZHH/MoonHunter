@@ -49,6 +49,11 @@
     "offsets": [[352, 0], [340, 89], [340, -89]], "runner": 264,
     "hints": ["跳蛛来了 · 走到右上萤草等它锁定", "跳蛛来了 · 走到左下萤草等它锁定"]
   },
+  "web_intro": {
+    "minute": 5, "batch": 8, "clear_batches": 1,
+    "lanes": [[260,312,0],[308,372,110],[308,372,-110]], "spread": 42, "health": 1.8,
+    "exit": 186, "clearance": 24
+  },
   "lantern_intro": {
     "depth": 216, "spread": 128, "runner": 292, "clearance": 70,
     "delay": 0.68, "health": 2.20, "patient_health": 2.35, "remaining": 0.66, "patient_rest": 1.32,

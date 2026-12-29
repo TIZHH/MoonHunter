@@ -1,0 +1,9 @@
+{
+  "start": 300,
+  "radius": 76,
+  "duration": 3.4,
+  "hunter": 0.72,
+  "runner": 0.32,
+  "grace": 0.42,
+  "notice": 1.4
+}
