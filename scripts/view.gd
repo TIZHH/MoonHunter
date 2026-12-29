@@ -152,11 +152,19 @@ var copied_until=0
 func prepare_view():
 	keepers=[Pixels.keeper(false),Pixels.keeper(true)]
 	bell=Pixels.texture(Pixels.BELL,GOLD)
-	font.font_names=PackedStringArray(["Microsoft YaHei UI","Microsoft YaHei","SimHei"])
-	heavy.font_names=font.font_names
-	heavy.font_weight=800
-	brush.font_names=PackedStringArray(["STKaiti","KaiTi","SimSun"])
-	brush.font_weight=800
+	if OS.has_feature("linux"):
+		font=load("res://art/linux_fonts/body.otf")
+		heavy=load("res://art/linux_fonts/bold.otf")
+		brush=load("res://art/linux_fonts/title.otf")
+		var star=load("res://art/linux_fonts/star.ttf")
+		font.fallbacks=[star]
+		heavy.fallbacks=[star]
+	else:
+		font.font_names=PackedStringArray(["Microsoft YaHei UI","Microsoft YaHei","SimHei"])
+		heavy.font_names=font.font_names
+		heavy.font_weight=800
+		brush.font_names=PackedStringArray(["STKaiti","KaiTi","SimSun"])
+		brush.font_weight=800
 	for i in 4:
 		players.append(Pixels.texture(Pixels.PEOPLE[i],HUES[i]))
 		run_frames.append(Pixels.strides(i,HUES[i]))

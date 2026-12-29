@@ -1,8 +1,19 @@
 # 月影猎手
 
-**0.131.0 试玩版 · Godot 4.6.1 · Windows x64**
+**0.131.0 试玩版 · Godot 4.6.1 · Windows x64 / Linux x86_64**
 
-[本机启动](dist/MoonHunter.exe) · [离线包](dist/MoonHunter-0.131.0-Win64.zip) · [操作说明](试玩说明.txt) · [搭配与成长](面具与循环牌.md)
+[操作说明](试玩说明.txt) · [搭配与成长](面具与循环牌.md)
+
+本机打包后可从 `dist/` 启动，源码仓库不含可执行文件和试玩包。
+
+| 平台 | 启动 | 离线包 |
+| --- | --- | --- |
+| Windows x64 | [MoonHunter.exe](dist/MoonHunter.exe) | [Win64.zip](dist/MoonHunter-0.131.0-Win64.zip) |
+| Linux x86_64 | `./dist/MoonHunter.x86_64` | [Linux-x86_64.tar.gz](dist/MoonHunter-0.131.0-Linux-x86_64.tar.gz) |
+
+Linux 玩家下载离线包后完整解压，在解压出的目录执行 `./MoonHunter.x86_64`。首次连按两次 Enter 开局。F11 切换全屏。Hyprland 下推荐默认的 XWayland 路径。纯 Wayland 桌面可加 `--display-driver wayland`，在 Hyprland 平铺窗口下 F11 可能无效。
+
+Linux 存档和设置分别是 `firefly-night.dat` 和 `hunter-v2.cfg`，默认保存在 `~/.local/share/godot/app_userdata/月影猎手/`。设置了 `XDG_DATA_HOME` 时，根目录从 `~/.local/share` 改为该变量指向的目录。
 
 ## 萤火林 · 守到天亮
 
@@ -20,7 +31,21 @@ WASD 移动，自动普攻。按住左键瞄准，空格冲刺。Q 只换面，E
 
 进度保存在 `user://firefly-night.dat`。可续玩 0.127.0–0.130.0 的萤火林存档，保留已选属性、被动、形态和技能。旧地图与 13 波流程的进度仍使用 [0.126.0 试玩包](dist/MoonHunter-0.126.0-Win64.zip)。
 
-### 验证与导出
+### Linux 验证与导出
+
+使用 Bash 和 Godot **4.6.1**。从 [Godot 官方 4.6.1 发布页](https://github.com/godotengine/godot-builds/releases/tag/4.6.1-stable) 获取 Linux x86_64 标准编辑器和同版本标准导出模板。编辑器放在 `.build/godot-4.6.1/Godot_v4.6.1-stable_linux.x86_64` 或使用 PATH 里的 `godot`。将模板包内的 `templates/linux_release.x86_64` 解压至 `.build/godot-4.6.1/`，也可以通过编辑器安装标准模板。`GODOT` 和 `GODOT_TEMPLATE` 可分别指定两个文件的路径。
+
+```bash
+./tests/verify.sh              # 六组萤火林无窗口回归
+./tests/verify.sh --window     # 额外验证字体、全屏、鼠标、换面、存档续玩并截图
+./tests/release.sh             # 导出、核对 JSON、解压校验、启动试玩包
+```
+
+脚本在 `.build/linux.*` 下复制工程并隔离 XDG 目录，运行时会显示日志路径。需要指定窗口后端时可用 `DISPLAY_DRIVER=x11 ./tests/verify.sh --window`。导出时若没有桌面会话，脚本只做无窗口启动检查。已存在同版本 Linux 压缩包时脚本会停止，保留原包。
+
+Linux 包内置 [Noto 简体中文字体子集](art/linux_fonts/OFL.txt)。常规测试与导出直接使用仓库里的资源。新增文案用到新字时，在装有 `fc-match`、Noto CJK SC、Noto Sans Symbols 2 和 FontTools 的 `pyftsubset` 的环境运行 `python3 tests/linux_fonts.py`，再用 Godot 导入并检查截图。更新上游字体时同步核对版权声明。
+
+### Windows 验证与导出
 
 在项目根目录将 APPDATA 指向 .build 下独立目录，再用 Godot 4.6.1 运行 `-s tests/night_play.gd --resolution 960x540 --audio-driver Dummy` 做窗口检查。换用 `tests/night_forms.gd` 验证八种新增形态和塔的绘制，`tests/night_reactions.gd` 检查传火、暴击与试打对照。`tests/night_talents.gd` 检查专属抽取、十六个新被动和后备联动，`tests/night_paths.gd` 检查支援、试打与读档，`tests/night_weapons.gd` 验证武器、形态和十项属性。完整计时检查可单独运行 `--headless -s tests/night_endurance.gd`。检查通过后使用 `./tests/release.ps1` 在本地打包。
 

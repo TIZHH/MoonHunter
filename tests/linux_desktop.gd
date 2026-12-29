@@ -1,0 +1,86 @@
+extends SceneTree
+
+# Runs only in the isolated project and XDG directory made by verify.sh.
+var errors=0
+
+func _initialize():
+	call_deferred("run")
+
+func check(ok,note):
+	if ok: return
+	errors+=1
+	printerr("FAIL ",note)
+
+func key(code):
+	var event=InputEventKey.new()
+	event.keycode=code
+	event.pressed=true
+	root.push_input(event)
+
+func click(point,button=MOUSE_BUTTON_LEFT):
+	var event=InputEventMouseButton.new()
+	event.button_index=button
+	event.position=root.get_final_transform()*point
+	for pressed in [true,false]:
+		event.pressed=pressed
+		root.push_input(event,false)
+
+func capture(label):
+	await RenderingServer.frame_post_draw
+	var image=root.get_texture().get_image()
+	print(label," ",image.get_size()," ",DisplayServer.window_get_mode())
+	check(image.save_png("res://.build/linux_"+label+".png")==OK,"save screenshot")
+
+func toggle_fullscreen(full):
+	key(KEY_F11)
+	var expected=DisplayServer.WINDOW_MODE_FULLSCREEN if full else DisplayServer.WINDOW_MODE_WINDOWED
+	for frame in 120:
+		await process_frame
+		if DisplayServer.window_get_mode()==expected: break
+	check(DisplayServer.window_get_mode()==expected,"window mode")
+	await create_timer(0.2).timeout
+
+func run():
+	var data=OS.get_environment("XDG_DATA_HOME")
+	if data!=ProjectSettings.globalize_path("res://").trim_suffix("project/")+"data-linux_desktop" or not OS.get_user_data_dir().begins_with(data+"/"):
+		printerr("FAIL run via tests/verify.sh --window with isolated saves")
+		quit(1)
+		return
+	print("Display ",DisplayServer.get_name()," audio ",AudioServer.get_driver_name())
+	change_scene_to_file("res://main.tscn")
+	await scene_changed
+	var g=current_scene
+	check(g.mode=="title" and g.checkpoint.is_empty(),"fresh title")
+	check(g.font is FontFile and g.heavy is FontFile and g.brush is FontFile,"embedded fonts")
+	for c in "月影猎手": check(g.brush.has_char(c.unicode_at(0)),"title glyph "+c)
+	for c in "萤火林霜鸦烬狼鸣鹿穿霜束火暴击✦":
+		check(g.font.has_char(c.unicode_at(0)) and g.heavy.has_char(c.unicode_at(0)),"UI glyph "+c)
+	await capture("title")
+	await toggle_fullscreen(true)
+	await capture("fullscreen")
+	click(Vector2(309,400))
+	check(g.mode=="free_menu","scaled title click")
+	await toggle_fullscreen(false)
+	key(KEY_M)
+	check(not g.sound_on and not g.save_failed,"mute and save settings")
+	key(KEY_ENTER)
+	check(g.mode=="fight" and not g.save_failed and FileAccess.file_exists("user://firefly-night.dat"),"start and save")
+	var target=Vector2(885,285)
+	click(target,MOUSE_BUTTON_RIGHT)
+	check(g.cursor.distance_to(target)<1 and g.card_cd>0,"scaled right-click cast")
+	var first=g.hand
+	key(KEY_Q)
+	check(g.hand!=first,"switch mask")
+	key(KEY_E)
+	check(g.card_cd>0,"cast after switching")
+	await capture("fight")
+	key(KEY_ESCAPE)
+	check(g.mode=="pause","pause")
+	reload_current_scene()
+	await scene_changed
+	g=current_scene
+	check(not g.sound_on and g.checkpoint.has("night_version"),"reload settings and save")
+	key(KEY_ENTER)
+	check(g.mode=="fight" and g.night.active,"resume")
+	print("linux desktop failures: ",errors)
+	quit(int(errors>0))
