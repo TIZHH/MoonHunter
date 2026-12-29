@@ -15,6 +15,7 @@ var director=preload("res://scripts/night_director.gd").new()
 var creatures=preload("res://scripts/night_creatures.gd").new()
 var fire_guard=preload("res://scripts/night_fire_guard.gd").new()
 var fire_charge=preload("res://scripts/night_fire_charge.gd").new()
+var fox_return=preload("res://scripts/night_fox_return.gd").new()
 var snare=preload("res://scripts/night_snare.gd").new()
 var hammer=preload("res://scripts/night_hammer.gd").new()
 var crossfire=preload("res://scripts/night_crossfire.gd").new()
@@ -51,6 +52,7 @@ func prepare(g,enabled):
 	active=enabled
 	fire_guard.reset()
 	fire_charge.reset()
+	fox_return.reset()
 	recap.reset()
 	level=1
 	stat_offers.clear()
@@ -141,6 +143,7 @@ func double_order(g) -> int:
 	return stage
 
 func defer_choices(g):
+	if not fox_return.active.is_empty(): return true
 	if double_order(g)>0: return true
 	if g.grass_wire.active and g.elapsed-g.grass_wire.charge_at<g.grass_wire.rules.charge_flash: return true
 	return g.glade.hold_pounce_choices(g) or director.pincer_active(g) or clash.active() or king.defer_choices() or creatures.defer_choices(g) or snare.defer_choices(g)

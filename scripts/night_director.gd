@@ -384,20 +384,23 @@ func _lantern_sites(g,room):
 			return {"points":points,"hint":r.hints[index]}
 	return {}
 
-# The firing lane crosses the bright middle of the healing link. A plant
-# before the beam would swallow the arrow. A plant past it is fair cover.
-func _arrow_cut_sites(g,room):
-	var r=rules.arrow_cut
+# Keep the arrow clear up to the intended interaction. The healer's
+# beam can have cover behind it; the fox needs the full flight path.
+func _archer_sites(g,room,r,fox):
 	if not g.glade.active or g.glade.phase in ["flank","track","lock","rush"]: return []
-	if not room.grow(-r.wall).has_point(g.hero) or not _can_add_lantern(g): return []
-	if r.spread*2>g.night.creatures.by_id.lantern.reach or r.archer-r.depth<_layout.rules.spacing: return []
+	if not room.grow(-r.wall).has_point(g.hero): return []
+	if fox:
+		if minf(r.rear-r.front,r.archer-r.rear)<_layout.rules.spacing: return []
+	else:
+		if not _can_add_lantern(g): return []
+		if r.spread*2>g.night.creatures.by_id.lantern.reach or r.archer-r.depth<_layout.rules.spacing: return []
 	for signum in [1,-1]:
 		for angle in r.angles:
 			var axis=Vector2.RIGHT.rotated(deg_to_rad(angle))*signum
-			var center=g.hero+axis*r.depth
+			var center=g.hero if fox else g.hero+axis*r.depth
 			var side=axis.orthogonal()
 			var archer=g.hero+axis*r.archer
-			var points=[center+side*r.spread,center-side*r.spread,archer]
+			var points=[g.hero+axis*r.front,g.hero+axis*r.rear,archer] if fox else [center+side*r.spread,center-side*r.spread,archer]
 			var clear=true
 			for p in points:
 				if not room.has_point(p) or p.distance_squared_to(g.hero)<_layout.rules.safe**2 or not _layout._free(g,p,0):
@@ -661,6 +664,8 @@ func pack(g,reaver_from_left=false):
 	var pair=rules.bat_pair
 	var duo=rules.double_charge
 	var arrow=rules.arrow_cut
+	var lane_rule=rules.fox_lane
+	var fox_lane=_minute==lane_rule.minute and _batch==lane_rule.batch
 	var arrow_sites=[]
 	var duo_sites=[]
 	var bat_sites=[]
@@ -669,8 +674,9 @@ func pack(g,reaver_from_left=false):
 	var plain_flank=false
 	var ember={}
 	if escort==null and not king:
-		if _minute==arrow.minute and _batch==arrow.batch and count==3 and species.is_empty() and _alive[2]<pattern.caps[1]:
-			arrow_sites=_arrow_cut_sites(g,room)
+		if count==3 and species.is_empty() and _alive[2]<pattern.caps[1]:
+			if fox_lane: arrow_sites=_archer_sites(g,room,lane_rule,true)
+			elif _minute==arrow.minute and _batch==arrow.batch: arrow_sites=_archer_sites(g,room,arrow,false)
 		if _minute==duo.minute and _batch==duo.batch and count==3 and species.is_empty() and _alive[1]==0 and pattern.caps[0]>=2:
 			duo_sites=_double_charge_sites(g,room)
 		if _minute==rules.ember_intro.minute and _batch==rules.ember_intro.batch and count==2 and species.is_empty() and _alive[2]<pattern.caps[1]:
@@ -709,6 +715,7 @@ func pack(g,reaver_from_left=false):
 		# This minute has just one archer slot. Keep batch 12's body
 		# but leave that slot free for the archer already in batch 15.
 		if kind==2 and _minute==arrow.minute and _batch==arrow.reserve_archer: kind=0
+		if kind==2 and _minute==lane_rule.minute and _batch==lane_rule.reserve_archer: kind=0
 		# Move the previous pack's archer here instead of adding a fourth
 		# shooter or letting three survivors crowd out the lesson.
 		if kind==2 and _minute==rules.ember_intro.minute and _batch+1==rules.ember_intro.batch: kind=0
@@ -774,7 +781,13 @@ func pack(g,reaver_from_left=false):
 		if rank:
 			e.rank_until=g.elapsed+r.mark
 			e.wing=index>=2
-		if not arrow_sites.is_empty():
+		if fox_lane and not arrow_sites.is_empty():
+			e.fox_lane=true
+			if kind==2:
+				var bait=g.live_decoy()
+				var target=bait.p if bait!=null else g.hero
+				g.start_warning(e,e.p.direction_to(target),bait!=null,target)
+		elif not arrow_sites.is_empty():
 			if i==0:
 				g.night.creatures.assign(g,e,"lantern",scale*arrow.health,speed)
 				e.arrow_lamp=true

@@ -680,6 +680,7 @@ func start_wave():
 	night.paths.reset()
 	night.forms.reset()
 	night.reactions.reset()
+	night.fox_return.reset()
 	night.hammer.reset()
 	night.crossfire.reset()
 	night.clash.reset()
@@ -2308,7 +2309,7 @@ func entry(mask,origin,dir,point,mult,card=WIND,element=-1,plus=false,cast_by_pl
 					if cast_by_player and wide and night.active and is_same(e,night.creatures.fuse):
 						night.creatures.delay_fuse(self,e)
 		FOX:
-			deflect(origin,mult,move,dir)
+			deflect(origin,mult,move,dir,null,cast_by_player and current()==FOX)
 			slash(origin,dir,move.radius,TAU if wide else 2*move.half_angle,move.damage*mult,element,plus)
 			# Resolve the slash with the pounce's original damage reduction.
 			# The same technique can also be fired by echoes and reserves.
@@ -2354,12 +2355,16 @@ func entry(mask,origin,dir,point,mult,card=WIND,element=-1,plus=false,cast_by_pl
 			z.element = element
 			z.plus = plus
 
-func deflect(origin,mult,move=null,dir=Vector2.RIGHT,beam_end=null):
+func returnable_arrow(b):
+	return night.active and glade.active and b.has("ember_owner") and b.v!=Vector2.ZERO and not b.has("gold_tail") and not b.has("wing_source") and not b.has("reaver")
+
+func deflect(origin,mult,move=null,dir=Vector2.RIGHT,beam_end=null,active_fox=false):
 	if move==null: move=Book.technique(FOX,WIND)
 	if reed.active: reed.parry(self,origin,dir,move,beam_end)
 	if cave.active: cave.parry(self,origin,dir,move,beam_end)
 	# Resolve at the slash site. A thrown or echoed blade protects that location.
 	var count=0
+	var returned=0
 	for b in shots.duplicate():
 		if b.mask!=-1 or b.t<=0: continue
 		if beam_end!=null:
@@ -2380,13 +2385,17 @@ func deflect(origin,mult,move=null,dir=Vector2.RIGHT,beam_end=null):
 				night.creatures.reaver.reflect(self,b,reflected)
 				continue
 			if b.has("wing_source") and night.creatures.wings.reflect(self,b,reflected): continue
+			if active_fox and returnable_arrow(b):
+				if night.fox_return.launch(self,b,reflected): returned+=1
+				continue
 			var target=lamp.foe if b.has("lamp_spark") and lamp.foe!=null else nearest(b.p,550)
 			if target!=null:
 				fx("bolt",b.p,GOLD,0.18,0,target.p)
 				damage(target,reflected,true,FOX)
 	if count>0:
 		impact_time=maxf(impact_time,0.055)
-		fx("note",origin if beam_end==null else origin.lerp(beam_end,0.55),GOLD,0.64,0,Vector2.ZERO,0,0,"弹反 × "+str(count))
+		var label="折箭 × "+str(returned) if returned>0 else "弹反 × "+str(count)
+		fx("note",origin if beam_end==null else origin.lerp(beam_end,0.55),GOLD,0.64,0,Vector2.ZERO,0,0,label)
 		play_fx("parry")
 
 func slash(p,dir,r,arc,amount,element,plus,backhand=false,inscribe=false,twin=false):
@@ -3075,6 +3084,7 @@ func show_crow_link(volley,point):
 	fx("crow_link",point,color,crow_links.rules.feedback.life,volley.sub,volley.link_a,volley.form,0,label)
 
 func update_shots(dt):
+	if night.active: night.fox_return.tick(self,dt)
 	var bait=live_decoy() if not shots.is_empty() else null
 	if night.active and not zones.is_empty() and not shots.is_empty():
 		night.fire_guard.resolve(self,dt,bait)
@@ -4030,6 +4040,10 @@ func update_enemy(e,dt,lure):
 					if e.has("salvo"): shots.back().gold_tail=true
 					elif e.has("ember_owner") and e.rays.size()==1 and not e.has("volley_guard"):
 						shots.back().ember_owner=e.ember_owner
+						# A short recovery gives a prompt return a chance to
+						# reach the shooter before it strafes off its own line.
+						e.bow_rest=elapsed+night.fox_return.rules.recovery
+						if e.has("fox_lane") and e.pattern==0: shots.back().fox_lane=true
 						if e.has("arrow_archer"): shots.back().arrow_archer=true
 						if e.get("ember_intro",false) and e.pattern==0: shots.back().ember_intro=true
 				e.erase("arrow_archer")
@@ -4055,7 +4069,8 @@ func update_enemy(e,dt,lure):
 	elif e.cd<=0 and ((e.k==1 and dist<335) or (e.k==2 and dist<560 and (not e.has("volley_guard") or not night.crossfire.waiting(self,e))) or e.k==BOSS):
 		start_warning(e,dir,lured,target)
 	else:
-		if e.k==2 and dist<375: dir=dir.orthogonal()*0.42
+		if e.k==2 and elapsed<e.get("bow_rest",0.0): dir=Vector2.ZERO
+		elif e.k==2 and dist<375: dir=dir.orthogonal()*0.42
 		e.p+=dir*speed*dt
 		if e.k!=0: e.p=bound(e.p)
 	if e.k==BOSS and bell_kind in [ALLEY,GALE,DOCK,TOMB,SAW,POWDER]: return

@@ -704,6 +704,68 @@ func arrow_cut(g,point,dir):
 				g.draw_rect(Rect2(p-Vector2(3,3),Vector2(7,7)),g.INK)
 				g.draw_rect(Rect2(p-Vector2(2,2),Vector2(5,5)),g.WHITE if i==0 else g.GOLD)
 
+# Keep the direction mark outside the incoming arrow's 14 px parry ring.
+# The reflected arrow uses the same stepped point, with longer red barbs.
+func _fox_tip(g,tip,dir,ready):
+	var cross=dir.orthogonal()
+	var steps=4 if ready else 6
+	for layer in 2:
+		var width=4 if layer==0 else 2
+		var block=Vector2.ONE*width
+		for i in steps:
+			var hue=g.GOLD if i>0 else g.WHITE
+			if not ready and i>=4: hue=g.HUES[g.FOX]
+			for side in SIDES:
+				if i==0 and side>0: continue
+				var at=(tip-dir*i*3+cross*side*i*2).round()
+				g.draw_rect(Rect2(at-block,block*2+Vector2.ONE),g.INK if layer==0 else hue)
+
+func fox_return_ready(g,b):
+	if b.v==Vector2.ZERO: return
+	var dir=-b.v.normalized()
+	var tip=(b.p+dir*35).round()
+	var tail=(b.p+dir*21).round()
+	g.draw_line(tail,tip,g.INK,7)
+	g.draw_line(tail,tip,g.GOLD,3)
+	_fox_tip(g,tip,dir,true)
+
+func fox_return(g,e):
+	var tip=(e.p+e.dir*9).round()
+	var span=minf(e.origin.distance_to(e.p),42 if g.subtle else 60)
+	var tail=(e.p-e.dir*span).round()
+	g.draw_line(tail,tip,g.INK,9)
+	g.draw_line(tail,tip,g.HUES[g.FOX],6)
+	g.draw_line(tail.lerp(tip,0.28).round(),tip,g.GOLD,4)
+	g.draw_line(tail.lerp(tip,0.58).round(),tip,g.WHITE,2)
+	if span>28:
+		for side in SIDES:
+			var wing=e.dir.orthogonal()*side
+			var notch=(e.p-e.dir*18).round()
+			var end=(notch-e.dir*10+wing*7).round()
+			g.draw_line(notch,end,g.INK,7)
+			g.draw_line(notch,end,g.FLAME,4)
+	_fox_tip(g,tip,e.dir,false)
+
+# Split at the actual entry point, so the next arrow position stays visible
+# even when several enemies are struck in a single frame.
+func fox_return_hit(g,f,t):
+	var dir=Vector2.from_angle(f.a)
+	var spread=1-pow(1-t,3)
+	var alpha=minf(1,2*(1-t))
+	var center=f.to.lerp(f.p,spread*0.6)
+	for side in SIDES:
+		var normal=dir.orthogonal()*side
+		var start=(center+normal*(4+t*f.r)).round()
+		var end=(center+normal*(10+spread*(f.r+9))+dir*spread*12).round()
+		g.draw_line(start,end,Color(g.INK,alpha),8)
+		g.draw_line(start,end,Color(f.c,alpha),5)
+		g.draw_line(start,start.lerp(end,0.65),Color(g.WHITE,alpha),2)
+		if g.subtle: continue
+		for i in 2:
+			var at=(end+dir*(i*21-11)*spread+normal*i*7).round()
+			g.draw_rect(Rect2(at-Vector2(3,3),Vector2(7,7)),Color(g.INK,alpha))
+			g.draw_rect(Rect2(at-Vector2(2,2),Vector2(5,5)),Color(g.FLAME if i else g.WHITE,alpha))
+
 func _tower_site(g,site,axis):
 	# Bracket the actual foot of the tower. Keep the icon off the pulse.
 	var hue=g.HUES[g.STAG]

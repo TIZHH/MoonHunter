@@ -131,6 +131,8 @@ var shake_on = true
 var guide=true
 var swap_cue=false
 var wire_cue=false
+var return_cue=false
+var wait_return=false
 var trained=false
 var buttons = []
 var hover = Vector2(-1,-1)
@@ -912,6 +914,7 @@ func draw_effect(f):
 		"reaver_cut": creature_cues.reaver_cut(self,f,t)
 		"feather_burst": creature_cues.feather_burst(self,f,t)
 		"charge_ember": creature_cues.charge_ember(self,f,t)
+		"fox_return_hit": creature_cues.fox_return_hit(self,f,t)
 		"sweep_aside": creature_cues.sweep_aside(self,f,t)
 		"sweep_grass": creature_cues.sweep_grass(self,f,t)
 		"chime_return": creature_cues.chime_return(self,f,t)
@@ -1586,6 +1589,8 @@ func draw_fight():
 	# Keep the player's volley beneath enemy warnings and incoming shots.
 	feather_preview=false
 	night_art.begin_arrows()
+	if night.active:
+		for arrow in night.fox_return.active: creature_cues.fox_return(self,arrow)
 	for b in shots:
 		if b.mask>=0:
 			var scale_shot=b.volley.get("scale",1.0)
@@ -1733,7 +1738,9 @@ func draw_fight():
 	elif night.clash.phase=="break" and night.clash.left>0: impact_art.broken_armor(self,night.clash)
 	var slam_guard=null
 	wire_cue=false
+	wait_return=false
 	for e in enemies:
+		if e.k==2 and e.has("fox_lane") and e.hp>0 and e.windup>0 and e.pattern==0 and not e.lured: wait_return=true
 		if e.hp>0 and e.windup<=0 and e.has("tower_target"): creature_cues.tower_lure(self,e)
 		if e.hp>0 and e.get("shell_until",0)>elapsed: creature_cues.open_shell(self,e)
 		if e.hp>0 and e.get("snared_until",0)>elapsed: creature_cues.snared(self,e)
@@ -1757,6 +1764,7 @@ func draw_fight():
 		protect=aimed_point(THROW,near)
 	coil_warning=""
 	spark_warning=""
+	return_cue=false
 	cave_parry_ready=false
 	reed_parry_ready=false
 	var mirror_arrow=reed.phase=="fly" and not reed.claimed
@@ -1780,6 +1788,10 @@ func draw_fight():
 				draw_line(b.p,b.p-b.v*0.1,WHITE,2)
 			var can_counter=current()==FOX and charged_post!=null and on_surge(charged_post.p,surge_end(charged_post.p,heading_dir),b.p)
 			var parry=slash_ready and in_technique(guard_move,protect,aim,b.p)
+			if b.has("fox_lane") and b.t>0 and (hero-b.p).dot(b.v)>0: wait_return=true
+			if parry and returnable_arrow(b) and night.fox_return.active.size()<night.fox_return.rules.cap and (next_card()!=WIND or b not in wind_counter.preview(self)):
+				return_cue=true
+				creature_cues.fox_return_ready(self,b)
 			if dual_guard: parry=parry or in_technique(guard_move,hero,aim,b.p)
 			if not aid.is_empty(): parry=parry or in_technique(guard_move,aid[0],aid[1],b.p)
 			if b.has("reaver"):
@@ -2204,6 +2216,10 @@ func draw_hud(slam_left=0.0):
 		var note="一星先冲 · 侧移躲开" if duo==1 else ("二星锁定 · 再次侧移" if duo==2 else "二星待命 · 等红线")
 		if wire_cue: note="雷盾就位 · 只能挡一冲"
 		draw_encounter_label(note,MINT if wire_cue else GOLD)
+	elif return_cue and glade.phase not in ["lock","rush"] and slam_left<=0:
+		draw_encounter_label("按 E 折箭 · 沿原路打回",GOLD)
+	elif wait_return and current()==FOX and card_cd<=0 and next_card()<0 and glade.phase not in ["flank","track","lock","rush"] and slam_left<=0:
+		draw_encounter_label("等箭进金圈 · 按 E 打回",GOLD)
 	elif night.active and not wire_notice and glade.phase not in ["flank","track","lock","rush"] and slam_left<=0 and elapsed-night.fire_charge.fired_at<night.fire_charge.rules.notice:
 		draw_encounter_label("冲锋传火 · 追兵着火",FLAME)
 	elif night.active and not wire_notice and slam_left<=0 and glade.phase not in ["flank","track","lock","rush"] and night.fire_charge.prompt(self):
