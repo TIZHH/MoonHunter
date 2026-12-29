@@ -1,0 +1,7 @@
+{
+  "hearts": 5, "hp": 840, "body": 32, "armor": 0.46,
+  "arrival": 455, "perch": 334, "approach": 1.15,
+  "hammer": 0.98, "radius": 114, "impact": 0.32,
+  "track": 1.65, "lock": 0.8, "rush_speed": 740,
+  "trip_damage": 80, "stun": 2.6, "rest": 1.0, "source": "月角王 · 飞扑"
+}

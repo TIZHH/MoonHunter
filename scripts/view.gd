@@ -9,6 +9,7 @@ var bell_art=preload("res://scripts/bell_art.gd").new()
 var ferry_art=preload("res://scripts/ferry_art.gd").new()
 var wisp_art=preload("res://scripts/wisp_art.gd").new()
 var glade_art=preload("res://scripts/glade_art.gd").new()
+var king_art=preload("res://scripts/night_king_art.gd").new()
 var spider_art=preload("res://scripts/loom_spiders_art.gd").new()
 var tomb_art=preload("res://scripts/twin_tomb_art.gd").new()
 var bell_tomb_art=preload("res://scripts/bell_tomb_art.gd").new()
@@ -308,7 +309,7 @@ func heading(s,hint):
 func draw_help():
 	heading("猎人手册","萤火林   ·   守到天亮，生存 20 分钟")
 	var rows=[
-		["准备","Tab 换搭档，Q 选首发。V 试武器。R 练换面，按 Tab 练躲锤、包夹和断箭。"],
+		["准备","Tab 换搭档，Q 选首发。V 试武器，R 练战斗，T 挑战月角王。"],
 		["战斗","WASD 移动，自动普攻。按住左键瞄准，按空格冲刺。"],
 		["放技能","按 E 或右键释放上场面具的技能。换面后可用另一副面具的 E。"],
 		["搭档出手","普攻每命中 %d 轮，后备自动帮忙，下次冲刺有额外效果。一轮多箭只算一次。"%bond.rules.interval],
@@ -673,7 +674,8 @@ func draw_monster(e):
 	if e.has("knot"):
 		draw_knot(e)
 		return
-	if e.has("species"):
+	if e.has("king"): king_art.monster(self,e)
+	elif e.has("species"):
 		var pose=0 if e.ice>0 else int(elapsed*(10 if e.windup>0 else 5)+e.phase)%2
 		if e.species=="spider" and e.charge>0:
 			p.y-=sin(PI*e.charge/night.creatures.by_id.spider.duration)*30
@@ -767,7 +769,7 @@ func draw_monster(e):
 		draw_arc(p,e.r+12,-PI/2,TAU*e.mark/fuse.duration-PI/2,32,GOLD,3)
 		if e.burn>0:
 			for dx in [-12,12]: diamond(p+Vector2(dx,-e.r-17),4,HUES[WOLF])
-	if e.k!=BOSS and e.hp<e.maxhp and not e.has("hare") and not e.has("astrologer") and not e.has("tomb_slot") and not e.has("bell_striker") and not e.has("maw_beast"):
+	if e.k!=BOSS and e.hp<e.maxhp and not e.has("king") and not e.has("hare") and not e.has("astrologer") and not e.has("tomb_slot") and not e.has("bell_striker") and not e.has("maw_beast"):
 		draw_rect(Rect2(p.x-15,p.y-e.r-14,30,4),INK)
 		draw_rect(Rect2(p.x-15,p.y-e.r-14,30*e.hp/e.maxhp,3),HUES[0] if e.frost else RED)
 	if e.burn>0 and not free_build.ranks.is_empty():
@@ -941,6 +943,11 @@ func draw_effect(f):
 			if sail.active and sail.foe!=null and absf(x-sail.gate.x)<130 and absf(y-sail.gate.y)<80:
 				x=sail.gate.x-sail.dir.x*142
 			if y<141 and absf(x-640)<306: y=clampf(p.y+60,164,600)
+			if night.king.active:
+				# The raised maul reaches higher than ordinary enemy markers.
+				y=p.y-114-(0 if subtle else 14*t)
+				if y<100 or (absf(x-hero.x)<128 and absf(y-hero.y)<48 and p.y<514):
+					y=p.y+82
 			if plumes.active and plumes.phase in ["warn","sweep"] and not plumes.spots.is_empty():
 				var row=plumes.spots[1]
 				if absf(y-row.y)<plumes.rules.spacing+45 and absf(x-row.x)<144:
@@ -988,7 +995,8 @@ func draw_effect(f):
 				var crack=PackedVector2Array([p+dir*9,end.lerp(p,0.6)+dir.orthogonal()*10,end.lerp(p,0.4),end])
 				draw_polyline(crack,c,4)
 				diamond(end,4,c)
-			if t<0.4: hammer_shape(p-Vector2(0,32),p,true)
+			if night.king.active: king_art.impact(self,p,t)
+			elif t<0.4: hammer_shape(p-Vector2(0,32),p,true)
 		"interrupt":
 			for i in 4:
 				var dir=Vector2.from_angle(PI/4+i*PI/2)
@@ -1327,6 +1335,7 @@ func draw_fight():
 	if mirror!=null: mirror_art.ground(self)
 	elif glade.active:
 		glade_art.floor_art(self)
+		if night.king.active: king_art.ground(self)
 		if wisp.active: wisp_art.ground(self)
 	elif ferry.active: ferry_art.floor_art(self)
 	elif mill.active: mill_art.floor_art(self)
@@ -1641,6 +1650,7 @@ func draw_fight():
 	if queen and boss!=null: draw_web()
 	if mirror!=null: mirror_art.overlay(self)
 	if glade.active: glade_art.overlay(self)
+	if night.king.active: king_art.warning(self)
 	if ferry.active: ferry_art.overlay(self)
 	if lamp.foe!=null: lamp_art.overlay(self)
 	# Show the tracking path before windup. Other live warnings stay on top.

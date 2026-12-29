@@ -25,19 +25,14 @@ func run():
 	root.add_child(g)
 	g.set_process(false)
 	g.sound_on=false
+	g.save_path=""
 	f=g.glade
-	key(KEY_ENTER)
-	key(KEY_G)
-	key(KEY_G)
-	await snap("glade_picker")
-	check(g.pending_glade and not g.pending_ferry,"route selectable")
-	key(KEY_ESCAPE)
-	key(KEY_J)
-	for c in "J222245QZH5H8S": key(c.unicode_at(0))
-	await snap("glade_code")
-	key(KEY_ENTER)
-	key(KEY_ENTER)
-	check(g.mode=="fight" and f.active and g.current()==g.WOLF and not g.ferry.active,"published wolf opener")
+	# The title now opens the continuous hunt. Exercise the original two
+	# pounces directly, without relying on its retired route/code menu.
+	g.pair=[g.WOLF,g.FOX]
+	g.variant_index=g.Book.BARE
+	g.begin_hunt(false,false,true)
+	check(g.mode=="fight" and f.active and g.current()==g.WOLF and not g.ferry.active,"glade wolf opener")
 	frames(67)
 	await snap("glade_forest")
 	frames(195)

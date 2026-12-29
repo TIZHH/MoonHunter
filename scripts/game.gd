@@ -6,6 +6,7 @@ var channel=0
 var config=ConfigFile.new()
 var accumulator=0.0
 const RunSave=preload("res://scripts/hunt_save.gd")
+const TrialRoom=preload("res://scripts/growth_trial.gd")
 var save_path=""
 var menu_press=false
 var trial_room=null
@@ -16,13 +17,13 @@ func _try_growth(index):
 	free_build.focus=index
 	_open_range(free_build.offers[index])
 
-func _open_range(choice,drill=false):
+func _open_range(choice,lesson=TrialRoom.Lesson.NONE):
 	if _range_cache==null:
-		_range_cache=preload("res://scripts/growth_trial.gd").new()
+		_range_cache=TrialRoom.new()
 		add_child(_range_cache)
 	trial_room=_range_cache
-	trial_room.ui_pressed=false
-	trial_room.open(self,choice,not drill,drill)
+	trial_room.ui_pressed=Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	trial_room.open(self,choice,lesson==TrialRoom.Lesson.NONE,lesson)
 
 func _leave_trial():
 	if trial_room==null: return
@@ -387,7 +388,10 @@ func activate(action,v=0,_right=false):
 			if mode=="creatures": mode="free_menu"
 		"night_drill":
 			if night.active and mode=="free_menu":
-				_open_range([pair[free_build.edit],-1],true)
+				_open_range([pair[free_build.edit],-1],TrialRoom.Lesson.SWAP)
+		"night_king":
+			if night.active and mode=="free_menu":
+				_open_range([pair[free_build.edit],-1],TrialRoom.Lesson.KING)
 		"night_practice":
 			if night.active and mode=="free_menu":
 				_open_range([pair[free_build.edit],growth.SHAPES[0]])
@@ -523,6 +527,7 @@ func _input(event):
 	if mode=="free_menu":
 		if k==KEY_B: activate("creatures")
 		if k==KEY_V and night.active: activate("night_practice")
+		if k==KEY_T and night.active: activate("night_king")
 		if k>=KEY_1 and k<=KEY_4: activate("free_stat",(k-KEY_1+1)*(-1 if event.shift_pressed else 1))
 		if k in [KEY_A,KEY_D]: activate("free_main",-1 if k==KEY_A else 1)
 		if k in [KEY_W,KEY_S]: activate("free_link",-1 if k==KEY_W else 1)

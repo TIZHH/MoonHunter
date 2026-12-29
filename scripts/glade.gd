@@ -1,6 +1,7 @@
 extends RefCounted
 
 static var rules=JSON.parse_string(FileAccess.get_file_as_string("res://data/glade.json"))
+var attack_rules=rules
 var patches:Array[Vector2]=[]
 var active=false
 var foe=null
@@ -33,8 +34,9 @@ var hint=""
 func _init():
 	for at in rules.patches: patches.append(Vector2(at[0],at[1]))
 
-func begin(enabled:bool):
+func begin(enabled:bool,profile=null):
 	_clear()
+	attack_rules=rules if profile==null else profile
 	active=enabled
 	index=0
 	traps=0
@@ -100,6 +102,18 @@ func _spawn(g,side):
 	_enter("flank",rules.flank,"影豹绕侧 · 引它扑进萤草")
 	_aim(g)
 	g.fx("ring",start,g.GOLD,0.25,32)
+
+func start_pounce(g,attacker):
+	# An existing attacker can use a single pounce, without the panther's
+	# spawn schedule, flank or pursuit AI.
+	foe=attacker
+	p=foe.p
+	origin=p
+	width=foe.r+g.PLAYER_RADIUS
+	hit=false
+	frozen_trip=false
+	_enter("track",attack_rules.track,"")
+	_aim(g)
 
 func anchored(e) -> bool:
 	if foe==null or not is_same(e,foe): return false
@@ -213,7 +227,7 @@ func _rest(message):
 	wire_trip=false
 	aligned=false
 	patch_index=-1
-	_enter("rest",rules.rest,message)
+	_enter("rest",attack_rules.rest,message)
 
 func _interrupt(g,e):
 	if not anchored(e) or (e.ice<=0 and e.get("bound_until",0)<=g.elapsed): return false
@@ -234,18 +248,18 @@ func _trip(g):
 	e.push=Vector2.ZERO
 	if wire_trip:
 		owner=g.STAG
-		_enter("stun",rules.stun,"雷网截停影豹 · 趁易伤追击")
+		_enter("stun",attack_rules.stun,"雷网截停影豹 · 趁易伤追击")
 		g.grass_wire.trip(g,e)
 		return
-	_enter("stun",rules.stun,"萤草绊倒影豹 · 趁易伤追击")
+	_enter("stun",attack_rules.stun,"萤草绊倒影豹 · 趁易伤追击")
 	g.fx("pulse",patches[patch],g.MINT,0.3,rules.frost_radius if icy else rules.radius)
 	if not icy and g.grass.left[patch]<=0:
 		g.fx("note",p+Vector2.UP*32,g.GOLD,0.68,0,Vector2.ZERO,0,0,"失足显形")
 	g.burst(p,g.MINT,10)
 	g.play_fx("crack")
 	g.impact_time=maxf(g.impact_time,0.05)
-	g.damage(e,rules.trip_damage,false,owner)
-	if e.hp>0: e.weak=maxf(e.weak,rules.stun)
+	g.damage(e,attack_rules.trip_damage,false,owner)
+	if e.hp>0: e.weak=maxf(e.weak,attack_rules.stun)
 	# A lethal base hit calls defeat() and clears the panther synchronously.
 	# The grass still needs the locked element to resolve its splash.
 	frozen_trip=icy
@@ -262,7 +276,7 @@ func _rush(g):
 	var foot=old if old==p else Geometry2D.get_closest_point_to_segment(g.hero,old,p)
 	if not hit and foot.distance_squared_to(g.hero)<=width*width:
 		hit=true
-		if g.dash<=0 and g.invul<=0: g.hurt(rules.source,-dir)
+		if g.dash<=0 and g.invul<=0: g.hurt(attack_rules.source,-dir)
 	if left<=0.000001: _rest("影豹收势 · 反击")
 
 func tick(g,dt):
@@ -281,6 +295,9 @@ func tick(g,dt):
 			_clear()
 			if g.enemies.size()<g.MOB_LIMIT: _spawn(g,rules.events[due][1])
 			return
+	advance(g,dt)
+
+func advance(g,dt):
 	if foe==null: return
 	p=foe.p
 	if phase=="chase" or _interrupt(g,foe): return
@@ -294,7 +311,7 @@ func tick(g,dt):
 			if p!=old: foe.dir=old.direction_to(p)
 			_aim(g)
 			if left<=0.000001:
-				_enter("track",rules.track,hint)
+				_enter("track",attack_rules.track,hint)
 				foe.dir=dir
 				g.play_fx("warning")
 		"track":
@@ -302,12 +319,12 @@ func tick(g,dt):
 			if left<=0.000001:
 				frozen_trip=patch_index>=0 and g.grass.frost[patch_index]>0
 				var warning="影豹将撞草 · 避开红线" if aligned else "扑击锁定 · 侧移避开"
-				_enter("lock",rules.lock,"影豹将撞网 · 避开红线" if wire_trip else warning)
+				_enter("lock",attack_rules.lock,"影豹将撞网 · 避开红线" if wire_trip else warning)
 				g.fx("ring",origin,g.GOLD,0.21,34)
 				g.play_fx("raise")
 		"lock":
 			if left<=0.000001:
-				_enter("rush",maxf(0.00001,origin.distance_to(end)/rules.rush_speed),hint)
+				_enter("rush",maxf(0.00001,origin.distance_to(end)/attack_rules.rush_speed),hint)
 				g.play_fx("dash")
 		"rush": _rush(g)
 		"stun","rest":

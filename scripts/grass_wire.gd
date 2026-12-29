@@ -120,7 +120,7 @@ func trip(g,panther):
 	# The panther's death may clear the glade during this call. The wire
 	# has already been spent, and its discharge still reaches the bystanders.
 	g.damage(panther,rules.damage,false,g.STAG)
-	if panther.hp>0: panther.weak=maxf(panther.weak,g.glade.rules.stun)
+	if panther.hp>0: panther.weak=maxf(panther.weak,g.glade.attack_rules.stun)
 	for e in _victims:
 		if e.hp<=0: continue
 		hits+=1

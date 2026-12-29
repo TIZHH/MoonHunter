@@ -681,6 +681,7 @@ func start_wave():
 	night.hammer.reset()
 	night.crossfire.reset()
 	night.clash.reset()
+	night.king.reset()
 	night.thunder.reset()
 	partner_attack.reset()
 	crow_links.reset()
@@ -1284,6 +1285,7 @@ func damage(e,amount,direct=true,owner=-1,origin=null):
 	if e.has("lamp_moth"): amount=lamp.absorb(e,amount)
 	if direct and e.get("species","")=="beetle": amount=night.creatures.shield(self,e,amount,origin)
 	if e.has("panther"): amount=glade.absorb(e,amount)
+	if e.has("king"): amount=night.king.absorb(self,amount)
 	if e.has("crystal"): amount=brute.intercept(self,e,amount,owner,origin)
 	if e.has("mirror_guard"):
 		amount=guard.intercept(self,e,amount,owner,origin)
@@ -3269,6 +3271,7 @@ func trip_glade(e,patch_index):
 	grass.trigger(self,e,patch_index)
 
 func fixed_caster(e):
+	if e.has("king"): return true
 	if e.has("clash_pair"): return true
 	if e.has("lamp_bandit") or e.has("plume_hawk") or e.has("rope_cutter") or e.has("blind_hound") or e.has("moonlit") or e.has("sawyer") or e.has("eel") or e.has("fire_rat"): return true
 	if alley.active and e.has("ram_beast"): return true
@@ -3766,6 +3769,7 @@ func update_enemy(e,dt,lure):
 	if e.mark>0:
 		e.mark-=dt
 		if e.mark<=0: explode(e)
+	if e.has("king"): return
 	if e.has("lamp_bandit") or e.has("plume_hawk") or e.has("rope_cutter") or e.has("blind_hound") or e.has("moonlit") or e.has("sawyer") or e.has("eel") or e.has("fire_rat"): return
 	if alley.active and e.has("ram_beast"): return
 	if river.active and e.has("river_archer"): return
@@ -4105,6 +4109,9 @@ func step(dt):
 		bell_kind=0
 		if boss!=null: boss.windup=0
 	enemies=enemies.filter(func(e):return e.hp>0)
+	if night.king.active:
+		night.king.resolve(self)
+		return
 	if night.active:
 		if hp<=0 or elapsed>=night.rules.duration-0.000001:
 			night.finish(self)

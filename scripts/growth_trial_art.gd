@@ -457,6 +457,81 @@ func _pincer(g):
 	g.label(title,30,28,21,color,true)
 	g.label(tip,30,53,17,g.WHITE)
 
+func _king_cue(g,k):
+	var text=""
+	var hue=g.GOLD
+	match k.phase:
+		"approach":
+			text="重锤将落 · 等红圈出现再走"
+		"hammer":
+			if g.hero.distance_squared_to(k.slam)<=k.rules.radius**2:
+				text="快走出红圈 · 靠近萤草"
+				hue=g.RED
+			else:
+				text="已在圈外 · 让萤草挡在身前"
+				hue=g.MINT
+		"track":
+			if g.glade.aligned:
+				text=("雷网" if g.glade.wire_trip else "萤草")+"能截停飞扑 · 等红线"
+				hue=g.MINT
+			else:
+				text="引它扑向萤草 · 等红线再侧移"
+		"lock","rush":
+			var f=g.glade
+			var foot=Geometry2D.get_closest_point_to_segment(g.hero,f.p,f.end) if f.p!=f.end else f.end
+			if g.hero.distance_squared_to(foot)<=f.width*f.width and not f.hit:
+				text="扑击锁定 · 横移躲开红线"
+				hue=g.RED
+			else:
+				text="留在线外 · 等它破甲" if f.aligned else "留在线外 · 等它收势"
+				hue=g.MINT
+		"stun":
+			var attack="E 已就绪，趁现在反击" if g.card_cd<=0 else "靠近用普攻追击"
+			text="破甲 %.1f 秒 · "%(ceilf(k.left*10)/10)+attack
+			hue=g.MINT
+		"rest":
+			text="收势 · 趁现在追击"
+			hue=g.MINT
+		"lost":
+			text="被重锤击中 · 红圈出现就侧移" if g.last_hit.ends_with("重锤") else "被飞扑击中 · 让萤草挡在身前"
+	g.mid(text,560,27,18,hue,true)
+
+func _king(g):
+	var k=g.night.king
+	g.label("首领练习",30,26,18,g.PALE,true)
+	for i in int(k.rules.hearts):
+		g.sprite(g.emblems[3],Vector2(40+i*30,45),3,g.RED if g.hp>i else Color("394362"))
+	g.draw_rect(Rect2(191,11,2,43),g.BLUE)
+	g.sprite(g.night_art.stamps[3],Vector2(229,20),3)
+	g.label("月角王",253,28,22,g.WHITE,true)
+	_king_cue(g,k)
+	var hp=ceili(maxf(0,k.foe.hp))
+	g.mid("%d / %d"%[hp,k.foe.maxhp],808,27,18,g.PALE,true)
+	var bar=Rect2(217,38,644,12)
+	var width=ceili(bar.size.x*clampf(k.foe.hp/float(k.foe.maxhp),0,1))
+	var hue=g.MINT if k.phase=="stun" else Color("ff745c")
+	g.draw_rect(bar.grow(2),g.BLUE)
+	g.draw_rect(bar,g.INK)
+	if width>0:
+		g.draw_rect(Rect2(bar.position,Vector2(width,12)),hue)
+		g.draw_rect(Rect2(bar.position,Vector2(width,3)),hue.lightened(0.55))
+	for i in range(1,4):
+		g.draw_rect(Rect2(bar.position.x+i*161,38,3,12),g.INK)
+	g.button(Rect2(896,9,142,46),"重试   R","trial_reset")
+	g.button(Rect2(1051,9,209,46),"返回准备   V / Esc","trial_leave")
+	g.draw_rect(Rect2(0,616,1280,104),Color("080e20f7"))
+	g.free_build_art.hud(g)
+	if k.finished():
+		var won=k.phase=="won"
+		var edge=g.GOLD if won else g.RED
+		g.draw_rect(Rect2(0,65,1280,655),Color("050b208c"))
+		g.box(Rect2(405,253,470,186),g.PANEL,edge)
+		g.mid("击败月角王" if won else "挑战失败",640,314,34,edge,true)
+		g.mid("用时  %s     ·     截停飞扑  %d 次"%[g.night_art._clock(g.elapsed),g.glade.traps],640,359,20,g.WHITE)
+		g.mid("R 再战     Esc 返回准备",640,406,18,g.PALE,true)
+	else:
+		g.mid("WASD 移动     左键瞄准     Q 换面     E 技能     空格冲刺",640,637,16,g.PALE,true)
+
 func _practice_controls(g):
 	var sub=g.pair[1-g.hand]
 	var next="躲锤"
@@ -486,6 +561,9 @@ func _practice_controls(g):
 func hud(g):
 	g.draw_rect(Rect2(0,0,1280,65),Color("080e20f7"))
 	g.draw_rect(Rect2(0,63,1280,2),g.BLUE)
+	if g.king_drill:
+		_king(g)
+		return
 	if g.lesson!=g.Lesson.NONE:
 		if g.hammer_drill: _hammer(g)
 		elif g.pincer_drill: _pincer(g)

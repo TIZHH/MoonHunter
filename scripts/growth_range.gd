@@ -4,7 +4,7 @@ var range_rules=JSON.parse_string(FileAccess.get_file_as_string("res://data/grow
 var offer=[]
 var enhanced=false
 var showcase=false
-enum Lesson { NONE, SWAP, HAMMER, PINCER, CROSSFIRE, CLASH }
+enum Lesson { NONE, SWAP, HAMMER, PINCER, CROSSFIRE, CLASH, KING }
 var lesson=Lesson.NONE
 var swap_drill: bool:
 	get: return lesson==Lesson.SWAP
@@ -16,6 +16,8 @@ var crossfire_drill: bool:
 	get: return lesson==Lesson.CROSSFIRE
 var clash_drill: bool:
 	get: return lesson==Lesson.CLASH
+var king_drill: bool:
+	get: return lesson==Lesson.KING
 var pincer_result=0
 var pincer_batch=0
 var trainer=null
@@ -30,8 +32,8 @@ var _opening_volley={}
 var _opening=true
 var _watch_swing=false
 
-func setup(host,selection:Array,with_upgrade:bool,drill=false):
-	lesson=Lesson.SWAP if drill else Lesson.NONE
+func setup(host,selection:Array,with_upgrade:bool,practice=Lesson.NONE):
+	lesson=practice
 	if not _snapshot.is_empty(): restarts+=1
 	offer=selection.duplicate()
 	enhanced=with_upgrade
@@ -127,6 +129,7 @@ func _restart_range():
 	if hammer_drill or crossfire_drill: _place_hammer()
 	elif pincer_drill: _pincer_pack()
 	elif clash_drill: night.clash.practice(self)
+	elif king_drill: night.king.begin(self)
 	else: _place_targets()
 
 func pincer_live() -> bool:
@@ -154,8 +157,11 @@ func _pincer_pack():
 		enemies[i].rank_until=elapsed+r.mark
 	pincer_batch+=1
 
+func practice_finished():
+	return pincer_result!=0 or (king_drill and night.king.finished())
+
 func step(dt):
-	if pincer_result!=0: return
+	if practice_finished(): return
 	super.step(dt)
 	if not pincer_live() or not pincer_ready(): return
 	var r=range_rules.pincer_drill
@@ -259,7 +265,10 @@ func opening_count():
 		if opening_hits.find(opening_hits[i])==i: total+=1
 	return total
 
-func direct_wave(_dt):
+func direct_wave(dt):
+	if king_drill:
+		night.king.tick(self,dt)
+		return
 	if hammer_drill or crossfire_drill or clash_drill: return
 	if pincer_drill:
 		_pincer_pack()
@@ -275,7 +284,10 @@ func direct_wave(_dt):
 		projectile(start,heading*r.speed)
 		fx("ring",start,GOLD,0.2,19)
 
-func hurt(_source,_towards=Vector2.ZERO):
+func hurt(source,towards=Vector2.ZERO):
+	if king_drill:
+		if not practice_finished(): super.hurt(source,towards)
+		return
 	if pincer_live() and invul<=0:
 		pincer_result=-1
 		play_fx("hurt")

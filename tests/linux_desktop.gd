@@ -53,7 +53,7 @@ func run():
 	check(g.mode=="title" and g.checkpoint.is_empty(),"fresh title")
 	check(g.font is FontFile and g.heavy is FontFile and g.brush is FontFile,"embedded fonts")
 	for c in "月影猎手": check(g.brush.has_char(c.unicode_at(0)),"title glyph "+c)
-	for c in "萤火林霜鸦烬狼鸣鹿穿霜束火暴击✦":
+	for c in "萤火林霜鸦烬狼鸣鹿穿霜束火暴击月角王✦":
 		check(g.font.has_char(c.unicode_at(0)) and g.heavy.has_char(c.unicode_at(0)),"UI glyph "+c)
 	await capture("title")
 	await toggle_fullscreen(true)
@@ -119,6 +119,18 @@ func run():
 		await capture("swap_again")
 		click(Vector2(1139,34))
 		check(g.trial_room==null and g.mode=="free_menu" and not FileAccess.file_exists("user://firefly-night.dat"),"switch drill uses no save")
+	await capture("after_drill")
+	click(Vector2(863,635))
+	check(g.trial_room!=null and g.trial_room.king_drill,"open king challenge with mouse")
+	if g.trial_room!=null:
+		await capture("king")
+		var king=g.trial_room.night.king
+		var first_foe=king.foe
+		click(Vector2(971,32))
+		check(king.active and not is_same(king.foe,first_foe),"restart challenge")
+		await capture("king_retry")
+		click(Vector2(1139,34))
+		check(g.trial_room==null and g.mode=="free_menu" and not FileAccess.file_exists("user://firefly-night.dat"),"exit without saving challenge")
 	key(KEY_M)
 	check(not g.sound_on and not g.save_failed,"mute and save settings")
 	key(KEY_ENTER)

@@ -16,6 +16,7 @@ var creatures=preload("res://scripts/night_creatures.gd").new()
 var hammer=preload("res://scripts/night_hammer.gd").new()
 var crossfire=preload("res://scripts/night_crossfire.gd").new()
 var clash=preload("res://scripts/night_clash.gd").new()
+var king=preload("res://scripts/night_king.gd").new()
 var active=false
 var level=1
 var xp=0

@@ -8,7 +8,7 @@ var ui_pressed=false
 func _ready():
 	prepare_view()
 
-func open(host,choice,apply_card,drill=false):
+func open(host,choice,apply_card,practice=Lesson.NONE):
 	residue=0.0
 	hover=Vector2(-1,-1)
 	buttons.clear()
@@ -18,16 +18,16 @@ func open(host,choice,apply_card,drill=false):
 
 	# Pitch variation shares audio channels, never the hunt's random stream.
 	sound_hook=host.emit_sound.bind(visual_rng) if host.sound_hook.is_valid() else Callable()
-	setup(host,choice,apply_card,drill)
+	setup(host,choice,apply_card,practice)
 	show()
 	queue_redraw()
 
 func advance(dt):
 	if not get_window().has_focus() and DisplayServer.get_name()!="headless" and get_tree().current_scene==get_parent(): return
-	clock_time+=dt
-	if pincer_result!=0:
+	if practice_finished():
 		queue_redraw()
 		return
+	clock_time+=dt
 	walking=Vector2(int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W)))
 	cursor=get_local_mouse_position()
 	manual=not ui_pressed and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
@@ -68,24 +68,25 @@ func handle(event):
 					if not button_info[0].has_point(event.position): continue
 					ui_pressed=true
 					if button_info[1]=="trial_leave": return true
-					if button_info[1]=="trial_swap" and pincer_result==0: switch_mask()
+					if button_info[1]=="trial_swap" and not practice_finished(): switch_mask()
 					if button_info[1]=="trial_reset": _practice()
 					if button_info[1]=="trial_lesson": _practice(true)
 					if button_info[1]=="trial_toggle": open(get_parent(),offer,not enhanced)
 					if button_info[1]=="trial_shape": _show_shape(offer[0],button_info[2])
 					return false
-		elif event.pressed and event.button_index==MOUSE_BUTTON_RIGHT and pincer_result==0:
+		elif event.pressed and event.button_index==MOUSE_BUTTON_RIGHT and not practice_finished():
 			cursor=event.position
 			request_card()
 		return false
 	if not event is InputEventKey or not event.pressed or event.echo: return false
-	if pincer_result!=0 and event.keycode in [KEY_Q,KEY_E,KEY_SPACE]: return false
+	if practice_finished() and event.keycode in [KEY_Q,KEY_E,KEY_SPACE]: return false
 	match event.keycode:
 		KEY_ESCAPE,KEY_V: return true
 		KEY_R:
 			if lesson!=Lesson.NONE: _practice()
 			else: open(get_parent(),offer,enhanced)
 		KEY_TAB:
+			if king_drill: return false
 			if lesson!=Lesson.NONE: _practice(true)
 			else: open(get_parent(),offer,not enhanced)
 		KEY_LEFT,KEY_RIGHT:

@@ -115,7 +115,8 @@ func menu(g):
 	g.button(Rect2(138,603,207,64),"换搭档   Tab","free_pair")
 	g.button(Rect2(361,603,184,64),"换首发   Q","free_edit",1-g.free_build.edit)
 	g.button(Rect2(561,603,200,64),"试武器   V","night_practice")
-	g.button(Rect2(780,603,362,64),"出发    Enter","free_start",0,true)
+	g.button(Rect2(780,603,166,64),"首领战   T","night_king")
+	g.button(Rect2(962,603,180,64),"出发    Enter","free_start",0,true)
 
 func _clock(seconds):
 	var t=ceili(maxf(0,seconds))
