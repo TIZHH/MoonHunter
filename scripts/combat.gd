@@ -5,6 +5,7 @@ const CENTER = Vector2(640, 354)
 const MASKS = ["霜鸦", "赤狐", "烬狼", "鸣鹿"]
 const Book=preload("res://scripts/card_book.gd")
 const Armory=preload("res://scripts/armory.gd")
+const Ember=preload("res://scripts/night_ember.gd")
 const MaskPass=preload("res://scripts/mask_pass.gd")
 const MaskTraits=preload("res://scripts/mask_traits.gd")
 const MaskBond=preload("res://scripts/mask_bond.gd")
@@ -1091,6 +1092,7 @@ func interrupt_attack(e,color):
 	if e.charge<=0 and e.windup<=0: return
 	if e.k==2 and e.has("volley_guard"): night.crossfire.release(e)
 	if e.get("standard",false): break_banner(e)
+	e.erase("ember_owner")
 	e.erase("salvo")
 	if e.has("slam"): e.pattern=1
 	e.windup=0.0
@@ -2962,6 +2964,9 @@ func hurt(source,towards=Vector2.ZERO):
 func projectile(p,v):
 	shots.append({"mask":-1,"p":p,"v":v,"t":6.0})
 
+func ember_target(source):
+	return Ember.preview(self,source)
+
 # Shared by actual projectile travel and the aiming guide. Parallel fire lanes count.
 func fire_crossing(start,finish,include_trail=true,lamp_only=false):
 	var first=elements_tool.fire_crossing(start,finish) if include_trail else null
@@ -3031,7 +3036,9 @@ func update_shots(dt):
 		else: b.p+=b.v*minf(b.t,dt)
 		b.t-=dt
 		if b.mask==-1:
-			if resin.active and sap.parry(self,old,b.p):
+			if b.has("ember_owner") and Ember.contact(self,b,old,bait):
+				b.t=0
+			elif resin.active and sap.parry(self,old,b.p):
 				b.t=0
 			elif alley.active and rubble.block(self,old,b):
 				if bell_kind==ALLEY: wall_echo.catch_shot(self,b)
@@ -3783,6 +3790,9 @@ func start_warning(e,dir,lured=false,lock_point=null):
 		for i in range(-2,3): e.rays.append(e.dir.rotated(i*0.21)*213)
 	elif e.k==2:
 		e.rays.append(e.dir*205)
+		e.erase("ember_owner")
+		if night.active and glade.active and not e.has("night_elite") and not e.has("volley_guard") and not e.has("salvo"):
+			e.ember_owner=current()
 	elif e.k==BOSS and e.pattern%3==1:
 		for i in range(-3,4): e.rays.append(e.dir.rotated(i*0.18)*236)
 	elif e.k==BOSS and e.pattern%3==2:
@@ -3935,6 +3945,10 @@ func update_enemy(e,dt,lure):
 				for ray in e.rays:
 					projectile(e.p,ray)
 					if e.has("salvo"): shots.back().gold_tail=true
+					elif e.has("ember_owner") and e.rays.size()==1 and not e.has("volley_guard"):
+						shots.back().ember_owner=e.ember_owner
+						if e.get("ember_intro",false) and e.pattern==0: shots.back().ember_intro=true
+				e.erase("ember_owner")
 				if e.k==2 and e.has("volley_guard"): night.crossfire.release(e)
 				e.erase("salvo")
 				e.erase("standard")

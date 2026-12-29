@@ -43,11 +43,27 @@ const CROWN=[
 	".+aaaaa+.",
 	".#######."
 ]
+const EMBER=[
+	"....#......",
+	"...#a#.....",
+	"...#aa#..#.",
+	"..#aca#.#a#",
+	".#aacca#a+#",
+	"#aaaccaaa+#",
+	"#+accwcca+#",
+	"#+acwwwca+#",
+	".#+cwcc++#.",
+	"..#++a++#..",
+	"...#####..."
+]
 const ICE=Color("60ceff")
 const HONEY=Color("ffc452")
 var stamps=[]
 var _group=[]
 var _ready_group=false
+var _ember
+var _marked_grass=0
+var ember_prompt=false
 
 func _stamp(rows,main,highlight,shade):
 	var image=Image.create(rows[0].length(),rows.size(),false,Image.FORMAT_RGBA8)
@@ -59,6 +75,7 @@ func _stamp(rows,main,highlight,shade):
 	return ImageTexture.create_from_image(image)
 
 func _init():
+	_ember=_stamp(EMBER,Color("ff8035"),Color("ffda54"),Color("df3045"))
 	stamps=[
 		_stamp(CRYSTAL,ICE,Color("b7fbff"),Color("3878ea")),
 		_stamp(STAR,HONEY,Color("ffe584"),Color("e07729")),
@@ -309,6 +326,37 @@ func spider_hint(g) -> bool:
 		g.draw_encounter_label("跳蛛已截停",g.MINT)
 		return true
 	return false
+
+func begin_arrows():
+	_marked_grass=0
+	ember_prompt=false
+
+# Re-evaluate in flight so parrying the arrow or lighting the grass clears
+# the cue. Keep the flame beside the lane, never over the red centre line.
+func ember_arrow(g,source,flying):
+	var i=g.ember_target(source)
+	if i<0: return
+	var dir=source.v.normalized() if flying else source.dir
+	if source.get("ember_intro",false):
+		ember_prompt=(g.hero-source.p).dot(dir)>0 if flying else source.pattern==0
+	if flying:
+		var tail=source.p-dir*26
+		g.draw_line(tail,source.p,g.INK,10)
+		g.draw_line(tail,source.p,g.FLAME,6)
+		g.draw_line(tail+dir*5,source.p,g.GOLD,3)
+		if not g.subtle:
+			g.diamond(tail-dir*6,4,g.FLAME)
+			g.diamond(tail-dir*14,2,g.GOLD)
+	if _marked_grass & (1<<i): return
+	_marked_grass|=1<<i
+	var patch=g.glade.patches[i]
+	var side=dir.orthogonal()
+	if (patch-source.p).dot(side)<-1: side=-side
+	var reach=g.glade.rules.radius+32
+	if (patch+side*reach).distance_squared_to(g.hero)<44*44: side=side.rotated(1.0)
+	var lift=0 if g.subtle else roundi(2*sin(g.elapsed*14))
+	g.sprite(_ember,patch+side*(reach+lift),3)
+	g.night.forms.chevron(g,patch+side*(reach-28),-side,7,g.GOLD)
 
 func mouse_hint(g):
 	var c=g.night.creatures

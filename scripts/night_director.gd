@@ -286,14 +286,48 @@ func _mouse_site(g,room):
 			if _layout._free(g,p,0): return p
 	return null
 
-# On the first jump, leave a clear walk to the nearer patch. A runner
-# approaches from behind so moving to the plant also opens a retreat.
+# At the centre, a straight line through both plants would light the
+# wrong one first. Offset the line within the hunter's real hit circle.
+func _ember_site(g,room):
+	if not g.glade.active or g.live_decoy()!=null or g.grass_wire.left>0: return {}
+	if g.glade.phase in ["flank","track","lock","rush"]: return {}
+	var r=rules.ember_intro
+	var patches=g.glade.patches
+	var radius=g.glade.rules.radius
+	var near=0 if g.hero.distance_squared_to(patches[0])<=g.hero.distance_squared_to(patches[1]) else 1
+	for i in [near,1-near]:
+		if g.grass_fire[i]>0 or g.grass.rest[i]>0: continue
+		var plant=patches[i]
+		var gap=g.hero.distance_to(plant)
+		if gap<=radius+g.SHOT_HIT_RADIUS or gap>rules.spider_intro.walk: continue
+		for angle in r.angles:
+			var axis=g.hero.direction_to(plant).rotated(deg_to_rad(angle))
+			var offset=axis.orthogonal()*signf(angle)*r.aim_offset
+			var aim=g.hero+offset
+			var end=aim+axis*axis.dot(plant-aim)
+			if offset.length()>=g.SHOT_HIT_RADIUS or end.distance_to(plant)>=radius: continue
+			for depth in r.depths:
+				var p=aim-axis*depth
+				if depth<_layout.rules.safe or not room.has_point(p) or not _layout._free(g,p,2): continue
+				var other=patches[1-i]
+				if Geometry2D.get_closest_point_to_segment(other,p,end).distance_to(other)<=radius: continue
+				return {"point":p,"axis":axis}
+	return {}
+
+# Prefer a lit plant within walking distance. Keep the nearer one as
+# fallback if existing enemies block the approach to the fire.
 func _spider_sites(g,room):
 	if not g.glade.active: return {}
-	var r=rules.spider_intro
 	var patches=g.glade.patches
 	var index=0 if g.hero.distance_squared_to(patches[0])<=g.hero.distance_squared_to(patches[1]) else 1
-	var plant=patches[index]
+	if g.grass_fire[index]<=0 and g.grass_fire[1-index]>0:
+		var lit=_spider_at(g,room,1-index)
+		if not lit.is_empty(): return lit
+	return _spider_at(g,room,index)
+
+func _spider_at(g,room,index):
+	var r=rules.spider_intro
+	var plant=g.glade.patches[index]
 	if g.hero.distance_to(plant)>r.walk: return {}
 	var side=1 if index==0 else -1
 	var runner=g.hero-Vector2.RIGHT*(side*r.runner)
@@ -543,7 +577,10 @@ func pack(g):
 	var wing_sites=[]
 	var opener=null
 	var plain_flank=false
+	var ember={}
 	if escort==null and not king:
+		if _minute==rules.ember_intro.minute and _batch==rules.ember_intro.batch and count==2 and species.is_empty() and _alive[2]<pattern.caps[1]:
+			ember=_ember_site(g,room)
 		if _minute==pair.minute and _batch==pair.batch and count==2:
 			bat_sites=_bat_sites(g,room)
 		if _minute==wings.minute and _batch==wings.batch and count==2:
@@ -572,9 +609,15 @@ func pack(g):
 	var armored=false
 	for i in count:
 		var kind=0 if plain_flank else int(pattern.kinds[(_cursor+i)%pattern.kinds.size()])
+		# Move the previous pack's archer here instead of adding a fourth
+		# shooter or letting three survivors crowd out the lesson.
+		if kind==2 and _minute==rules.ember_intro.minute and _batch+1==rules.ember_intro.batch: kind=0
 		if (kind==3 and armored) or (kind>0 and _alive[kind]>=pattern.caps[kind-1]): kind=0
 		var point=null
-		if i==0 and mouse_site!=null:
+		if i==0 and not ember.is_empty():
+			kind=2
+			point=ember.point
+		elif i==0 and mouse_site!=null:
 			kind=0
 			point=mouse_site
 		elif not bat_sites.is_empty():
@@ -625,7 +668,13 @@ func pack(g):
 		if rank:
 			e.rank_until=g.elapsed+r.mark
 			e.wing=index>=2
-		if not bat_sites.is_empty():
+		if i==0 and not ember.is_empty():
+			e.ember_intro=true
+			e.hp*=rules.ember_intro.health
+			e.maxhp=e.hp
+			g.start_warning(e,ember.axis)
+			e.windup=rules.ember_intro.windup
+		elif not bat_sites.is_empty():
 			var id="beetle" if i==0 else "bat"
 			g.night.creatures.assign(g,e,id,scale*pair[id+"_health"],speed)
 			e.bat_pair=true

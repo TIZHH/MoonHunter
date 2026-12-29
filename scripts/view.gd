@@ -961,6 +961,12 @@ func draw_effect(f):
 			if sail.active and sail.foe!=null and absf(x-sail.gate.x)<130 and absf(y-sail.gate.y)<80:
 				x=sail.gate.x-sail.dir.x*142
 			if y<141 and absf(x-640)<306: y=clampf(p.y+60,164,600)
+			# Leave the blast count above a trapped spider readable.
+			if night.active and elapsed-night.snare.caught_at<0.8:
+				for patch in glade.patches:
+					if absf(x-patch.x)<170 and absf(y-patch.y+66)<62:
+						x=clampf(patch.x+190*signf(patch.x-CENTER.x),106,1174)
+						break
 			if night.active and elapsed-night.creatures.shell_at<night.creatures.by_id.beetle.opening:
 				for beetle in enemies:
 					if beetle.get("shell_until",0)<=elapsed: continue
@@ -1569,6 +1575,7 @@ func draw_fight():
 	elif card_cd<=0 and free_build.blade_ready(self): draw_blade_aim()
 	# Keep the player's volley beneath enemy warnings and incoming shots.
 	feather_preview=false
+	night_art.begin_arrows()
 	for b in shots:
 		if b.mask>=0:
 			var scale_shot=b.volley.get("scale",1.0)
@@ -1587,6 +1594,8 @@ func draw_fight():
 			if b.mask==CROW and b.volley.has("form"): crow_art.feather(self,b)
 			diamond(b.p,5*scale_shot,WHITE)
 			if b.weapon.has("shape") or b.has("ember_source"): night.forms.round_art(self,b)
+		elif night.active and b.has("ember_owner"):
+			night_art.ember_arrow(self,b,true)
 		elif night.active and b.has("moth_shot"):
 			# Draw the predicted impact below hostile telegraphs and red cores.
 			var contact=night.fire_guard.preview(self,b)
@@ -1898,6 +1907,7 @@ func draw_warning(e):
 			for s in [-1,1]: draw_line(arrow-e.dir*10+perp*s*0.27,arrow,WHITE,3)
 	else:
 		var ring=e.rays.size()>7
+		if night.active and e.k==2: night_art.ember_arrow(self,e,false)
 		for ray in e.rays:
 			var dir=ray.normalized()
 			var extent=194 if ring else (405 if e.k==BOSS else 620)
@@ -2184,6 +2194,8 @@ func draw_hud(slam_left=0.0):
 	elif night.active and night_art.chime_hint(self): pass
 	elif night.active and night_art.heal_hint(self): pass
 	elif night.active and night_art.mouse_hint(self): pass
+	elif night.active and night_art.ember_prompt and glade.phase not in ["flank","track","lock","rush"]:
+		draw_encounter_label("侧移躲箭 · 让它点燃萤草",GOLD)
 	elif night.active and elapsed-night.creatures.sweep.trap.caught_at<night.creatures.by_id.mantis.grass_notice and glade.phase not in ["flank","track","lock","rush"]:
 		draw_encounter_label("横扫入草",MINT)
 	elif night.active and elapsed<night.creatures.until and glade.phase not in ["flank","track","lock","rush"]:

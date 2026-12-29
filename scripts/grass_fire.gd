@@ -71,9 +71,10 @@ func can_prime(g,i):
 		if _cross(g,i,g.hero,g.hero+g.aim.rotated(lane*w.spread)*w.reach): return true
 	return false
 
-func _charge(g,i,mask):
+func _charge(g,i,mask,borrowed_arrow=false):
 	if rest[i]>0: return
-	var cold=mask==g.CROW
+	# A borrowed arrow always adds fire, even when the crow aimed it.
+	var cold=mask==g.CROW and not borrowed_arrow
 	var times=frost if cold else left
 	var fresh=times[i]<=0
 	times[i]=rules.frost_duration if cold else rules.duration
@@ -83,12 +84,13 @@ func _charge(g,i,mask):
 	var both=left[i]>0 and frost[i]>0
 	var hue=g.HUES[g.CROW] if cold else g.FLAME
 	var label="冰火萤草" if both else ("冰草 · 扩大拦截" if cold else "火草 · 近身诱扑")
+	if borrowed_arrow: label="借箭点草 · 冰火萤草" if both else "借箭点草"
 	g.fx("ring",p,hue,0.25,g.glade.rules.radius)
 	var at=p+Vector2.UP*50
 	if both:
 		# Refresh the existing caption instead of printing two names on the same grass.
 		for fx in g.effects:
-			if fx.k=="note" and fx.p==at and fx.text in ["冰草 · 扩大拦截","火草 · 近身诱扑"]:
+			if fx.k=="note" and fx.p==at and fx.text in ["冰草 · 扩大拦截","火草 · 近身诱扑","借箭点草"]:
 				fx.text=label
 				fx.t=fx.life
 				fx.c=g.WHITE
