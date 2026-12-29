@@ -979,6 +979,7 @@ func draw_effect(f):
 			draw_line(p,f.to,Color(WHITE,c.a),5)
 		"hammer_wave": impact_art.draw_hammer_wave(self,f,t)
 		"rebound": impact_art.draw_rebound(self,f,t)
+		"armor_crash": impact_art.draw_armor_crash(self,f,t)
 		"slam":
 			draw_arc(p,f.r,0,TAU,48,c,5)
 			for i in 12:
@@ -1642,6 +1643,9 @@ func draw_fight():
 	if glade.active: glade_art.overlay(self)
 	if ferry.active: ferry_art.overlay(self)
 	if lamp.foe!=null: lamp_art.overlay(self)
+	# Show the tracking path before windup. Other live warnings stay on top.
+	if night.clash.active(): impact_art.draw_clash(self,night.clash)
+	elif night.clash.phase=="break" and night.clash.left>0: impact_art.broken_armor(self,night.clash)
 	var slam_guard=null
 	for e in enemies:
 		if e.hp>0 and e.has("crab") and e.crab_phase!="chase": crab_art.warning(self,e)
@@ -1762,6 +1766,7 @@ func draw_fight():
 	if mode=="fight": draw_hud(slam_guard.windup if slam_guard!=null and in_slam(slam_guard.slam) else 0.0)
 
 func draw_warning(e):
+	if is_same(e,night.clash.charger) and night.clash.active(): return
 	if is_same(e,night.crossfire.archer):
 		impact_art.draw_crossfire(self,e)
 		return

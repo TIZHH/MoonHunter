@@ -88,6 +88,8 @@ func _drill():
 	key(KEY_TAB)
 	check(room.crossfire_drill and room.free_build.mains==original and not room.pincer_live(),"practice loadout removed")
 	key(KEY_TAB)
+	check(room.clash_drill and room.drill_archer==null,"clear archer for clash")
+	key(KEY_TAB)
 	check(room.swap_drill and room.drill_archer==null,"return to swap lesson")
 	key(KEY_ESCAPE)
 	check(g.mode=="free_menu" and g.checkpoint==saved and f.mains==original and f.ranks==[0,0],"isolated from run")

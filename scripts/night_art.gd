@@ -127,7 +127,7 @@ func hud(g):
 	var need=maxi(1,n.need())
 	g.mid(_clock(remaining),640,36,33,g.GOLD if remaining<=60 else g.WHITE,true)
 	g.mid("等级  %d"%n.level,486,33,19,ICE,true)
-	if n.gold+n.pending>0 and g.pincer_live():
+	if n.gold+n.pending>0 and (g.pincer_live() or n.clash.active()):
 		g.mid("稍后选 ×%d"%(n.gold+n.pending),767,33,17,g.GOLD,true)
 	else:
 		g.mid("%d / %d"%[n.xp,need],767,33,17,g.PALE)
@@ -201,6 +201,23 @@ func pincer_notice(g) -> bool:
 	g.draw_encounter_label(line,g.GOLD if cue.is_empty() else g.MINT)
 	return true
 
+func _clash_hint(g,c) -> bool:
+	if c.active():
+		if c.phase=="track":
+			var cue="假身引走了冲锋" if c.charger.lured else "引金线穿过重甲 · 等红线再侧移"
+			g.draw_encounter_label("已对准重甲 · 等红线再侧移" if c.aligned else cue,g.GOLD)
+		else:
+			if c.in_path(g):
+				g.draw_encounter_label("快侧移！躲开冲锋",g.RED)
+			else:
+				g.draw_encounter_label("留在线外 · 等冲锋撞破重甲" if c.aligned else "留在红线外",g.GOLD)
+		return true
+	if c.phase=="break" and c.left>0:
+		if (c.guard!=null and c.guard.hp>0) or (c.charger!=null and c.charger.hp>0):
+			g.draw_encounter_label("破甲 · 趁现在回身反击",g.MINT)
+			return true
+	return false
+
 func hammer_hint(g) -> bool:
 	if g.glade.phase in ["flank","track","lock","rush"]: return false
 	var hammer=g.night.hammer
@@ -230,6 +247,7 @@ func hammer_hint(g) -> bool:
 		else:
 			g.draw_encounter_label("箭还会射出 · 横移躲开红线",g.RED)
 		return true
+	if _clash_hint(g,g.night.clash): return true
 	if g.elapsed-shot.last_return<shot.rules.notice:
 		g.draw_encounter_label("重锤断箭 · 灯灵暂时无法治疗" if shot.stopped_heal else "重锤断箭 · 反击射手",g.MINT)
 		return true
@@ -259,6 +277,8 @@ func loot(g):
 		g.sprite(stamps[item.kind],p,2.5 if item.kind==1 else 2)
 	for e in g.enemies:
 		if not e.get("night_elite",false) or e.hp<=0: continue
+		var c=g.night.clash
+		if c.phase=="break" and c.left>0 and (is_same(e,c.guard) or is_same(e,c.charger)): continue
 		var r=e.r+6
 		for i in 4:
 			var angle=PI*0.5*i

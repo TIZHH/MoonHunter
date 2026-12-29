@@ -74,6 +74,19 @@ const FROST_FANGS=[
 	"..bwwbwwb..",
 	"...bb.bb..."
 ]
+const BROKEN_SHIELD=[
+	"....bbb.b....",
+	"..bbwwb.bbb..",
+	"bbwaab.bawabb",
+	"bwacb.bacccab",
+	"baccbb.bcccab",
+	"bacccbb.bccab",
+	".bacb.bcccab.",
+	".bacb.bccab..",
+	"..bab.bcab...",
+	"...bb.bab....",
+	"......bb....."
+]
 const GOLD=Color("ffe960")
 const AMBER=Color("ff8e2c")
 const ORANGE=Color("ff5e23")
@@ -84,6 +97,7 @@ var _fire:Texture2D
 var _bolt:Texture2D
 var _wings:Texture2D
 var _fangs:Texture2D
+var _shield:Texture2D
 
 func _label(mult:int):
 	if _labels.has(mult): return _labels[mult]
@@ -160,6 +174,93 @@ func draw_hammer_target(g,e,dir:Vector2):
 	var side=1 if dir.x>0 else -1
 	var at=e.p+Vector2(side*(e.r+9),dir.y*8)
 	g.night.forms.chevron(g,(at+dir*5).round(),dir,7,GOLD)
+
+func _clash_guide(g,c):
+	if not g.guide or c.guard==null or c.guard.hp<=0 or c.charger.lured: return
+	# Guide the hunter onto the line between both bodies, away from contact.
+	var axis=c.charger.p.direction_to(c.guard.p)
+	var a=c.charger.p+axis*(c.charger.r+48)
+	var b=c.guard.p-axis*(c.guard.r+48)
+	if (b-a).dot(axis)<=0: return
+	var p=Geometry2D.get_closest_point_to_segment(g.hero,a,b).round()
+	if p.distance_to(g.hero)<33:
+		p=p.move_toward(a if p.distance_to(a)>p.distance_to(b) else b,46).round()
+	var toward=g.hero.direction_to(p)
+	if g.hero.distance_to(p)>50:
+		g.draw_dashed_line(g.hero+toward*30,p-toward*16,g.MINT,2,7)
+		g.night.forms.chevron(g,p-toward*16,toward,6,g.MINT)
+	g.diamond(p,14,g.INK)
+	g.diamond(p,11,g.MINT)
+	g.diamond(p,7,g.INK)
+	g.diamond(p,3,g.WHITE)
+
+func draw_clash(g,c):
+	var e=c.charger
+	if e==null or e.hp<=0: return
+	var a=e.p
+	var b=c.finish()
+	var axis=a.direction_to(b)
+	var tracking=c.phase=="track"
+	var hue=GOLD if tracking else g.RED
+	var width=e.r+g.PLAYER_RADIUS
+	var side=axis.orthogonal()*width
+	# Keep the danger band clipped at the first body contact. Its end cap
+	# includes the hunter's own radius, as in normal charge warnings.
+	if axis!=Vector2.ZERO:
+		if not tracking:
+			g.draw_line(a,b,Color(hue,0.20),2*width)
+			for s in [-1,1]:
+				g.draw_line(a+s*side,b+s*side,g.INK,6)
+				g.draw_line(a+s*side,b+s*side,hue,3)
+			g.draw_arc(b,width,axis.angle()-PI/2,axis.angle()+PI/2,20,hue,3)
+		if a.distance_to(b)>e.r+4:
+			var start=a+axis*(e.r+4)
+			g.draw_dashed_line(start,b,g.INK,6,10)
+			g.draw_dashed_line(start,b,hue,3,10)
+			var count=ceili(start.distance_to(b)/116)
+			for i in count:
+				var tip=start.lerp(b,(i+0.68)/count)
+				if tip.distance_squared_to(g.hero)>30**2:
+					g.night.forms.chevron(g,tip,axis,8,hue if tracking else g.WHITE)
+	if c.phase!="rush":
+		var progress=1-clampf(c.left/(c.rules.track if tracking else c.rules.lock),0,1)
+		g.draw_arc(a,width+15,0,TAU,32,g.INK,6)
+		if progress>0: g.draw_arc(a,width+15,-PI/2,TAU*progress-PI/2,32,hue,3)
+	if c.aligned and c.guard!=null and c.guard.hp>0:
+		for i in 4:
+			var spoke=Vector2.from_angle(PI/4+i*PI/2)
+			g.night.forms.chevron(g,c.guard.p+spoke*(c.guard.r+3),-spoke,9,GOLD)
+	elif tracking: _clash_guide(g,c)
+
+func broken_armor(g,c):
+	if _shield==null: _shield=g.Pixels.texture(BROKEN_SHIELD,g.MINT)
+	for e in [c.charger,c.guard]:
+		if e==null or e.hp<=0: continue
+		var p=(e.p+Vector2.UP*(e.r+33)).round()
+		if p.y<98: p=e.p+Vector2.DOWN*(e.r+29)
+		g.sprite(_shield,p,2)
+		g.draw_rect(Rect2(p.x-14,p.y+10,28,5),g.INK)
+		g.draw_rect(Rect2(p.x-13,p.y+11,roundi(26*c.left/c.rules.stun),3),g.MINT)
+
+func draw_armor_crash(g,f,t):
+	if t<0 or t>=1: return
+	var axis=Vector2.from_angle(f.a)
+	var spread=1-pow(1-t,3)
+	var alpha=minf(1,3*(1-t))
+	var gold=Color(GOLD,alpha)
+	# Gold plates split sideways. Keep the central glint in reduced FX.
+	for s in [-1,1]:
+		var side=s*axis.orthogonal()
+		var tip=(f.p+side*(16+spread*39)).round()
+		g.draw_line(f.p,tip,gold,6)
+		g.draw_line(f.p,tip,Color(g.WHITE,alpha),2)
+		if g.subtle: continue
+		for j in [-1,1]:
+			var chip=(tip+axis*j*(8+26*spread)-Vector2(0,19*sin(PI*t))).round()
+			g.draw_rect(Rect2(chip-Vector2(6,5),Vector2(12,10)),Color(g.INK,alpha))
+			g.draw_rect(Rect2(chip-Vector2(4,3),Vector2(8,6)),Color(AMBER,alpha))
+			g.draw_rect(Rect2(chip-Vector2(4,3),Vector2(6,3)),gold)
+	g.diamond(f.p,17*(1-t),Color(g.WHITE,alpha))
 
 func draw_crossfire(g,e):
 	var shot=g.night.crossfire

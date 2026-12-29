@@ -50,7 +50,8 @@ func _practice(next=false):
 			Lesson.SWAP: lesson=Lesson.HAMMER
 			Lesson.HAMMER: lesson=Lesson.PINCER
 			Lesson.PINCER: lesson=Lesson.CROSSFIRE
-			Lesson.CROSSFIRE: lesson=Lesson.SWAP
+			Lesson.CROSSFIRE: lesson=Lesson.CLASH
+			Lesson.CLASH: lesson=Lesson.SWAP
 	residue=0.0
 	buttons.clear()
 	restarts+=1
@@ -102,5 +103,5 @@ func handle(event):
 	return false
 
 func draw_hud(_slam_left=0.0):
-	if hammer_drill or crossfire_drill: night_art.loot(self)
+	if hammer_drill or crossfire_drill or clash_drill: night_art.loot(self)
 	trial_art.hud(self)

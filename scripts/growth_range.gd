@@ -4,7 +4,7 @@ var range_rules=JSON.parse_string(FileAccess.get_file_as_string("res://data/grow
 var offer=[]
 var enhanced=false
 var showcase=false
-enum Lesson { NONE, SWAP, HAMMER, PINCER, CROSSFIRE }
+enum Lesson { NONE, SWAP, HAMMER, PINCER, CROSSFIRE, CLASH }
 var lesson=Lesson.NONE
 var swap_drill: bool:
 	get: return lesson==Lesson.SWAP
@@ -14,6 +14,8 @@ var pincer_drill: bool:
 	get: return lesson==Lesson.PINCER
 var crossfire_drill: bool:
 	get: return lesson==Lesson.CROSSFIRE
+var clash_drill: bool:
+	get: return lesson==Lesson.CLASH
 var pincer_result=0
 var pincer_batch=0
 var trainer=null
@@ -124,6 +126,7 @@ func _restart_range():
 	pincer_result=0
 	if hammer_drill or crossfire_drill: _place_hammer()
 	elif pincer_drill: _pincer_pack()
+	elif clash_drill: night.clash.practice(self)
 	else: _place_targets()
 
 func pincer_live() -> bool:
@@ -220,6 +223,7 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 	# Leave the first warning visible without auto fire and aid captions.
 	# Deliberate shots and skills still use normal timing.
 	if (hammer_drill or crossfire_drill) and not controlled and trainer.hp>0 and trainer.pattern==0: return 0.05
+	if clash_drill and not controlled and night.clash.active(): return 0.05
 	var first=_opening and mask==offer[0] and mult==1.0 and current()==mask
 	var previous=stag_links.counters
 	var start=shots.size()
@@ -256,7 +260,7 @@ func opening_count():
 	return total
 
 func direct_wave(_dt):
-	if hammer_drill or crossfire_drill: return
+	if hammer_drill or crossfire_drill or clash_drill: return
 	if pincer_drill:
 		_pincer_pack()
 		return

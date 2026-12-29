@@ -210,6 +210,8 @@ func _lesson():
 	key(KEY_TAB)
 	check(room.crossfire_drill and room.trainer!=null,"switch into the escort lesson")
 	key(KEY_TAB)
+	check(room.clash_drill and room.trainer==null,"switch to clash")
+	key(KEY_TAB)
 	check(room.swap_drill and room.trainer==null and room.night.hammer.landed<0,"switch back without stale hammer")
 	key(KEY_ESCAPE)
 	check(g.trial_room==null and g.mode=="free_menu" and g.checkpoint==saved,"no practice progress in save")

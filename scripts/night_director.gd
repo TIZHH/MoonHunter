@@ -128,13 +128,30 @@ func _guard_site(g,room,side):
 		axis=-axis
 	return null
 
+func _clear_lane(g,room,p,kind):
+	# Keep reinforcements arriving during the charge behind the two sides
+	# instead of directly above/below the hunter's sidestep. Retain the
+	# original legal placement if neither edge can fit another body.
+	var space=g.night.clash.rules.flank_distance
+	if p.distance_squared_to(g.hero)>=space**2: return p
+	var lane=(p.y-room.get_center().y)/(room.size.y*0.5)
+	var side=0 if p.x>g.hero.x else 2
+	for i in 2:
+		var other=_layout._site(g,room,side,lane,0,[0,0,0],kind)
+		if other!=null and other.distance_squared_to(g.hero)>=space**2 and _layout._free(g,other,kind):
+			return other
+		side=2-side
+	return p
+
 func _elite(g):
 	var minute=floori(next_elite/rules.minute)
 	var group=[rules.elite_order[minute%rules.elite_order.size()]]
+	var last=false
 	if next_elite>=_final(g):
 		var local=next_elite-minute*rules.minute
 		var id=floori((next_elite-_final(g))/rules.minute)*rules.final_offsets.size()+rules.final_offsets.find(local)
 		group=rules.final_groups[id]
+		last=id==rules.final_groups.size()-1
 	var alive=0
 	for e in g.enemies:
 		if e.hp>0 and e.has("night_elite"): alive+=1
@@ -144,15 +161,21 @@ func _elite(g):
 	_seed(g,40000+int(next_elite))
 	var side=_rng.randi_range(0,3)
 	var room=g.FIELD.grow(-32)
+	var pair=[]
+	if last and count>=2 and group[0]==1 and group[1]==3:
+		pair=g.night.clash.sites(g,_layout,room,side)
+	var charger=null
 	for i in count:
 		var kind=int(group[i])
 		var lane=_rng.randf_range(-0.7,0.7)
 		var row=_layout.rules.formations.cross[i]
 		var volley=kind==3 and float(minute) in rules.escort.minutes
 		var p=_guard_site(g,room,side) if volley else null
+		if i<pair.size(): p=pair[i]
 		if p==null: p=_layout._site(g,room,side,lane,0.0,row,kind)
 		if p==null: p=_layout._site(g,room,side,lane,0.0,row,0)
 		if p==null: continue
+		if i>=2 and not pair.is_empty(): p=_clear_lane(g,room,p,kind)
 		var e=g.spawn(kind,p)
 		e.night_elite=true
 		e.hp=rules.elite_hp[kind]*health_scale(g)
@@ -164,6 +187,9 @@ func _elite(g):
 			e.slam=Vector2.ZERO
 			e.escort_due=true
 			e.hammer_hint=g.elapsed+rules.hammer.hint
+		if not pair.is_empty():
+			if i==0: charger=e
+			if i==1: g.night.clash.begin(g,charger,e)
 		g.fx("ring",p,g.GOLD,0.45,e.r+18)
 	g.encounter_rng.state=state
 	g.play_fx("raise")
@@ -277,6 +303,10 @@ func pack(g):
 		return
 	var state=g.encounter_rng.state
 	_seed(g,_minute*1000+_batch)
+	# The pack just before the final elite can arrive at the sidestep
+	# during the rush. Route that pack to the flanks as well.
+	var last=g.night.rules.duration-rules.minute+rules.final_offsets.back()
+	var flank=g.night.clash.active() or (_due<last and last-_due<=g.night.clash.rules.flank_lead)
 	var room=g.FIELD.grow(-_layout.rules.inset)
 	var formation=_layout.rules.formations[pattern.formation]
 	var side=int(pattern.sides[_batch%pattern.sides.size()])
@@ -325,6 +355,7 @@ func pack(g):
 			kind=0
 			point=_layout._site(g,room,side,lane,jitter,formation[i],kind)
 		if point==null: continue
+		if flank: point=_clear_lane(g,room,point,kind)
 		var e=g.spawn(kind,point)
 		if volley and kind==2: g.night.crossfire.assign(g,e,escort)
 		e.hp*=scale*(r.health if rank else 1.0)

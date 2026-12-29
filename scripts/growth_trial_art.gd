@@ -355,7 +355,7 @@ func _crossfire(g):
 			hue=g.RED
 		elif shot.last_return>=0:
 			title="断箭成功 · 灯灵也停手了" if shot.stopped_heal else "断箭成功 · 反击射手"
-			tip="按 R 再试一次，或按 Tab 练换面。"
+			tip="按 R 再试一次，或按 Tab 练破甲。"
 			hue=g.MINT
 		else:
 			title="躲开了，重锤没能断箭"
@@ -379,6 +379,51 @@ func _crossfire(g):
 	elif shot.archer!=null:
 		title="射手已瞄准 · 再等红圈"
 		tip="让重锤落在箭线上，红圈亮起后再按住 W 或 S。"
+	g.label(title,30,28,21,hue,true)
+	g.label(tip,30,53,17,g.WHITE)
+
+func _clash(g):
+	var c=g.night.clash
+	var title="引冲破甲"
+	var tip="让金线对准重甲，看到红线再按住 W 或 S 侧移。"
+	var hue=g.GOLD
+	match c.phase:
+		"track":
+			if c.aligned:
+				title="引冲破甲 · 已对准重甲"
+				tip="先别动。红线出现就按住 W 或 S，让冲锋怪撞上重甲。"
+			else:
+				title="冲锋方向偏了"
+				tip="回到两敌之间，让金线穿过重甲。"
+		"lock","rush":
+			if c.caught:
+				title="被冲锋撞中了"
+				tip="按 R 重试。红线一出现就侧移。"
+				hue=g.RED
+			elif c.in_path(g):
+				title="快走出红线！"
+				tip="按住 W 或 S，走出红线就停。"
+				hue=g.RED
+			else:
+				title="已在红线外"
+				tip="等它撞上重甲，再回身反击。" if c.aligned else "方向偏了，先避开冲锋。"
+				hue=g.MINT if c.aligned else g.GOLD
+		"break":
+			title="破甲了，你也被撞中了" if c.caught else "破甲成功"
+			hue=g.RED if c.caught else g.MINT
+			if c.left>0 and not g.enemies.is_empty():
+				title+="    易伤 %.1f 秒"%(ceilf(c.left*10)/10)
+				tip="趁两敌停手，靠近用普攻或 E 反击。"
+			else:
+				tip="按 R 重试，红线一出现就侧移。" if c.caught else "按 R 再试一次，或按 Tab 练换面。"
+		"miss":
+			if c.miss_reason in ["kill","interrupt"]:
+				title="提前击杀了敌人" if c.miss_reason=="kill" else "冲锋被打断了"
+				tip="按 R 重练。先别攻击，等冲锋怪撞上重甲。"
+			else:
+				title="被冲锋撞中了" if c.caught else "冲锋没撞上重甲"
+				tip="按 R 重练。先对准重甲，等红线出现再走。"
+				if c.caught: hue=g.RED
 	g.label(title,30,28,21,hue,true)
 	g.label(tip,30,53,17,g.WHITE)
 
@@ -417,7 +462,8 @@ func _practice_controls(g):
 	var next="躲锤"
 	if g.hammer_drill: next="包夹"
 	elif g.pincer_drill: next="断箭"
-	elif g.crossfire_drill: next="换面"
+	elif g.crossfire_drill: next="破甲"
+	elif g.clash_drill: next="换面"
 	g.button(Rect2(533,9,155,46),"练"+next+"  Tab","trial_lesson")
 	var wait="%.1f 秒"%g.mask_cd if g.mask_cd>0 else "Q"
 	if g.pincer_result!=0:
@@ -431,6 +477,8 @@ func _practice_controls(g):
 		g.mid("R 重练     Tab 练断箭     Esc 返回准备",640,637,16,g.PALE,true)
 	elif (g.hammer_drill or g.crossfire_drill) and g.trainer.hp>0 and g.trainer.pattern==0:
 		g.mid("WASD 移动     空格冲刺     本次练习在落锤后自动开火，按住左键可提前射击",640,637,16,g.PALE,true)
+	elif g.clash_drill and g.night.clash.active():
+		g.mid("WASD 移动     空格冲刺     本次练习在冲锋后自动开火，按住左键可提前射击",640,637,16,g.PALE,true)
 	else:
 		g.mid("WASD 移动     左键瞄准     Q 换面     E 技能     空格冲刺     练习不影响正式开局",640,637,16,g.PALE,true)
 	g.free_build_art.hud(g)
@@ -442,6 +490,7 @@ func hud(g):
 		if g.hammer_drill: _hammer(g)
 		elif g.pincer_drill: _pincer(g)
 		elif g.crossfire_drill: _crossfire(g)
+		elif g.clash_drill: _clash(g)
 		else: _drill(g)
 		_practice_controls(g)
 		return

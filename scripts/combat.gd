@@ -680,6 +680,7 @@ func start_wave():
 	night.reactions.reset()
 	night.hammer.reset()
 	night.crossfire.reset()
+	night.clash.reset()
 	night.thunder.reset()
 	partner_attack.reset()
 	crow_links.reset()
@@ -1072,6 +1073,10 @@ func ignite(e,gen=0,owner=WOLF,react=true):
 	if react and fresh and e.ice>0: element_reaction(e,false,owner)
 
 func interrupt_attack(e,color):
+	if e.has("clash_pair"):
+		night.clash.cancel()
+		fx("interrupt",e.p,color,0.34)
+		return
 	if e.has("species"):
 		night.creatures.interrupt(self,e,color)
 		return
@@ -1296,6 +1301,7 @@ func damage(e,amount,direct=true,owner=-1,origin=null):
 	e.hp -= amount
 	e.hurt = 0.075
 	if e.hp>0: return
+	if e.has("clash_pair"): night.clash.cancel()
 	if e.k==2 and e.has("volley_guard"): night.crossfire.release(e)
 	if e.has("plume_hawk"): plumes.defeat(self,e)
 	if eclipse.active: eclipse.defeat(self,e)
@@ -1430,6 +1436,7 @@ func hit(e,base,mask,element=-1,plus=false,origin=null,weapon_shot=false,prior_f
 
 func auto_target(p,mask):
 	var t=nearest(p)
+	if night.clash.phase=="break": return night.clash.prefer(self,p,mask,t)
 	return loom.prefer(self,p,mask,t) if queen and boss!=null else t
 
 func choose_aim():
@@ -3262,6 +3269,7 @@ func trip_glade(e,patch_index):
 	grass.trigger(self,e,patch_index)
 
 func fixed_caster(e):
+	if e.has("clash_pair"): return true
 	if e.has("lamp_bandit") or e.has("plume_hawk") or e.has("rope_cutter") or e.has("blind_hound") or e.has("moonlit") or e.has("sawyer") or e.has("eel") or e.has("fire_rat"): return true
 	if alley.active and e.has("ram_beast"): return true
 	if river.active and e.has("river_archer"): return true
@@ -3523,8 +3531,7 @@ func spawn_pack():
 		if boss!=null: k=0
 		spawn(k,origin)
 
-func charge_length(p,dir):
-	var distance=CHARGE_DISTANCE
+func charge_length(p,dir,distance=CHARGE_DISTANCE):
 	for i in 2:
 		if absf(dir[i])<0.0001: continue
 		var edge=FIELD.end[i] if dir[i]>0 else FIELD.position[i]
@@ -3800,7 +3807,7 @@ func update_enemy(e,dt,lure):
 	if e.has("lamp_moth") and lamp.enemy(self,e,dt): return
 	if e.has("panther") and glade.enemy(self,e,dt): return
 	if e.has("wisp") and wisp.enemy(self,e,dt): return
-	if e.get("bound_until",0)>elapsed or (e.ice>0 and e.k!=BOSS): return
+	if e.has("clash_pair") or e.get("bound_until",0)>elapsed or (e.ice>0 and e.k!=BOSS): return
 	if e.has("thorn_run") and hunt.run_vine(self,e,dt): return
 	if e.has("wirer"): return
 	if e.has("oracle"):
@@ -3823,7 +3830,11 @@ func update_enemy(e,dt,lure):
 		return
 	var speed=e.speed
 	if e.frost>0: speed*=e.get("slow_factor",0.72)
-	e.cd-=dt
+	# Pause the countdown of the next attack, never a live warning.
+	# Keeping the remaining cooldowns avoids a synchronized volley on release.
+	if night.clash.hold_warnings() and e.k in [1,2,3] and e.windup<=0 and e.charge<=0:
+		e.cd=maxf(e.cd,dt)
+	else: e.cd-=dt
 	if e.has("species"):
 		night.creatures.update(self,e,dt,target,lured,speed)
 		return
@@ -4001,6 +4012,7 @@ func step(dt):
 	for z in zones:
 		if z.k=="bait": lure=z.p
 	if queen and boss!=null: loom.tick(self,dt,lure)
+	if night.clash.phase!="idle": night.clash.tick(self,dt,lure)
 	for i in enemies.size():
 		var e=enemies[i]
 		if e.hp<=0: continue

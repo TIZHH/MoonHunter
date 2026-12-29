@@ -1,0 +1,7 @@
+{
+  "depth": 266, "angles": [0, 20, -20, 40, -40, 56, -56, 72, -72, 90],
+  "track": 1.35, "lock": 0.82, "distance": 620,
+  "flank_lead": 1.15, "flank_distance": 430,
+  "stun": 2.5, "opening": 0.8, "protect": 96, "miss": 1.25, "recover": 0.55,
+  "life": 0.42, "stop": 0.055, "practice_hp": 480
+}

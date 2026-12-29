@@ -1,6 +1,6 @@
 # 月影猎手
 
-**0.135.2 试玩版 · Godot 4.6.1 · Windows x64 / Linux x86_64**
+**0.135.3 试玩版 · Godot 4.6.1 · Windows x64 / Linux x86_64**
 
 [操作说明](试玩说明.txt) · [搭配与成长](面具与循环牌.md) · [数值与构筑](数值与构筑.md) · [逐版更新](迭代记录.md) · [开发交接](项目交接.md) · [后续计划](后续制作计划.md)
 
@@ -14,14 +14,16 @@
 
 | 平台 | 启动 | 离线包 |
 | --- | --- | --- |
-| Windows x64 | `dist/MoonHunter.exe` | `MoonHunter-0.135.2-Win64.zip` |
-| Linux x86_64 | `./dist/MoonHunter.x86_64` | `MoonHunter-0.135.2-Linux-x86_64.tar.gz` |
+| Windows x64 | `dist/MoonHunter.exe` | `MoonHunter-0.135.3-Win64.zip` |
+| Linux x86_64 | `./dist/MoonHunter.x86_64` | `MoonHunter-0.135.3-Linux-x86_64.tar.gz` |
 
 Linux 玩家完整解压，在解压目录执行 `./MoonHunter.x86_64`。F11 切换全屏。若启动日志显示 `llvmpipe`，表示正在用 CPU 绘图。Wayland 桌面可改用 `./MoonHunter.x86_64 --display-driver wayland`，看 `Using Device` 后面是否出现显卡型号。Hyprland 平铺窗口下原生 Wayland 的 F11 可能无效，可去掉这个参数试用 XWayland。
 
 Linux 存档和设置分别是 `firefly-night.dat` 和 `hunter-v2.cfg`，默认保存在 `~/.local/share/godot/app_userdata/月影猎手/`。设置了 `XDG_DATA_HOME` 时，根目录从 `~/.local/share` 改为该变量指向的目录。
 
 ## 萤火林 · 守到天亮
+
+**准备页按 R，再按四次 Tab 练引冲破甲**。站在冲锋怪和重甲之间。等金线对准重甲，红线一亮就按 W 或 S 走到线外。撞中后两敌停手 2.5 秒，受到的伤害提高 25%。看到青色裂盾就回身用普攻或 E。正式战斗倒计时还有 12 秒时，开阔地带最容易见到这组精英。撑到天亮即可获胜。
 
 **准备页按 R，再按三次 Tab 练借锤断箭**。先让射手瞄准，等重甲的红圈压住箭线、亮起金色十字，再按住 W 或 S 走出圈。落锤会把箭打回射手，附近的灯灵也会停手 3 秒。正式战斗倒计时约 7:25 和 4:25 各有一次机会。R 重练，Esc 返回。
 
@@ -62,14 +64,14 @@ WASD 移动，自动普攻。按住左键瞄准，空格冲刺。Q 换面具，E
 使用 Bash 和 Godot **4.6.1**。从 [Godot 官方 4.6.1 发布页](https://github.com/godotengine/godot-builds/releases/tag/4.6.1-stable) 获取 Linux x86_64 标准编辑器和同版本标准导出模板。编辑器放在 `.build/godot-4.6.1/Godot_v4.6.1-stable_linux.x86_64` 或使用 PATH 里的 `godot`。将模板包内的 `templates/linux_release.x86_64` 解压至 `.build/godot-4.6.1/`，也可以通过编辑器安装标准模板。`GODOT` 和 `GODOT_TEMPLATE` 可分别指定两个文件的路径。
 
 ```bash
-./tests/verify.sh              # 十四组萤火林无窗口回归
+./tests/verify.sh              # 十五组萤火林无窗口回归
 ./tests/verify.sh --window     # 加测字体、全屏、鼠标、图鉴、练习、攻击预警、包夹及续玩
 ./tests/release.sh             # 导出、核对 JSON、解压校验、启动试玩包
 ```
 
 脚本在 `.build/linux.*` 下复制工程并隔离 XDG 目录，运行时显示日志路径。用 `DISPLAY_DRIVER=x11 ./tests/verify.sh --window` 指定窗口后端。如果默认 X11 连接异常，Wayland 桌面可用 `DISPLAY_DRIVER=wayland ./tests/release.sh` 验证解压包启动。无桌面时默认做无窗口启动检查。同版本 Linux 压缩包已存在时脚本会停止，保留原包。
 
-单独验证完整 20 分钟时钟、19 个分钟存档和满级后的金星处理，可在项目根目录启动一个隔离的 Bash 子进程。此项不在常规 14 组回归内，脚本开启无敌，不能衡量玩家胜率。
+单独验证完整 20 分钟时钟、19 个分钟存档和满级后的金星处理，可在项目根目录启动一个隔离的 Bash 子进程。此项不在常规 15 组回归内，脚本开启无敌，不能衡量玩家胜率。
 
 ```bash
 bash -c 'source tests/linux_common.sh && "$engine" --headless --path "$project" -s res://tests/night_endurance.gd'
@@ -88,7 +90,7 @@ $engine = 'D:\Godot\Godot_v4.6.1-stable_win64_console.exe'
 
 脚本隔离各组的 `APPDATA`，除萤火林外也覆盖旧模式。需要检查手感时，先把当前 PowerShell 会话的 `APPDATA` 指向 `.build` 下独立测试目录，再用 Godot 4.6.1 控制台程序运行 `-s tests/night_play.gd --resolution 960x540 --audio-driver Dummy`。按改动范围替换脚本，详见[开发交接](项目交接.md#代码参数和回归入口)。
 
-0.135.2 用 `night_escort.gd` 检查两段编队、数量上限和退路，用 `night_crossfire.gd` 检查断箭、失手、灯灵停手和练习重开。检查第五分钟时可用 `night_escape.gd` 的包夹练习和双面技能，以及 `night_pincer.gd` 的阵形、暂缓选牌和撤离路线。[小样本对照](后续制作计划.md#01351-第五分钟突围)可以单独运行。打包需要匹配的 `.build/windows_release_x86_64.exe`，关闭游戏和编辑器后在隔离 APPDATA 下使用 `./tests/release.ps1 -Engine $engine`。
+0.135.3 用 `night_clash.gd` 检查末段精英、预警顺序、破甲与反击、练习重置和天亮判定。用 `night_escort.gd` 检查两段编队、数量上限和退路，用 `night_crossfire.gd` 检查断箭、失手、灯灵停手和练习重开。检查第五分钟时可用 `night_escape.gd` 的包夹练习和双面技能，以及 `night_pincer.gd` 的阵形、暂缓选牌和撤离路线。[小样本对照](后续制作计划.md#01351-第五分钟突围)可以单独运行。打包需要匹配的 `.build/windows_release_x86_64.exe`，关闭游戏和编辑器后在隔离 APPDATA 下使用 `./tests/release.ps1 -Engine $engine`。
 
 <details>
 <summary>0.126.0 及以前的多地图规则与验证方法</summary>

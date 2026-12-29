@@ -145,7 +145,9 @@ func _lesson():
 	for i in 80: room.step(DT)
 	check(room.night.crossfire.last_return<0 and room.drill_archer.pattern==1,"missed shot still fires")
 	key(KEY_TAB)
-	check(room.swap_drill and room.night.crossfire.archer==null and room.drill_archer==null,"clear crossfire on exit")
+	check(room.clash_drill and room.night.crossfire.archer==null and room.drill_archer==null,"clear crossfire on exit")
+	key(KEY_TAB)
+	check(room.swap_drill and room.night.clash.charger==null,"exit final lesson")
 	key(KEY_ESCAPE)
 	check(g.mode=="free_menu" and g.checkpoint==save,"no progress leaks")
 

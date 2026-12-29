@@ -15,6 +15,7 @@ var director=preload("res://scripts/night_director.gd").new()
 var creatures=preload("res://scripts/night_creatures.gd").new()
 var hammer=preload("res://scripts/night_hammer.gd").new()
 var crossfire=preload("res://scripts/night_crossfire.gd").new()
+var clash=preload("res://scripts/night_clash.gd").new()
 var active=false
 var level=1
 var xp=0
@@ -126,7 +127,7 @@ func resolve(g):
 	if g.mode!="fight": return
 	# Loot still lands during the two ranks. Deal from the usual counters
 	# at the break so movement and the player's E / Q sequence stay live.
-	if (gold>0 or pending>0) and director.pincer_active(g): return
+	if (gold>0 or pending>0) and (director.pincer_active(g) or clash.active()): return
 	var f=g.free_build
 	if gold>0:
 		f.offers=draft.choices(g)
