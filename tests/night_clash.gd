@@ -94,7 +94,20 @@ func _groups():
 		director.resume(g)
 		director.tick(g,DT)
 		check(c.active()==(at==1188),"only the last group can clash "+str(at))
-		check(g.enemies.size()==(3 if at>=1158 else 2),"unchanged group size")
+		check(g.night.king.active==(at==1128),"only the second group can host the king")
+		if at==1128:
+			check(g.enemies.size()==1 and g.enemies[0].get("king",false),"king replaces both elites")
+		else:
+			check(g.enemies.size()==(3 if at>=1158 else 2),"other groups unchanged")
+	var cap=int(director.rules.elite_limit)
+	for occupied in [cap-1,cap]:
+		arena(g.CROW,g.WOLF)
+		for i in occupied: dummy(60+i*40).night_elite=true
+		g.elapsed=1128
+		director.resume(g)
+		director.tick(g,DT)
+		check(g.night.king.active==(occupied<cap) and g.enemies.size()==cap,"king needs one free elite slot")
+		check(director.next_elite==1158 and director.next_panther==1144,"no delayed king or schedule shift")
 	for limit in [false,true]:
 		arena(g.CROW,g.WOLF)
 		g.hero=g.FIELD.position if not limit else g.CENTER

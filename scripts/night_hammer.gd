@@ -16,6 +16,7 @@ func enabled(g,guard):
 
 func can_raise(g):
 	if not g.night.active: return true
+	if g.night.king.hold_warnings() or g.night.director.king_lead(g): return false
 	if g.glade.phase in ["flank","track","lock","rush"]: return false
 	for e in g.enemies:
 		if e.hp>0 and e.has("species") and e.species!="lantern" and (e.windup>0 or e.charge>0): return false

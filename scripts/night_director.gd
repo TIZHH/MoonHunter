@@ -28,6 +28,15 @@ func _speed(g):
 func _final(g):
 	return g.night.rules.duration-rules.final_minutes*rules.minute
 
+func _final_group(g):
+	if next_elite<_final(g) or next_elite==INF: return -1
+	var local=next_elite-floori(next_elite/rules.minute)*rules.minute
+	return floori((next_elite-_final(g))/rules.minute)*rules.final_offsets.size()+rules.final_offsets.find(local)
+
+func king_lead(g):
+	if not g.night.active or next_elite-g.elapsed>rules.king.lead: return false
+	return next_elite>=g.elapsed and _final_group(g)==rules.king.group
+
 func _next_elite(g,now):
 	var base=maxf(0.0,floorf(now/rules.minute)*rules.minute)
 	while base<g.night.rules.duration:
@@ -136,27 +145,30 @@ func _clear_lane(g,room,p,kind):
 	if p.distance_squared_to(g.hero)>=space**2: return p
 	var lane=(p.y-room.get_center().y)/(room.size.y*0.5)
 	var side=0 if p.x>g.hero.x else 2
+	var other=_side_site(g,room,side,lane,kind,space)
+	return other if other!=null else p
+
+func _side_site(g,room,side,lane,kind,space):
 	for i in 2:
 		var other=_layout._site(g,room,side,lane,0,[0,0,0],kind)
 		if other!=null and other.distance_squared_to(g.hero)>=space**2 and _layout._free(g,other,kind):
 			return other
 		side=2-side
-	return p
+	return null
 
 func _elite(g):
 	var minute=floori(next_elite/rules.minute)
 	var group=[rules.elite_order[minute%rules.elite_order.size()]]
-	var last=false
-	if next_elite>=_final(g):
-		var local=next_elite-minute*rules.minute
-		var id=floori((next_elite-_final(g))/rules.minute)*rules.final_offsets.size()+rules.final_offsets.find(local)
-		group=rules.final_groups[id]
-		last=id==rules.final_groups.size()-1
+	var id=_final_group(g)
+	if id>=0: group=rules.final_groups[id]
+	var last=id==rules.final_groups.size()-1
 	var alive=0
 	for e in g.enemies:
 		if e.hp>0 and e.has("night_elite"): alive+=1
 	var count=mini(group.size(),mini(int(rules.elite_limit)-alive,g.MOB_LIMIT-g.enemies.size()))
 	if count<=0: return
+	# The king only needs one slot. If entry fails, keep the seeded pair.
+	if id==rules.king.group and g.night.king.enter_hunt(g): return
 	var state=g.encounter_rng.state
 	_seed(g,40000+int(next_elite))
 	var side=_rng.randi_range(0,3)
@@ -298,9 +310,15 @@ func pack(g):
 	var flank_index=0
 	var pattern=_layout.rules.rounds[int(row.pattern)]
 	var count=mini(int(row.counts[_batch%row.counts.size()]),g.MOB_LIMIT-int(rules.reserved)-g.enemies.size())
-	if count<=0:
+	# Advance skipped packs on the same clock. No catch-up burst or extra
+	# specialists after the king leaves, even on an early kill.
+	var king=g.night.king.active
+	if count<=0 or king_lead(g) or (king and _batch%int(rules.king.stride)!=0):
 		_advance(g)
 		return
+	if king:
+		count=1
+		escort=null
 	var state=g.encounter_rng.state
 	_seed(g,_minute*1000+_batch)
 	# The pack just before the final elite can arrive at the sidestep
@@ -322,7 +340,7 @@ func pack(g):
 	var index=_batch-int(r.first)
 	var rank=_minute==r.minute and index>=0 and index<r.rows.size()
 	if rank and (index%2==0 or _anchor==Vector2.ZERO): _anchor=g.hero
-	var species="" if escort!=null or rank else g.night.creatures.choose(g,_minute,_batch,previous,_due)
+	var species="" if king or escort!=null or rank else g.night.creatures.choose(g,_minute,_batch,previous,_due)
 	# Spend at most two slots and leave a runner in front. A blocked site
 	# or a full class falls back to the same ordinary runner, never a retry.
 	var volley=escort!=null and escort.get("volley_guard",false)
@@ -333,7 +351,12 @@ func pack(g):
 		var kind=int(pattern.kinds[(_cursor+i)%pattern.kinds.size()])
 		if (kind==3 and armored) or (kind>0 and _alive[kind]>=pattern.caps[kind-1]): kind=0
 		var point=null
-		if rank:
+		if king:
+			kind=0
+			var edge=2*(floori(float(_batch)/rules.king.stride)%2)
+			point=_side_site(g,room,edge,lane,kind,rules.king.flank_distance)
+			if point==null: continue
+		elif rank:
 			kind=0
 			point=_rank_site(g,room,index,i)
 		elif volley:

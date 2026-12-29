@@ -29,6 +29,7 @@
   "final_minutes": 2,
   "final_offsets": [18, 48],
   "final_groups": [[3, 1], [1, 2], [3, 2, 1], [1, 3, 2]],
+  "king": {"group": 1, "lead": 1.5, "stride": 2, "flank_distance": 430},
   "opening_health": 1.4375,
   "opening_speed": 1.12,
   "speed_growth": 0.26,

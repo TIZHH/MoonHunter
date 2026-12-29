@@ -132,6 +132,81 @@ func _broken(g,p,u):
 		g.diamond(star,5,g.MINT)
 		g.diamond(star,2,g.WHITE)
 
+# Share the drill's directional cue, with the reward on a separate line.
+# Avoid placing banners over a hammer's radius or the pounce line.
+func hud(g):
+	var n=g.night
+	var k=n.king
+	var remaining=n.rules.duration-g.elapsed
+	g.mid(g.night_art._clock(remaining),640,36,33,g.GOLD if remaining<=60 else g.WHITE,true)
+	if n.gold+n.pending>0 and k.defer_choices():
+		g.mid("稍后选 ×%d"%(n.gold+n.pending),640,57,15,g.GOLD,true)
+	g.sprite(g.night_art.stamps[3],Vector2(306,20),3)
+	g.label("月角王",329,28,20,g.WHITE,true)
+	var hp=ceili(maxf(0,k.foe.hp))
+	g.mid("%d / %d"%[hp,k.foe.maxhp],484,27,17,g.PALE,true)
+	health(g,k,Rect2(294,38,252,12))
+	cue(g,k,900)
+	if g.hit_left>0:
+		g.mid("−1    "+g.last_hit,900,52,16,g.RED,true)
+	elif k.phase!="retreat":
+		var reward="击败月角王再掉金星" if k.rewarded else "截停飞扑得金星"
+		if k.phase=="rest": reward="击败月角王掉金星"
+		g.mid(reward,900,52,16,g.GOLD,true)
+
+func health(g,k,bar):
+	var width=ceili(bar.size.x*clampf(k.foe.hp/float(k.foe.maxhp),0,1))
+	var hue=g.MINT if k.phase=="stun" else Color("ff745c")
+	g.draw_rect(bar.grow(2),g.BLUE)
+	g.draw_rect(bar,g.INK)
+	if width>0:
+		g.draw_rect(Rect2(bar.position,Vector2(width,bar.size.y)),hue)
+		g.draw_rect(Rect2(bar.position,Vector2(width,3)),hue.lightened(0.55))
+	for i in range(1,4):
+		g.draw_rect(Rect2(bar.position.x+i*bar.size.x/4,bar.position.y,3,bar.size.y),g.INK)
+
+func cue(g,k,x):
+	var text=""
+	var hue=g.GOLD
+	match k.phase:
+		"approach":
+			text="重锤将落 · 等红圈出现再走"
+		"hammer":
+			if g.hero.distance_squared_to(k.slam)<=k.rules.radius**2:
+				text="快走出红圈 · 靠近萤草"
+				hue=g.RED
+			else:
+				text="已在圈外 · 让萤草挡在身前"
+				hue=g.MINT
+		"track":
+			if g.glade.aligned:
+				text=("雷网" if g.glade.wire_trip else "萤草")+"能截停飞扑 · 等红线"
+				hue=g.MINT
+			else:
+				text="引它扑向萤草 · 等红线再侧移"
+		"lock","rush":
+			var f=g.glade
+			var foot=Geometry2D.get_closest_point_to_segment(g.hero,f.p,f.end) if f.p!=f.end else f.end
+			if g.hero.distance_squared_to(foot)<=f.width*f.width and not f.hit:
+				text="扑击锁定 · 横移躲开红线"
+				hue=g.RED
+			else:
+				text="留在线外 · 等它破甲" if f.aligned else "留在线外 · 等它收势"
+				hue=g.MINT
+		"stun":
+			var attack="E 已就绪，趁现在反击" if g.card_cd<=0 else "靠近用普攻追击"
+			text="破甲 %.1f 秒 · "%(ceilf(k.left*10)/10)+attack
+			hue=g.MINT
+		"rest":
+			text="收势 · 趁现在追击"
+			hue=g.MINT
+		"retreat":
+			text="月角王撤离 · 坚持到天亮"
+			hue=g.MINT
+		"lost":
+			text="被重锤击中 · 红圈出现就侧移" if g.last_hit.ends_with("重锤") else "被飞扑击中 · 让萤草挡在身前"
+	g.mid(text,x,27,18,hue,true)
+
 func monster(g,e):
 	var k=g.night.king
 	var u=clampf(1-k.left/maxf(k.duration,0.001),0,1)

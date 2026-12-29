@@ -71,6 +71,12 @@ func _clear():
 	hit=false
 	_enter("idle",0.0,"")
 
+func release_pounce():
+	# Leave the former attacker in combat. Only relinquish the shared aim.
+	foe=null
+	_clear()
+	attack_rules=rules
+
 func _spawn(g,side):
 	# Approach from open space. Keep the launch point out of the grass and
 	# inside the arena even when the hunter hugs an edge.

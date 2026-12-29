@@ -277,7 +277,7 @@ func loot(g):
 			g.draw_circle(p,16,Color(tint,0.15))
 		g.sprite(stamps[item.kind],p,2.5 if item.kind==1 else 2)
 	for e in g.enemies:
-		if not e.get("night_elite",false) or e.hp<=0: continue
+		if not e.get("night_elite",false) or e.has("king") or e.hp<=0: continue
 		var c=g.night.clash
 		if c.phase=="break" and c.left>0 and (is_same(e,c.guard) or is_same(e,c.charger)): continue
 		var r=e.r+6

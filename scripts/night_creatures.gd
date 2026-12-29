@@ -110,6 +110,7 @@ func _patient(g,e,r):
 	return best
 
 func _can_warn(g,e,r):
+	if g.night.king.hold_warnings() or g.night.director.king_lead(g): return false
 	if e.species=="lantern":
 		var patient=_patient(g,e,r)
 		if patient==null: return false

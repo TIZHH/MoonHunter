@@ -948,6 +948,13 @@ func draw_effect(f):
 				y=p.y-114-(0 if subtle else 14*t)
 				if y<100 or (absf(x-hero.x)<128 and absf(y-hero.y)<48 and p.y<514):
 					y=p.y+82
+				if night.king.phase=="hammer":
+					var center=night.king.slam
+					var margin=night.king.rules.radius+32
+					if absf(x-center.x)<margin+92 and absf(y-center.y)<margin:
+						y=center.y+margin if center.y<hero.y or center.y<250 else center.y-margin
+						if y>610 or absf(y-hero.y)<48: y=center.y-margin if y>center.y else center.y+margin
+				y=clampf(y,100,610)
 			if plumes.active and plumes.phase in ["warn","sweep"] and not plumes.spots.is_empty():
 				var row=plumes.spots[1]
 				if absf(y-row.y)<plumes.rules.spacing+45 and absf(x-row.x)<144:
@@ -987,7 +994,16 @@ func draw_effect(f):
 		"hammer_wave": impact_art.draw_hammer_wave(self,f,t)
 		"rebound": impact_art.draw_rebound(self,f,t)
 		"armor_crash": impact_art.draw_armor_crash(self,f,t)
-		"slam":
+		"king_star":
+			# Already awarded on impact. Follow the hunter even during a dash.
+			var u=smoothstep(0.0,1.0,t)
+			var sparkle=p.lerp(hero,u)
+			sparkle.y-=sin(PI*u)*clampf(minf(p.y,hero.y)-80,0,66)
+			if not subtle:
+				draw_circle(sparkle,21,Color(GOLD,0.22))
+				diamond(sparkle,10+14*sin(PI*u),Color(GOLD,0.3))
+			sprite(night_art.stamps[1],sparkle,2.5)
+		"king_slam","slam":
 			draw_arc(p,f.r,0,TAU,48,c,5)
 			for i in 12:
 				var dir=Vector2.from_angle(i*TAU/12)
@@ -995,7 +1011,7 @@ func draw_effect(f):
 				var crack=PackedVector2Array([p+dir*9,end.lerp(p,0.6)+dir.orthogonal()*10,end.lerp(p,0.4),end])
 				draw_polyline(crack,c,4)
 				diamond(end,4,c)
-			if night.king.active: king_art.impact(self,p,t)
+			if f.k=="king_slam": king_art.impact(self,p,t)
 			elif t<0.4: hammer_shape(p-Vector2(0,32),p,true)
 		"interrupt":
 			for i in 4:
@@ -1772,7 +1788,9 @@ func draw_fight():
 	if manual:
 		draw_arc(cursor,12,0,TAU,16,WHITE,2)
 	draw_set_transform(Vector2.ZERO)
-	if flash>0 and not subtle: draw_rect(SCREEN,Color(RED,flash*0.76))
+	if flash>0 and not subtle:
+		if night.active and night.king.active: draw_rect(SCREEN.grow(-6),Color(RED,flash),false,12)
+		else: draw_rect(SCREEN,Color(RED,flash*0.76))
 	if mode=="fight": draw_hud(slam_guard.windup if slam_guard!=null and in_slam(slam_guard.slam) else 0.0)
 
 func draw_warning(e):
@@ -2003,9 +2021,21 @@ func draw_score():
 	if mirror!=null: button(Rect2(1110,11,147,43),"退出  Esc","leave")
 	else: button(Rect2(1110,11,147,43),"暂停  Esc","pause")
 
+func draw_action_bar():
+	draw_rect(Rect2(0,646,1280,74),Color("080e20e6"))
+	if free_build.active: free_build_art.hud(self)
+	else: draw_deck_hud()
+
 func draw_hud(slam_left=0.0):
 	draw_rect(Rect2(0,0,1280,65),Color("080e20d6"))
 	for i in 8: sprite(emblems[3],Vector2(38+i*31,32),3,RED if hp>i else Color("394362"))
+	# The king owns the same top strip as the normal wave and pounce clocks.
+	# Keep notices off the battlefield and leave all skill controls in place.
+	if night.active and night.king.active:
+		king_art.hud(self)
+		button(Rect2(1110,11,147,43),"暂停  Esc","pause")
+		draw_action_bar()
+		return
 	label("攻击 "+str(roundi(power*100))+"%",300,25 if trial_day else 40,18,GOLD,true)
 	if trial_day:
 		label("灯火  %d / 8"%lit if not boss else "剩余  %d 灯"%(lit-trial.spent),300,51,17,Trial.COLOR,true)
@@ -2082,9 +2112,7 @@ func draw_hud(slam_left=0.0):
 		mid(RAID_LABELS[raid.style],891,y,18,RED,true)
 		draw_rect(Rect2(844,y+7,94*raid.time/TELEGRAPH,3),RED)
 	draw_score()
-	draw_rect(Rect2(0,646,1280,74),Color("080e20e6"))
-	if free_build.active: free_build_art.hud(self)
-	else: draw_deck_hud()
+	draw_action_bar()
 	if hit_left>0:
 		var x=1065 if hero.x<275 and hero.y<166 else 38
 		box(Rect2(x,74,177,37),PANEL,RED)
@@ -2108,6 +2136,8 @@ func draw_hud(slam_left=0.0):
 	elif bamboo.active and (bamboo.phase!="idle" or bamboo.index==0 or bamboo.notice_left>0):
 		bamboo_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif night.active and night_art.hammer_hint(self): pass
+	elif night.active and elapsed<night.king.notice_until and not night.king.notice.is_empty():
+		draw_encounter_label(night.king.notice,MINT)
 	elif night.active and night_art.pincer_notice(self): pass
 	elif night.active and elapsed<night.creatures.until and glade.phase not in ["flank","track","lock","rush"]:
 		draw_encounter_label(night.creatures.hint,GOLD)

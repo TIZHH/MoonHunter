@@ -1438,6 +1438,8 @@ func hit(e,base,mask,element=-1,plus=false,origin=null,weapon_shot=false,prior_f
 
 func auto_target(p,mask):
 	var t=nearest(p)
+	if night.active and night.king.phase=="stun" and night.king.hold_warnings():
+		return night.king.prefer(self,p,mask,t)
 	if night.clash.phase=="break": return night.clash.prefer(self,p,mask,t)
 	return loom.prefer(self,p,mask,t) if queen and boss!=null else t
 
@@ -3461,6 +3463,9 @@ func direct_wave(dt):
 		mill.tick(self,dt)
 		return
 	if glade.active:
+		if night.king.active:
+			night.king.tick(self,dt)
+			return
 		grass.tick(self,dt)
 		if grass_wire.active: grass_wire.tick(self,dt)
 		glade.tick(self,dt)
@@ -3836,7 +3841,7 @@ func update_enemy(e,dt,lure):
 	if e.frost>0: speed*=e.get("slow_factor",0.72)
 	# Pause the countdown of the next attack, never a live warning.
 	# Keeping the remaining cooldowns avoids a synchronized volley on release.
-	if night.clash.hold_warnings() and e.k in [1,2,3] and e.windup<=0 and e.charge<=0:
+	if e.k in [1,2,3] and e.windup<=0 and e.charge<=0 and (night.clash.hold_warnings() or night.king.hold_warnings() or night.director.king_lead(self)):
 		e.cd=maxf(e.cd,dt)
 	else: e.cd-=dt
 	if e.has("species"):
@@ -4109,10 +4114,11 @@ func step(dt):
 		bell_kind=0
 		if boss!=null: boss.windup=0
 	enemies=enemies.filter(func(e):return e.hp>0)
-	if night.king.active:
+	if night.king.active and not night.active:
 		night.king.resolve(self)
 		return
 	if night.active:
+		if night.king.active: night.king.resolve_hunt(self)
 		if hp<=0 or elapsed>=night.rules.duration-0.000001:
 			night.finish(self)
 		else:
