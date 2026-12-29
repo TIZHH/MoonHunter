@@ -47,6 +47,7 @@ const BOLT=[
 ]
 var stamps={}
 var grove
+var has_lane_targets=false
 
 func _tex(id):
 	if stamps.has(id): return stamps[id]
@@ -452,9 +453,55 @@ func _lane(g,f):
 			g.diamond(grass,5,g.WHITE)
 	elif f.phase!="rush": _claws(g,b,col)
 
+# Keep both arrowheads together on one side of the red boundary. The
+# predicted direction can change as the hunter sidesteps or a wall nears.
+func _lane_mark(g,f,e):
+	var axis=f.lane.direction(g,f,e)
+	if axis==Vector2.ZERO: return false
+	var reach=e.r+36
+	var normal=f.dir.orthogonal()
+	if normal.dot(axis)<0: normal=-normal
+	var across=normal.dot(axis)
+	if across>0.6:
+		var edge=(f.width-normal.dot(e.p-f.origin))/across
+		reach=maxf(reach,edge+26)
+	var pulse=0 if g.subtle else roundi(3*sin(g.elapsed*17))
+	for offset in [0,22,-22]:
+		var tip=(e.p+axis*(reach+pulse)+axis.orthogonal()*offset).round()
+		if not g.FIELD.has_point(tip) or (tip-axis*9).distance_squared_to(g.hero)<40*40: continue
+		if reach>e.r+42:
+			var start=e.p+axis*(e.r+17)
+			if Geometry2D.get_closest_point_to_segment(g.hero,start,tip).distance_squared_to(g.hero)>30*30:
+				g.draw_dashed_line(start,tip-axis*22,g.GOLD,2,4)
+		g.night.forms.chevron(g,(tip-axis*10).round(),axis,5,g.WHITE)
+		g.night.forms.chevron(g,tip,axis,7,g.GOLD)
+		return true
+	return false
+
+func _lane_trails(g,f):
+	if g.elapsed-f.lane.last_at>=f.rules.lane.trail: return
+	for e in g.enemies:
+		if e.hp<=0 or e.get("lane_until",0)<=g.elapsed: continue
+		var fade=clampf((e.lane_until-g.elapsed)/f.rules.lane.trail,0,1)
+		var axis=e.lane_dir
+		for side in [-1,1]:
+			var front=(e.p-axis*(e.r+5)+axis.orthogonal()*side*7).round()
+			var length=12 if g.subtle else 10+fade*(35 if side>0 else 21)
+			var tail=(front-axis*length).round()
+			if Geometry2D.get_closest_point_to_segment(g.hero,front,tail).distance_squared_to(g.hero)<30*30: continue
+			g.draw_line(tail,front,Color(g.INK,fade),6)
+			g.draw_line(tail,front,Color(g.GOLD,fade),3)
+			if not g.subtle: g.diamond(front,4,Color(g.WHITE,fade))
+
 func overlay(g):
+	has_lane_targets=false
 	var f=g.glade
 	if f.foe==null: return
+	if g.night.active and f.foe.get("panther",false):
+		_lane_trails(g,f)
+		if f.phase in ["lock","rush"]:
+			for e in f.lane.preview(g,f):
+				if _lane_mark(g,f,e): has_lane_targets=true
 	if f.fire_target>=0: _lure(g,f)
 	match f.phase:
 		"flank":

@@ -2226,6 +2226,15 @@ func draw_hud(slam_left=0.0):
 			elif grass_fire[i]>0:
 				message="火草诱扑 · 等红线锁定再离开" if glade.fire_target==i and glade.phase=="track" else "影豹将撞火草 · 等待爆燃"
 			elif ice: message="冰草拦截 · 撞草减速周围敌人" if night.active else "冰草拦截 · 影豹撞草会群冻"
+		var opening=night.active and glade_art.has_lane_targets and glade.phase in ["lock","rush"]
+		if opening and not glade.aligned:
+			message="留在红线外 · 影豹会撞开追兵"
+		if night.active and not glade.hit and glade.lane.count>0 and elapsed-glade.lane.last_at<glade.rules.lane.notice:
+			if glade.phase=="rush" and not glade.aligned:
+				message="留在红线外 · 等影豹扑过"
+			elif glade.phase=="rest":
+				message="豹扑开路 · 追兵已分开" if glade.lane.count>1 else "豹扑开路 · 追兵被撞开"
+				color=MINT
 		if glade.phase in ["track","lock","rush"]:
 			var foot=Geometry2D.get_closest_point_to_segment(hero,glade.p,glade.end) if glade.p!=glade.end else glade.p
 			if foot.distance_to(hero)<=glade.width and not glade.hit:
@@ -2233,7 +2242,7 @@ func draw_hud(slam_left=0.0):
 					message="退到雷网后方 · 避开爪痕" if glade.wire_trip else "你在萤草前面 · 退到草后"
 					color=GOLD
 				if glade.phase!="track":
-					message="扑击锁定 · 侧移避开红线"
+					message="侧移躲红线 · 影豹会撞开追兵" if opening else "扑击锁定 · 侧移避开红线"
 					color=RED
 		draw_encounter_label(message,color)
 	elif grass_wire.active and (grass_wire.left>0 or grass_wire.rest>0 or current()==STAG or (current()==FOX and elapsed<4.0)):

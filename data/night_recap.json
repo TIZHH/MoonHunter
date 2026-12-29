@@ -6,6 +6,7 @@
     "aid_3": {"priority":1,"text":"鸣鹿援助 · 雷电击中敌人"},
     "jump": {"priority":2,"text":"暴击跳电 · 鸣鹿的暴击多打了一只敌人"},
     "flare": {"priority":2,"text":"暴击燃爆 · 引爆燃烧目标，点燃附近敌人"},
+    "panther_lane": {"priority":2.5,"text":"豹扑开路 · 躲开飞扑，让影豹撞开追兵"},
     "dash_01": {"priority":3,"text":"霜刃 · 冲刺斩中沿途敌人"},
     "dash_02": {"priority":3,"text":"冰火涡 · 冲刺后点燃附近敌人"},
     "dash_03": {"priority":3,"text":"霜雷链 · 冲刺落点的雷电击中敌人"},

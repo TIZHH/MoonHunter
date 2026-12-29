@@ -556,6 +556,11 @@ func pack(g,reaver_from_left=false):
 	var side=int(pattern.sides[_batch%pattern.sides.size()])
 	var lane=pattern.lanes[_batch%pattern.lanes.size()]
 	var jitter=_rng.randf_range(-_layout.rules.jitter,_layout.rules.jitter)
+	# Centre the opening pair on the hunter's row. Keep the same two
+	# slots, edge search, spawn clearance and seeded enemy rolls.
+	if _minute==0 and _batch==0:
+		lane=0.0
+		jitter=g.hero.y-room.get_center().y
 	var scale=health_scale(g)
 	var speed=_speed(g)
 	_alive.fill(0)

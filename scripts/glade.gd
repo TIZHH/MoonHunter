@@ -2,6 +2,7 @@ extends RefCounted
 
 static var rules=JSON.parse_string(FileAccess.get_file_as_string("res://data/glade.json"))
 var attack_rules=rules
+var lane=preload("res://scripts/night_panther_lane.gd").new()
 var patches:Array[Vector2]=[]
 var active=false
 var foe=null
@@ -59,6 +60,7 @@ func _enter(state,seconds,message):
 	hint=message
 
 func _clear():
+	lane.reset()
 	if foe!=null: foe.hp=0
 	foe=null
 	patch_index=-1
@@ -78,6 +80,7 @@ func release_pounce():
 	attack_rules=rules
 
 func _spawn(g,side):
+	lane.reset()
 	# Approach from open space. Keep the launch point out of the grass and
 	# inside the arena even when the hunter hugs an edge.
 	var area=g.FIELD.grow(-rules.panther_radius)
@@ -110,6 +113,7 @@ func _spawn(g,side):
 	g.fx("ring",start,g.GOLD,0.25,32)
 
 func start_pounce(g,attacker):
+	lane.reset()
 	# An existing attacker can use a single pounce, without the panther's
 	# spawn schedule, flank or pursuit AI.
 	foe=attacker
@@ -272,18 +276,28 @@ func _trip(g):
 	g.trip_glade(e,patch)
 	if foe==null: frozen_trip=false
 
+func hold_pounce_choices(g):
+	if not active or foe==null or not foe.get("panther",false): return false
+	if phase in ["lock","rush"]: return true
+	return phase in ["stun","rest"] and lane.count>0 and duration-left<rules.lane.trail
+
 func _rush(g):
 	var old=p
 	p=origin.lerp(end,progress)
 	foe.p=p
-	if aligned and left<=0.000001:
-		_trip(g)
-		return
-	var foot=old if old==p else Geometry2D.get_closest_point_to_segment(g.hero,old,p)
-	if not hit and foot.distance_squared_to(g.hero)<=width*width:
-		hit=true
-		if g.dash<=0 and g.invul<=0: g.hurt(attack_rules.source,-dir)
-	if left<=0.000001: _rest("影豹收势 · 反击")
+	var stopped=aligned and left<=0.000001
+	if g.night.active and foe.get("panther",false): lane.cross(g,self,old,p)
+	# Keep the existing safe final step when grass or a wire catches the cat.
+	if not stopped and not hit:
+		var foot=old if old==p else Geometry2D.get_closest_point_to_segment(g.hero,old,p)
+		if foot.distance_squared_to(g.hero)<=width*width:
+			hit=true
+			if g.dash<=0 and g.invul<=0: g.hurt(attack_rules.source,-dir)
+	if left>0.000001: return
+	# Wait for the entire dodge. A lethal grass hit can clear the glade.
+	if lane.count>0 and not hit: g.night.recap.record(g,"panther_lane")
+	if stopped: _trip(g)
+	else: _rest("影豹收势 · 反击")
 
 func tick(g,dt):
 	if not active: return
@@ -323,6 +337,7 @@ func advance(g,dt):
 		"track":
 			_aim(g)
 			if left<=0.000001:
+				lane.reset()
 				frozen_trip=patch_index>=0 and g.grass.frost[patch_index]>0
 				var warning="影豹将撞草 · 避开红线" if aligned else "扑击锁定 · 侧移避开"
 				_enter("lock",attack_rules.lock,"影豹将撞网 · 避开红线" if wire_trip else warning)

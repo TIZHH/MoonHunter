@@ -130,7 +130,7 @@ func open_skill(g):
 	g.mode="night_skill"
 
 func defer_choices(g):
-	return director.pincer_active(g) or clash.active() or king.defer_choices() or creatures.defer_choices(g) or snare.defer_choices(g)
+	return g.glade.hold_pounce_choices(g) or director.pincer_active(g) or clash.active() or king.defer_choices() or creatures.defer_choices(g) or snare.defer_choices(g)
 
 func resolve(g):
 	if g.mode!="fight": return
