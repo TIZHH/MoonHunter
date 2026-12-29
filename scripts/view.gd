@@ -914,6 +914,7 @@ func draw_effect(f):
 		"sweep_grass": creature_cues.sweep_grass(self,f,t)
 		"chime_return": creature_cues.chime_return(self,f,t)
 		"shatter": impact_art.draw_shatter(self,f,t)
+		"grass_shatter": impact_art.draw_grass_shatter(self,f,t)
 		"arrow_hit","arrow_turn","arrow_bend": impact_art.draw_arrow(self,f,t)
 		"bridge_splash": bridge_art.splash(self,p,t,f.r)
 		"keg_burst": kegs.draw_burst(self,f,t)
@@ -1600,6 +1601,7 @@ func draw_fight():
 			if b.mask==CROW and b.volley.has("form"): crow_art.feather(self,b)
 			diamond(b.p,5*scale_shot,WHITE)
 			if b.weapon.has("shape") or b.has("ember_source") or b.has("grass_ember"): night.forms.round_art(self,b)
+			if b.has("grass_frost"): impact_art.draw_frost_pellet(self,b)
 		elif night.active and b.has("ember_owner"):
 			night_art.ember_arrow(self,b,true)
 		elif night.active and b.has("moth_shot"):
@@ -2264,11 +2266,17 @@ func draw_hud(slam_left=0.0):
 					tip="冰火萤草已就绪 · 靠近这片草才能诱扑"
 					dual=true
 				if dual: continue
-				if grass.frost[i]>0: tip="用烬狼射击冰草 · 撞草时减速并爆燃" if night.active else "用烬狼射击冰草 · 撞草时群冻再爆燃"
+				if grass.frost[i]>0:
+					if not night.active: tip="用烬狼射击冰草 · 撞草时群冻再爆燃"
+					elif current()==CROW and mask_cd<=0: tip="走到冰草旁 · 看蓝框按 Q 碎冰"
+					else: tip="用烬狼射击冰草 · 撞草时减速并爆燃"
 				elif grass_fire[i]>0:
 					if not night.active: tip="用霜鸦射击火草 · 撞草时群冻再爆燃"
 					elif current()==WOLF and mask_cd<=0: tip="Q 换霜鸦 · 射穿火草点燃后排"
 					else: tip="冰箭射穿火草 · 减速并点燃敌人"
+		if swap_cue and night.reactions.grass_cue:
+			if current()==WOLF: tip="首枪穿过冰草 · 击退追兵"
+			else: tip="松开左键按 Q · 穿草碎冰" if manual else "Q 换烬狼 · 穿草碎冰"
 		draw_encounter_label(tip,MINT)
 	elif lamp.active and lamp.phase=="rest" and lamp.stopped:
 		draw_encounter_label(lamp.hint,MINT)

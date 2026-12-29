@@ -89,6 +89,18 @@ const FROST_FANGS=[
 	"..bwwbwwb..",
 	"...bb.bb..."
 ]
+# A hot pellet in a chipped ice casing, repeated at the point of impact.
+const ICE_SHELL=[
+	"....b....",
+	"...bwb...",
+	"..bwaab..",
+	".bwaydab.",
+	"bwaywyadb",
+	".baardab.",
+	"..baadb..",
+	"...bab...",
+	"....b...."
+]
 const BROKEN_SHIELD=[
 	"....bbb.b....",
 	"..bbwwb.bbb..",
@@ -113,6 +125,7 @@ var _bloom:Texture2D
 var _bolt:Texture2D
 var _wings:Texture2D
 var _fangs:Texture2D
+var _shell:Texture2D
 var _shield:Texture2D
 
 func _label(mult:int):
@@ -362,6 +375,54 @@ func draw_hammer_wave(g,f,t):
 		var chip=(split+axis*21*spread-side*9-Vector2(0,10*sin(PI*t))).round()
 		g.draw_rect(Rect2(chip,Vector2(5,5)),amber)
 		g.draw_rect(Rect2(chip,Vector2(3,2)),gold)
+
+func _ice_shell(g,at,size,alpha):
+	if _shell==null: _shell=g.Pixels.texture(ICE_SHELL,g.HUES[g.CROW])
+	g.sprite(_shell,at,size,Color(Color.WHITE,alpha))
+
+func draw_frost_pellet(g,b):
+	# Leave the pellet head and the weapon's own silhouette intact.
+	if not b.volley.has("frost_turn"): return
+	var axis=b.v.normalized()
+	var scale=clampf(b.volley.get("scale",1.0),1.0,1.5)
+	var at=(b.p-axis*15*scale).round()
+	if at.distance_squared_to(g.hero)<22*22: return
+	# Five shells would overlap near the muzzle. Keep a single crest on
+	# the centre pellet and cool the edges of the fan instead.
+	if b.lane!=0:
+		g.draw_line(at,at+axis*10,g.INK,6)
+		g.draw_line(at,at+axis*10,g.HUES[g.CROW],3)
+		return
+	_ice_shell(g,at,2,1.0)
+	if g.subtle: return
+	var chip=(at-axis*12).round()
+	g.draw_rect(Rect2(chip-Vector2(2,2),Vector2(4,4)),g.HUES[g.CROW])
+
+func draw_grass_shatter(g,f,t):
+	if t<0 or t>=1: return
+	# The normal burst already covers the outside. Trace only the path
+	# from the grass to its near side, clear of the target's centre.
+	var distance=f.to.distance_to(f.p)
+	var axis=f.to.direction_to(f.p) if distance>1 else Vector2.from_angle(f.a)
+	var end=(f.p-axis*23).round()
+	if distance<32 or end.distance_squared_to(g.hero)<32*32 or not g.FIELD.has_point(end):
+		end=(f.p+axis.orthogonal()*25).round()
+		if end.distance_squared_to(g.hero)<32*32 or not g.FIELD.has_point(end):
+			end=(f.p-axis.orthogonal()*25).round()
+	var alpha=minf(1.0,(1.0-t)*2.5)
+	if not g.subtle and distance>40:
+		var count=clampi(int(distance/24),1,5)
+		for i in count:
+			var u=(i+t*2.4)/count
+			if u>=1: continue
+			var at=f.to.lerp(end,u).round()
+			if at.distance_squared_to(g.hero)<28*28: continue
+			var tail=(at-axis*9).round()
+			g.draw_line(tail,at,Color(g.INK,alpha),6)
+			g.draw_line(tail,at,Color(f.c,alpha),3)
+			g.draw_rect(Rect2(at-Vector2(2,2),Vector2(4,4)),Color(g.WHITE,alpha))
+	if end.distance_squared_to(g.hero)>=28*28 and g.FIELD.has_point(end):
+		_ice_shell(g,end,3,alpha)
 
 func draw_shatter(g,f,t):
 	if t<0 or t>=1: return

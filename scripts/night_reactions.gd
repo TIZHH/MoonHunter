@@ -1,10 +1,12 @@
 extends RefCounted
 
+const Forms=preload("res://scripts/night_forms.gd")
 static var rules=JSON.parse_string(FileAccess.get_file_as_string("res://data/night_reactions.json"))
 var sound_at=-1.0
 var label_at=-1.0
 var pause_at=-1.0
 var armed=false
+var grass_cue=false
 var last_shatter=-INF
 var splash_count=0
 var _near=[]
@@ -14,6 +16,7 @@ func reset():
 	label_at=-1.0
 	pause_at=-1.0
 	armed=false
+	grass_cue=false
 	last_shatter=-INF
 	splash_count=0
 	_near.clear()
@@ -34,8 +37,33 @@ func _marked(g,e,turn):
 func _inside(center,e):
 	return e.hp>0 and e.p.distance_squared_to(center)<=rules.shatter.radius**2
 
+# Only suggest a swap when the automatic centre pellet has a clear path
+# through the ice. Side pellets and manually aimed shots still count in play.
+func _grass_target(g):
+	if not g.night.active or not g.glade.active or not g.free_build.active: return null
+	for i in g.glade.patches.size():
+		if g.grass.frost[i]<=0 or g.grass.rest[i]>0: continue
+		var patch=g.glade.patches[i]
+		var radius=g.glade.rules.radius
+		if g.hero.distance_squared_to(patch)>(rules.shatter.reach+radius)**2: continue
+		var target=g.auto_target(g.hero,g.WOLF)
+		if target==null or g.hero.distance_squared_to(target.p)>rules.shatter.reach**2: return null
+		var size=g.SHOT_RADIUS*g.free_build.projectile_size()
+		var axis=g.hero.direction_to(target.p)
+		var edge=g.hero.distance_to(target.p)-target.r-size
+		if edge<=0: return null
+		if Forms.entry_depth(patch-g.hero,axis,edge,radius)>=edge: continue
+		var group=false
+		for e in g.enemies:
+			if is_same(e,target) or e.hp<=0: continue
+			if Forms.entry_depth(e.p-g.hero,axis,edge,e.r+size)<=edge: return null
+			if _inside(target.p,e): group=true
+		if group: return target
+	return null
+
 # Show one actionable target. Single enemies do not gain a damage bonus.
 func opportunity(g):
+	grass_cue=false
 	if g.free_build.ranks.is_empty() or g.CROW not in g.pair or g.WOLF not in g.pair: return null
 	if g.current()==g.CROW:
 		if g.mask_cd>0: return null
@@ -52,15 +80,22 @@ func opportunity(g):
 			closest=e
 			best=distance
 			break
-	return closest
+	if closest!=null: return closest
+	var through_grass=_grass_target(g)
+	grass_cue=through_grass!=null
+	return through_grass
 
 # Resolve after the direct pellet, even on a lethal hit. Every pellet and
 # penetration shares one volley. No recursive hit, crit, transfer or aid.
 func shatter(g,b,target):
 	var r=rules.shatter
 	var volley=b.volley
-	if not _marked(g,target,volley.frost_turn): return
+	if not volley.has("frost_turn"): return
 	if target.p.distance_squared_to(volley.origin)>r.reach**2: return
+	# A mark takes precedence. Only the pellet that crossed the ice can
+	# replace a missing mark, and both paths spend the same first volley.
+	var borrowed=not _marked(g,target,volley.frost_turn)
+	if borrowed and not b.has("grass_frost"): return
 	var center=target.p
 	for e in g.enemies:
 		if is_same(e,target) or not _inside(center,e): continue
@@ -79,9 +114,11 @@ func shatter(g,b,target):
 			e.push=volley.origin.direction_to(e.p)*r.push
 		g.damage(e,r.damage*g.power,false,g.WOLF,center)
 	_near.clear()
-	g.night.recap.record(g,"shatter")
+	g.night.recap.record(g,"grass_shatter" if borrowed else "shatter")
 	g.fx("shatter",center,g.HUES[g.CROW],r.life,r.radius,Vector2.ZERO,b.v.angle())
-	_show(g,center,"碎冰 %d 敌"%splash_count,g.GOLD)
+	if borrowed:
+		g.fx("grass_shatter",center,g.HUES[g.CROW],r.life,r.radius,b.grass_frost,b.v.angle())
+	_show(g,center,"火铳借霜" if borrowed else "碎冰 %d 敌"%splash_count,g.GOLD)
 	g.play_fx("shatter")
 	if not g.subtle: g.impact_time=maxf(g.impact_time,r.stop)
 

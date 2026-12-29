@@ -24,7 +24,7 @@ func highlight(_g) -> String:
 func tip(g) -> String:
 	# If the player has already pulled off the weapon reaction, point at
 	# their pair's charged dash instead of explaining the same move again.
-	if event in ["shatter","carry","relay","storm"]:
+	if event in ["shatter","grass_shatter","grass_ember","carry","relay","storm"]:
 		return rules.dash_tip%[g.bond.rules.interval,g.bond.combo(g).tip]
 	var key="%d%d"%g.starting_pair
 	return rules.tips[key]

@@ -353,7 +353,10 @@ func _hand(g,i,x):
 	elif active and g.blade.phase=="aim": msg="走位调线  %.1f 秒"%(ceilf(g.blade.left*10)/10)
 	elif active and g.wind_evo.kind==g.wind_evo.SHIELD: msg="风盾 ×%d"%g.wind_evo.remaining
 	if msg=="" and chance:
-		msg="首轮近射命中冰标，炸开追兵" if active else "换烬狼，近射冰标炸开追兵"
+		if g.night.reactions.grass_cue:
+			msg="首枪穿过冰草，炸开追兵" if active else "换烬狼，首枪穿草碎冰"
+		else:
+			msg="首轮近射命中冰标，炸开追兵" if active else "换烬狼，近射冰标炸开追兵"
 	if msg=="" and active and not f.ranks.is_empty(): msg=g.night.paths.hint(g,mask)
 	if msg!="":
 		g.label(msg,x+160,702,16,g.GOLD)

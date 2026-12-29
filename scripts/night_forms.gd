@@ -18,8 +18,18 @@ func reset():
 	for list in [patches,echoes]:
 		while not list.is_empty(): _release(list,list.size()-1)
 
-const Contact=preload("res://scripts/night_wall_contact.gd")
 const HEAT=-1
+
+# Use the same projected distance for grass and enemy hit circles. Mixing
+# a segment fraction with a distance can reverse exact ties on long shots.
+static func entry_depth(delta:Vector2,axis:Vector2,length:float,reach:float,lifted=false) -> float:
+	var along=delta.dot(axis)
+	var side=delta.cross(axis)
+	var margin=reach*reach-side*side
+	if not lifted and (margin<0 or along< -reach or along>length+reach): return INF
+	var half=sqrt(maxf(0,margin))
+	if not lifted and (along+half<0 or along-half>length): return INF
+	return along-half
 
 # Enemy entries are dictionaries. Terrain entries are patch indices or
 # HEAT for a fire wall. Insert after equal-depth hits, so a non-piercing
@@ -31,10 +41,15 @@ func _surface(id,depth):
 
 func add_terrain(g,b,old,wall):
 	if wall!=null: _surface(HEAT,old.distance_to(wall))
+	var axis=old.direction_to(b.p)
+	var length=old.distance_to(b.p)
+	var radius=g.glade.rules.radius
 	for i in g.glade.patches.size():
 		if g.grass.rest[i]>0: continue
-		var t=Contact.circle(old,b.p,g.glade.patches[i],g.glade.rules.radius)
-		if t>=0: _surface(i,t*old.distance_to(b.p))
+		var delta=g.glade.patches[i]-old
+		if delta.length_squared()>(radius+length)**2: continue
+		var depth=entry_depth(delta,axis,length,radius)
+		if depth!=INF: _surface(i,maxf(0,depth))
 
 func touch_terrain(g,b,old,slot):
 	var id=_hits[slot]
@@ -46,8 +61,13 @@ func touch_terrain(g,b,old,slot):
 		b.heated=true
 		g.fx("ring",point,g.GOLD,0.16,16)
 		return
-	if g.grass.left[id]>0: g.night.reactions.take_grass(g,b,point)
-	g.grass._charge(g,id,g.CROW)
+	if b.mask==g.CROW:
+		if g.grass.left[id]>0: g.night.reactions.take_grass(g,b,point)
+	elif g.grass.frost[id]>0 and b.volley.has("frost_turn") and not b.has("grass_frost"):
+		# Each pellet must pass through the frozen plant itself. Keep the
+		# entry point even if the shot takes several frames to cross it.
+		b.grass_frost=point
+	g.grass._charge(g,id,b.mask)
 
 func contacts(g,b,old,lifted):
 	_hits.clear()
@@ -63,15 +83,11 @@ func contacts(g,b,old,lifted):
 		var delta=e.p-old
 		var lifted_hit=lifted!=null and is_same(e,lifted)
 		if not lifted_hit and delta.length_squared()>(reach+length)*(reach+length): continue
-		var along=delta.dot(axis)
-		var side=delta.cross(axis)
-		var margin=reach*reach-side*side
-		if not lifted_hit and (margin<0 or along< -reach or along>length+reach): continue
-		var half=sqrt(maxf(0,margin))
-		if not lifted_hit and (along+half<0 or along-half>length): continue
-		var at=_depths.bsearch(along-half,false)
+		var depth=entry_depth(delta,axis,length,reach,lifted_hit)
+		if depth==INF: continue
+		var at=_depths.bsearch(depth,false)
 		_hits.insert(at,e)
-		_depths.insert(at,along-half)
+		_depths.insert(at,depth)
 	return _hits
 
 func _arrow_color(g,b):

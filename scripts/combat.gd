@@ -3120,7 +3120,7 @@ func update_shots(dt):
 			if resin.active and b.volley.get("resin_event",-1)==resin.index:
 				sap.projectile(self,b,old)
 			var plants=glade.active and free_build.active and b.mult==1.0
-			var ordered=plants and night.active and b.mask==CROW and not free_build.ranks.is_empty()
+			var ordered=plants and night.active and b.mask in [CROW,WOLF] and not free_build.ranks.is_empty()
 			var wall=null
 			if not b.heated and (not zones.is_empty() or elements_tool.trail_count>0 or (resin.active and sap.partner==WOLF)):
 				wall=fire_crossing(old,b.p,true,false,ordered)
