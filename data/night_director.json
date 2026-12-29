@@ -10,6 +10,11 @@
   "elite_size": 1.37,
   "elite_speed": 1.16,
   "elite_limit": 6,
+  "hammer": {
+    "flank_offsets": [54, 108, 162], "lead": 90, "approach": 265,
+    "push": 124, "clearance": 40, "life": 0.38, "stop": 0.04,
+    "hint": 3.0, "notice": 1.05, "warning_gap": 0.25
+  },
   "final_minutes": 2,
   "final_offsets": [18, 48],
   "final_groups": [[3, 1], [1, 2], [3, 2, 1], [1, 3, 2]],

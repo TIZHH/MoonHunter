@@ -678,6 +678,7 @@ func start_wave():
 	night.paths.reset()
 	night.forms.reset()
 	night.reactions.reset()
+	night.hammer.reset()
 	night.thunder.reset()
 	partner_attack.reset()
 	crow_links.reset()
@@ -3525,6 +3526,7 @@ func can_lure(e):
 	return e.k!=BOSS or mirror!=null or queen or e.pattern%3!=2 or next_bell() not in [0,IMPRINT]
 
 func slam_available():
+	if not night.hammer.can_raise(self): return false
 	for foe in enemies:
 		if foe.k==3 and foe.hp>0 and foe.windup>0: return false
 	return true
@@ -3835,6 +3837,7 @@ func update_enemy(e,dt,lure):
 				hunt.raise_thorns(self)
 				play_fx("thud")
 			elif e.has("slam"):
+				if night.hammer.enabled(self,e): night.hammer.strike(self,e)
 				strike_ground(e.slam)
 			elif e.rays.is_empty():
 				e.charge=charge_length(e.p,e.dir)

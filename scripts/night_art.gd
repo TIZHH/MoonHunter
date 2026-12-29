@@ -98,7 +98,7 @@ func menu(g):
 	g.buttons.clear()
 	g.label("萤火林",138,105,41,g.WHITE,true)
 	g.label("生存 %d 分钟"%roundi(g.night.rules.duration/60.0),317,101,23,g.GOLD,true)
-	g.free_build_art._button(g,Rect2(755,62,211,51),"换面练习   R","night_drill")
+	g.free_build_art._button(g,Rect2(755,62,211,51),"换面 / 躲锤   R","night_drill")
 	g.free_build_art._button(g,Rect2(989,62,151,51),"返回   Esc","free_leave")
 	_mask(g,0,138)
 	_mask(g,1,658)
@@ -130,6 +130,23 @@ func hud(g):
 	if width>0:
 		g.draw_rect(Rect2(444,46,width,9),ICE)
 		g.draw_rect(Rect2(444,46,width,2),Color("c5f5ff"))
+
+func hammer_hint(g) -> bool:
+	if g.glade.phase in ["flank","track","lock","rush"]: return false
+	var hammer=g.night.hammer
+	if hammer.scattered and not hammer.caught and g.elapsed-hammer.landed<g.night.director.rules.hammer.notice:
+		g.draw_encounter_label("追兵被砸开了，趁现在脱身",g.MINT)
+		return true
+	for guard in g.enemies:
+		if not guard.has("slam") or not hammer.enabled(g,guard): continue
+		if guard.windup>0:
+			if g.in_slam(guard.slam): g.draw_encounter_label("快走出红圈！落锤会砸开追兵",g.RED)
+			else: g.draw_encounter_label("留在圈外 · 带金箭头的追兵会被推开",g.GOLD)
+			return true
+		if g.elapsed<guard.get("hammer_hint",0.0):
+			g.draw_encounter_label("金冠重甲来了 · 把追兵引到锤下，等红圈出现再躲开",g.GOLD)
+			return true
+	return false
 
 func loot(g):
 	for item in g.night.loot.active:

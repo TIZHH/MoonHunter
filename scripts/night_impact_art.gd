@@ -155,6 +155,35 @@ func draw_frost_mark(g,e,armed):
 			g.sprite(_fangs if armed else _wings,at,3)
 			break
 
+func draw_hammer_target(g,e,dir:Vector2):
+	# Keep even vertical pushes beside the sprite, clear of its health and frost.
+	var side=1 if dir.x>0 else -1
+	var at=e.p+Vector2(side*(e.r+9),dir.y*8)
+	g.night.forms.chevron(g,(at+dir*5).round(),dir,7,GOLD)
+
+func draw_hammer_wave(g,f,t):
+	if t<0 or t>=1: return
+	var spread=1.0-pow(1.0-t,3)
+	var alpha=minf(1.0,(1.0-t)*1.6)
+	var gold=Color(GOLD,alpha)
+	var amber=Color(AMBER,alpha)
+	var count=3 if g.subtle else 6
+	# Break only the middle band, leaving the hammer head and slam rim clear.
+	for i in count:
+		var axis=Vector2.from_angle(f.a+i*TAU/count)
+		var side=axis.orthogonal()*(1 if i%2==0 else -1)
+		var root=(f.p+axis*f.r*0.36).round()
+		var bend=(f.p+axis*f.r*0.48+side*8).round()
+		var split=(f.p+axis*f.r*0.53-side*3).round()
+		var end=(f.p+axis*f.r*(0.60+spread*(0.18 if i%2==0 else 0.10))+side*5).round()
+		g.draw_line(root,bend,amber,3)
+		g.draw_line(bend,split,gold,3)
+		g.draw_line(split,end,amber,2)
+		if g.subtle: continue
+		var chip=(split+axis*21*spread-side*9-Vector2(0,10*sin(PI*t))).round()
+		g.draw_rect(Rect2(chip,Vector2(5,5)),amber)
+		g.draw_rect(Rect2(chip,Vector2(3,2)),gold)
+
 func draw_shatter(g,f,t):
 	if t<0 or t>=1: return
 	var p:Vector2=f.p.round()

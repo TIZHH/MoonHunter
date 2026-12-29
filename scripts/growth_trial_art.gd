@@ -280,6 +280,38 @@ func _showcase(g):
 		g.label(g.growth.card(mask,id).name,area.position.x+94,689,22,g.WHITE if chosen else g.PALE,true)
 		if chosen: g.diamond(area.end-Vector2(25,27),5,g.GOLD)
 
+func _hammer(g):
+	var h=g.night.hammer
+	var guard=g.trainer
+	var title="借锤开路"
+	var tip="等追兵靠近。红圈出现时，按住 W 或 S 走出去。"
+	var hue=g.GOLD
+	if h.landed>=0:
+		if h.caught:
+			title="被锤子砸中了"
+			tip="红圈一出现就往上或往下走，别等锤子落地。按 R 重试。"
+			hue=g.RED
+		elif h.scattered:
+			title="躲开了，重锤帮你推开了追兵！"
+			tip="从缺口走出去。按 R 再试一次，或按 Tab 练换面。"
+			hue=g.MINT
+		else:
+			title="躲开了，追兵也跑出了红圈"
+			tip="按 R 重试，等追兵靠近再引重甲出锤。"
+	elif guard.hp<=0 or guard.pattern>0:
+		tip="重甲没能砸下这一锤。按 R 重试。"
+	elif guard.windup>0:
+		if g.in_slam(guard.slam):
+			title="快走出红圈！    %.1f 秒"%(ceilf(guard.windup*10)/10)
+			tip="按住 W 或 S 侧移，不用冲刺。"
+			hue=g.RED
+		else:
+			title="已在圈外"
+			tip="金箭头标出追兵会被推向哪边。"
+			hue=g.MINT
+	g.label(title,30,28,21,hue,true)
+	g.label(tip,30,53,17,g.WHITE)
+
 func _drill(g):
 	var mask=g.current()
 	var sub=g.pair[1-g.hand]
@@ -306,20 +338,30 @@ func _drill(g):
 		else:
 			tip="按 Q 换霜鸦，靠近靶群用箭或 E 减速，再换烬狼打第一枪。"
 	g.label(title,30,28,21,g.HUES[mask],true)
-	g.label(tip,30,53,17,color)
+	var size=17 if g.font.get_string_size(tip,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x<=490 else 15
+	g.label(tip,30,53,size,color)
+
+func _practice_controls(g):
+	var sub=g.pair[1-g.hand]
+	g.button(Rect2(533,9,155,46),"练换面  Tab" if g.hammer_drill else "练躲锤  Tab","trial_lesson")
 	var wait="%.1f 秒"%g.mask_cd if g.mask_cd>0 else "Q"
 	g.button(Rect2(702,9,181,46),"换"+g.MASKS[sub]+"   "+wait,"trial_swap")
 	g.button(Rect2(896,9,142,46),"重置   R","trial_reset")
 	g.button(Rect2(1051,9,209,46),"返回准备   V / Esc","trial_leave")
 	g.draw_rect(Rect2(0,616,1280,104),Color("080e20f7"))
-	g.mid("WASD 移动     左键瞄准     Q 换面     E 技能     空格冲刺     练习不影响正式开局",640,637,16,g.PALE,true)
+	if g.hammer_drill and g.trainer.hp>0 and g.trainer.pattern==0:
+		g.mid("WASD 移动     空格冲刺     本次练习在落锤后自动开火，按住左键可提前射击",640,637,16,g.PALE,true)
+	else:
+		g.mid("WASD 移动     左键瞄准     Q 换面     E 技能     空格冲刺     练习不影响正式开局",640,637,16,g.PALE,true)
 	g.free_build_art.hud(g)
 
 func hud(g):
 	g.draw_rect(Rect2(0,0,1280,65),Color("080e20f7"))
 	g.draw_rect(Rect2(0,63,1280,2),g.BLUE)
-	if g.swap_drill:
-		_drill(g)
+	if g.swap_drill or g.hammer_drill:
+		if g.hammer_drill: _hammer(g)
+		else: _drill(g)
+		_practice_controls(g)
 		return
 	g.draw_rect(Rect2(411,8,2,48),g.BLUE)
 	_card(g)

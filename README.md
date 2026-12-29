@@ -1,6 +1,6 @@
 # 月影猎手
 
-**0.133.0 试玩版 · Godot 4.6.1 · Windows x64 / Linux x86_64**
+**0.134.0 试玩版 · Godot 4.6.1 · Windows x64 / Linux x86_64**
 
 [操作说明](试玩说明.txt) · [搭配与成长](面具与循环牌.md)
 
@@ -8,8 +8,8 @@
 
 | 平台 | 启动 | 离线包 |
 | --- | --- | --- |
-| Windows x64 | [MoonHunter.exe](dist/MoonHunter.exe) | [Win64.zip](dist/MoonHunter-0.133.0-Win64.zip) |
-| Linux x86_64 | `./dist/MoonHunter.x86_64` | [Linux-x86_64.tar.gz](dist/MoonHunter-0.133.0-Linux-x86_64.tar.gz) |
+| Windows x64 | [MoonHunter.exe](dist/MoonHunter.exe) | [Win64.zip](dist/MoonHunter-0.134.0-Win64.zip) |
+| Linux x86_64 | `./dist/MoonHunter.x86_64` | [Linux-x86_64.tar.gz](dist/MoonHunter-0.134.0-Linux-x86_64.tar.gz) |
 
 Linux 玩家下载离线包后完整解压，在解压出的目录执行 `./MoonHunter.x86_64`。首次连按两次 Enter 开局。F11 切换全屏。Hyprland 下推荐默认的 XWayland 路径。纯 Wayland 桌面可加 `--display-driver wayland`，在 Hyprland 平铺窗口下 F11 可能无效。
 
@@ -18,6 +18,8 @@ Linux 存档和设置分别是 `firefly-night.dat` 和 `hunter-v2.cfg`，默认�
 ## 萤火林 · 守到天亮
 
 开局 Tab 换搭档，Q 换首发，Enter 出发。默认霜鸦和烬狼。无牌开局，在萤火林生存 20 分钟。
+
+**让重甲帮你开路**　准备页按 R，再按 Tab 练躲锤。先别动，等红圈出现，马上按住 W 或 S 走到圈外。金箭头标出追兵会被推往哪边。按 R 重试，V 或 Esc 返回。正式战斗开局约 35 秒，第一只金冠重甲会从场边靠近。把追兵带到它面前，等红圈固定后侧移，就能借第一锤把它们推开。
 
 **练一次换面**　在准备页按 R。用默认的霜鸦按 E，看到右边一只靶被冰蓝色框住，按 Q 换烬狼。让它自动开枪，看看旁边的靶被推开了多远。换面后只有第一枪能碎冰。按 R 重练，V 或 Esc 返回。其他搭档也能进来练习换面和两次 E，碎冰只属于霜鸦和烬狼。
 
@@ -37,15 +39,15 @@ WASD 移动，自动普攻。按住左键瞄准，空格冲刺。Q 换面具，E
 
 **想玩雷塔**　在准备页按两次 Tab 选烬狼和鸣鹿，再按 Q 让鸣鹿首发。E 放下雷塔。选「游雷杖」让雷光沿敌群跳跃，或用「雷池阵」封住追兵的路线。
 
-进度保存在 `user://firefly-night.dat`。可续玩 0.127.0–0.132.0 的萤火林存档，保留已选属性、被动、形态和技能。旧地图与 13 波流程的进度仍使用 [0.126.0 试玩包](dist/MoonHunter-0.126.0-Win64.zip)。
+进度保存在 `user://firefly-night.dat`。可续玩 0.127.0–0.133.0 的萤火林存档，保留已选属性、被动、形态和技能。旧地图与 13 波流程的进度仍使用 [0.126.0 试玩包](dist/MoonHunter-0.126.0-Win64.zip)。
 
 ### Linux 验证与导出
 
 使用 Bash 和 Godot **4.6.1**。从 [Godot 官方 4.6.1 发布页](https://github.com/godotengine/godot-builds/releases/tag/4.6.1-stable) 获取 Linux x86_64 标准编辑器和同版本标准导出模板。编辑器放在 `.build/godot-4.6.1/Godot_v4.6.1-stable_linux.x86_64` 或使用 PATH 里的 `godot`。将模板包内的 `templates/linux_release.x86_64` 解压至 `.build/godot-4.6.1/`，也可以通过编辑器安装标准模板。`GODOT` 和 `GODOT_TEMPLATE` 可分别指定两个文件的路径。
 
 ```bash
-./tests/verify.sh              # 八组萤火林无窗口回归
-./tests/verify.sh --window     # 额外验证字体、全屏、鼠标、试武器、换面练习、碎冰和存档续玩并截图
+./tests/verify.sh              # 九组萤火林无窗口回归
+./tests/verify.sh --window     # 额外验证字体、全屏、鼠标、试武器、换面与躲锤练习、存档续玩并截图
 ./tests/release.sh             # 导出、核对 JSON、解压校验、启动试玩包
 ```
 
@@ -55,7 +57,7 @@ Linux 包内置 [Noto 简体中文字体子集](art/linux_fonts/OFL.txt)。常�
 
 ### Windows 验证与导出
 
-在项目根目录将 APPDATA 指向 .build 下独立目录，再用 Godot 4.6.1 运行 `-s tests/night_play.gd --resolution 960x540 --audio-driver Dummy` 做窗口检查。换用 `tests/night_forms.gd` 验证八种新增形态和塔的绘制，`tests/night_reactions.gd` 检查传火、暴击与试打对照。`tests/night_talents.gd` 检查专属抽取、十六个新被动和后备联动，`tests/night_paths.gd` 检查支援、试打与读档，`tests/night_weapons.gd` 验证武器、形态和十项属性。`tests/night_range.gd` 检查准备页和金星试打，`tests/night_flank.gd` 对照三种夹击走位，验证首枪碎冰、低特效和换面练习。完整计时检查可单独运行 `--headless -s tests/night_endurance.gd`。检查通过后使用 `./tests/release.ps1` 在本地打包。
+在项目根目录将 APPDATA 指向 .build 下独立目录，再用 Godot 4.6.1 运行 `-s tests/night_play.gd --resolution 960x540 --audio-driver Dummy` 做窗口检查。换用 `tests/night_forms.gd` 验证八种新增形态和塔的绘制，`tests/night_reactions.gd` 检查传火、暴击与试打对照。`tests/night_talents.gd` 检查专属抽取、十六个新被动和后备联动，`tests/night_paths.gd` 检查支援、试打与读档，`tests/night_weapons.gd` 验证武器、形态和十项属性。`tests/night_range.gd` 检查准备页和金星试打，`tests/night_flank.gd` 对照三种夹击走位，验证首枪碎冰、低特效和换面练习。`tests/night_hammer.gd` 检查金冠落锤、影豹预警和躲锤练习。完整计时检查可单独运行 `--headless -s tests/night_endurance.gd`。检查通过后使用 `./tests/release.ps1` 在本地打包。
 
 <details>
 <summary>0.126.0 及以前的多地图规则与验证方法</summary>

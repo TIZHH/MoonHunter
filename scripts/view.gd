@@ -304,7 +304,7 @@ func heading(s,hint):
 func draw_help():
 	heading("猎人手册","萤火林   ·   守到天亮，生存 20 分钟")
 	var rows=[
-		["准备","Tab 换搭档，Q 选首发。准备页按 V 试武器，按 R 练习换面。"],
+		["准备","Tab 换搭档，Q 选首发。V 试武器，R 练换面，再按 Tab 练躲锤。"],
 		["战斗","WASD 移动，自动普攻。按住左键瞄准，按空格冲刺。"],
 		["放技能","按 E 或右键释放上场面具的技能。换面后可用另一副面具的 E。"],
 		["搭档出手","普攻每命中 %d 轮，后备自动帮忙，下次冲刺有额外效果。一轮多箭只算一次。"%bond.rules.interval],
@@ -958,6 +958,7 @@ func draw_effect(f):
 		"fireline":
 			draw_line(p,f.to,Color(c,c.a*0.4),f.r*2)
 			draw_line(p,f.to,Color(WHITE,c.a),5)
+		"hammer_wave": impact_art.draw_hammer_wave(self,f,t)
 		"slam":
 			draw_arc(p,f.r,0,TAU,48,c,5)
 			for i in 12:
@@ -1755,7 +1756,9 @@ func draw_warning(e):
 		var r=SLAM_RADIUS
 		var inside=in_slam(p)
 		var edge=WHITE if inside and e.windup<=0.24 else Color("ffae52")
+		var counter=night.hammer.enabled(self,e)
 		var countdown=maxf(1,r*e.windup/SLAM_WINDUP)
+		if counter: countdown=minf(r-6,countdown)
 		draw_circle(p,r,Color(RED,0.15 if inside else 0.08))
 		draw_arc(p,r,0,TAU,48,INK,8)
 		draw_arc(p,r,0,TAU,48,RED,4)
@@ -1763,9 +1766,17 @@ func draw_warning(e):
 		draw_arc(p,countdown,0,TAU,48,edge,2)
 		for i in 8:
 			var dir=Vector2.from_angle(i*TAU/8)
-			for side in [-1,1]:
-				draw_line(p+dir*(r-15),p+dir*(r-5)+dir.orthogonal()*side*7,edge,3)
+			if counter:
+				# Reserve arrows for the push direction. Keep the red edge clear.
+				draw_line(p+dir*(r+2),p+dir*(r+8),RED,4)
+			else:
+				for side in [-1,1]:
+					draw_line(p+dir*(r-15),p+dir*(r-5)+dir.orthogonal()*side*7,edge,3)
 		draw_dashed_line(e.p,p,edge,2,7)
+		if counter:
+			for runner in enemies:
+				if night.hammer.in_blast(self,p,runner):
+					impact_art.draw_hammer_target(self,runner,night.hammer.direction(self,e,runner))
 		return
 	var urgent=e.windup<0.2
 	var edge=Color("ff937c") if urgent else RED
@@ -2053,6 +2064,7 @@ func draw_hud(slam_left=0.0):
 		plume_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif bamboo.active and (bamboo.phase!="idle" or bamboo.index==0 or bamboo.notice_left>0):
 		bamboo_art.hud(self,raid.is_empty() and slam_left<=0)
+	elif night.active and night_art.hammer_hint(self): pass
 	elif glade.active and not glade.hint.is_empty():
 		var message=glade.hint
 		var color=MINT if glade.aligned or glade.phase=="stun" else GOLD

@@ -93,6 +93,7 @@ func _panther(g):
 		if glade.phase!="chase" and glade.foe.hp>0: return
 		# A survivor keeps chasing at its current health. Only the next
 		# ambusher is allowed to own the grass interception and claw preview.
+		glade.foe.retired_panther=true
 		glade.foe.erase("panther")
 		glade.foe=null
 	var id=roundi((next_panther-rules.panther_first)/rules.panther_interval)
@@ -134,7 +135,10 @@ func _elite(g):
 		e.maxhp=e.hp
 		e.r=roundi(e.r*rules.elite_size)
 		e.speed*=rules.elite_speed*_speed(g)
-		if kind==3: e.slam=Vector2.ZERO
+		if kind==3:
+			e.slam=Vector2.ZERO
+			e.escort_due=true
+			e.hammer_hint=g.elapsed+rules.hammer.hint
 		g.fx("ring",p,g.GOLD,0.45,e.r+18)
 	g.encounter_rng.state=state
 	g.play_fx("raise")
@@ -151,12 +155,34 @@ func tick(g,dt):
 		_elite(g)
 		next_elite=_next_elite(g,next_elite+EPS)
 
+# Redirect runners from just the next scheduled pack. The opposite flank
+# stays open and the roster, cap and random stream are unchanged.
+func _escort(g):
+	for e in g.enemies:
+		if e.hp>0 and e.get("escort_due",false):
+			e.erase("escort_due")
+			if e.pattern==0 and e.windup<=0: return e
+	return null
+
+func _flank_site(g,room,guard,index):
+	var r=rules.hammer
+	var axis=g.hero.direction_to(guard.p)
+	var side=axis.orthogonal()
+	if side.dot(g.CENTER-guard.p)<0: side=-side
+	var depth=maxf(r.approach,g.hero.distance_to(guard.p)-r.lead)
+	var p=g.hero+axis*depth+side*r.flank_offsets[index]
+	p=p.clamp(room.position,room.end)
+	if p.distance_squared_to(g.hero)<_layout.rules.safe**2 or not _layout._free(g,p,0): return null
+	return p
+
 func pack(g):
 	if not g.night.active or g.elapsed>=g.night.rules.duration: return
 	if g.elapsed-_due>rules.minute/_profile(_minute).packs:
 		_seek_pack(g)
 	if g.elapsed+EPS<_due: return
 	var row=_profile(_minute)
+	var escort=_escort(g)
+	var flank_index=0
 	var pattern=_layout.rules.rounds[int(row.pattern)]
 	var count=mini(int(row.counts[_batch%row.counts.size()]),g.MOB_LIMIT-int(rules.reserved)-g.enemies.size())
 	if count<=0:
@@ -178,7 +204,11 @@ func pack(g):
 	for i in count:
 		var kind=int(pattern.kinds[(_cursor+i)%pattern.kinds.size()])
 		if (kind==3 and armored) or (kind>0 and _alive[kind]>=pattern.caps[kind-1]): kind=0
-		var point=_layout._site(g,room,side,lane,jitter,formation[i],kind)
+		var point=null
+		if kind==0 and escort!=null and flank_index<rules.hammer.flank_offsets.size():
+			point=_flank_site(g,room,escort,flank_index)
+			flank_index+=1
+		if point==null: point=_layout._site(g,room,side,lane,jitter,formation[i],kind)
 		if point==null and kind!=0:
 			kind=0
 			point=_layout._site(g,room,side,lane,jitter,formation[i],kind)
