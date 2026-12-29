@@ -9,6 +9,19 @@ const COLORS={
 }
 
 const FRAMES={
+	"mouse_gate":[[
+		"....#...........#....",
+		"...#o#.........#o#...",
+		".#.#o#.........#o#.#.",
+		"#o#oy#.........#yo#o#",
+		"#ooyyo#.......#oyyoo#",
+		"#oywyo#.......#oywyo#",
+		".#oyo###########oyo#.",
+		".#u#ywwwwwwwwwwwy#u#.",
+		".#u#ooooooooooooo#u#.",
+		".#h###############h#.",
+		"..#...............#.."
+	]],
 	"mouse":[[
 		"......##.........",
 		".....#wx#........",
@@ -349,29 +362,36 @@ func draw(g,id:String,p:Vector2,scale_px:int,tint:Color,face_left:bool,frame:int
 		for rows in FRAMES[id]: textures[id].append(_texture(rows))
 	g.sprite(textures[id][frame],p,scale_px,tint,face_left)
 
-func _mouse_path(g,a:Vector2,b:Vector2):
+func _mouse_path(g,a:Vector2,b:Vector2,returning:bool):
 	if a.distance_squared_to(b)<84*84: return
 	var center=a.lerp(b,0.5)
 	var axis=a.direction_to(b)
+	var hue=g.night_art.HONEY if returning else g.night_art.ICE
 	if not g.subtle:
-		g.draw_dashed_line(a+axis*30,b-axis*22,Color(g.night_art.ICE,0.46),2,5)
+		g.draw_dashed_line(a+axis*30,b-axis*22,Color(hue,0.46),2,5)
 	if center.distance_squared_to(g.hero)>28*28:
-		g.night.forms.chevron(g,center.round(),axis,6,g.night_art.ICE)
+		g.night.forms.chevron(g,center.round(),axis,6,hue)
+		if returning: g.night.forms.chevron(g,(center+axis*11).round(),axis,6,hue)
 
 func mouse(g,e,p,tint,pose):
 	var state=e.mouse_state
 	if state=="escaped": return
 	var ice=g.night_art.ICE
+	var returning=e.get("mouse_returned",false)
 	# The hollow turn and the suspended crystal are distinct from loose XP.
 	var goal=e.lock+Vector2.UP*56
 	if goal.distance_squared_to(g.hero)<38*38: goal=e.lock+Vector2.DOWN*56
-	g.sprite(g.night_art.stamps[0],goal,2)
-	var inward=goal.direction_to(e.lock)
-	g.night.forms.chevron(g,goal+inward*23,inward,6,ice)
+	if g.night.creatures.mouse.sealed(g,e):
+		draw(g,"mouse_gate",goal,3,Color.WHITE,false,0)
+		g.sprite(g.night_art.stamps[0],goal+Vector2.UP*6,2)
+	else:
+		g.sprite(g.night_art.stamps[0],goal,2)
+		var inward=goal.direction_to(e.lock)
+		g.night.forms.chevron(g,goal+inward*23,inward,6,g.night_art.HONEY if returning else ice)
 	if not e.mouse_turned:
 		var turn=e.mouse_turn
-		_mouse_path(g,e.launch if state=="approach" else e.p,turn)
-		_mouse_path(g,turn,e.lock)
+		_mouse_path(g,e.launch if state=="approach" else e.p,turn,returning)
+		_mouse_path(g,turn,e.lock,returning)
 		if not e.mouse_blocked and turn.distance_squared_to(e.p)>26*26:
 			var reach=g.night.creatures.by_id.mouse.catch_radius
 			if turn.distance_squared_to(g.hero)<=reach*reach:
@@ -383,7 +403,7 @@ func mouse(g,e,p,tint,pose):
 				g.diamond(turn,8,g.INK)
 				g.diamond(turn,3,g.WHITE)
 	else:
-		_mouse_path(g,e.p,e.lock)
+		_mouse_path(g,e.p,e.lock,returning)
 	if state=="stumble":
 		pose=2
 		for side in [-1,1]:

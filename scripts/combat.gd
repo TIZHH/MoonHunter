@@ -1303,6 +1303,7 @@ func damage(e,amount,direct=true,owner=-1,origin=null):
 	e.hp -= amount
 	e.hurt = 0.075
 	if e.hp>0: return
+	if is_same(e,night.creatures.runner): night.creatures.runner=null
 	if is_same(e,night.snare.spider): night.snare.cancel(e)
 	if e.has("wing_order"): night.creatures.wings.release(e)
 	if is_same(e,night.creatures.heal_cut.lamp): night.creatures.heal_cut.cancel(e)
@@ -1833,11 +1834,36 @@ func wind_center(snap_to_site=true):
 	return bound(hero+aim*86)
 
 func fire_wall(origin,dir,card,active_cast=false):
-	if active_cast and night.active and card<0 and not manual: dir=night.fire_guard.facing(self,dir)
 	var move=Book.technique(WOLF,card)
+	if active_cast and night.active and card<0 and not manual:
+		var mouse=night.creatures.runner
+		if mouse!=null and mouse.mouse_turned and not mouse.mouse_blocked and night.creatures.mouse.available(self,mouse):
+			# Only assist a missed interception. The wall still needs to reach
+			# the grass after clipping, and incoming feathers take priority.
+			dir=_mouse_wall_facing(origin,dir,card,move,mouse.lock)
+		dir=night.fire_guard.facing(self,dir)
+	return _wall_segment(origin,dir,card,move)
+
+func _wall_segment(origin,dir,card,move):
 	var axis=(dir if Book.style(card)=="贯" else dir.orthogonal())*move.half_length
 	var center=origin if card==THROW else origin+dir*move.offset
 	return [center.clamp(FIELD.position+axis.abs(),FIELD.end-axis.abs()),axis]
+
+func _mouse_wall_facing(origin,original,card,move,point):
+	var delta=point-origin
+	if delta==Vector2.ZERO: return original
+	var wall=_wall_segment(origin,original,card,move)
+	if grass.overlaps(self,point,wall[0],wall[1]): return original
+	# Project the patch onto the wall. Beyond the end of the segment,
+	# rotate the nearer tip toward it instead of extending the wall.
+	var angle=minf(acos(minf(1,move.offset/delta.length())),atan2(move.half_length,move.offset))
+	var axis=delta.normalized()
+	if axis.cross(original)<0: angle=-angle
+	for turn in [angle,-angle]:
+		var facing=axis.rotated(turn)
+		wall=_wall_segment(origin,facing,card,move)
+		if grass.overlaps(self,point,wall[0],wall[1]): return facing
+	return original
 
 func card_tip(card):
 	if card==FUSE and ranked(card): return "首枪铺火线，两轮普攻引爆" if current()==WOLF else "普攻 2 次早爆，或等 3 秒"
@@ -2261,7 +2287,9 @@ func entry(mask,origin,dir,point,mult,card=WIND,element=-1,plus=false,cast_by_pl
 				var wall=fire_wall(origin,dir,card,cast_by_player)
 				z = zone("wall",wall[0],6.0)
 				z.axis = wall[1]
-				if cast_by_player and night.active: z.feather_guard=true
+				if cast_by_player and night.active:
+					z.feather_guard=true
+					z.mouse_wall=true
 				# A passive fire road shares this hitbox but must leave a dash possible.
 				if cast_by_player and hunt.route==2 and free_build.active:
 					z.briar_wall=true
@@ -3839,7 +3867,11 @@ func update_enemy(e,dt,lure):
 	if e.has("lamp_moth") and lamp.enemy(self,e,dt): return
 	if e.has("panther") and glade.enemy(self,e,dt): return
 	if e.has("wisp") and wisp.enemy(self,e,dt): return
-	if e.has("clash_pair") or e.get("bound_until",0)>elapsed or (e.ice>0 and e.k!=BOSS): return
+	if e.has("clash_pair") or e.get("bound_until",0)>elapsed or (e.ice>0 and e.k!=BOSS):
+		# Immobilisation cannot keep a returning mouse across the save boundary.
+		if e.get("mouse_returned",false) and elapsed>=e.mouse_deadline:
+			night.creatures.update(self,e,dt,target,lured,0.0)
+		return
 	if e.has("thorn_run") and hunt.run_vine(self,e,dt): return
 	if e.has("wirer"): return
 	if e.has("oracle"):

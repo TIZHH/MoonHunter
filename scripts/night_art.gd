@@ -310,6 +310,20 @@ func spider_hint(g) -> bool:
 		return true
 	return false
 
+func mouse_hint(g):
+	var c=g.night.creatures
+	var e=c.runner
+	if e==null or not e.mouse_turned or e.mouse_blocked or not c.mouse.available(g,e): return false
+	if g.glade.phase in ["flank","track","lock","rush"]: return false
+	if c.mouse.sealed(g,e):
+		g.draw_encounter_label("火墙已封路 · 准备追击",g.GOLD)
+		return true
+	if g.current()!=g.WOLF or g.card_cd>0 or g.next_card()>=0: return false
+	var wall=g.fire_wall(g.hero,g.aim,g.next_card(),true)
+	if not g.grass.overlaps(g,e.lock,wall[0],wall[1]): return false
+	g.draw_encounter_label("按 E 封住蓝晶 · 让它回头",g.MINT)
+	return true
+
 func creature_hint(g):
 	var c=g.night.creatures
 	if c.hint==g.night.director.rules.bat_pair.hint:

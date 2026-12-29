@@ -2183,6 +2183,7 @@ func draw_hud(slam_left=0.0):
 	elif night.active and night_art.pincer_notice(self): pass
 	elif night.active and night_art.chime_hint(self): pass
 	elif night.active and night_art.heal_hint(self): pass
+	elif night.active and night_art.mouse_hint(self): pass
 	elif night.active and elapsed-night.creatures.sweep.trap.caught_at<night.creatures.by_id.mantis.grass_notice and glade.phase not in ["flank","track","lock","rush"]:
 		draw_encounter_label("横扫入草",MINT)
 	elif night.active and elapsed<night.creatures.until and glade.phase not in ["flank","track","lock","rush"]:

@@ -47,6 +47,7 @@
       "guard_time":0.45,"return_damage":42,"stagger":0.85,"breath":0.45,"trail":0.40,"stop":0.035,"notice":1.10},
     {"id":"mouse","name":"逐晶鼠","start":171,"role":"带晶逃跑","action":"背着蓝晶跑向另一边的萤草","tip":"抢到菱形处拦住它，击杀多掉蓝晶",
       "hp":94,"speed":173,"body":12,"cap":1,"approach":[86,140,200],"bend":104,
-      "pause":0.45,"stumble":1.28,"hide":0.33,"catch_radius":32,"bonus":4,"scatter":26,"notice":1.1}
+      "pause":0.45,"stumble":1.28,"hide":0.33,"catch_radius":32,"bonus":4,"scatter":26,"notice":1.1,
+      "return_margin":0.25,"return_flash":0.28}
   ]
 }
