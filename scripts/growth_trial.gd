@@ -8,7 +8,7 @@ var ui_pressed=false
 func _ready():
 	prepare_view()
 
-func open(host,choice,apply_card):
+func open(host,choice,apply_card,drill=false):
 	residue=0.0
 	hover=Vector2(-1,-1)
 	buttons.clear()
@@ -18,7 +18,7 @@ func open(host,choice,apply_card):
 
 	# Pitch variation shares audio channels, never the hunt's random stream.
 	sound_hook=host.emit_sound.bind(visual_rng) if host.sound_hook.is_valid() else Callable()
-	setup(host,choice,apply_card)
+	setup(host,choice,apply_card,drill)
 	show()
 	queue_redraw()
 
@@ -37,6 +37,19 @@ func advance(dt):
 		step(DT)
 	queue_redraw()
 
+func _show_shape(mask,id):
+	if not showcase or mask not in pair or not growth.is_shape(id): return
+	open(get_parent(),[mask,id],true)
+
+func _practice(hammer):
+	hammer_drill=hammer
+	swap_drill=not hammer
+	residue=0.0
+	buttons.clear()
+	restarts+=1
+	_restart_range()
+	queue_redraw()
+
 func handle(event):
 	if event is InputEventMouseMotion: hover=event.position
 	if event is InputEventMouseButton:
@@ -47,7 +60,11 @@ func handle(event):
 					if not button_info[0].has_point(event.position): continue
 					ui_pressed=true
 					if button_info[1]=="trial_leave": return true
+					if button_info[1]=="trial_swap": switch_mask()
+					if button_info[1]=="trial_reset": _practice(hammer_drill)
+					if button_info[1]=="trial_lesson": _practice(not hammer_drill)
 					if button_info[1]=="trial_toggle": open(get_parent(),offer,not enhanced)
+					if button_info[1]=="trial_shape": _show_shape(offer[0],button_info[2])
 					return false
 		elif event.pressed and event.button_index==MOUSE_BUTTON_RIGHT:
 			cursor=event.position
@@ -56,9 +73,20 @@ func handle(event):
 	if not event is InputEventKey or not event.pressed or event.echo: return false
 	match event.keycode:
 		KEY_ESCAPE,KEY_V: return true
-		KEY_R: open(get_parent(),offer,enhanced)
-		KEY_TAB: open(get_parent(),offer,not enhanced)
-		KEY_Q: switch_mask()
+		KEY_R:
+			if swap_drill or hammer_drill: _practice(hammer_drill)
+			else: open(get_parent(),offer,enhanced)
+		KEY_TAB:
+			if swap_drill or hammer_drill: _practice(not hammer_drill)
+			else: open(get_parent(),offer,not enhanced)
+		KEY_LEFT,KEY_RIGHT:
+			if showcase:
+				var i=growth.SHAPES.find(offer[1])
+				var offset=1 if event.keycode==KEY_RIGHT else -1
+				_show_shape(offer[0],growth.SHAPES[posmod(i+offset,growth.SHAPES.size())])
+		KEY_Q:
+			if showcase: _show_shape(pair[1-hand],offer[1])
+			else: switch_mask()
 		KEY_E:
 			cursor=get_local_mouse_position()
 			request_card()
@@ -66,4 +94,5 @@ func handle(event):
 	return false
 
 func draw_hud(_slam_left=0.0):
+	if hammer_drill: night_art.loot(self)
 	trial_art.hud(self)

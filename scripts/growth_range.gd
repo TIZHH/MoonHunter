@@ -3,6 +3,10 @@ extends "res://scripts/view.gd"
 var range_rules=JSON.parse_string(FileAccess.get_file_as_string("res://data/growth_range.json"))
 var offer=[]
 var enhanced=false
+var showcase=false
+var swap_drill=false
+var hammer_drill=false
+var trainer=null
 var restarts=0
 var _snapshot={}
 var _refill_at=INF
@@ -13,10 +17,13 @@ var _opening_volley={}
 var _opening=true
 var _watch_swing=false
 
-func setup(host,selection:Array,with_upgrade:bool):
+func setup(host,selection:Array,with_upgrade:bool,drill=false):
+	swap_drill=drill
+	hammer_drill=false
 	if not _snapshot.is_empty(): restarts+=1
 	offer=selection.duplicate()
 	enhanced=with_upgrade
+	showcase=host.mode=="free_menu" and host.night.active and host.growth.is_shape(offer[1])
 	# Never keep references to the parent's mutable arrays. The same snapshot
 	# can also rebuild a fresh range after the normal 30-second wave timer.
 	_snapshot={
@@ -61,7 +68,13 @@ func _restart_range():
 	free_build.returns=_snapshot.returns.duplicate()
 	free_build.edit=pair.find(offer[0])
 	growth.owned=_snapshot.owned.duplicate(true)
-	if enhanced: growth.take(offer[0],offer[1])
+	if enhanced:
+		if showcase:
+			# Preview only the shape on a clean copy. Do not grant a passive or
+			# relax the prerequisites in the real hunt or gold selection.
+			growth.owned[offer[0]].append(offer[1])
+		else:
+			growth.take(offer[0],offer[1])
 	free_build.apply(self)
 	free_build.picks=free_build.reward_times().size()
 	# Keep the true unlock stage for E evolutions, without loading a boss.
@@ -91,7 +104,26 @@ func _restart_range():
 	if moon_guard or (offer[0]==FOX and offer[1]==3) or 3 in growth.owned[FOX]:
 		_incoming=range_rules.edge_incoming if moon_guard else range_rules.incoming
 		_next_round=_incoming.first
-	_place_targets()
+	trainer=null
+	if hammer_drill: _place_hammer()
+	else: _place_targets()
+
+func _place_hammer():
+	var r=range_rules.hammer_drill
+	trainer=spawn(3,CENTER+Vector2.RIGHT*r.guard_x)
+	trainer.night_elite=true
+	trainer.practice_hammer=true
+	trainer.slam=Vector2.ZERO
+	trainer.cd=r.delay
+	trainer.speed=r.guard_speed
+	trainer.r=roundi(trainer.r*night.director.rules.elite_size)
+	trainer.hp=night.director.rules.elite_hp[3]
+	trainer.maxhp=trainer.hp
+	for offset in r.offsets:
+		var runner=spawn(0,CENTER+Vector2(offset[0],offset[1]))
+		runner.speed=r.speed
+		runner.hp=r.hp
+		runner.maxhp=r.hp
 
 func burning_trial() -> bool:
 	if free_build.ranks.is_empty(): return false
@@ -100,9 +132,10 @@ func burning_trial() -> bool:
 
 func _place_targets():
 	_refill_at=INF
-	for offset in range_rules.offsets:
+	var layout=range_rules.swap_drill if swap_drill else range_rules
+	for offset in layout.offsets:
 		var e=spawn(0,CENTER+Vector2(offset[0],offset[1]))
-		e.hp=range_rules.hp
+		e.hp=layout.hp
 		e.maxhp=e.hp
 		e.speed=0
 		# Stay still even on contact, but retain normal DoTs, mark expiry,
@@ -120,6 +153,9 @@ func _place_targets():
 # The first volley already records direct contacts. Follow its shared list
 # while it travels, independent of later attacks or partner damage.
 func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
+	# Leave the first warning visible without auto fire and aid captions.
+	# Deliberate shots and skills still use normal timing.
+	if hammer_drill and not controlled and trainer.hp>0 and trainer.pattern==0: return 0.05
 	var first=_opening and mask==offer[0] and mult==1.0 and current()==mask
 	var previous=stag_links.counters
 	var start=shots.size()
@@ -156,6 +192,7 @@ func opening_count():
 	return total
 
 func direct_wave(_dt):
+	if hammer_drill: return
 	if enemies.is_empty():
 		if _refill_at==INF: _refill_at=elapsed+range_rules.refill_delay
 		if elapsed>=_refill_at: _place_targets()

@@ -60,9 +60,14 @@ func ice():
 	check(growth.take(g.CROW,1) and growth.take(g.CROW,2),"learn slow and chase")
 	shoot()
 	check(is_equal_approx(front.hp,137.6) and front.slow_left>2.2 and front.slow_factor==0.5,"chase on existing slow")
-	level_to(11)
-	for id in growth.SHAPES: check(not growth.take(g.CROW,id),"all shapes locked at level 11")
-	level_to(12)
+	level_to(4)
+	for id in growth.SHAPES: check(not growth.take(g.CROW,id),"all shapes locked at level 4")
+	var early=g.RunSave.snapshot(g)
+	check(g.RunSave.valid(g,early),"valid level 4 checkpoint")
+	for id in [12,13]:
+		early.owned[g.CROW]=[1,2,id]
+		check(not g.RunSave.valid(g,early),"reject new form below level 5")
+	level_to(5)
 	for id in growth.SHAPES: check(not growth.take(g.WOLF,id),"upgrade count belongs to one mask")
 	g.night.add_gold(g)
 	g.night.resolve(g)
@@ -73,7 +78,7 @@ func ice():
 		if f.offers[i][0]==g.CROW and growth.is_shape(f.offers[i][1]):
 			slot=i
 			break
-	check(slot>=0,"one eligible crow form offered at level 12")
+	check(slot>=0,"one eligible crow form offered at level 5")
 	if slot<0: return
 	var form=f.offers[slot][1]
 	f.focus=slot
@@ -277,7 +282,7 @@ func attributes():
 	check(upgraded.night_version==3 and g.RunSave.valid(g,upgraded),"V2 can be re-saved as V3")
 	check(g.growth.shape_id(g.CROW)==4,"legacy form retained")
 	upgraded.owned[g.CROW]=[1,2,12]
-	check(not g.RunSave.valid(g,upgraded),"new form below level gate")
+	check(g.RunSave.valid(g,upgraded),"migrated level 9 save can learn a new form")
 	upgraded.owned[g.CROW]=[4]
 	upgraded.stats.resize(8)
 	check(not g.RunSave.valid(g,upgraded),"V3 rejects a truncated stat array")

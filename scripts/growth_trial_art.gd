@@ -4,7 +4,7 @@ func _card(g):
 	var mask=g.offer[0]
 	var card=g.growth.card(mask,g.offer[1])
 	var accent=g.HUES[mask]
-	var state="原构筑"
+	var state="强化前"
 	var hue=g.PALE
 	var night=not g.free_build.ranks.is_empty()
 	var id=g.offer[1]
@@ -17,6 +17,7 @@ func _card(g):
 		elif night and id==11:
 			state="Q 换面"
 			hue=g.GOLD
+	if g.showcase: state="试武器" if g.enhanced else "原武器"
 	g.draw_rect(Rect2(20,6,86,27),Color(hue,0.14))
 	g.mid(state,63,26,17,hue,true)
 	g.label(g.MASKS[mask]+"  ·  "+card.name,121,28,22,accent,true)
@@ -30,10 +31,18 @@ func _card(g):
 	g.label(tip,21,55,size,g.WHITE if g.enhanced else g.PALE)
 
 func _partner(g):
+	if g.showcase:
+		var form=g.offer[1]
+		var mask=g.offer[0]
+		g.label("试打  ·  "+g.MASKS[mask],436,26,18,g.HUES[mask],true)
+		g.label("首轮命中  %d 靶"%g.opening_count(),661,26,18,g.GOLD,true)
+		var hint=g.free_build_art.shape_move(g,mask,form) if g.enhanced else "正在试原武器，按 Tab 再看强化后"
+		g.label(hint,436,55,17,g.WHITE)
+		return
 	var main=g.current()
 	var sub=g.pair[1-g.hand]
 	var rule=g.partner_attack.rule(main,sub) if g.free_build.ranks.is_empty() else g.free_build_art.night_weapon(g,main)
-	g.label(g.MASKS[main]+"主手",436,26,18,g.HUES[main],true)
+	g.label(g.MASKS[main]+"上场",436,26,18,g.HUES[main],true)
 	g.label("+",526,26,18,g.PALE,true)
 	g.label(g.MASKS[sub]+"后备",557,26,18,g.HUES[sub],true)
 	g.label("普攻 · "+rule.name,668,26,18,g.GOLD,true)
@@ -45,9 +54,10 @@ func _buttons(g):
 	var comparing=g.click_area(toggle,"trial_toggle")
 	var leaving=g.click_area(leave,"trial_leave")
 	g.box(toggle,Color("234458") if comparing else Color("132e41"),g.WHITE if comparing else g.MINT)
-	g.mid(("看原构筑" if g.enhanced else "试用强化")+"   Tab",937,39,19,g.WHITE,true)
+	g.mid(("看强化前" if g.enhanced else "看强化后")+"   Tab",937,39,19,g.WHITE,true)
 	g.box(leave,Color("2d3a5a") if leaving else g.PANEL,g.WHITE if leaving else g.BLUE)
-	g.mid("返回选牌   V / Esc",1157,39,18,g.WHITE,true)
+	var back="返回准备" if g.showcase else "返回选牌"
+	g.mid(back+"   V / Esc",1157,39,18,g.WHITE,true)
 
 func _controls(g):
 	# The field ends at y=615. Keep room for the hunter's feet and scarf
@@ -55,7 +65,7 @@ func _controls(g):
 	var x=640
 	if g.hero.y>566: x=960 if g.hero.x<640 else 320
 	g.draw_rect(Rect2(x-309,616,618,30),Color("080e20e6"))
-	g.mid("WASD 移动   左键瞄准   Q 换面   E 施法   空格冲刺   R 重置   Tab 对照   试打不选牌",x,637,16,g.PALE,true)
+	g.mid("WASD 移动   左键瞄准   Q 换面   E 技能   空格冲刺   R 重置   Tab 对比   试打免费",x,637,16,g.PALE,true)
 
 func _support(g,mask,id):
 	var x=1100 if g.hero.x<890 or g.hero.y>250 else 180
@@ -69,9 +79,9 @@ func _support(g,mask,id):
 			match mask:
 				g.CROW: action="距离超过 %d 再命中"%rule.distance
 				g.FOX: action="冲刺后在 %d 内命中"%rule.distance
-				_: action="主手普攻命中 %d 轮"%rule.rounds
+				_: action=g.MASKS[sub]+"普攻命中 %d 轮"%rule.rounds
 	elif reserve:
-		action="主手按 E，再普攻命中" if id==5 else "按 Q 切回"+g.MASKS[mask]
+		action="按 E 后普攻命中" if id==5 else "按 Q 切回"+g.MASKS[mask]
 	elif id==5:
 		match mask:
 			g.CROW: action="按 E 后连续射击"
@@ -85,7 +95,7 @@ func _support(g,mask,id):
 		if 5 in g.growth.owned[sub]: follow="普攻命中" if mask==g.STAG else "按 E 后普攻命中"
 		action=lead+"，"+follow
 	elif id==7:
-		action=["移动蓄满弓，再命中靶子","按 E 后冲刺穿过靶群","对着火的目标连续射击","E 放塔，移开后再按 E 放第二座"][mask]
+		action=["移动蓄力，射中靶子","按 E 后冲刺穿过靶群","对着火的目标连续射击","E 放塔，移开后再按 E 放第二座"][mask]
 	elif id==8:
 		match mask:
 			g.CROW: action="拉开至 %d 以外再射击"%rule.distance
@@ -100,10 +110,10 @@ func _support(g,mask,id):
 	if g.burning_trial(): hint="起手右侧首靶已燃 · 穿过可传火"
 	if id==5:
 		var verb=g.bond.rules.night_reserve[mask].verb
-		hint="首击追加"+verb if reserve else "按 Q 换面，试后备"+verb+"援助"
-	elif id in [6,10]: hint="让后备援助"+g.MASKS[mask]+"，触发「"+rule.name+"」"
+		hint="首击追加"+verb if reserve else "按 Q 让"+g.MASKS[mask]+"帮你"+verb
+	elif id in [6,10]: hint=g.MASKS[sub]+"出手时触发「"+rule.name+"」"
 	elif id==11: hint="仅"+g.MASKS[mask]+"作为后备时生效"
-	if not g.enhanced: hint="原构筑未启用此项 · Tab 试用"
+	if not g.enhanced: hint="当前为强化前 · 按 Tab 试用"
 	g.mid(hint,x,130,16,g.MINT if g.enhanced else g.PALE)
 
 func _night_shape(g,mask,id):
@@ -111,7 +121,7 @@ func _night_shape(g,mask,id):
 	var ui=g.free_build_art
 	g.draw_rect(Rect2(x-160,78,320,116),Color("080e20eb"))
 	var first="首轮直击  %d 靶"%g.opening_count()
-	var side="试用" if g.enhanced else "原构筑"
+	var side="强化后" if g.enhanced else "强化前"
 	g.mid(side+"  ·  "+first,x,102,17,g.HUES[mask],true)
 	g.mid("右侧首靶预先点燃    R 重置",x,129,16,g.FLAME,true)
 	if not g.enhanced:
@@ -195,13 +205,171 @@ func _opening(g):
 		elif links.charges>0: note="刀印已消失 · 尚未回斩"
 		g.mid(note,x,201,16,color,true)
 
+# Miniature firing diagrams double as the buttons' silhouettes at small scales.
+func _symbol(g,p,mask,i,c):
+	var white=g.WHITE
+	var right=Vector2.RIGHT
+	var up=Vector2.UP
+	if mask==g.FOX:
+		if i==1:
+			g.draw_line(p-right*21,p+right*19,c,5)
+			g.diamond(p+right*16,5,white)
+		else:
+			g.draw_arc(p,15,-1.4,4.8 if i==0 else 1.4,16,c,4)
+			if i==2: g.draw_arc(p,15,PI-1.4,PI+1.4,10,white,3)
+			if i==3: g.draw_arc(p-right*9,15,-1.4,1.4,10,white,3)
+			g.diamond(p,4,white)
+	elif mask==g.STAG:
+		if i==3: g.draw_arc(p,16,0,TAU,16,c,3)
+		for j in (3 if i==0 else 1):
+			var a=p+right*(j-1)*13 if i==0 else p
+			if i==1: a-=right*13
+			g.draw_line(a+up*11+right*3,a-right*3,c,4)
+			g.draw_line(a-right*3,a+right*3,white,4)
+			g.draw_line(a+right*3,a-up*11-right*3,c,4)
+		if i in [1,2]:
+			var turn=p+up*9 if i==2 else p
+			g.draw_line(p-right*7,turn,c,2)
+			g.draw_line(turn,p+right*17,c,2)
+			g.diamond(turn,4,white)
+			g.diamond(p+right*17,4,white)
+	elif mask==g.WOLF and i==2:
+		for j in 8:
+			var d=right.rotated(TAU*j/8)
+			g.draw_line(p+d*8,p+d*(17 if j%2==0 else 13),c,3)
+		g.diamond(p,6,white)
+	elif i==0 or (mask==g.WOLF and i==3):
+		for j in [-1,0,1]:
+			var end=p+Vector2(14-abs(j)*4,13*j)
+			g.draw_line(p-right*16,end,c,3)
+			g.diamond(end,3,white)
+		if mask==g.WOLF and i==0:
+			for j in [-1,1]: g.diamond(p+Vector2(19,j*7),3,c)
+	elif i==1:
+		g.draw_line(p-right*19,p+right*19,c,3)
+		for j in [-1,0,1]: g.draw_line(p+right*10*j-up*6,p+right*10*j+up*6,white,2)
+	elif i==2:
+		g.draw_line(p+Vector2(-17,-7),p+Vector2(10,-7),c,3)
+		g.draw_arc(p+right*10,7,-PI/2,PI/2,8,c,3)
+		g.draw_line(p+Vector2(10,7),p+Vector2(-17,7),g.GOLD,3)
+		g.diamond(p+Vector2(-17,7),4,white)
+	else:
+		var a=p+Vector2(-16,7)
+		for j in 3:
+			var b=p+Vector2(-5+11*j,-8 if j!=1 else 6)
+			g.draw_line(a,b,c,3)
+			g.diamond(b,4,white)
+			a=b
+
+func _showcase(g):
+	var mask=g.offer[0]
+	var c=g.HUES[mask]
+	g.draw_rect(Rect2(0,616,1280,104),Color("080e20f7"))
+	g.draw_rect(Rect2(0,616,1280,2),g.BLUE)
+	g.label("← →  换武器     Q  换面具     R  重置",42,643,17,g.WHITE,true)
+	g.label("WASD 移动    左键瞄准    E 技能    空格冲刺",443,643,16,g.PALE)
+	g.label("试打不带入正式战斗",1085,643,16,g.MINT)
+	for i in g.growth.SHAPES.size():
+		var id=g.growth.SHAPES[i]
+		var area=Rect2(41+303*i,654,289,54)
+		var chosen=g.offer[1]==id
+		var hot=g.click_area(area,"trial_shape",id)
+		g.box(area,g.PANEL.lerp(c,0.19 if chosen else 0.08 if hot else 0.0),g.WHITE if hot else c if chosen else g.BLUE)
+		if chosen: g.draw_rect(Rect2(area.position,Vector2(5,54)),c)
+		_symbol(g,area.position+Vector2(46,27),mask,i,c)
+		g.label(g.growth.card(mask,id).name,area.position.x+94,689,22,g.WHITE if chosen else g.PALE,true)
+		if chosen: g.diamond(area.end-Vector2(25,27),5,g.GOLD)
+
+func _hammer(g):
+	var h=g.night.hammer
+	var guard=g.trainer
+	var title="借锤开路"
+	var tip="等追兵靠近。红圈出现时，按住 W 或 S 走出去。"
+	var hue=g.GOLD
+	if h.landed>=0:
+		if h.caught:
+			title="被锤子砸中了"
+			tip="红圈一出现就往上或往下走，别等锤子落地。按 R 重试。"
+			hue=g.RED
+		elif h.scattered:
+			title="躲开了，重锤帮你推开了追兵！"
+			tip="从缺口走出去。按 R 再试一次，或按 Tab 练换面。"
+			hue=g.MINT
+		else:
+			title="躲开了，追兵也跑出了红圈"
+			tip="按 R 重试，等追兵靠近再引重甲出锤。"
+	elif guard.hp<=0 or guard.pattern>0:
+		tip="重甲没能砸下这一锤。按 R 重试。"
+	elif guard.windup>0:
+		if g.in_slam(guard.slam):
+			title="快走出红圈！    %.1f 秒"%(ceilf(guard.windup*10)/10)
+			tip="按住 W 或 S 侧移，不用冲刺。"
+			hue=g.RED
+		else:
+			title="已在圈外"
+			tip="金箭头标出追兵会被推向哪边。"
+			hue=g.MINT
+	g.label(title,30,28,21,hue,true)
+	g.label(tip,30,53,17,g.WHITE)
+
+func _drill(g):
+	var mask=g.current()
+	var sub=g.pair[1-g.hand]
+	var fx=g.night.reactions
+	var title="换面练习    ·    "+g.MASKS[mask]+"上场"
+	var tip=g.night.rules.weapons[mask].tip+"。按 Q 换"+g.MASKS[sub]+"，原来的靶子会留下。"
+	var color=g.PALE
+	if g.CROW in g.pair and g.WOLF in g.pair:
+		if g.elapsed-fx.last_shatter<fx.rules.shatter.notice:
+			title="碎冰成功    ·    波及 %d 只靶"%fx.splash_count
+			tip="首轮命中减速目标，碎冰向外炸开。按 R 可再次练习。"
+			color=g.GOLD
+		elif mask==g.CROW:
+			if g.swap_cue:
+				tip="现在按 Q 换烬狼，第一枪打中冰蓝标记的目标就能炸开碎冰。"
+				color=g.MINT
+			else:
+				tip="靠近一群靶子，用霜鸦的箭或 E 减速，等冰蓝标记亮起。"
+		elif g.swap_cue:
+			tip="让第一枪打中金色标记的目标，看看周围哪几只靶被击退。"
+			color=g.GOLD
+		elif g.mask_cd>0:
+			tip="只有换上烬狼的第一枪能碎冰。按 R 重练，或等 Q 冷却后换回霜鸦。"
+		else:
+			tip="按 Q 换霜鸦，靠近靶群用箭或 E 减速，再换烬狼打第一枪。"
+	g.label(title,30,28,21,g.HUES[mask],true)
+	var size=17 if g.font.get_string_size(tip,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x<=490 else 15
+	g.label(tip,30,53,size,color)
+
+func _practice_controls(g):
+	var sub=g.pair[1-g.hand]
+	g.button(Rect2(533,9,155,46),"练换面  Tab" if g.hammer_drill else "练躲锤  Tab","trial_lesson")
+	var wait="%.1f 秒"%g.mask_cd if g.mask_cd>0 else "Q"
+	g.button(Rect2(702,9,181,46),"换"+g.MASKS[sub]+"   "+wait,"trial_swap")
+	g.button(Rect2(896,9,142,46),"重置   R","trial_reset")
+	g.button(Rect2(1051,9,209,46),"返回准备   V / Esc","trial_leave")
+	g.draw_rect(Rect2(0,616,1280,104),Color("080e20f7"))
+	if g.hammer_drill and g.trainer.hp>0 and g.trainer.pattern==0:
+		g.mid("WASD 移动     空格冲刺     本次练习在落锤后自动开火，按住左键可提前射击",640,637,16,g.PALE,true)
+	else:
+		g.mid("WASD 移动     左键瞄准     Q 换面     E 技能     空格冲刺     练习不影响正式开局",640,637,16,g.PALE,true)
+	g.free_build_art.hud(g)
+
 func hud(g):
 	g.draw_rect(Rect2(0,0,1280,65),Color("080e20f7"))
 	g.draw_rect(Rect2(0,63,1280,2),g.BLUE)
+	if g.swap_drill or g.hammer_drill:
+		if g.hammer_drill: _hammer(g)
+		else: _drill(g)
+		_practice_controls(g)
+		return
 	g.draw_rect(Rect2(411,8,2,48),g.BLUE)
 	_card(g)
 	_partner(g)
 	_buttons(g)
+	if g.showcase:
+		_showcase(g)
+		return
 	_opening(g)
 	_controls(g)
 	g.draw_rect(Rect2(0,646,1280,74),Color("080e20ec"))

@@ -16,6 +16,21 @@ func offers():
 				openings.append(choices)
 				check(g.growth.take(choices[0][0],choices[0][1]),"can spend first star")
 		check(seen_aid,"early reserve option")
+		var first=openings.back()[2]
+		arena(pair[0],pair[1])
+		g.hunt_seed=13000+pair[0]*10+pair[1]
+		check(n.draft.choices(g)==openings.back(),"same opening on seeded retry")
+		check(g.growth.take(pair[1],first[1]),"first star on reserve passive")
+		level_to(5)
+		var second=n.draft.choices(g)
+		check(second.size()==3 and second[0][0]==pair[0],"three slots including lead")
+		check(second.any(func(o):return o[0]==pair[1] and g.growth.is_shape(o[1])),"reserve form on second star")
+		if first[1] in [5,11]:
+			check(second[1][0]==pair[0],"two lead slots when support already offered")
+		else:
+			check(second[0][1]!=11,"usable lead option alongside reserve form")
+			check(second.any(func(o):return o[0]==pair[1] and o[1] in [5,11]),"reserve aid alongside form")
+		check(second==n.draft.choices(g),"same second star on redraw")
 	print("first three deals ",openings.slice(0,3))
 	arena(g.CROW,g.WOLF)
 	var original=n.draft.choices(g)

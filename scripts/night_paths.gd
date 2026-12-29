@@ -70,15 +70,14 @@ func cast(g,mask):
 
 func hint(g,mask):
 	var text=""
-	if mask==g.CROW and rapid>0: text="疾弦 ×%d"%rapid
-	elif mask==g.WOLF and shells>0: text="束火 ×%d"%shells
+	if mask==g.CROW and rapid>0: text="攻速翻倍 ×%d"%rapid
+	elif mask==g.WOLF and shells>0: text="集中射击 ×%d"%shells
 	elif mask==g.FOX and double_cut: text="冲刺双斩"
-	if mask==g.CROW and piercing>0: text+=(" · " if text else "")+"穿霜 ×%d"%piercing
-	if mask==g.FOX and long_blades>0: text+=(" · " if text else "")+"长虹 ×%d"%long_blades
-	if mask==g.WOLF and ignition: text+=(" · " if text else "")+"火种"
+	if mask==g.CROW and piercing>0: text+=(" · " if text else "")+"穿透 ×%d"%piercing
+	if mask==g.FOX and long_blades>0: text+=(" · " if text else "")+"长刀 ×%d"%long_blades
+	if mask==g.WOLF and ignition: text+=(" · " if text else "")+"命中爆炸"
 	if _call[mask]>0:
-		if text!="": text+="  ·  "
-		text+="叫援" if text.length()>10 else "命中呼叫"+g.MASKS[g.pair[1-g.hand]]
+		text+=(" · " if text else "")+("叫搭档" if text.length()>9 else "命中叫"+g.MASKS[g.pair[1-g.hand]])
 	return text
 
 # Keep one read-only derived profile. A pellet already in flight must keep

@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+set -euo pipefail
+if (( $# > 1 )) || [[ ${1:-} != '' && $1 != --window ]]; then
+    echo 'Usage: tests/verify.sh [--window]' >&2
+    exit 2
+fi
+# shellcheck source=tests/linux_common.sh
+source "$(dirname -- "$0")/linux_common.sh"
+
+verify_suite() {
+    local suite=$1 log=$1
+    shift
+    if [[ $1 == --headless ]]; then log+="-headless"; fi
+    export XDG_DATA_HOME="$build/data-$log"
+    mkdir -p "$XDG_DATA_HOME"
+    run_checked "$log" "$engine" --path "$project" "$@" -s "res://tests/$suite.gd"
+    if ! grep -Eq 'failures: 0$' "$build/$log.log"; then
+        echo "未完成测试，详见 $build/$log.log" >&2
+        exit 1
+    fi
+    echo "PASS $log"
+}
+
+for suite in night_play night_weapons night_paths night_talents night_forms night_reactions night_range night_flank night_hammer night_creatures night_pincer; do
+    verify_suite "$suite" --headless --quit-after 400
+done
+if [[ ${1:-} == --window ]]; then
+    args=(--resolution 960x540)
+    if [[ -n ${DISPLAY_DRIVER:-} ]]; then args+=(--display-driver "$DISPLAY_DRIVER"); fi
+    verify_suite linux_desktop "${args[@]}"
+    verify_suite night_play "${args[@]}" --audio-driver Dummy
+    verify_suite night_range "${args[@]}" --audio-driver Dummy
+    verify_suite night_flank "${args[@]}" --audio-driver Dummy
+    verify_suite night_hammer "${args[@]}" --audio-driver Dummy
+    verify_suite night_creatures "${args[@]}" --audio-driver Dummy
+    verify_suite night_pincer "${args[@]}" --audio-driver Dummy
+    echo "窗口截图保存在 $project/.build"
+fi

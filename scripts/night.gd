@@ -12,6 +12,8 @@ var stat_offers=[]
 var loot=preload("res://scripts/night_loot.gd").new()
 var thunder=preload("res://scripts/night_thunder.gd").new()
 var director=preload("res://scripts/night_director.gd").new()
+var creatures=preload("res://scripts/night_creatures.gd").new()
+var hammer=preload("res://scripts/night_hammer.gd").new()
 var active=false
 var level=1
 var xp=0
@@ -77,6 +79,22 @@ func add_gold(_g):
 func skills_left(g):
 	return g.free_build.ranks.min()<4
 
+func skill_name(g,mask,id):
+	if id<0 or mask==g.STAG: return rules.weapons[mask].skill
+	return g.Book.technique(mask,id).name
+
+# The upgrade screen and the pause screen describe the same effects.
+func upgraded_tip(g,id,wind=0):
+	match id:
+		g.WIND: return "风跟着你移动，挡住敌弹并反击" if wind==1 else "风向前移动，把沿路的敌人卷到一起"
+		g.THROW: return "飞刃从落点飞回你身边，切开沿路的敌人"
+		g.BAIT: return "放出假身 %d 秒后，在原地再放一次面具技能"%g.decoy.lifetime
+		g.FUSE: return "炸弹爆炸后传给附近敌人，目标落单时伤害更高"
+		g.ECHO: return "每次按 E 后，额外施放两次面具技能"
+		g.FIRE: return "着火的敌人死亡后点燃附近敌人，最多传两次"
+		g.SHADE: return "分身跟着你一起瞄准，夹击仍从原处发动"
+	return ""
+
 func choices(g):
 	var f=g.free_build
 	var main=f.mains[editing]
@@ -88,14 +106,13 @@ func choices(g):
 		1:
 			for id in f.rules.links: list.append([id,g.CARDS[id],f.tip(id)])
 		2:
-			match main:
-				g.WIND:
-					list=[[1,"风盾","聚风随身移动，拦截并反击敌弹"],[2,"游龙","聚风向前移动，沿途卷起敌人"]]
-				g.THROW: list=[[1,"回刃","飞刃停留后回到身边，切开沿途敌人"]]
-				_: list=[[1,g.CARDS[main]+"觉醒","两秒后在原处再放一次面具技" if main==g.BAIT else g.Book.UP[main]]]
+			if main==g.WIND:
+				list=[[1,"风盾",upgraded_tip(g,main,1)],[2,"游龙",upgraded_tip(g,main,2)]]
+			else:
+				list=[[1,"回刃" if main==g.THROW else "强化"+g.CARDS[main],upgraded_tip(g,main)]]
 		3:
 			var link=f.links[editing]
-			list=[[1,g.CARDS[link]+"觉醒","连续追加两次面具技" if link==g.ECHO else g.Book.UP[link]]]
+			list=[[1,"强化"+g.CARDS[link],upgraded_tip(g,link)]]
 	return list
 
 func open_skill(g):

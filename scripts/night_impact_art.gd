@@ -51,6 +51,29 @@ const FLASH=[
 	".awa.....",
 	".aa......"
 ]
+# The same ice core sits between open wings or a pair of closing fangs.
+const FROST_WINGS=[
+	"...........",
+	"bb...b...bb",
+	"bab.bab.bab",
+	"baabawabaab",
+	".bwbwaabwb.",
+	"..bbaadbb..",
+	"....bab....",
+	".....b.....",
+	"..........."
+]
+const FROST_FANGS=[
+	".b.......b.",
+	"byb..b..byb",
+	"byybbabbyyb",
+	"bybbawabbyb",
+	"bybbwaabbyb",
+	".bybaadbyb.",
+	".bybbabbyb.",
+	"..bwwbwwb..",
+	"...bb.bb..."
+]
 const GOLD=Color("ffe960")
 const AMBER=Color("ff8e2c")
 const ORANGE=Color("ff5e23")
@@ -59,6 +82,8 @@ var _labels={}
 var _star:Texture2D
 var _fire:Texture2D
 var _bolt:Texture2D
+var _wings:Texture2D
+var _fangs:Texture2D
 
 func _label(mult:int):
 	if _labels.has(mult): return _labels[mult]
@@ -101,6 +126,152 @@ func draw(g,f):
 			g.draw_rect(Rect2(x-46,y-18,92,26),Color(g.INK,alpha*0.87))
 			g.draw_rect(Rect2(x-46,y-13,3,16),Color(f.c,alpha))
 			g.mid(f.text,x+2,y+1,17,Color(f.c,alpha),true)
+
+func draw_frost_mark(g,e,armed):
+	if _wings==null:
+		_wings=g.Pixels.texture(FROST_WINGS,g.HUES[g.CROW])
+		_fangs=g.Pixels.texture(FROST_FANGS,g.HUES[g.CROW])
+	# Bracket the actual target even when a crowd leaves no room for a stamp.
+	var color=g.GOLD if armed else g.HUES[g.CROW]
+	for side in [-1,1]:
+		for height in [-1,1]:
+			var p=(e.p+Vector2(side*(e.r+5),height*10)).round()
+			var tip=p-Vector2(side*6,0)
+			var foot=p-Vector2(0,height*6)
+			g.draw_line(p,tip,g.INK,6)
+			g.draw_line(p,foot,g.INK,6)
+			g.draw_line(p,tip,color,3)
+			g.draw_line(p,foot,color,3)
+	var lift=e.r+(51 if e.get("night_elite",false) else 37)
+	for direction in [Vector2.UP,Vector2(-0.75,-0.75),Vector2(0.75,-0.75),Vector2.DOWN]:
+		var at=(e.p+direction*lift).round()
+		if not g.FIELD.has_point(at) or at.distance_squared_to(g.hero)<42*42: continue
+		var clear=true
+		for other in g.enemies:
+			if other.hp>0 and not is_same(other,e) and at.distance_squared_to(other.p)<(other.r+23)**2:
+				clear=false
+				break
+		if clear:
+			g.sprite(_fangs if armed else _wings,at,3)
+			break
+
+func draw_hammer_target(g,e,dir:Vector2):
+	# Keep even vertical pushes beside the sprite, clear of its health and frost.
+	var side=1 if dir.x>0 else -1
+	var at=e.p+Vector2(side*(e.r+9),dir.y*8)
+	g.night.forms.chevron(g,(at+dir*5).round(),dir,7,GOLD)
+
+func draw_hammer_wave(g,f,t):
+	if t<0 or t>=1: return
+	var spread=1.0-pow(1.0-t,3)
+	var alpha=minf(1.0,(1.0-t)*1.6)
+	var gold=Color(GOLD,alpha)
+	var amber=Color(AMBER,alpha)
+	var count=3 if g.subtle else 6
+	# Break only the middle band, leaving the hammer head and slam rim clear.
+	for i in count:
+		var axis=Vector2.from_angle(f.a+i*TAU/count)
+		var side=axis.orthogonal()*(1 if i%2==0 else -1)
+		var root=(f.p+axis*f.r*0.36).round()
+		var bend=(f.p+axis*f.r*0.48+side*8).round()
+		var split=(f.p+axis*f.r*0.53-side*3).round()
+		var end=(f.p+axis*f.r*(0.60+spread*(0.18 if i%2==0 else 0.10))+side*5).round()
+		g.draw_line(root,bend,amber,3)
+		g.draw_line(bend,split,gold,3)
+		g.draw_line(split,end,amber,2)
+		if g.subtle: continue
+		var chip=(split+axis*21*spread-side*9-Vector2(0,10*sin(PI*t))).round()
+		g.draw_rect(Rect2(chip,Vector2(5,5)),amber)
+		g.draw_rect(Rect2(chip,Vector2(3,2)),gold)
+
+func draw_shatter(g,f,t):
+	if t<0 or t>=1: return
+	var p:Vector2=f.p.round()
+	var spread=1.0-pow(1.0-t,3)
+	var alpha=minf(1.0,(1.0-t)*2.3)
+	var ice=Color(g.HUES[g.CROW],alpha)
+	var light=Color(g.WHITE,alpha)
+	var ember=Color(g.HUES[g.WOLF],alpha)
+	var count=4 if g.subtle else 8
+	var step=TAU/count
+	# Open gaps in the true hit boundary as the splinters fly through them.
+	var gap=step*(0.06+0.36*spread)
+	var rim=Color(ice,0.72*(1.0-t))
+	for i in count:
+		var angle=f.a+i*step
+		g.draw_arc(p,f.r,angle+gap,angle+step-gap,8,rim,2)
+		var axis=Vector2.from_angle(angle)
+		var reach=f.r*(0.34+spread*(0.66 if i%2==0 else 0.43))
+		var tip=p+axis*reach
+		var length=minf(reach-f.r*0.18,(24 if i%2==0 else 16)*(1.0-t))
+		var heel=tip-axis*length
+		var ridge=heel+axis*length*0.3
+		g.draw_line(heel.round(),ridge.round(),ice,6)
+		g.draw_line(ridge.round(),tip.round(),ice,3)
+		g.draw_line((ridge+axis.orthogonal()*2).round(),tip.round(),light,2)
+		# The sparks on the outgoing side carry farther along the shot.
+		var offset=(i+0.5)*step
+		var spark_axis=Vector2.from_angle(f.a+offset)
+		var spark=(p+spark_axis*f.r*(0.31+spread*(0.47+0.17*cos(offset)))).round()
+		g.draw_line(spark-spark_axis*minf(f.r*0.13,12-10*t),spark,Color(ORANGE,alpha),3)
+		g.draw_rect(Rect2(spark-Vector2(2,2),Vector2(4,4)),ember)
+		if not g.subtle:
+			var chip=(heel+axis.orthogonal()*(5+10*t)).round()
+			g.draw_rect(Rect2(chip,Vector2(3,3)),ice)
+
+func draw_arrow(g,f,t):
+	if t<0: return
+	var p=f.p.round()
+	match f.k:
+		"arrow_hit": _arrow_hit(g,f,p,t,minf(1,(1-t)*3.5))
+		"arrow_bend": _bend(g,f,p,t)
+		"arrow_turn": _turn(g,f,p,t)
+
+func _arrow_hit(g,f,p,t,alpha):
+	var axis=Vector2.from_angle(f.a)
+	var side=axis.orthogonal()
+	var hue=Color(f.c,alpha)
+	var white=Color(g.WHITE,alpha)
+	if f.r==g.growth.WIDE:
+		# Keep a glancing hit's afterimage on the actual lane.
+		var length=maxf(0,(p-f.to).dot(axis))
+		g.night.forms.fan_trail(g,f.to+axis*length,axis,length,f.c,1-t)
+	elif f.r==g.growth.FOCUSED:
+		# A long exit streak and two shorter ice splinters point downstream.
+		var reach=g.night.forms.art.pierce.spark
+		var exit=p+axis*reach*(0.42+0.58*t)
+		g.draw_line(p-axis*8,exit,hue,3)
+		g.draw_line(p,exit,white,1)
+		if not g.subtle:
+			for i in 2:
+				var dir=axis+side*(0.53 if i==0 else -0.53)
+				var tip=p+dir*reach*(0.29+0.65*t)
+				g.draw_line(tip-dir*(11-8*t),tip,hue,3)
+	var ray=side*(1-t)*(7 if g.subtle else 13)
+	g.draw_line(p-ray,p+ray,hue,3)
+	g.draw_rect(Rect2(p-Vector2(4,4),Vector2(8,8)),Color(g.INK,alpha))
+	g.draw_rect(Rect2(p-Vector2(3,3),Vector2(6,6)),hue)
+	g.draw_rect(Rect2(p-Vector2(2,2),Vector2(4,4)),white)
+
+func _bend(g,f,p,t):
+	var axis=Vector2.from_angle(f.a)
+	var length=minf(p.distance_to(f.to),g.night.forms.art.wind.trail)
+	var start=p+p.direction_to(f.to)*length
+	var end=p+axis*f.r
+	var hue=Color(f.c,1-t)
+	g.draw_line(start,p,hue,3)
+	g.draw_line(p,end,hue,3)
+	g.draw_rect(Rect2(p-Vector2(4,4),Vector2(8,8)),Color(g.WHITE,1-t))
+	if not g.subtle: g.night.forms.chevron(g,end,axis,5,hue)
+
+func _turn(g,f,p,t):
+	var axis=Vector2.from_angle(f.a)
+	var side=axis.orthogonal()*11
+	var tip=p+axis*(12+17*t)
+	var hue=Color(f.c,1-t)
+	g.draw_line(p-side,p+side,Color(g.HUES[g.CROW],1-t),3)
+	g.night.forms.chevron(g,tip,axis,7,hue)
+	if not g.subtle: g.night.forms.chevron(g,tip+axis*10,axis,7,hue)
 
 func _critical(g,p,t,alpha,mult):
 	var pop=minf(1.0,t*2.3)

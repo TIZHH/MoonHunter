@@ -560,6 +560,7 @@ func exchange_decks():
 func switch_mask():
 	if mask_cd>0: return
 	exchange_decks()
+	if not free_build.ranks.is_empty(): night.reactions.switched(self)
 	if glint.active: glint.tick(self,0.0)
 	mask_cd=MaskPass.rules.switch_seconds
 	queued_card=false
@@ -677,6 +678,7 @@ func start_wave():
 	night.paths.reset()
 	night.forms.reset()
 	night.reactions.reset()
+	night.hammer.reset()
 	night.thunder.reset()
 	partner_attack.reset()
 	crow_links.reset()
@@ -1069,6 +1071,9 @@ func ignite(e,gen=0,owner=WOLF,react=true):
 	if react and fresh and e.ice>0: element_reaction(e,false,owner)
 
 func interrupt_attack(e,color):
+	if e.has("species"):
+		night.creatures.interrupt(self,e,color)
+		return
 	if e.has("crystal") and brute.interrupt(self,e,color): return
 	if e.has("crab") and crab.interrupt(self,e,color): return
 	if e.has("breed") and foes.interrupt(self,e,color): return
@@ -1090,8 +1095,14 @@ func chill(e,layers,owner=CROW,react=true,arrow=false):
 	if e.hp<=0 or e.immune>0 or e.ice>0: return
 	if not free_build.ranks.is_empty():
 		var bonus=growth.arrow_slow() if arrow else null
+		var duration=night.rules.slow_duration+(bonus.seconds if bonus!=null else 0)
 		e.frost=1
-		e.slow_left=maxf(e.get("slow_left",0.0),night.rules.slow_duration+(bonus.seconds if bonus!=null else 0))
+		if owner==CROW and current()==CROW and WOLF in pair:
+			# Reserve slows can extend movement penalties, never the Q window.
+			var until=e.get("frost_until",0.0) if e.get("frost_turn",-1)==hand_revision else 0.0
+			e.frost_turn=hand_revision
+			e.frost_until=maxf(until,elapsed+duration)
+		e.slow_left=maxf(e.get("slow_left",0.0),duration)
 		# A weaker secondary hit must not overwrite an enhanced arrow.
 		e.slow_factor=minf(e.get("slow_factor",1.0),bonus.speed_factor if bonus!=null else night.rules.slow_factor)
 		return
@@ -1264,6 +1275,7 @@ func damage(e,amount,direct=true,owner=-1,origin=null):
 	if e.has("wirer"): amount=wire.absorb(e,amount)
 	if e.has("coil"): amount=coil.absorb(e,amount)
 	if e.has("lamp_moth"): amount=lamp.absorb(e,amount)
+	if direct and e.get("species","")=="beetle": amount=night.creatures.shield(self,e,amount,origin)
 	if e.has("panther"): amount=glade.absorb(e,amount)
 	if e.has("crystal"): amount=brute.intercept(self,e,amount,owner,origin)
 	if e.has("mirror_guard"):
@@ -1339,6 +1351,7 @@ func damage(e,amount,direct=true,owner=-1,origin=null):
 	if night.active: night.loot.drop(self,e)
 	final_hits[owner]+=1
 	if free_build.active: growth.death(self,e,owner)
+	if e.get("species","")=="bomb" and e.windup>0: night.creatures.detonate(self,e,owner)
 	if e.has("breed"): foes.on_death(self,e,owner)
 	burst(e.p,RED if e.k!=BOSS else GOLD,6)
 	if not free_build.active: drops.append(e.p)
@@ -2668,6 +2681,9 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 		# Share only this volley's contacts and one opportunity to split.
 		var volley={"hits":[],"spent":false,"swap":swaps if mult==1.0 and current()==mask else -1,
 			"origin":p,"hand":hand_revision}
+		if mask==CROW and not free_build.ranks.is_empty():
+			var arrow_form=growth.shape_id(CROW)
+			if arrow_form>=0: volley.arrow_form=arrow_form
 		if (reversal.active or lake.active) and controlled and mult==1.0 and current()==mask: volley.aimed=true
 		# The whole volley owns its shape and partner, even if Q is pressed in flight.
 		if free_build.active and mask in [CROW,WOLF] and current()==mask and mult==1.0:
@@ -2736,6 +2752,7 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 		if not free_build.ranks.is_empty() and mult==1.0 and current()==mask:
 			volley.charge=traits.release(self,mask)
 			burst_haste=night.paths.launch(self,mask,volley,w)
+			if mask==WOLF: night.reactions.launch(self,volley)
 		var speed=w.speed*free_build.projectile_speed()
 		volley.scale=free_build.projectile_size()
 		var half=int(w.count/2)
@@ -2979,6 +2996,7 @@ func update_shots(dt):
 				pass
 			elif b.p.distance_to(hero)<SHOT_HIT_RADIUS:
 				var source="月弩齐射" if b.get("outpost_arrow",false) else "敌方弹幕"
+				if b.has("night_source"): source=b.night_source
 				if b.has("maw_spit"): source=maw.rules.source
 				if b.has("mist_spore"): source=mist.rules.source
 				if b.has("kite"): source=mill.rules.source
@@ -3082,6 +3100,7 @@ func update_shots(dt):
 							fx("cut",e.p,GOLD,0.25,30,Vector2.ZERO,b.v.angle())
 							play_fx("ember")
 						ignite(e)
+				if b.volley.has("arrow_form"): night.forms.arrow_hit(self,b,e.p)
 				if live and b.mult==1.0 and b.weapon.get("pierce",1)+b.volley.get("pierce",0)>1:
 					carried=night.reactions.transfer(self,b,e,hot)
 				if b.heated: ignite(e,0,b.mask)
@@ -3107,6 +3126,7 @@ func update_shots(dt):
 					var count = group.count(e)
 					if free_build.ranks.is_empty() and (count==3 or b.weapon.get("ignite",false)): ignite(e)
 					hit(e,(shot_damage+carried)*b.mult,WOLF,-1 if count>1 and el==ICE else el,b.plus,b.volley.get("origin",old),b.mult==1.0,hot)
+					if b.volley.has("frost_turn"): night.reactions.shatter(self,b,e)
 					if count==1 and b.mult==1.0: strike_fuse(e)
 					if group.size()==1 and b.mult==1.0 and b.volley.get("hand",-1)==hand_revision:
 						weapon_landed(b.mask,e,b.volley.origin,b.v.normalized(),0.0,b.volley)
@@ -3512,6 +3532,7 @@ func can_lure(e):
 	return e.k!=BOSS or mirror!=null or queen or e.pattern%3!=2 or next_bell() not in [0,IMPRINT]
 
 func slam_available():
+	if not night.hammer.can_raise(self): return false
 	for foe in enemies:
 		if foe.k==3 and foe.hp>0 and foe.windup>0: return false
 	return true
@@ -3723,6 +3744,8 @@ func update_enemy(e,dt,lure):
 		e.slow_left=e.get("slow_left",0.0)-dt
 		if e.slow_left<=0:
 			e.frost=0
+			e.erase("frost_turn")
+			e.erase("frost_until")
 			e.slow_factor=1.0
 	if e.burn>0:
 		e.burn-=dt
@@ -3798,6 +3821,9 @@ func update_enemy(e,dt,lure):
 	var speed=e.speed
 	if e.frost>0: speed*=e.get("slow_factor",0.72)
 	e.cd-=dt
+	if e.has("species"):
+		night.creatures.update(self,e,dt,target,lured,speed)
+		return
 	if e.has("breed"):
 		foes.update(self,e,dt,target,lured)
 		return
@@ -3820,6 +3846,7 @@ func update_enemy(e,dt,lure):
 				hunt.raise_thorns(self)
 				play_fx("thud")
 			elif e.has("slam"):
+				if night.hammer.enabled(self,e): night.hammer.strike(self,e)
 				strike_ground(e.slam)
 			elif e.rays.is_empty():
 				e.charge=charge_length(e.p,e.dir)

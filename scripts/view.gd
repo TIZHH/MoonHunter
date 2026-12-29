@@ -52,6 +52,10 @@ var coil_warning=""
 var blade_art=preload("res://scripts/return_blade_art.gd").new()
 var wind_evo_art=preload("res://scripts/wind_evolution_art.gd").new()
 var growth_art=preload("res://scripts/growth_art.gd").new()
+var creature_art=preload("res://scripts/night_creature_art.gd").new()
+var creature_cues=preload("res://scripts/night_creature_cues.gd").new()
+var bestiary=preload("res://scripts/night_bestiary.gd").new()
+var creature_index=5
 var night_art=preload("res://scripts/night_art.gd").new()
 var night_choice=preload("res://scripts/night_choice.gd").new()
 var free_build_art=preload("res://scripts/free_build_art.gd").new()
@@ -123,6 +127,7 @@ var clock_time = 0.0
 var sound_on = true
 var shake_on = true
 var guide=true
+var swap_cue=false
 var trained=false
 var buttons = []
 var hover = Vector2(-1,-1)
@@ -152,11 +157,19 @@ var copied_until=0
 func prepare_view():
 	keepers=[Pixels.keeper(false),Pixels.keeper(true)]
 	bell=Pixels.texture(Pixels.BELL,GOLD)
-	font.font_names=PackedStringArray(["Microsoft YaHei UI","Microsoft YaHei","SimHei"])
-	heavy.font_names=font.font_names
-	heavy.font_weight=800
-	brush.font_names=PackedStringArray(["STKaiti","KaiTi","SimSun"])
-	brush.font_weight=800
+	if OS.has_feature("linux"):
+		font=load("res://art/linux_fonts/body.otf")
+		heavy=load("res://art/linux_fonts/bold.otf")
+		brush=load("res://art/linux_fonts/title.otf")
+		var star=load("res://art/linux_fonts/star.ttf")
+		font.fallbacks=[star]
+		heavy.fallbacks=[star]
+	else:
+		font.font_names=PackedStringArray(["Microsoft YaHei UI","Microsoft YaHei","SimHei"])
+		heavy.font_names=font.font_names
+		heavy.font_weight=800
+		brush.font_names=PackedStringArray(["STKaiti","KaiTi","SimSun"])
+		brush.font_weight=800
 	for i in 4:
 		players.append(Pixels.texture(Pixels.PEOPLE[i],HUES[i]))
 		run_frames.append(Pixels.strides(i,HUES[i]))
@@ -295,15 +308,17 @@ func heading(s,hint):
 func draw_help():
 	heading("猎人手册","萤火林   ·   守到天亮，生存 20 分钟")
 	var rows=[
-		["挑选搭档","Tab 换搭档，Q 定首发。每命中四轮，后备自动支援。"],
-		["战斗","WASD 移动，自动瞄准。按住左键指向目标，空格冲刺。"],
-		["切换与施法","Q 换面，E 或右键放技能。两副面具各自冷却。"],
-		["蓝晶","每次三选一。暴击命中燃敌会引爆，雷击暴击可跳电。"],
-		["金星","每面五个被动和一个形态。V 试打，R 改造 E。"],
-		["续玩","Esc 暂停，T 返回标题。每分钟保存，续玩时敌群重新出现。"]
+		["准备","Tab 换搭档，Q 选首发。V 试武器，R 练换面，再按 Tab 练躲锤。"],
+		["战斗","WASD 移动，自动普攻。按住左键瞄准，按空格冲刺。"],
+		["放技能","按 E 或右键释放上场面具的技能。换面后可用另一副面具的 E。"],
+		["搭档出手","普攻每命中 %d 轮，后备自动帮忙，下次冲刺有额外效果。一轮多箭只算一次。"%bond.rules.interval],
+		["蓄力箭","霜鸦边走边蓄力，蓄满后下一轮箭的伤害提高 %d%%，自动射出。"%roundi((night.rules.weapons[CROW].charged-1)*100)],
+		["蓝晶与红心","捡蓝晶升级，选一项属性，两副面具一起变强。捡红心回血。"],
+		["金星","一颗金星选一项面具强化，或按 R 查看 E 技能升级。选定才花费金星。"],
+		["试打与续玩","选强化时按 V 试打，Esc 返回。战斗时 Esc 暂停，T 回标题，每分钟自动保存。"]
 	]
 	for i in rows.size():
-		var y=211+i*63
+		var y=207+i*51
 		label(rows[i][0],156,y,20,GOLD,true)
 		label(rows[i][1],324,y,19,WHITE)
 	button(Rect2(482,611,316,59),"开始狩猎    Enter","free_open",0,true)
@@ -658,7 +673,17 @@ func draw_monster(e):
 	if e.has("knot"):
 		draw_knot(e)
 		return
-	if e.has("crystal"): brute_art.monster(self,e,p,tint)
+	if e.has("species"):
+		var pose=0 if e.ice>0 else int(elapsed*(10 if e.windup>0 else 5)+e.phase)%2
+		if e.species=="spider" and e.charge>0:
+			p.y-=sin(PI*e.charge/night.creatures.by_id.spider.duration)*30
+		creature_art.draw(self,e.species,p,3,tint,e.dir.x<0,pose)
+		if e.species=="beetle":
+			var face=e.dir.angle()
+			var angle=night.creatures.by_id.beetle.angle
+			draw_arc(p,e.r+5,face-angle,face+angle,12,INK,6)
+			draw_arc(p,e.r+5,face-angle,face+angle,12,GOLD,3)
+	elif e.has("crystal"): brute_art.monster(self,e,p,tint)
 	elif e.has("burrow"): burrow_art.monster(self,e,p,tint)
 	elif e.has("tomb_slot"): tomb_art.enemy(self,e,p,tint)
 	elif e.has("bell_striker"): dock_art.enemy(self,e,p,tint)
@@ -731,6 +756,9 @@ func draw_monster(e):
 	else: sprite(mobs[e.k],p,size,tint,e.p.x>hero.x)
 	if marsh.active and not e.has("eel"): marsh_art.contact(self,e,p)
 	if e.has("thorn_run"): briar_art.runner(self,e,p)
+	if e.has("rank_until") and elapsed<e.rank_until:
+		var towards=p.direction_to(hero)
+		if towards!=Vector2.ZERO: night.forms.chevron(self,p+towards*(e.r+12),towards,5,FLAME if e.wing else GOLD)
 	if e.get("standard",false):
 		draw_standard(p+Vector2(-14,-18),GOLD)
 		draw_arc(p,31,-PI/2,TAU*e.windup/banner.windup-PI/2,44,GOLD,3)
@@ -859,6 +887,8 @@ func draw_effect(f):
 	var p=f.p
 	match f.k:
 		"critical","carry_fire","arc_fire","flare","chain_label": impact_art.draw(self,f)
+		"shatter": impact_art.draw_shatter(self,f,t)
+		"arrow_hit","arrow_turn","arrow_bend": impact_art.draw_arrow(self,f,t)
 		"bridge_splash": bridge_art.splash(self,p,t,f.r)
 		"keg_burst": kegs.draw_burst(self,f,t)
 		"keg_fire": kegs.draw_fire(self,f,t)
@@ -930,6 +960,8 @@ func draw_effect(f):
 				draw_rect(Rect2(x-80,y-22,160,30),Color(INK,0.92*c.a))
 			mid(f.text,x,y+2,18,Color(INK,c.a),true)
 			mid(f.text,x,y,18,c,true)
+		"night_slice": draw_arc(p,f.r*(0.7+0.3*t),f.a-f.arc,f.a+f.arc,24,c,6)
+		"night_ring": draw_arc(p,(f.r+f.arc)*0.5,0,TAU,60,Color(c,c.a*0.4),f.r-f.arc)
 		"ring": draw_arc(p,maxf(f.r*t,1),0,TAU,44,c,4)
 		"pulse","frost_ring":
 			draw_arc(p,f.r,0,TAU,64,c,3)
@@ -945,6 +977,7 @@ func draw_effect(f):
 		"fireline":
 			draw_line(p,f.to,Color(c,c.a*0.4),f.r*2)
 			draw_line(p,f.to,Color(WHITE,c.a),5)
+		"hammer_wave": impact_art.draw_hammer_wave(self,f,t)
 		"slam":
 			draw_arc(p,f.r,0,TAU,48,c,5)
 			for i in 12:
@@ -1471,6 +1504,9 @@ func draw_fight():
 			if f.k in ["reaction","chain_label"]: draw_effect(f)
 		for f in effects:
 			if f.k=="critical": draw_effect(f)
+	var marked=night.reactions.opportunity(self)
+	swap_cue=marked!=null
+	if swap_cue: impact_art.draw_frost_mark(self,marked,night.reactions.armed)
 	if wind_evo.kind==wind_evo.DRAGON: wind_evo_art.head(self)
 	if fox_links.armed: fox_art.marks(self)
 	if blade.phase!="idle": blade_art.draw(self)
@@ -1485,6 +1521,9 @@ func draw_fight():
 				draw_line(b.p,tail,FLAME,8 if not subtle else 5)
 				draw_line(b.p,tail.lerp(b.p,0.2),GOLD,4)
 				diamond(b.p,10,FLAME)
+			if b.volley.has("arrow_form"):
+				night.forms.round_art(self,b)
+				continue
 			var tail_size=minf(b.v.length()*(0.06 if heavy_shot else 0.035),70.0)
 			draw_line(b.p,b.p-b.v.normalized()*tail_size,HUES[b.mask],(9 if heavy_shot else 5)*scale_shot)
 			if heavy_shot: draw_line(b.p,b.p-b.v*0.046,WHITE,3)
@@ -1720,6 +1759,9 @@ func draw_fight():
 	if mode=="fight": draw_hud(slam_guard.windup if slam_guard!=null and in_slam(slam_guard.slam) else 0.0)
 
 func draw_warning(e):
+	if e.has("species"):
+		creature_cues.warning(self,e,night.creatures.by_id[e.species])
+		return
 	if e.has("lamplighter") or e.has("valve") or fixed_caster(e): return
 	if e.k==BOSS and bell_kind:
 		bell_art.warning(self)
@@ -1736,7 +1778,9 @@ func draw_warning(e):
 		var r=SLAM_RADIUS
 		var inside=in_slam(p)
 		var edge=WHITE if inside and e.windup<=0.24 else Color("ffae52")
+		var counter=night.hammer.enabled(self,e)
 		var countdown=maxf(1,r*e.windup/SLAM_WINDUP)
+		if counter: countdown=minf(r-6,countdown)
 		draw_circle(p,r,Color(RED,0.15 if inside else 0.08))
 		draw_arc(p,r,0,TAU,48,INK,8)
 		draw_arc(p,r,0,TAU,48,RED,4)
@@ -1744,9 +1788,17 @@ func draw_warning(e):
 		draw_arc(p,countdown,0,TAU,48,edge,2)
 		for i in 8:
 			var dir=Vector2.from_angle(i*TAU/8)
-			for side in [-1,1]:
-				draw_line(p+dir*(r-15),p+dir*(r-5)+dir.orthogonal()*side*7,edge,3)
+			if counter:
+				# Reserve arrows for the push direction. Keep the red edge clear.
+				draw_line(p+dir*(r+2),p+dir*(r+8),RED,4)
+			else:
+				for side in [-1,1]:
+					draw_line(p+dir*(r-15),p+dir*(r-5)+dir.orthogonal()*side*7,edge,3)
 		draw_dashed_line(e.p,p,edge,2,7)
+		if counter:
+			for runner in enemies:
+				if night.hammer.in_blast(self,p,runner):
+					impact_art.draw_hammer_target(self,runner,night.hammer.direction(self,e,runner))
 		return
 	var urgent=e.windup<0.2
 	var edge=Color("ff937c") if urgent else RED
@@ -2034,6 +2086,11 @@ func draw_hud(slam_left=0.0):
 		plume_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif bamboo.active and (bamboo.phase!="idle" or bamboo.index==0 or bamboo.notice_left>0):
 		bamboo_art.hud(self,raid.is_empty() and slam_left<=0)
+	elif night.active and night_art.hammer_hint(self): pass
+	elif night.active and glade.phase not in ["flank","track","lock","rush"] and not night.director.pincer_hint(self).is_empty():
+		draw_encounter_label(night.director.pincer_hint(self),GOLD)
+	elif night.active and elapsed<night.creatures.until and glade.phase not in ["flank","track","lock","rush"]:
+		draw_encounter_label(night.creatures.hint,GOLD)
 	elif glade.active and not glade.hint.is_empty():
 		var message=glade.hint
 		var color=MINT if glade.aligned or glade.phase=="stun" else GOLD
@@ -2562,6 +2619,7 @@ func _draw():
 		match mode:
 			"growth": growth_art.draw(self)
 			"night_stat","night_skill": night_choice.draw(self)
+			"creatures": bestiary.draw(self,night.creatures.rows,creature_index)
 			"free_menu":
 				if night.active: night_art.menu(self)
 				else: free_build_art.menu(self)

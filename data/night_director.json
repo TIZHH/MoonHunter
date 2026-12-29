@@ -10,6 +10,18 @@
   "elite_size": 1.37,
   "elite_speed": 1.16,
   "elite_limit": 6,
+  "hammer": {
+    "flank_offsets": [54, 108, 162], "lead": 90, "approach": 265,
+    "push": 124, "clearance": 40, "life": 0.38, "stop": 0.04,
+    "hint": 3.0, "notice": 1.05, "warning_gap": 0.25
+  },
+  "pincer": {
+    "minute": 4, "first": 4,
+    "offsets": [8.0, 8.35, 10.05, 10.4, 12.45, 13.3, 14.6],
+    "depth": [325, 274], "spacing": 58, "mark": 1.5, "health": 0.74,
+    "rows": [[-1,1], [0,-2,2], [-1,1,0], [-2,2]],
+    "intro": 1.1, "rest": 16.2, "resume": 21.2
+  },
   "final_minutes": 2,
   "final_offsets": [18, 48],
   "final_groups": [[3, 1], [1, 2], [3, 2, 1], [1, 3, 2]],

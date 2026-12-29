@@ -21,6 +21,8 @@ func _main_name(g,i):
 	if id<0 and not g.free_build.ranks.is_empty(): return g.night.rules.weapons[g.pair[i]].skill
 	if id<0: return g.Book.technique(g.pair[i],-1).name
 	if form: return BLADES[form] if id==g.THROW else WINDS[form]
+	if not g.free_build.ranks.is_empty():
+		return g.CARDS[id]+g.night.skill_name(g,g.pair[i],id)
 	return g.CARDS[id]
 
 func _partner(g,i):
@@ -46,6 +48,10 @@ func night_weapon(g,mask):
 # Only the original two forms use a dedicated partner combo. Other forms
 # get a positioning cue and a reminder of their elemental interaction.
 func shape_move(g,mask,id):
+	if id==g.growth.WIDE:
+		return ["让三支箭分别射向左、中、右三路", "站到两敌之间，一刀扫到前后", "贴近目标，让更多散弹打中它", "瞄准三只相邻的敌人，连成雷阵"][mask]
+	if id==g.growth.FOCUSED:
+		return ["把追兵引成一列，一箭穿到底", "拉开一点距离，用刀尖刺中目标", "瞄准一列敌人，点燃后排", "瞄准一列敌人，让落雷穿过整排"][mask]
 	match mask:
 		g.CROW: return "对准一列敌人，让回箭再穿一次" if id==12 else "先射前排，箭会转向附近两敌"
 		g.FOX: return "站到两敌之间，朝任一侧挥刀" if id==12 else "出刀后移开，原位再斩"
@@ -302,12 +308,11 @@ func _night_hand(g,mask,x):
 	if mask in [g.CROW,g.WOLF]:
 		var charge=g.traits.progress(g)
 		var action="移动" if mask==g.CROW else "站稳"
+		var bonus=roundi((base.charged-1)*100)
+		tip="%s蓄力 +%d%%"%[action,bonus]
 		if charge>=1.0:
-			tip=action+"蓄力就绪"
+			tip="已蓄满，下轮 +%d%%"%bonus
 			hue=g.GOLD
-		elif form<12:
-			if mask==g.WOLF and (charge>0 or weapon!=base): tip="站稳蓄力，命中灼烧"
-			elif mask==g.CROW and weapon!=base: tip="移动蓄力，箭矢减速"
 		_bar(g,x,709,238,charge,g.GOLD if charge>=1.0 else g.HUES[mask])
 	g.label(weapon.name+"   ·   "+tip,x,702,15,hue)
 
@@ -326,8 +331,10 @@ func _hand(g,i,x):
 	g.label(g.MASKS[mask],x+79,676,20,tint,true)
 	g.label("E   "+_loadout(g,i),x+160,676,18,g.WHITE,true)
 	g.mid(state,x+381,676,17,g.MINT if cd<=0 else g.PALE,true)
-	var action="主手" if active else ("Q 换面" if g.mask_cd<=0 else "Q %.1f"%g.mask_cd)
-	g.label(action,x+79,702,16,g.PALE)
+	var action="上场" if active else ("Q 换面" if g.mask_cd<=0 else "Q %.1f"%g.mask_cd)
+	var chance=g.swap_cue and mask==g.WOLF
+	if chance: action="首枪" if active else "Q 碎冰"
+	g.label(action,x+79,702,16,g.GOLD if chance else g.PALE,chance)
 	var msg=_effect_hint(g,mask,f.links[i])
 	var bait=g.live_decoy()
 	if bait!=null and bait.mask==mask: msg="空格引爆假身" if g.dash_cd<=0 else "假身挡弹"
@@ -336,6 +343,8 @@ func _hand(g,i,x):
 	elif mask==g.WOLF and g.wolf_links.pending>0: msg="倒序回燃 ×%d"%g.wolf_links.pending
 	elif active and g.blade.phase=="aim": msg="走位调线  %.1f 秒"%(ceilf(g.blade.left*10)/10)
 	elif active and g.wind_evo.kind==g.wind_evo.SHIELD: msg="风盾 ×%d"%g.wind_evo.remaining
+	if msg=="" and chance:
+		msg="首轮近射命中冰标，炸开追兵" if active else "换烬狼，近射冰标炸开追兵"
 	if msg=="" and active and not f.ranks.is_empty(): msg=g.night.paths.hint(g,mask)
 	if msg!="":
 		g.label(msg,x+160,702,16,g.GOLD)
@@ -348,16 +357,15 @@ func _hand(g,i,x):
 		g.label(current+"   ·   "+g.traits.hint(g),x+160,702,15,g.PALE)
 	elif g.bond.enabled:
 		var remaining=int(g.bond.rules.interval)-g.bond.count
-		if not f.ranks.is_empty() and 11 in g.growth.owned[mask]:
-			var text=g.night.paths.reserve_hint(g,mask)
-			if 5 in g.growth.owned[mask]: text+=" · E 叫援"
-			g.label(text+" · 援助 %d"%remaining,x+160,702,16,g.MINT)
-			return
-		if not f.ranks.is_empty() and 5 in g.growth.owned[mask]:
-			g.label("E 后首击%s · 常规还差 %d 轮"%[g.bond.rules.night_reserve[mask].verb,remaining],x+160,702,16,g.MINT)
-			return
 		var aid=g.bond.rules.reserve[mask].name if f.ranks.is_empty() else g.bond.rules.night_reserve[mask].verb
-		g.label("再命中 %d 轮  ·  "%remaining+aid+"援助",x+160,702,16,g.PALE)
+		var text="再命中 %d 轮，帮你%s"%[remaining,aid]
+		if not f.ranks.is_empty():
+			var known=g.growth.owned[mask]
+			if 5 in known: text="再中 %d 轮或 E 后首击%s"%[remaining,aid]
+			if 11 in known:
+				var trigger="%d 轮或 E 后首击"%remaining if 5 in known else "%d 轮后"%remaining
+				text=g.night.paths.reserve_hint(g,mask)+" · "+trigger+aid
+		g.label(text,x+160,702,15,g.PALE)
 
 func hud(g):
 	_hand(g,0,6)
@@ -367,7 +375,8 @@ func hud(g):
 	if g.bond.enabled:
 		var ready=g.bond.ready
 		var name=g.bond.combo(g).name
-		g.mid("共鸣   "+name+("   已满" if ready else ""),640,702,16,g.GOLD if ready else g.PALE,true)
+		var effect="下次冲刺放"+name if ready else "再中 %d 轮强化冲刺"%(g.bond.rules.interval-g.bond.count)
+		g.mid(effect,640,702,16,g.GOLD if ready else g.PALE,true)
 	var full=g.hunter.dash_cooldown
 	if not g.free_build.ranks.is_empty(): full/=g.free_build.dash_haste()
 	_bar(g,556,709,168,1-g.dash_cd/full,g.MINT)
@@ -382,7 +391,7 @@ func _summary_mask(g,i,x):
 	g.draw_rect(Rect2(x,180,490,3),hue)
 	g.sprite(g.players[mask],Vector2(x+53,235),4)
 	g.label(g.MASKS[mask],x+107,226,24,hue,true)
-	g.label("主手" if lead else "后备",x+193,225,17,g.PALE)
+	g.label("上场" if lead else "后备",x+193,225,17,g.PALE)
 	g.label("E   "+_loadout(g,i),x+107,259,19,g.WHITE)
 	g.label(role.name,x+26,304,18,g.GOLD,true)
 	g.label(role.tip,x+118,304,17,g.PALE)
@@ -400,7 +409,7 @@ func _summary_mask(g,i,x):
 		var total=int(rules.shape_upgrades)
 		var progress="等级 %d / %d    ·    本面具被动 %d / %d"%[mini(g.night.level,int(rules.shape_level)),int(rules.shape_level),mini(g.growth.learned(mask),total),total]
 		if not g.growth.shape_locked(mask): progress="已解锁，拾取金星可选"
-		g.label("形态",x+26,339,18,hue,true)
+		g.label("武器形态",x+26,339,18,hue,true)
 		g.label(progress,x+118,339,17,g.PALE)
 	else:
 		var move=_partner(g,i)

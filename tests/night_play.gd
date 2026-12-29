@@ -1,6 +1,20 @@
 extends "res://tests/ferry_play.gd"
 
 var n
+var focus_losses=0
+
+# Windowed screenshots yield to the desktop. If it moved focus while the
+# scripted fight was frozen, resume through the normal input path and retake.
+func snap(id):
+	var fighting=g.mode=="fight"
+	var before=focus_losses
+	await super.snap(id)
+	if fighting and g.mode=="pause" and focus_losses>before:
+		var at=g.elapsed
+		key(KEY_ESCAPE)
+		check(g.mode=="fight" and g.elapsed==at,"resume after desktop focus loss")
+		await super.snap(id)
+
 func wait_for_pick():
 	for i in 1800:
 		if g.mode!="fight": break
@@ -12,6 +26,9 @@ func wait_for_pick():
 		frames(1,d)
 
 func start():
+	g.activate("help")
+	await snap("n131_help")
+	key(KEY_ESCAPE)
 	key(KEY_ENTER)
 	check(g.mode=="free_menu" and n.active,"title opens forest")
 	g.hunt_seed=12801
@@ -48,6 +65,7 @@ func start():
 			blue=true
 		elif g.mode=="growth":
 			await snap("n130_gold")
+			var stars=n.gold
 			var first=f.offers.duplicate(true)
 			check(n.gold>0 and first.size()==3 and first[0][0]==g.CROW and first[2][0]==g.WOLF,"first golden pickup")
 			key(KEY_4)
@@ -57,12 +75,19 @@ func start():
 			await snap("n130_trial")
 			key(KEY_ESCAPE)
 			key(KEY_R)
+			check(g.mode=="night_skill" and n.editing==g.hand and n.choices(g).size()==4,"R opens four E choices")
+			await snap("n131_first_skill")
+			key(KEY_R)
+			check(g.mode=="growth" and n.gold==stars and first==f.offers,"R returns without spending gold")
+			key(KEY_R)
 			key(KEY_ESCAPE)
-			check(g.mode=="growth" and first==f.offers,"trial and skill tab preserve options")
+			check(g.mode=="growth" and n.gold==stars and first==f.offers,"trial and skill tab preserve options")
 			key(KEY_R)
 			key(KEY_Q)
+			check(n.editing!=g.hand and n.gold==stars,"Q edits the other E without switching or spending")
 			await snap("n130_skill")
 			key(KEY_2)
+			check(n.gold==stars-1 and f.offers.is_empty(),"one E upgrade costs one star instead of a passive")
 			check(g.hand==0 and g.deck.is_empty() and f.mains==[-1,g.THROW],"reserve main without swapping")
 			golden=true
 		else: break
@@ -78,12 +103,14 @@ func start():
 	n.add_gold(g)
 	n.resolve(g)
 	key(KEY_R)
+	await snap("n131_extra")
 	key(KEY_1)
 	check(g.card_cd==cd and f.links[1]==g.ECHO,"skill award keeps cooldown")
 	for i in 2:
 		n.add_gold(g)
 		n.resolve(g)
 		key(KEY_R)
+		await snap("n131_upgrade_"+str(i))
 		key(KEY_1)
 	check(f.ranks==[0,4] and f.returns[1],"return and awakening")
 	g.card_cd=0
@@ -126,6 +153,14 @@ func start():
 	var saved=g.checkpoint.duplicate(true)
 	key(KEY_ESCAPE)
 	await snap("n130_pause")
+	var motion=InputEventMouseMotion.new()
+	motion.position=Vector2(828,247)
+	g._input(motion)
+	await snap("n131_pause_skill")
+	motion.position=Vector2(802,382)
+	g._input(motion)
+	await snap("n131_pause_passive")
+	check(g.mode=="pause" and g.elapsed==saved.elapsed,"inspect skills without resuming")
 	key(KEY_T)
 	g.checkpoint=g.RunSave.read(g,g.save_path)
 	await snap("n130_resume")
@@ -153,6 +188,7 @@ func start():
 	check(g.mode=="free_result" and not g.win,"defeat")
 
 func run():
+	root.focus_exited.connect(func(): focus_losses+=1)
 	g=load("res://main.tscn").instantiate()
 	root.add_child(g)
 	g.set_process(false)

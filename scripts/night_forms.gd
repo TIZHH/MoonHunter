@@ -1,5 +1,8 @@
 extends RefCounted
 
+static var art=JSON.parse_string(FileAccess.get_file_as_string("res://data/night_arrow_art.json"))
+var _pierce_sound_at=-1.0
+
 # Collision order must follow the flight path, not the spawn order. Reuse the
 # lists between pellets. Only combat.update_shots iterates this result.
 var _hits=[]
@@ -9,6 +12,7 @@ var echoes=[]
 var _pool=[]
 
 func reset():
+	_pierce_sound_at=-1.0
 	_hits.clear()
 	_depths.clear()
 	for list in [patches,echoes]:
@@ -39,14 +43,38 @@ func contacts(g,b,old,lifted):
 		_depths.insert(at,along-half)
 	return _hits
 
+func _arrow_color(g,b):
+	if b.get("returning",false): return g.GOLD
+	if b.volley.arrow_form==13 or b.lane!=0: return g.MINT
+	return g.HUES[g.CROW]
+
+func arrow_hit(g,b,point):
+	var form=b.volley.arrow_form
+	var life=art.contact_life
+	var delay=0.0
+	if form==g.growth.FOCUSED:
+		life=art.pierce.life
+		# The shot's remaining flight time counts down. Space out only the
+		# flashes of closely packed contacts, leaving damage on the hit frame.
+		delay=maxf(0,b.t-b.get("next_flash",b.t))
+		b.next_flash=b.t-delay-art.pierce.step
+		if g.elapsed>=_pierce_sound_at:
+			g.play_fx("crack")
+			_pierce_sound_at=g.elapsed+art.pierce.sound_gap
+	elif form==g.growth.WIDE: life=art.fan.life
+	g.fx("arrow_hit",point,_arrow_color(g,b),life,form,b.volley.origin,b.v.angle())
+	g.effects.back().t+=delay
+
 func bend(g,b,e):
 	var next=g.nearest(e.p,g.growth.card(g.CROW,13).retarget,b.seen)
 	if next==null or next.p==e.p: return false
 	var speed=b.v.length()
+	var start=b.get("leg_start",b.volley.origin)
 	b.p=e.p
+	b.leg_start=b.p
 	b.v=e.p.direction_to(next.p)*speed
 	b.t=g.growth.card(g.CROW,13).retarget/speed
-	g.fx("bolt",b.p,g.MINT,0.13,1,next.p)
+	g.fx("arrow_bend",b.p,g.MINT,art.wind.turn_life,minf(art.wind.corner,b.p.distance_to(next.p)),start,b.v.angle())
 	return true
 
 func reverse_arrow(g,b):
@@ -57,7 +85,8 @@ func reverse_arrow(g,b):
 	b.seen.clear()
 	b.t=dist/b.v.length()
 	b.v=b.p.direction_to(b.volley.origin)*b.v.length()
-	g.fx("ring",b.p,g.HUES[g.CROW],0.17,24)
+	b.leg_start=b.p
+	g.fx("arrow_turn",b.p,g.GOLD,art["return"].turn_life,0,Vector2.ZERO,b.v.angle())
 
 func shell(g,victim,amount):
 	var point=victim.p
@@ -157,13 +186,66 @@ func draw(g):
 			if not g.subtle: g.diamond(z.p+axis*z.radius*t,3,g.WHITE)
 		g.diamond(z.p,7,hue)
 
+# Keep the three fan lanes separate right back to the muzzle. Reuse the
+# stroke at impact so a close target doesn't erase a lane on contact.
+func fan_trail(g,tip,axis,length,hue,alpha):
+	var end=tip-axis*minf(length,art.fan.trail)
+	var mid=tip.lerp(end,0.5)
+	g.draw_line(end,mid,Color(hue,alpha*0.38),2)
+	g.draw_line(mid,tip,Color(hue,alpha*0.84),3)
+	g.draw_line(tip.lerp(mid,0.6),tip,Color(g.WHITE,alpha),1)
+
+func chevron(g,p,axis,width,hue):
+	var back=p-axis*width*1.4
+	var wing=axis.orthogonal()*width
+	var ink=Color(g.INK,hue.a)
+	g.draw_line(back+wing,p,ink,6)
+	g.draw_line(back-wing,p,ink,6)
+	g.draw_line(back+wing,p,hue,3)
+	g.draw_line(back-wing,p,hue,3)
+
+func _arrow(g,b,axis,size):
+	var form=b.volley.arrow_form
+	var hue=_arrow_color(g,b)
+	var p=b.p.round()
+	var length=b.p.distance_to(b.get("leg_start",b.volley.origin))
+	var returning=b.get("returning",false)
+	if form==g.growth.WIDE:
+		fan_trail(g,p,axis,length,hue,1.0)
+		if not g.subtle: chevron(g,p,axis,4*size,hue)
+	else:
+		var trail=art.pierce.trail
+		if form==12: trail=art["return"].trail
+		if form==13: trail=art.wind.trail
+		var end=p-axis*minf(length,trail)
+		var shaft=p.lerp(end,0.5)
+		var width=(6 if form==g.growth.FOCUSED else 4)*size
+		g.draw_line(end,p,Color(hue,0.52),2)
+		g.draw_line(shaft,p,g.INK,width+2)
+		g.draw_line(shaft,p,hue,width)
+		g.draw_line(shaft.lerp(p,0.25),p,g.WHITE,2)
+	if form==12:
+		chevron(g,p,axis,9*size,hue)
+		if returning: chevron(g,p-axis*12,axis,9*size,hue)
+	elif form==13:
+		chevron(g,p,axis,6*size,hue)
+	elif form==g.growth.FOCUSED and not g.subtle:
+		var wing=axis.orthogonal()*5*size
+		var tail=p-axis*minf(length,26*size)
+		g.draw_line(tail+wing,p,hue,2)
+		g.draw_line(tail-wing,p,hue,2)
+	if b.volley.has("form"): g.crow_art.feather(g,b)
+	g.draw_line(p-axis*6*size,p+axis*3*size,g.WHITE,3*size)
+
 func round_art(g,b):
 	var shape=b.weapon.get("shape",0)
 	var axis=b.v.normalized()
 	var side=axis.orthogonal()
 	var tint=g.GOLD if b.get("returning",false) else g.HUES[b.mask]
 	var size=b.volley.get("scale",1.0)
-	if b.mask==g.WOLF and shape==12:
+	if b.volley.has("arrow_form"):
+		_arrow(g,b,axis,size)
+	elif b.mask==g.WOLF and shape==12:
 		g.draw_circle(b.p,10*size,g.INK)
 		g.diamond(b.p,10*size,g.FLAME)
 		g.diamond(b.p,6*size,g.GOLD)

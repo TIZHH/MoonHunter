@@ -1,0 +1,7 @@
+{
+  "pierce": {"trail": 116, "life": 0.22, "step": 0.033, "sound_gap": 0.09, "spark": 37},
+  "fan": {"trail": 178, "life": 0.13},
+  "return": {"trail": 96, "turn_life": 0.24},
+  "wind": {"trail": 104, "turn_life": 0.25, "corner": 46},
+  "contact_life": 0.14
+}
