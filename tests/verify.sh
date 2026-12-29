@@ -21,7 +21,7 @@ verify_suite() {
     echo "PASS $log"
 }
 
-for suite in night_play night_weapons night_paths night_talents night_forms night_reactions night_range night_flank night_hammer night_creatures night_pincer night_escape night_escort night_crossfire night_clash night_king night_king_hunt night_recap night_shell night_snare night_heal_cut night_wings; do
+for suite in night_play night_weapons night_paths night_talents night_forms night_reactions night_range night_flank night_hammer night_creatures night_pincer night_escape night_escort night_crossfire night_clash night_king night_king_hunt night_recap night_shell night_snare night_heal_cut night_wings night_fire_guard; do
     verify_suite "$suite" --headless --quit-after 400
 done
 if [[ ${1:-} == --window ]]; then
@@ -44,5 +44,6 @@ if [[ ${1:-} == --window ]]; then
     verify_suite night_snare "${args[@]}" --audio-driver Dummy
     verify_suite night_heal_cut "${args[@]}" --audio-driver Dummy
     verify_suite night_wings "${args[@]}" --audio-driver Dummy
+    verify_suite night_fire_guard "${args[@]}" --audio-driver Dummy
     echo "窗口截图保存在 $project/.build"
 fi

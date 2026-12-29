@@ -223,6 +223,7 @@ func _resolve(g,e,r):
 			for side in [-1,1]:
 				g.projectile(e.p,e.dir.rotated(r.angle*side)*r.shot_speed)
 				g.shots.back().night_source=r.name
+				g.shots.back().moth_shot=true
 				if e.has("wing_order"): g.shots.back().wing_source=e
 			if e.has("wing_order"): wings.fired(g,e,r)
 			g.play_fx("arrow")

@@ -151,7 +151,7 @@ func skill_group(g):
 	var axis=g.hero.direction_to(focus) if focus!=g.hero else g.aim
 	var point=g.aimed_point(card,near) if card==g.THROW else g.hero
 	var move=g.Book.technique(mask,card)
-	var wall=g.fire_wall(point,axis,card) if mask==g.WOLF else null
+	var wall=g.fire_wall(point,axis,card,true) if mask==g.WOLF else null
 	if mask==g.STAG and card!=g.WIND:
 		var tower=g.night.thunder._near_tower(g,point,g.night.thunder.rules.tower.merge)
 		if tower!=null: point=tower.p
@@ -223,7 +223,9 @@ func wings_hint(g) -> bool:
 	if g.glade.phase in ["flank","track","lock","rush"]: return false
 	var c=g.night.creatures
 	var w=c.wings
-	if not w.busy(g) and g.elapsed-w.returned>=c.by_id.moth.notice: return false
+	var guard=g.night.fire_guard
+	var recent=g.elapsed-guard.fired_at<guard.rules.notice
+	if not recent and not g.feather_preview and not w.busy(g) and g.elapsed-w.returned>=c.by_id.moth.notice: return false
 	var e=w.first if w.first!=null else w.second
 	var fox=g.current()==g.FOX and g.card_cd<=0 and g.next_card()!=g.THROW
 	if e!=null and e.windup>0:
@@ -231,11 +233,19 @@ func wings_hint(g) -> bool:
 		if e.wing_order==2:
 			tip="第二轮 · 走向青色缺口"
 			if fox: tip+=" · 或用 E 弹反"
+			elif g.current()==g.WOLF and g.card_cd<=0 and g.next_card()<0: tip+=" · 或用 E 火墙挡一发"
 		if not g.creature_cues.has_gap(g,e,c.by_id.moth): tip="双蛾夹射 · 躲开红线"
 		g.draw_encounter_label(tip,g.GOLD,e.lock.y<170)
 		return true
+	if recent and guard.fired_at>=w.returned:
+		var text="火墙截弹" if guard.hits==0 else "火墙截弹 · 爆燃 × %d"%guard.hits
+		g.draw_encounter_label(text,g.GOLD)
+		return true
 	if g.elapsed-w.returned<c.by_id.moth.notice:
 		g.draw_encounter_label("弹反命中月蛾",g.MINT)
+		return true
+	if g.feather_preview:
+		g.draw_encounter_label("金色交点 · 火墙只挡一发",g.GOLD)
 		return true
 	if g.elapsed<w.clear_at:
 		if w.second!=null: g.draw_encounter_label("等弹丸飞过 · 看另一侧",g.MINT)

@@ -25,6 +25,7 @@ var bamboo_art=preload("res://scripts/bamboo_art.gd").new()
 var mill_art=preload("res://scripts/windmill_art.gd").new()
 var lamp_art=preload("res://scripts/lamp_art.gd").new()
 var spark_warning=""
+var feather_preview=false
 var mirror_art=null
 var glint_art=preload("res://scripts/glint_art.gd").new()
 var reed_art=preload("res://scripts/reed_art.gd").new()
@@ -841,6 +842,7 @@ func draw_area(z):
 				draw_rect(Rect2(at-Vector2(3,h/2),Vector2(7,h/2+3)),GOLD)
 				if i%3==0:
 					draw_rect(Rect2(tip+Vector2(5*sin(phase),-8-fposmod(elapsed*44+i*7,18)),Vector2(3,3)),GOLD)
+			if night.active and z.get("feather_guard",false): creature_cues.feather_guard(self,z)
 		"wind": draw_arc(z.p,60,0,TAU,32,MINT,3)
 
 func draw_blade(f,t):
@@ -899,6 +901,7 @@ func draw_effect(f):
 		"shell_break": creature_cues.shell_break(self,f,t)
 		"web_catch": creature_cues.web_catch(self,f,t)
 		"heal_cut": creature_cues.heal_cut(self,f,t)
+		"feather_burst": creature_cues.feather_burst(self,f,t)
 		"shatter": impact_art.draw_shatter(self,f,t)
 		"arrow_hit","arrow_turn","arrow_bend": impact_art.draw_arrow(self,f,t)
 		"bridge_splash": bridge_art.splash(self,p,t,f.r)
@@ -1560,6 +1563,7 @@ func draw_fight():
 	if blade.phase!="idle": blade_art.draw(self)
 	elif card_cd<=0 and free_build.blade_ready(self): draw_blade_aim()
 	# Keep the player's volley beneath enemy warnings and incoming shots.
+	feather_preview=false
 	for b in shots:
 		if b.mask>=0:
 			var scale_shot=b.volley.get("scale",1.0)
@@ -1578,6 +1582,12 @@ func draw_fight():
 			if b.mask==CROW and b.volley.has("form"): crow_art.feather(self,b)
 			diamond(b.p,5*scale_shot,WHITE)
 			if b.weapon.has("shape") or b.has("ember_source"): night.forms.round_art(self,b)
+		elif night.active and b.has("moth_shot"):
+			# Draw the predicted impact below hostile telegraphs and red cores.
+			var contact=night.fire_guard.preview(self,b)
+			if contact!=null:
+				feather_preview=true
+				creature_cues.feather_target(self,b,contact)
 	if card_cd<=0 and next_card()==FUSE:
 		var victim=fuse_target()
 		if victim!=null: draw_fuse_lock(victim)
@@ -2003,7 +2013,7 @@ func preview_at(next,p,point,color,card,facing=aim):
 				for side in [-1,1]: draw_dashed_line(p,p+facing.rotated(side*angle)*move.radius,color,2,8)
 			draw_arc(p,move.radius,facing.angle()-angle,facing.angle()+angle,52,color,2)
 		WOLF:
-			var wall=fire_wall(p,facing,card)
+			var wall=fire_wall(p,facing,card,true)
 			var center=wall[0]
 			var axis=wall[1]
 			draw_dashed_line(center-axis,center+axis,color,4,9)

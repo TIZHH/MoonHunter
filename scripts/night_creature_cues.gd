@@ -11,6 +11,21 @@ const FEATHER=[
 	"...bbccb",
 	".....bbb"
 ]
+const FIRE_GUARD=[
+	"....bbbbb....",
+	".bbbwwwwwbbb.",
+	"bwwwybbbywwwb",
+	"bwybbbabbbywb",
+	"bybbbaabbbbyb",
+	"bybabaybaabyb",
+	"bybaayyyaabyb",
+	".bybaywyabyb.",
+	".bybbyyybbyb.",
+	"..byybbbyyb..",
+	"...bbyyybb...",
+	".....byb.....",
+	"......b......"
+]
 const CAUGHT=[
 	"........bb.",
 	".......bwwb",
@@ -34,6 +49,8 @@ var _shield:Texture2D
 var _check:Texture2D
 var _leaf:Texture2D
 var _feather:Texture2D
+var _fire_guard:Texture2D
+var _gold_feather:Texture2D
 
 func warning(g,e,r):
 	match e.species:
@@ -261,6 +278,52 @@ func heal_cut(g,f,t):
 			var ray=normal.rotated((i-1)*0.7)
 			var pos=(f.p+ray*(23+snap*(20+8*i))).round()
 			g.draw_rect(Rect2(pos-Vector2(2,2),Vector2(5,5)),Color(g.WHITE if i==1 else f.c,1-t))
+
+func feather_guard(g,z):
+	# One crest per live charge, away from the usual centre-line impact.
+	if _fire_guard==null: _fire_guard=g.Pixels.texture(FIRE_GUARD,g.FLAME)
+	var at=z.p+z.axis*0.72
+	if at.distance_squared_to(g.hero)<42*42: at=z.p-z.axis*0.72
+	g.sprite(_fire_guard,at,2)
+
+func feather_target(g,b,point):
+	var dir=b.v.normalized()
+	var side=dir.orthogonal()
+	var lift=0 if g.subtle else roundi(2*sin(g.elapsed*16))
+	for s in SIDES:
+		g.night.forms.chevron(g,point+side*s*(13+lift),-side*s,7,g.GOLD)
+	g.diamond(point,11,g.INK)
+	g.diamond(point,8,g.GOLD)
+	g.diamond(point,4,g.WHITE)
+	var distance=point.distance_to(b.p)
+	if distance<44: return
+	var start=point-dir*minf(distance-18,110)
+	g.draw_dashed_line(start,point-dir*13,g.INK,5,6)
+	g.draw_dashed_line(start,point-dir*13,g.GOLD,2,6)
+
+func feather_burst(g,f,t):
+	if _gold_feather==null: _gold_feather=g.Pixels.texture(FEATHER,g.GOLD)
+	var dir=Vector2.from_angle(f.a)
+	var alpha=minf(1,3*(1-t))
+	var spread=1-pow(1-t,3)
+	# Mark the actual blast limit on frame one. The broken wings peel
+	# back against the incoming round, leaving the hot centre clear.
+	for i in 8:
+		var angle=i*TAU/8+f.a
+		g.draw_arc(f.p,f.r,angle-0.29,angle+0.29,6,Color(g.GOLD,1-t),3)
+		if g.subtle: continue
+		var axis=Vector2.from_angle(angle)
+		var ember=(f.p+axis*spread*f.r*(0.72+0.15*(i%2))-Vector2.DOWN*t*17).round()
+		g.draw_rect(Rect2(ember-Vector2(4,4),Vector2(8,8)),Color(f.c,alpha))
+		g.draw_rect(Rect2(ember-Vector2(2,7),Vector2(4,8)),Color(g.GOLD,alpha))
+	for signum in SIDES:
+		var at=f.p+(dir.orthogonal()*signum-dir*0.4)*(12+spread*f.r*0.48)
+		at.y-=sin(t*PI)*12
+		g.sprite(_gold_feather,at,2 if g.subtle else 3,Color(Color.WHITE,alpha),signum>0)
+	var flash=maxf(0,1-t*2)
+	if flash>0:
+		g.diamond(f.p,25*flash,Color(f.c,flash))
+		g.diamond(f.p,16*flash,Color(g.WHITE,flash))
 
 func wing_order(g,e):
 	# Only the marks are visible on the waiting moth. One or two stars

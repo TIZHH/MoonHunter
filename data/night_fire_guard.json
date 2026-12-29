@@ -1,0 +1,7 @@
+{
+  "radius": 112,
+  "damage": 24,
+  "limit": 4,
+  "notice": 1.12,
+  "stop": 0.035
+}

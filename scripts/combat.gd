@@ -1469,11 +1469,14 @@ func intercept_decoy(z,start,finish):
 	if z==null or z.caught>=decoy.capacity: return false
 	var contact=finish if start==finish else Geometry2D.get_closest_point_to_segment(z.p,start,finish)
 	if contact.distance_to(z.p)>decoy.catch_radius: return false
+	catch_decoy(z,contact)
+	return true
+
+func catch_decoy(z,contact):
 	z.caught+=1
 	fx("bolt",contact,MINT,0.16,0,z.p)
 	fx("ring",z.p,GOLD,0.19,decoy.catch_radius)
 	play_fx("pluck")
-	return true
 
 func burst_decoy(z):
 	if is_same(z,reserve_bait): reserve_bait=null
@@ -1827,7 +1830,8 @@ func wind_center(snap_to_site=true):
 	if snap_to_site and wind_on_imprint(): return imprint.shape.origin
 	return bound(hero+aim*86)
 
-func fire_wall(origin,dir,card):
+func fire_wall(origin,dir,card,active_cast=false):
+	if active_cast and night.active and card<0 and not manual: dir=night.fire_guard.facing(self,dir)
 	var move=Book.technique(WOLF,card)
 	var axis=(dir if Book.style(card)=="贯" else dir.orthogonal())*move.half_length
 	var center=origin if card==THROW else origin+dir*move.offset
@@ -2252,9 +2256,10 @@ func entry(mask,origin,dir,point,mult,card=WIND,element=-1,plus=false,cast_by_pl
 		WOLF,STAG:
 			var z
 			if mask==WOLF:
-				var wall=fire_wall(origin,dir,card)
+				var wall=fire_wall(origin,dir,card,cast_by_player)
 				z = zone("wall",wall[0],6.0)
 				z.axis = wall[1]
+				if cast_by_player and night.active: z.feather_guard=true
 				# A passive fire road shares this hitbox but must leave a dash possible.
 				if cast_by_player and hunt.route==2 and free_build.active:
 					z.briar_wall=true
@@ -2982,6 +2987,8 @@ func show_crow_link(volley,point):
 
 func update_shots(dt):
 	var bait=live_decoy() if not shots.is_empty() else null
+	if night.active and not zones.is_empty() and not shots.is_empty():
+		night.fire_guard.resolve(self,dt,bait)
 	for b in shots.duplicate():
 		# A borrowed fox blade can parry a later bullet during this same pass.
 		if b.t<=0: continue

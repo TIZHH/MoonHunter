@@ -13,6 +13,7 @@ var loot=preload("res://scripts/night_loot.gd").new()
 var thunder=preload("res://scripts/night_thunder.gd").new()
 var director=preload("res://scripts/night_director.gd").new()
 var creatures=preload("res://scripts/night_creatures.gd").new()
+var fire_guard=preload("res://scripts/night_fire_guard.gd").new()
 var snare=preload("res://scripts/night_snare.gd").new()
 var hammer=preload("res://scripts/night_hammer.gd").new()
 var crossfire=preload("res://scripts/night_crossfire.gd").new()
@@ -47,6 +48,7 @@ func weapon(g,mask):
 
 func prepare(g,enabled):
 	active=enabled
+	fire_guard.reset()
 	recap.reset()
 	level=1
 	stat_offers.clear()
