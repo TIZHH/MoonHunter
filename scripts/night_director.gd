@@ -396,6 +396,33 @@ func _room_for_pair(g,first,second):
 		if e.species==second: b-=1
 	return slots>=2 and a>=(2 if first==second else 1) and b>=1
 
+# The first rush is horizontal. Leave a walkable sidestep, then aim the
+# diagonal rush across that exit. Never squeeze in just half the formation.
+func _double_charge_sites(g,room):
+	var r=rules.double_charge
+	if not room.grow(-r.wall).has_point(g.hero): return []
+	if g.glade.phase in ["flank","track","lock","rush"]: return []
+	for vertical in [1,-1]:
+		var exit_point=g.hero+Vector2.UP*vertical*r.exit
+		if not room.has_point(exit_point): continue
+		var clear=true
+		for e in g.enemies:
+			if e.hp<=0: continue
+			var near=Geometry2D.get_closest_point_to_segment(e.p,g.hero,exit_point)
+			if e.p.distance_squared_to(near)<(r.clearance+e.r)**2:
+				clear=false
+				break
+		if not clear: continue
+		for side in [1,-1]:
+			var points=[]
+			for offset in r.offsets:
+				var p=g.hero+Vector2(side*offset[0],vertical*offset[1])
+				if not room.has_point(p) or p.distance_squared_to(g.hero)<_layout.rules.safe**2: break
+				if not _layout._free(g,p,0): break
+				points.append(p)
+			if points.size()==3: return points
+	return []
+
 # Keep the second volley horizontal so a vertical sidestep still works.
 # Near a wall the opener can use a diagonal, even from the inside corner.
 func _moth_sites(g,room):
@@ -593,12 +620,16 @@ func pack(g,reaver_from_left=false):
 		debut=_guarded_sites(g,room,rules.oracle_intro,count)
 	var wings=rules.moth_pair
 	var pair=rules.bat_pair
+	var duo=rules.double_charge
+	var duo_sites=[]
 	var bat_sites=[]
 	var wing_sites=[]
 	var opener=null
 	var plain_flank=false
 	var ember={}
 	if escort==null and not king:
+		if _minute==duo.minute and _batch==duo.batch and count==3 and species.is_empty() and _alive[1]==0 and pattern.caps[0]>=2:
+			duo_sites=_double_charge_sites(g,room)
 		if _minute==rules.ember_intro.minute and _batch==rules.ember_intro.batch and count==2 and species.is_empty() and _alive[2]<pattern.caps[1]:
 			ember=_ember_site(g,room)
 		if _minute==pair.minute and _batch==pair.batch and count==2:
@@ -607,7 +638,7 @@ func pack(g,reaver_from_left=false):
 			wing_sites=_moth_sites(g,room)
 		# Adjacent packs retain their bodies and timing. Approach from
 		# the flanks without aiming an extra charge or arrow at the gap.
-		for intro in [wings,pair,rules.bomb_intro,rules.reaver_intro,rules.mantis_intro,rules.oracle_intro]:
+		for intro in [duo,wings,pair,rules.bomb_intro,rules.reaver_intro,rules.mantis_intro,rules.oracle_intro]:
 			if _minute!=intro.minute or _batch==intro.batch or absi(_batch-int(intro.batch))>intro.clear_batches: continue
 			plain_flank=true
 			flank=true
@@ -629,12 +660,18 @@ func pack(g,reaver_from_left=false):
 	var armored=false
 	for i in count:
 		var kind=0 if plain_flank else int(pattern.kinds[(_cursor+i)%pattern.kinds.size()])
+		# Move batch 20's charge to join batch 23's own charge. Keep
+		# the donor's two bodies and all subsequent pattern cursors.
+		if kind==1 and _minute==duo.minute and _batch==duo.donor: kind=0
 		# Move the previous pack's archer here instead of adding a fourth
 		# shooter or letting three survivors crowd out the lesson.
 		if kind==2 and _minute==rules.ember_intro.minute and _batch+1==rules.ember_intro.batch: kind=0
 		if (kind==3 and armored) or (kind>0 and _alive[kind]>=pattern.caps[kind-1]): kind=0
 		var point=null
-		if i==0 and not ember.is_empty():
+		if not duo_sites.is_empty():
+			kind=1 if i<2 else 0
+			point=duo_sites[i]
+		elif i==0 and not ember.is_empty():
 			kind=2
 			point=ember.point
 		elif i==0 and mouse_site!=null:
@@ -688,7 +725,14 @@ func pack(g,reaver_from_left=false):
 		if rank:
 			e.rank_until=g.elapsed+r.mark
 			e.wing=index>=2
-		if i==0 and not ember.is_empty():
+		if not duo_sites.is_empty() and i<2:
+			e.duo_order=i+1
+			e.duo_at=g.elapsed+(duo.delay if i==1 else 0.0)
+			if i==0:
+				var bait=g.live_decoy()
+				var target=bait.p if bait!=null else g.hero
+				g.start_warning(e,e.p.direction_to(target),bait!=null,target)
+		elif i==0 and not ember.is_empty():
 			e.ember_intro=true
 			e.hp*=rules.ember_intro.health
 			e.maxhp=e.hp

@@ -1735,6 +1735,7 @@ func draw_fight():
 		if e.hp>0 and e.windup<=0 and e.has("tower_target"): creature_cues.tower_lure(self,e)
 		if e.hp>0 and e.get("shell_until",0)>elapsed: creature_cues.open_shell(self,e)
 		if e.hp>0 and e.get("snared_until",0)>elapsed: creature_cues.snared(self,e)
+		if e.hp>0 and e.has("duo_order"): creature_cues.double_charge(self,e)
 		if e.hp>0 and e.has("crab") and e.crab_phase!="chase": crab_art.warning(self,e)
 		if e.hp<=0 or (e.windup<=0 and e.charge<=0) or is_same(e,healer): continue
 		if e.has("slam"): slam_guard=e
@@ -2195,7 +2196,12 @@ func draw_hud(slam_left=0.0):
 		var x=1065 if hero.x<275 and hero.y<166 else 38
 		box(Rect2(x,74,177,37),PANEL,RED)
 		mid("−1    "+last_hit,x+88,99,17,WHITE,true)
-	if show_wisp: wisp_art.hud(self)
+	var duo=night.double_order(self) if night.active else 0
+	if duo>0 and glade.phase not in ["lock","rush"] and slam_left<=0:
+		var note="一星先冲 · 侧移躲开" if duo==1 else ("二星锁定 · 再次侧移" if duo==2 else "二星待命 · 等红线")
+		if wire_cue: note="雷盾就位 · 只能挡一冲"
+		draw_encounter_label(note,MINT if wire_cue else GOLD)
+	elif show_wisp: wisp_art.hud(self)
 	elif spiders.active and spider_art.visible(self): spider_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif mill.active: mill_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif bell_kind==TOMB: bell_tomb_art.hud(self)

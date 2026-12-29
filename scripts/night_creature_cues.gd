@@ -142,6 +142,20 @@ const BELL=[
 	".....bbb....."
 ]
 const BADGE_DIRS=[Vector2.DOWN,Vector2.RIGHT,Vector2.LEFT,Vector2.UP]
+const CHARGE_STAR=[
+	"....bbb....",
+	"....bab....",
+	"...baaab...",
+	"..baaaaab..",
+	"bbaabbbaabb",
+	"baabbbbbaab",
+	"bbaabbbaabb",
+	"..baaaaab..",
+	"...baaab...",
+	"....bab....",
+	"....bbb...."
+]
+var _charge_star:Texture2D
 var _gold_bell:Texture2D
 var _tower_bell:Texture2D
 var _shield:Texture2D
@@ -788,6 +802,30 @@ func feather_burst(g,f,t):
 	if flash>0:
 		g.diamond(f.p,25*flash,Color(f.c,flash))
 		g.diamond(f.p,16*flash,Color(g.WHITE,flash))
+
+# A hollow pair waits. Only a real lock fills the cores and turns them red.
+# Mount the stars behind the runner, away from its lane and the wire shield.
+func double_charge(g,e):
+	if _charge_star==null: _charge_star=g.Pixels.texture(CHARGE_STAR,Color.WHITE)
+	var locked=e.windup>0 or e.charge>0
+	var axis=e.dir if locked else (Vector2.RIGHT if g.hero.x>=e.p.x else Vector2.LEFT)
+	var best=-INF
+	var badge=e.p
+	var safe=g.FIELD.grow_individual(-21,-11,-21,-11)
+	for side in BADGE_DIRS:
+		var gap=e.r+(36 if side.x!=0 else 31)
+		var site=(e.p+side*gap).clamp(safe.position,safe.end)
+		if (site-e.p).dot(side)<gap-1: continue
+		var score=-side.dot(axis)
+		if site.distance_squared_to(g.hero)<42*42: score-=2
+		if score>best:
+			best=score
+			badge=site.round()
+	var hue=g.RED if locked else g.GOLD
+	for i in e.duo_order:
+		var at=badge+Vector2(20*i-10*(e.duo_order-1),0)
+		g.sprite(_charge_star,at,2,hue)
+		if locked: g.draw_rect(Rect2(at-Vector2(3,3),Vector2(6,6)),g.WHITE)
 
 func wing_order(g,e):
 	# Only the marks are visible on the waiting moth. One or two stars

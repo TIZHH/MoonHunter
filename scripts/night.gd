@@ -129,7 +129,17 @@ func open_skill(g):
 	focus=0
 	g.mode="night_skill"
 
+func double_order(g) -> int:
+	var stage=0
+	for e in g.enemies:
+		if not e.has("duo_order") or e.hp<=0: continue
+		if e.duo_order==1: stage=1
+		elif e.windup>0 or e.charge>0: return 2
+		elif stage==0: stage=3
+	return stage
+
 func defer_choices(g):
+	if double_order(g)>0: return true
 	if g.grass_wire.active and g.elapsed-g.grass_wire.charge_at<g.grass_wire.rules.charge_flash: return true
 	return g.glade.hold_pounce_choices(g) or director.pincer_active(g) or clash.active() or king.defer_choices() or creatures.defer_choices(g) or snare.defer_choices(g)
 

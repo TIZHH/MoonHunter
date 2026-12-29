@@ -22,6 +22,11 @@
   "bat_intro": {
     "depth": 292, "lead": 245, "spread": 68, "health": 1.5
   },
+  "double_charge": {
+    "minute": 0, "batch": 23, "donor": 20, "clear_batches": 1,
+    "delay": 1.05, "exit": 110, "clearance": 24, "wall": 56,
+    "offsets": [[246,0], [-232,-112], [294,-112]]
+  },
   "bat_pair": {
     "minute": 1, "batch": 13, "clear_batches": 1,
     "beetle_depth": 248, "bat_depth": 444, "angles": [0, 14, -14, 28, -28],

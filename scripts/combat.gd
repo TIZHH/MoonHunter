@@ -1075,6 +1075,10 @@ func ignite(e,gen=0,owner=WOLF,react=true):
 	e.burn = 4.0
 	if react and fresh and e.ice>0: element_reaction(e,false,owner)
 
+func end_double_charge(e):
+	e.erase("duo_order")
+	e.erase("duo_at")
+
 func interrupt_attack(e,color):
 	if e.has("clash_pair"):
 		night.clash.cancel()
@@ -1090,6 +1094,7 @@ func interrupt_attack(e,color):
 	elif e.k!=1 and e.k!=2 and not e.has("slam"): return
 	# Longer than the 0.26 s between wind pulses. Never shorten a spent attack's cooldown.
 	e.cd=maxf(e.cd,0.45)
+	if e.has("duo_order"): end_double_charge(e)
 	if e.charge<=0 and e.windup<=0: return
 	if e.k==2 and e.has("volley_guard"): night.crossfire.release(e)
 	if e.get("standard",false): break_banner(e)
@@ -3957,6 +3962,13 @@ func update_enemy(e,dt,lure):
 	if e.has("breed"):
 		foes.update(self,e,dt,target,lured)
 		return
+	# The second charger waits for a fresh target. Once telegraphed,
+	# both attacks use the ordinary locked path, cooldown and counters.
+	if e.get("duo_order",0)==2 and e.pattern==0 and e.windup<=0 and e.charge<=0:
+		if elapsed>=e.duo_at:
+			start_warning(e,dir,lured,target)
+			play_fx("raise")
+		return
 	var was_charging=e.charge>0
 	if e.k==BOSS and bell_kind:
 		# The approach is a positioning cue, not another body charge.
@@ -3968,9 +3980,12 @@ func update_enemy(e,dt,lure):
 	elif e.charge>0:
 		var travel=minf(e.charge,CHARGE_SPEED*dt)
 		var finish=bound(e.p+e.dir*travel)
-		if e.k==1 and grass_wire.left>0 and grass_wire.intercept(self,e,finish): return
+		if e.k==1 and grass_wire.left>0 and grass_wire.intercept(self,e,finish):
+			if e.has("duo_order"): end_double_charge(e)
+			return
 		e.charge-=travel
 		e.p=finish
+		if e.charge<=0 and e.has("duo_order"): end_double_charge(e)
 	elif e.windup>0:
 		e.windup-=dt
 		if e.windup<=0:
