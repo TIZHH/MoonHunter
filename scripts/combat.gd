@@ -2345,6 +2345,9 @@ func slash(p,dir,r,arc,amount,element,plus,backhand=false,inscribe=false,twin=fa
 				flashes+=1
 			var bonus=night.paths.blade_bonus(self,e) if weapon_swing and not free_build.ranks.is_empty() else 0
 			hit(e,amount*(1.35 if edge else 1.0)+bonus,FOX,element,plus,p)
+			if weapon_swing and e.hp>0 and e.get("species","")=="bat" and (e.windup>0 or e.charge>0):
+				interrupt_attack(e,GOLD)
+				play_fx("parry")
 			if e.k!=BOSS and e.windup<=0 and e.charge<=0:
 				e.push=p.direction_to(e.p)*(31 if arc==TAU else 15)
 

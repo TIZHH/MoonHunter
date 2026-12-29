@@ -6,6 +6,7 @@ var rows=[]
 var hint=""
 var until=-INF
 var introduced={}
+var bat=preload("res://scripts/night_bat.gd").new()
 var heal_cut=preload("res://scripts/night_heal_cut.gd").new()
 var wings=preload("res://scripts/night_wings.gd").new()
 var sweep=preload("res://scripts/night_sweep.gd").new()
@@ -86,6 +87,11 @@ func shield(g,e,amount,origin):
 
 func interrupt(g,e,color):
 	if is_same(fuse,e): fuse=null
+	if e.species=="bat":
+		e.erase("bat_hit")
+		if e.windup>0 or e.charge>0:
+			e.bound_until=maxf(e.get("bound_until",0.0),g.elapsed+by_id.bat.rest)
+			e.cd=maxf(e.cd,by_id.bat.cooldown)
 	if e.species=="spider": g.night.snare.cancel(e)
 	if e.species=="lantern": heal_cut.cancel(e)
 	if e.species=="oracle": chime.cancel(e)
@@ -140,6 +146,8 @@ func prefer(g,p,mask,nearest):
 
 func defer_choices(g):
 	if g.elapsed-shell_at<by_id.beetle.stagger or crack_target(g,fuse)!=null: return true
+	for e in g.enemies:
+		if e.hp>0 and (e.windup>0 or e.charge>0) and e.get("species","")=="bat": return true
 	return heal_cut.defer_choices(g) or wings.busy(g) or sweep.defer_choices(g) or chime.defer_choices(g)
 
 func _break_shell(g,e):
@@ -201,7 +209,10 @@ func _can_warn(g,e,r):
 	if not e.has("wing_order") and wings.busy(g): return false
 	if g.glade.phase in ["flank","track","lock","rush"]: return false
 	if g.night.crossfire.archer!=null or g.night.clash.hold_warnings(): return false
-	if g.night.director.next_panther-g.elapsed<=r.windup+r.get("duration",0.0): return false
+	# Leave room for a frost arrow landing after the attack locks.
+	var duration=r.get("duration",0.0)
+	if e.species=="bat": duration=duration/r.min_dive_speed+r.warning_gap
+	if g.night.director.next_panther-g.elapsed<=r.windup+duration: return false
 	for other in g.enemies:
 		if other.hp<=0 or (other.windup<=0 and other.charge<=0): continue
 		if e.has("wing_order") and other.k in [1,2,3]: return false
@@ -258,6 +269,11 @@ func _resolve(g,e,r):
 
 func update(g,e,dt,target:Vector2,lured,speed):
 	var r=by_id[e.species]
+	if e.species=="bat":
+		var ready=e.cd<=0 and e.windup<=0 and e.charge<=0 and e.p.distance_squared_to(target)<=r.reach*r.reach
+		var rate=maxf(r.min_dive_speed,e.get("slow_factor",1.0)) if e.charge>0 and e.frost>0 else 1.0
+		bat.update(g,e,r,dt*rate,target,lured,speed,ready and _can_warn(g,e,r))
+		return
 	if e.charge>0:
 		e.charge=maxf(0,e.charge-dt)
 		e.p=e.launch.lerp(e.lock,1-e.charge/r.duration)
@@ -282,9 +298,8 @@ func update(g,e,dt,target:Vector2,lured,speed):
 		return
 	var dist=e.p.distance_to(target)
 	var aim=e.p.direction_to(target) if dist>0 else e.dir
-	if e.species=="bat" or e.species=="beetle":
-		if e.species=="beetle": e.dir=e.dir.rotated(clampf(e.dir.angle_to(aim),-r.turn*dt,r.turn*dt))
-		else: e.dir=aim.rotated(r.turn*sin(g.elapsed*r.frequency+e.phase)) if dist>r.dive else aim
+	if e.species=="beetle":
+		e.dir=e.dir.rotated(clampf(e.dir.angle_to(aim),-r.turn*dt,r.turn*dt))
 		e.p=g.bound(e.p+e.dir*speed*dt)
 		if e.p.distance_to(g.hero)<e.r+g.PLAYER_RADIUS and g.elapsed>=e.get("contact_after",0):
 			g.hurt(r.name,e.p-g.hero)

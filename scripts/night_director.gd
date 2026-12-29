@@ -386,8 +386,9 @@ func _shell_sites(g,room,side,lane):
 				if axis.dot(gap)<=0 or absf(gap.x)<absf(gap.y): return [beetle,bomb,runner]
 	return []
 
-# The mantis catches two runners in its fan. The oracle brings a wider
-# rank of three that cannot reach the ring centre before the first cast.
+# The bat flies beside one runner. The mantis catches two runners in its
+# fan. The oracle brings a rank of three that cannot reach the ring
+# centre before the first cast.
 # Keep the vertical exit clear, shifting the rank together near a wall.
 func _guarded_sites(g,room,r,count):
 	var gap=r.spread if count==4 else 2*r.spread
@@ -401,7 +402,8 @@ func _guarded_sites(g,room,r,count):
 	for side in [preferred,-preferred]:
 		var rear=Vector2(g.hero.x+side*r.depth,y)
 		var front=Vector2(g.hero.x+side*r.lead,y)
-		var points=[rear,front+Vector2.UP*r.spread,front+Vector2.DOWN*r.spread]
+		var points=[rear,front+Vector2.UP*r.spread]
+		if count>=3: points.append(front+Vector2.DOWN*r.spread)
 		if count==4: points.append(front)
 		var clear=true
 		for p in points:
@@ -497,7 +499,9 @@ func pack(g):
 	if rank and (index%2==0 or _anchor==Vector2.ZERO): _anchor=g.hero
 	var species="" if king or escort!=null or rank else g.night.creatures.choose(g,_minute,_batch,previous,_due)
 	var debut={}
-	if species=="spider" and count==2 and previous<g.night.creatures.by_id.spider.start:
+	if species=="bat" and count==2 and previous<g.night.creatures.by_id.bat.start:
+		debut=_guarded_sites(g,room,rules.bat_intro,count)
+	elif species=="spider" and count==2 and previous<g.night.creatures.by_id.spider.start:
 		debut=_spider_sites(g,room)
 	elif species=="lantern" and count==3 and previous<g.night.creatures.by_id.lantern.start:
 		debut=_lantern_sites(g,room)
@@ -603,9 +607,10 @@ func pack(g):
 				e.maxhp*=intro.patient_health
 				e.hp=e.maxhp*intro.remaining
 				e.bound_until=g.elapsed+intro.patient_rest
-		elif not debut.is_empty() and species in ["mantis","oracle"]:
+		elif not debut.is_empty() and species in ["bat","mantis","oracle"]:
 			if i==0:
-				g.night.creatures.assign(g,e,species,scale,speed)
+				var health=scale*rules[species+"_intro"].get("health",1.0)
+				g.night.creatures.assign(g,e,species,health,speed)
 				e[species+"_intro"]=true
 		elif not sites.is_empty() and i<2:
 			g.night.creatures.assign(g,e,"beetle" if i==0 else "bomb",scale*shell.beetle_health if i==0 else scale,speed)

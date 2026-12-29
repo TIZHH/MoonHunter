@@ -84,6 +84,8 @@ var _gold_feather:Texture2D
 
 func warning(g,e,r):
 	match e.species:
+		"bat":
+			if not e.get("bat_hit",false): _swoop(g,e,r)
 		"spider":
 			var remaining=e.windup+(e.charge if e.charge>0 else r.duration)
 			var left=clampf(remaining/(r.windup+r.duration),0,1)
@@ -104,6 +106,38 @@ func warning(g,e,r):
 		"oracle":
 			_zone(g,e.lock,r.radius,r.inner,clampf(e.windup/r.windup,0,1))
 			if g.night.active or e.has("practice_cast"): _chime(g,e,r)
+
+func _swoop(g,e,r):
+	# Only the remaining segment is dangerous. The two rounded ends follow
+	# the same swept contact radius as the bat, including at a clipped wall.
+	var start=e.launch if e.windup>0 else e.p
+	var radius=e.r+g.PLAYER_RADIUS
+	var length=start.distance_to(e.lock)
+	var left=clampf(e.windup/r.windup,0,1)
+	var light=g.GOLD if left>0.25 else g.WHITE
+	var rim=Color(g.RED,0.86)
+	if length<1:
+		_arc(g,start,radius,rim)
+		return
+	var axis=start.direction_to(e.lock)
+	var normal=axis.orthogonal()
+	var angle=axis.angle()
+	g.draw_line(start,e.lock,Color(g.RED,0.09 if left>0.25 else 0.16),radius*2)
+	for side in SIDES:
+		var edge=normal*side*radius
+		g.draw_line(start+edge,e.lock+edge,g.INK,4)
+		g.draw_line(start+edge,e.lock+edge,rim,2)
+		var end=e.lock if side>0 else start
+		var a=angle-PI*0.5*side
+		g.draw_arc(end,radius,a,a+PI,16,g.INK,4)
+		g.draw_arc(end,radius,a,a+PI,16,rim,2)
+	# Keep the claws visible and the arrowhead fixed as the clock fills.
+	if length<=24: return
+	var tail=start+axis*18
+	g.draw_line(tail,e.lock,g.INK,6)
+	g.draw_line(tail,e.lock,g.RED,3)
+	if e.windup>0: g.draw_line(tail,tail.lerp(e.lock,1-left),light,2)
+	g.night.forms.chevron(g,e.lock,axis,8,light)
 
 func _bell(g,hue):
 	if hue==g.MINT:

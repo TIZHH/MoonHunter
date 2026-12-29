@@ -32,6 +32,38 @@ const FRAMES={
 		"#i#.#nvn#.#i#",
 		"#n...###...n#",
 		".#.........#."
+	],[
+		".##.....##.",
+		".#b#...#b#.",
+		"#li#b#b#il#",
+		"#bv#vbv#vb#",
+		".#i#####i#.",
+		".#vrw#wrv#.",
+		".#in#f#ni#.",
+		"..#y#n#y#..",
+		"..#w###w#..",
+		".#w#...#w#.",
+		"..#.....#.."
+	],[
+		"....#...#....",
+		"##..#b#b#..##",
+		"#b##ivbvi##b#",
+		"#lbv#####vbl#",
+		".#ivrw#wrvi#.",
+		"..#n#fff#n#..",
+		".#y#nw#wn#y#.",
+		"#w#.#####.#w#",
+		".#.........#."
+	],[
+		"....#...#....",
+		"....#b#b#....",
+		"...##vbv##...",
+		"..#bi###ib#..",
+		".#iv#l#l#vi#.",
+		"#vi#nnnnn#iv#",
+		"#i##nw#wn##i#",
+		"#n..#####..n#",
+		".##.......##."
 	]],
 	"beetle":[[
 		".......#...#.",
@@ -259,6 +291,30 @@ func _texture(rows:Array) -> ImageTexture:
 
 func draw(g,id:String,p:Vector2,scale_px:int,tint:Color,face_left:bool,frame:int):
 	if not textures.has(id):
-		var poses=FRAMES[id]
-		textures[id]=[_texture(poses[0]),_texture(poses[1])]
+		textures[id]=[]
+		for rows in FRAMES[id]: textures[id].append(_texture(rows))
 	g.sprite(textures[id][frame],p,scale_px,tint,face_left)
+
+# Frames 0 and 1 are also used in the bestiary.
+func bat(g,e,p,tint,pose):
+	if e.windup>0:
+		pose=2
+		p=e.launch
+	elif e.charge>0:
+		pose=3
+		p=e.p
+		if not g.subtle:
+			var trail=minf(36,e.launch.distance_to(p))
+			for side in [-1,1]:
+				var from=p+e.dir.orthogonal()*side*9
+				g.draw_line(from,from-e.dir*trail,Color("a583ff92"),3)
+	elif e.get("bound_until",0)>g.elapsed:
+		pose=4
+		p=e.p+Vector2.DOWN*4
+		# Drooping wings and a pair of sparks clear of the health bar.
+		for side in [-1,1]:
+			var rise=0 if g.subtle else roundi(3*sin(g.elapsed*17))*side
+			var star=(p+Vector2(side*15,-17+rise)).round()
+			g.diamond(star,6,g.INK)
+			g.diamond(star,4,g.GOLD)
+	draw(g,"bat",p,3,tint,e.dir.x<0,pose)

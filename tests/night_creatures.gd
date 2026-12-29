@@ -35,6 +35,8 @@ func _approach():
 	check(e.p.x<p.x and absf(e.p.y-p.y)>1,"bat flanks")
 	e.p=g.hero+Vector2.RIGHT*30
 	for i in 10: g.update_enemy(e,DT,null)
+	check(e.windup>0 and g.hp==8,"no silent bat contact")
+	_resolve(e)
 	check(g.hp==7 and g.last_hit=="暮翼蝠","bat dive")
 	_reset()
 	e=_spawn("beetle",150)
