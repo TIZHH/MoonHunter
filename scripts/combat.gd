@@ -1304,6 +1304,7 @@ func damage(e,amount,direct=true,owner=-1,origin=null):
 	e.hurt = 0.075
 	if e.hp>0: return
 	if is_same(e,night.snare.spider): night.snare.cancel(e)
+	if is_same(e,night.creatures.heal_cut.lamp): night.creatures.heal_cut.cancel(e)
 	if e.has("clash_pair"): night.clash.cancel()
 	if e.k==2 and e.has("volley_guard"): night.crossfire.release(e)
 	if e.has("plume_hawk"): plumes.defeat(self,e)
@@ -3955,6 +3956,7 @@ func step(dt):
 		hero+=walking.normalized()*dt*hunter.walk_speed*free_build.speed()*pace
 	hero=bound(hero)
 	if alley.active: hero=rubble.move_hunter(self,old_pos,hero)
+	if night.active and night.creatures.heal_cut.lamp!=null: night.creatures.heal_cut.cross(self,old_pos)
 	if dash<=0 and resonant_start!=null:
 		finish_resonance(resonant_start,hero)
 		resonant_start=null

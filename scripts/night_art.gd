@@ -219,6 +219,23 @@ func _clash_hint(g,c) -> bool:
 			return true
 	return false
 
+func heal_hint(g) -> bool:
+	if g.glade.phase in ["flank","track","lock","rush"]: return false
+	var c=g.night.creatures
+	var cut=c.heal_cut
+	if g.elapsed-cut.cut_at<c.by_id.lantern.notice:
+		g.draw_encounter_label(cut.notice,g.MINT)
+		return true
+	if not cut.open(g,cut.lamp): return false
+	# Don't direct the hunter into active danger. The green link remains
+	# visible underneath hostile telegraphs for someone already in position.
+	for e in g.enemies:
+		if e.hp>0 and not is_same(e,cut.lamp) and (e.windup>0 or e.charge>0): return false
+	var tip="穿过绿线中段 · 截断治疗"
+	if g.card_cd>0: tip+=" · E 冷却 -%.1f 秒"%c.by_id.lantern.refund
+	g.draw_encounter_label(tip,g.MINT,minf(cut.lamp.p.y,cut.lamp.patient.p.y)<160)
+	return true
+
 func spider_hint(g) -> bool:
 	var snare=g.night.snare
 	if g.glade.phase in ["flank","track","lock","rush"]: return false

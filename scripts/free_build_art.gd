@@ -330,7 +330,16 @@ func _hand(g,i,x):
 	g.sprite(g.players[mask],Vector2(x+40,682),3)
 	g.label(g.MASKS[mask],x+79,676,20,tint,true)
 	g.label("E   "+_loadout(g,i),x+160,676,18,g.WHITE,true)
-	g.mid(state,x+381,676,17,g.MINT if cd<=0 else g.PALE,true)
+	var color=g.MINT if cd<=0 else g.PALE
+	if g.night.active:
+		var cut=g.night.creatures.heal_cut
+		var age=(g.elapsed-cut.cut_at)/g.night.creatures.by_id.lantern.notice
+		if mask==cut.refunded_mask and age<1.0:
+			var cell=Rect2(x+335,655,92,29)
+			g.draw_rect(cell,Color(g.MINT,0.19*(1-age)))
+			g.draw_rect(cell,Color(g.MINT,1-age),false,2)
+			color=g.MINT
+	g.mid(state,x+381,676,17,color,true)
 	var action="上场" if active else ("Q 换面" if g.mask_cd<=0 else "Q %.1f"%g.mask_cd)
 	var chance=g.swap_cue and mask==g.WOLF
 	if chance: action="首枪" if active else "Q 碎冰"

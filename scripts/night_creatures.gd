@@ -6,6 +6,7 @@ var rows=[]
 var hint=""
 var until=-INF
 var introduced={}
+var heal_cut=preload("res://scripts/night_heal_cut.gd").new()
 var fuse=null
 var shell_at=-INF
 var _preview=[]
@@ -21,6 +22,7 @@ func reset():
 	hint=""
 	until=-INF
 	introduced.clear()
+	heal_cut.reset()
 	fuse=null
 	shell_at=-INF
 	_preview.clear()
@@ -79,6 +81,7 @@ func shield(g,e,amount,origin):
 func interrupt(g,e,color):
 	if is_same(fuse,e): fuse=null
 	if e.species=="spider": g.night.snare.cancel(e)
+	if e.species=="lantern": heal_cut.cancel(e)
 	if e.charge>0 or e.windup>0: g.fx("interrupt",e.p,color,0.34)
 	e.windup=0.0
 	e.charge=0.0
@@ -125,7 +128,7 @@ func prefer(g,p,mask,nearest):
 	return fuse if p.distance_to(fuse.p)<reach else nearest
 
 func defer_choices(g):
-	return g.elapsed-shell_at<by_id.beetle.stagger or crack_target(g,fuse)!=null
+	return g.elapsed-shell_at<by_id.beetle.stagger or crack_target(g,fuse)!=null or heal_cut.defer_choices(g)
 
 func _break_shell(g,e):
 	var r=by_id.beetle
@@ -202,6 +205,7 @@ func _resolve(g,e,r):
 			g.play_fx("dash")
 			return
 		"lantern":
+			heal_cut.cancel(e)
 			var friend=e.patient
 			e.erase("patient")
 			if friend.hp>0 and friend.p.distance_to(e.p)<=r.reach:
@@ -247,6 +251,9 @@ func update(g,e,dt,target:Vector2,lured,speed):
 				interrupt(g,e,g.MINT)
 				return
 			e.lock=e.patient.p
+			if is_same(heal_cut.lamp,e):
+				heal_cut.cross(g,g.hero)
+				if e.windup<=0: return
 		e.windup=maxf(0,e.windup-dt)
 		if e.windup<=0: _resolve(g,e,r)
 		return
@@ -271,7 +278,8 @@ func update(g,e,dt,target:Vector2,lured,speed):
 		e.launch=e.p
 		e.lock=e.patient.p if e.has("patient") else g.bound(target)
 		if e.species=="spider": g.night.snare.begin(g,e)
-		if not e.has("patient"): g.play_fx("raise")
+		if e.has("patient"): heal_cut.begin(g,e,r)
+		else: g.play_fx("raise")
 		return
 	var hold=r.get("hold",r.reach*0.62)
 	if dist>hold:

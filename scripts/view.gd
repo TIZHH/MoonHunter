@@ -897,6 +897,7 @@ func draw_effect(f):
 		"critical","carry_fire","arc_fire","flare","chain_label": impact_art.draw(self,f)
 		"shell_break": creature_cues.shell_break(self,f,t)
 		"web_catch": creature_cues.web_catch(self,f,t)
+		"heal_cut": creature_cues.heal_cut(self,f,t)
 		"shatter": impact_art.draw_shatter(self,f,t)
 		"arrow_hit","arrow_turn","arrow_bend": impact_art.draw_arrow(self,f,t)
 		"bridge_splash": bridge_art.splash(self,p,t,f.r)
@@ -1525,8 +1526,11 @@ func draw_fight():
 	if plumes.active: plume_art.world(self)
 	if bamboo.active: bamboo_art.draw(self)
 	# A lethal switch can freeze the frame before the next simulation cleanup.
+	var healer=null
 	for e in enemies:
-		if e.hp>0: draw_monster(e)
+		if e.hp<=0: continue
+		draw_monster(e)
+		if e.windup>0 and e.has("patient"): healer=e
 	# Draw above the ground shadows but below attacks and warnings.
 	if pincer_live(): night_art.pincer_marks(self)
 	if thread_anchor!=null and (card_cd<=0 or thread_corner!=null):
@@ -1610,6 +1614,8 @@ func draw_fight():
 			draw_arc(enemy.p,enemy.r+6,0,TAU,22,HUES[STAG],2)
 			if route[0]!=hero: draw_dashed_line(route[0],enemy.p,HUES[STAG],2,5)
 	card_art.draw(self)
+	# Keep the one live healing link underneath all incoming danger cues.
+	if healer!=null: draw_warning(healer)
 	if brute.foe!=null: brute_art.overlay(self)
 	if burrow.active: burrow_art.overlay(self)
 	if hunt.route==1 and hunt.active(): ward_art.overlay(self)
@@ -1691,7 +1697,7 @@ func draw_fight():
 		if e.hp>0 and e.get("shell_until",0)>elapsed: creature_cues.open_shell(self,e)
 		if e.hp>0 and e.get("snared_until",0)>elapsed: creature_cues.snared(self,e)
 		if e.hp>0 and e.has("crab") and e.crab_phase!="chase": crab_art.warning(self,e)
-		if e.hp<=0 or (e.windup<=0 and e.charge<=0): continue
+		if e.hp<=0 or (e.windup<=0 and e.charge<=0) or is_same(e,healer): continue
 		if e.has("slam"): slam_guard=e
 		else: draw_warning(e)
 	if slam_guard!=null: draw_warning(slam_guard)
@@ -2157,6 +2163,7 @@ func draw_hud(slam_left=0.0):
 	elif night.active and elapsed<night.king.notice_until and not night.king.notice.is_empty():
 		draw_encounter_label(night.king.notice,MINT)
 	elif night.active and night_art.pincer_notice(self): pass
+	elif night.active and night_art.heal_hint(self): pass
 	elif night.active and elapsed<night.creatures.until and glade.phase not in ["flank","track","lock","rush"]:
 		draw_encounter_label(night.creatures.hint,GOLD)
 	elif glade.active and not glade.hint.is_empty():

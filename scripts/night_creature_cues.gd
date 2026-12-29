@@ -35,7 +35,7 @@ func warning(g,e,r):
 			if kind.is_empty(): _zone(g,e.lock,r.radius,0,left)
 			else: _snare_zone(g,e.lock,r.radius,left,kind)
 		"lantern":
-			_heal(g,e,clampf(e.windup/r.windup,0,1))
+			_heal(g,e,r,clampf(e.windup/e.get("heal_duration",r.windup),0,1))
 		"moth":
 			_wings(g,e,r,clampf(e.windup/r.windup,0,1))
 		"bomb":
@@ -190,16 +190,67 @@ func web_catch(g,f,t):
 		g.sprite(_leaf,leaf,2,Color(Color.WHITE,alpha),axis.x<0)
 		g.diamond(vertex,3,Color(g.WHITE,alpha))
 
-func _heal(g,e,left):
-	g.draw_line(e.p,e.lock,g.INK,5)
-	g.draw_line(e.p,e.lock,g.MINT,2)
-	var pulse=e.lock.lerp(e.p,left)
-	g.draw_rect(Rect2(pulse-Vector2(3,3),Vector2(6,6)),g.MINT)
-	var p=e.lock.round()
+func _heal(g,e,r,left):
+	if not e.has("patient") or e.patient.hp<=0: return
+	var target=e.patient.p
+	var axis=e.p.direction_to(target)
+	var distance=e.p.distance_to(target)
+	var a=e.p+axis*minf(e.r+3,distance*0.25)
+	var b=target-axis*minf(e.patient.r,distance*0.25)
+	g.draw_line(a,b,g.INK,5)
+	g.draw_line(a,b,g.MINT,2)
+	if g.night.creatures.heal_cut.open(g,e):
+		# The four corners bound the exact strip. Neither thin tail is playable.
+		var start=e.p+axis*r.margin
+		var end=target-axis*r.margin
+		var tick=minf(10,(distance-2*r.margin)*0.4)
+		g.draw_line(start,end,Color(g.MINT,0.15),r.width*2)
+		g.draw_line(start,end,g.INK,8)
+		g.draw_line(start,end,g.MINT,4)
+		for side in SIDES:
+			var inward=axis.orthogonal()*side
+			for tip in SIDES:
+				var corner=(start if tip<0 else end)-inward*r.width
+				var edge=corner-axis*tip*tick
+				var foot=corner+inward*minf(8,r.width)
+				g.draw_line(corner,edge,g.INK,6)
+				g.draw_line(corner,foot,g.INK,6)
+				g.draw_line(corner,edge,g.MINT,3)
+				g.draw_line(corner,foot,g.MINT,3)
+	# The pulse reaches the patient on the last frame of the heal.
+	var pulse=b.lerp(a,left).round()
+	if distance>50: g.night.forms.chevron(g,pulse,axis,7,g.WHITE)
+	else: g.diamond(pulse,4,g.WHITE)
+	var p=target.round()+Vector2(13 if axis.x>=0 else -13,-13)
 	g.draw_line(p-Vector2(9,0),p+Vector2(9,0),g.INK,8)
 	g.draw_line(p-Vector2(0,9),p+Vector2(0,9),g.INK,8)
 	g.draw_line(p-Vector2(8,0),p+Vector2(8,0),g.MINT,4)
 	g.draw_line(p-Vector2(0,8),p+Vector2(0,8),g.MINT,4)
+
+func heal_cut(g,f,t):
+	# The snapped halves recoil toward the original endpoints, but their
+	# light now travels to the hunter, even if a dash carried them away.
+	var axis=Vector2.from_angle(f.a)
+	var snap=1.0-pow(maxf(0,1-2*t),2)
+	var fade=clampf(3*(1-t),0,1)
+	for side in SIDES:
+		var end=f.to if side<0 else f.to+axis*f.arc
+		var normal=axis.orthogonal()*side
+		var shard=f.p.lerp(end,0.55)
+		if snap<1:
+			var tip=f.p.lerp(end,snap)+normal*(10*sin(snap*PI))
+			g.draw_line(end,tip,Color(g.INK,1-snap),7)
+			g.draw_line(end,tip,Color(f.c,1-snap),4)
+			g.diamond(tip,5,Color(g.WHITE,1-snap))
+		var spark=(shard.lerp(g.hero,t*t)+normal*sin(t*PI)*(10 if g.subtle else 30)).round()
+		g.diamond(spark,8,Color(g.INK,fade))
+		g.diamond(spark,6,Color(f.c,fade))
+		g.diamond(spark,3,Color(g.WHITE,fade))
+		if g.subtle: continue
+		for i in 3:
+			var ray=normal.rotated((i-1)*0.7)
+			var pos=(f.p+ray*(23+snap*(20+8*i))).round()
+			g.draw_rect(Rect2(pos-Vector2(2,2),Vector2(5,5)),Color(g.WHITE if i==1 else f.c,1-t))
 
 func _wings(g,e,r,left):
 	for i in 2:

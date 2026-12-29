@@ -276,6 +276,39 @@ func _spider_sites(g,room):
 		return {"patch":index,"points":[p,runner]}
 	return {}
 
+# Give the first healer a wounded companion and leave the middle of
+# their link open. The third runner follows from behind or to one side.
+func _lantern_sites(g,room):
+	var r=rules.lantern_intro
+	var gap=2*r.spread
+	if gap>g.night.creatures.by_id.lantern.reach or gap<_layout.rules.spacing: return {}
+	if r.depth**2+r.spread**2<_layout.rules.safe**2 or r.runner<_layout.rules.safe: return {}
+	var directions=[Vector2.RIGHT,Vector2.LEFT,Vector2.UP,Vector2.DOWN]
+	for index in directions.size():
+		var axis=directions[index]
+		var center=g.hero+axis*r.depth
+		var side=axis.orthogonal()
+		var points=[center+side*r.spread,center-side*r.spread]
+		var clear=true
+		for p in points:
+			if not room.has_point(p) or not _layout._free(g,p,0):
+				clear=false
+				break
+		if not clear: continue
+		for e in g.enemies:
+			if e.hp<=0 or (e.p-g.hero).dot(axis)<=0: continue
+			var near=Geometry2D.get_closest_point_to_segment(e.p,g.hero,center)
+			if e.p.distance_squared_to(near)<(r.clearance+e.r)**2:
+				clear=false
+				break
+		if not clear: continue
+		for direction in [-axis,side,-side]:
+			var p=(g.hero+direction*r.runner).clamp(room.position,room.end)
+			if p.distance_squared_to(g.hero)<_layout.rules.safe**2 or not _layout._free(g,p,0): continue
+			points.append(p)
+			return {"points":points,"hint":r.hints[index]}
+	return {}
+
 # The faster bomb catches up with the shield just as its fuse starts.
 # Place all three or leave the original formation intact.
 func _shell_sites(g,room,side,lane):
@@ -392,9 +425,11 @@ func pack(g):
 	var rank=_minute==r.minute and index>=0 and index<r.rows.size()
 	if rank and (index%2==0 or _anchor==Vector2.ZERO): _anchor=g.hero
 	var species="" if king or escort!=null or rank else g.night.creatures.choose(g,_minute,_batch,previous,_due)
-	var spider={}
+	var debut={}
 	if species=="spider" and count==2 and previous<g.night.creatures.by_id.spider.start:
-		spider=_spider_sites(g,room)
+		debut=_spider_sites(g,room)
+	elif species=="lantern" and count==3 and previous<g.night.creatures.by_id.lantern.start:
+		debut=_lantern_sites(g,room)
 	var shell=rules.shell_pair
 	var sites=[]
 	if _minute==shell.minute and escort==null:
@@ -413,9 +448,9 @@ func pack(g):
 		var kind=int(pattern.kinds[(_cursor+i)%pattern.kinds.size()])
 		if (kind==3 and armored) or (kind>0 and _alive[kind]>=pattern.caps[kind-1]): kind=0
 		var point=null
-		if not spider.is_empty():
+		if not debut.is_empty():
 			kind=0
-			point=spider.points[i]
+			point=debut.points[i]
 		elif not sites.is_empty():
 			kind=0
 			point=sites[i]
@@ -455,17 +490,32 @@ func pack(g):
 		if rank:
 			e.rank_until=g.elapsed+r.mark
 			e.wing=index>=2
-		if not sites.is_empty() and i<2:
+		if not debut.is_empty() and species=="lantern":
+			var intro=rules.lantern_intro
+			if i==0:
+				g.night.creatures.assign(g,e,"lantern",scale*intro.health,speed)
+				e.lantern_intro=true
+				e.cd=intro.delay
+				g.night.creatures.hint=debut.hint
+				g.night.creatures.until=g.elapsed+intro.delay
+			elif i==1:
+				# Leave a clear path through the first half of the cast.
+				# Both targets remain vulnerable the whole time.
+				e.lantern_patient=true
+				e.maxhp*=intro.patient_health
+				e.hp=e.maxhp*intro.remaining
+				e.bound_until=g.elapsed+intro.patient_rest
+		elif not sites.is_empty() and i<2:
 			g.night.creatures.assign(g,e,"beetle" if i==0 else "bomb",scale*shell.beetle_health if i==0 else scale,speed)
 			e.shell_pair=true
 		elif not species.is_empty() and kind==0:
-			var health=scale if spider.is_empty() else scale*rules.spider_intro.health
+			var health=scale if debut.is_empty() else scale*rules.spider_intro.health
 			g.night.creatures.assign(g,e,species,health,speed)
-			if not spider.is_empty():
+			if not debut.is_empty():
 				e.spider_intro=true
-				e.intro_patch=spider.patch
+				e.intro_patch=debut.patch
 				e.cd=rules.spider_intro.delay
-				g.night.creatures.hint=rules.spider_intro.hints[spider.patch]
+				g.night.creatures.hint=rules.spider_intro.hints[debut.patch]
 				g.night.creatures.until=g.elapsed+e.cd
 			species=""
 		_alive[kind]+=1
