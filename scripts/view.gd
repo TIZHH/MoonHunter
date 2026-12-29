@@ -1395,6 +1395,7 @@ func draw_fight():
 	elif glade.active:
 		if web_live: creature_cues.web_floor(self,night.web)
 		glade_art.floor_art(self)
+		if night.active: night_art.web_ground(self)
 		if night.king.active: king_art.ground(self)
 		if wisp.active: wisp_art.ground(self)
 	elif ferry.active: ferry_art.floor_art(self)

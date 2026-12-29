@@ -67,6 +67,7 @@ var ember_prompt=false
 var _arrow_cut=null
 var _cut_dir=Vector2.ZERO
 var _arrow_miss=false
+var _web_contact=null
 
 func _stamp(rows,main,highlight,shade):
 	var image=Image.create(rows[0].length(),rows.size(),false,Image.FORMAT_RGBA8)
@@ -373,11 +374,29 @@ func spider_hint(g) -> bool:
 		return true
 	return false
 
+func web_ground(g):
+	var web=g.night.web
+	_web_contact=null
+	if g.elapsed-web.burn_at<web.rules.flash:
+		g.creature_cues.web_burn(g,web)
+	elif web.active(g):
+		_web_contact=g.web_cast_contact()
+		if _web_contact!=null: g.creature_cues.web_ready(g,web,_web_contact)
+
 func web_hint(g) -> bool:
 	var web=g.night.web
-	if not web.active(g) or g.glade.phase in ["flank","track","lock","rush"]: return false
+	if g.glade.phase in ["flank","track","lock","rush"]: return false
+	if g.elapsed-web.burn_at<web.rules.notice:
+		var hits=web.embers.size()
+		g.draw_encounter_label("火墙烧网 · 点燃追兵 × %d"%hits if hits else "火墙已烧掉蛛网",g.FLAME,web.burn_p.y<180)
+		return true
+	if not web.active(g): return false
 	var below=web.p.y<180
-	if g.dash<=0 and web.contains(g.hero):
+	if _web_contact!=null:
+		var cue="按 E 烧网脱身" if web.contains(g.hero) else "按 E 烧网 · 点燃追兵"
+		if g.current()!=g.WOLF: cue="Q 换烬狼 · E 烧网"
+		g.draw_encounter_label(cue,g.GOLD,below)
+	elif g.dash<=0 and web.contains(g.hero):
 		g.draw_encounter_label("踩到蛛网 · 空格冲出" if g.dash_cd<=0 else "走出蛛网 · 追兵更慢",g.GOLD,below)
 	elif web.count>0:
 		g.draw_encounter_label("蛛网减速 · 追兵 × %d"%web.count,g.MINT,below)

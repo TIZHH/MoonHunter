@@ -4,6 +4,8 @@
   "duration": 3.4,
   "hunter": 0.72,
   "runner": 0.32,
+  "limit": 4,
+  "flash": 0.52,
   "grace": 0.42,
   "notice": 1.4
 }

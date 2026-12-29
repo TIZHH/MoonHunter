@@ -188,6 +188,7 @@ var _shield:Texture2D
 var _bat_shield:Texture2D
 var _check:Texture2D
 var _web_mat:Texture2D
+var _web_hot:Texture2D
 var _web_hunter:Texture2D
 var _web_runner:Texture2D
 var _leaf:Texture2D
@@ -651,6 +652,7 @@ func snared(g,e):
 # stay fixed on the ground even as the outer lifetime ring runs down.
 func _weave():
 	var img=Image.create(77,77,false,Image.FORMAT_RGBA8)
+	var hot=Image.create(77,77,false,Image.FORMAT_RGBA8)
 	var mid=Vector2(38,38)
 	for i in 8:
 		var a=Vector2.from_angle(i*PI/4)
@@ -663,12 +665,16 @@ func _weave():
 				var t=j/40.0
 				var point=start.lerp(sag,t).lerp(sag.lerp(end,t),t)
 				var thread=Color("898cd8") if j<5 or j>35 else Color("6269ac")
-				img.set_pixelv(Vector2i(point.round()),thread)
+				var texel=Vector2i(point.round())
+				img.set_pixelv(texel,thread)
+				hot.set_pixelv(texel,Color("ff792e"))
 		for j in 39:
 			var point=Vector2i((mid+a*j).round())
 			var hue=Color("969fe3") if i%2==0 else Color("afb9f1")
 			if j==16 or j==25 or j==36: hue=Color("e0eaff")
 			img.set_pixelv(point,hue)
+			hot.set_pixelv(point,Color("ffe387") if j%4==0 else Color("ffbb49"))
+	_web_hot=ImageTexture.create_from_image(hot)
 	return ImageTexture.create_from_image(img)
 
 func web_floor(g,web):
@@ -708,6 +714,72 @@ func web_feet(g,p,r,hunter):
 		_web_runner=g.Pixels.texture(WEB_KNOT,g.MINT)
 	var foot=p+Vector2.DOWN*(r+11 if hunter else r+4)
 	g.sprite(_web_hunter if hunter else _web_runner,foot,2)
+
+# Mark just the contact knot. The perimeter still belongs to the web timer.
+func web_ready(g,web,point):
+	if _charge_ember==null: _charge_ember=g.Pixels.texture(CHARGE_EMBER,g.FLAME)
+	var at=point.round()
+	var side=Vector2.UP if at.y<=web.p.y else Vector2.DOWN
+	var lift=0 if g.subtle else roundi(2*sin(g.elapsed*12))
+	var badge=at+side*(23+lift)
+	if badge.distance_squared_to(g.hero)<32*32 or not g.FIELD.grow(-16).has_point(badge):
+		badge=at-side*(23+lift)
+	g.sprite(_charge_ember,badge,2)
+	g.diamond(at,8,g.INK)
+	g.diamond(at,6,g.GOLD)
+	g.diamond(at,3,g.FLAME)
+
+# A bright stitch runs from the actual impact to the hub, then branches
+# only towards the positions captured when the runners caught fire.
+func _web_stitch(g,a,b,t):
+	if t<0 or t>=1.45: return
+	var h=a.lerp(b,minf(t,1)).round()
+	var tail=a.lerp(b,clampf(t-0.54,0,1)).round()
+	var alpha=minf(1,(1.45-t)*2.3)
+	g.draw_line(tail,h,Color(Color("bf442c"),alpha),7)
+	g.draw_line(tail,h,Color(g.GOLD,alpha),3)
+	g.draw_rect(Rect2(h-Vector2(3,3),Vector2(6,6)),Color(g.WHITE,alpha))
+	if not g.subtle:
+		var flame=h-Vector2(0,7)
+		g.sprite(_charge_ember,flame,1,Color(Color.WHITE,alpha),a.x>b.x)
+
+func web_burn(g,web):
+	var t=(g.elapsed-web.burn_at)/web.rules.flash
+	if t<0 or t>=1: return
+	# A pre-cast wall may consume the web before its first visible frame.
+	if _web_mat==null: _web_mat=_weave()
+	if _charge_ember==null: _charge_ember=g.Pixels.texture(CHARGE_EMBER,g.FLAME)
+	var p=web.burn_p.round()
+	var scale=web.rules.radius/38.0
+	var origin=(p-Vector2.ONE*38.5*scale).round()
+	var point=(web.contact-origin)/scale
+	var alpha=clampf((1-t)*2.2,0,1)
+	# Reveal the hot copy of the same pixel threads outwards from the
+	# contact texel. No new textures are generated during the animation.
+	var size=ceilf(2+t*122)
+	var region=Rect2(point.floor()-Vector2.ONE*size,Vector2.ONE*size*2).intersection(Rect2(0,0,77,77))
+	g.sprite(_web_mat,p,scale,Color(Color.WHITE,0.65*alpha))
+	if region.has_area():
+		var dest=Rect2(origin+region.position*scale,region.size*scale)
+		g.draw_texture_rect_region(_web_hot,dest,region,Color(Color.WHITE,alpha))
+	_web_stitch(g,web.contact,p,t/0.27)
+	var spread=(t-0.27)/0.36
+	for i in web.embers.size():
+		var target=web.embers[i]
+		_web_stitch(g,p,target,spread)
+		if spread<1: continue
+		var age=(t-0.63)/0.37
+		for side in SIDES:
+			var spark=target+Vector2(side*(10+age*18),-12-age*21)
+			g.draw_rect(Rect2(spark.round(),Vector2(4,6)),Color(g.GOLD,alpha))
+	if g.subtle or spread<=0: return
+	# Small tongues follow the eight spokes even when the player escapes
+	# by burning an empty web. Keep these well below the hit flashes.
+	for i in 8:
+		var progress=clampf(spread*0.79-i%3*0.09,0,1)
+		if progress<=0: continue
+		var tip=p+Vector2.from_angle(i*PI/4)*web.rules.radius*progress
+		g.sprite(_charge_ember,tip.round()-Vector2(0,6),1,Color(Color.WHITE,alpha),i%2==0)
 
 func web_catch(g,f,t):
 	var alpha=minf(1.0,(1-t)*3)

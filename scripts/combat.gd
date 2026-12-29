@@ -1855,7 +1855,7 @@ func fire_wall(origin,dir,card,active_cast=false):
 		if feather!=Vector2.ZERO:
 			dir=feather
 		elif mouse!=null and mouse.mouse_turned and not mouse.mouse_blocked and night.creatures.mouse.available(self,mouse):
-			dir=_mouse_wall_facing(origin,dir,card,move,mouse.lock)
+			dir=_edge_wall_facing(origin,dir,card,move,mouse.lock)
 		else:
 			var incoming=night.fire_charge.incoming(self)
 			if incoming!=null:
@@ -1864,6 +1864,8 @@ func fire_wall(origin,dir,card,active_cast=false):
 				dir=-incoming.dir
 				var offset=clampf((incoming.p-origin).dot(dir),0.0,night.fire_charge.rules.offset)
 				origin+=dir*(offset-move.offset)
+			elif night.web.active(self) and (night.web.contains(hero) or night.web.has_fuel(self)):
+				dir=_edge_wall_facing(origin,dir,card,move,night.web.p,true)
 	return _wall_segment(origin,dir,card,move)
 
 func _wall_segment(origin,dir,card,move):
@@ -1871,11 +1873,15 @@ func _wall_segment(origin,dir,card,move):
 	var center=origin if card==THROW else origin+dir*move.offset
 	return [center.clamp(FIELD.position+axis.abs(),FIELD.end-axis.abs()),axis]
 
-func _mouse_wall_facing(origin,original,card,move,point):
+func _wall_reaches(wall,point,silk):
+	if silk: return night.web.touch(self,wall[0],wall[1])!=null
+	return grass.overlaps(self,point,wall[0],wall[1])
+
+func _edge_wall_facing(origin,original,card,move,point,silk=false):
 	var delta=point-origin
 	if delta==Vector2.ZERO: return original
 	var wall=_wall_segment(origin,original,card,move)
-	if grass.overlaps(self,point,wall[0],wall[1]): return original
+	if _wall_reaches(wall,point,silk): return original
 	# Project the patch onto the wall. Beyond the end of the segment,
 	# rotate the nearer tip toward it instead of extending the wall.
 	var angle=minf(acos(minf(1,move.offset/delta.length())),atan2(move.half_length,move.offset))
@@ -1884,8 +1890,31 @@ func _mouse_wall_facing(origin,original,card,move,point):
 	for turn in [angle,-angle]:
 		var facing=axis.rotated(turn)
 		wall=_wall_segment(origin,facing,card,move)
-		if grass.overlaps(self,point,wall[0],wall[1]): return facing
+		if _wall_reaches(wall,point,silk): return facing
 	return original
+
+# Use the wolf's own clock, card and target, including when previewing a
+# switch. This query must never change the hunter's aim or spend the web.
+func web_cast_contact():
+	if not night.web.active(self) or WOLF not in pair: return null
+	var reserve=current()!=WOLF
+	if reserve and (mask_cd>0 or other_card_cd>0): return null
+	if not reserve and card_cd>0: return null
+	if not night.web.contains(hero) and not night.web.has_fuel(self): return null
+	var card=next_card()
+	if reserve: card=-1 if other_deck.is_empty() else collection[other_deck[other_slot]]
+	var near=auto_target(hero,WOLF) if not manual else null
+	var dir=aim
+	if manual:
+		if cursor.distance_to(hero)>4: dir=hero.direction_to(cursor)
+	else:
+		dir=hero.direction_to(near.p) if near!=null and near.p!=hero else look
+	var origin=hero
+	if card==THROW:
+		var mark=cursor if manual else (near.p if near!=null else hero+dir*140)
+		origin=cast_point(WOLF,card,mark)
+	var wall=fire_wall(origin,dir,card,true)
+	return night.web.touch(self,wall[0],wall[1])
 
 func card_tip(card):
 	if card==FUSE and ranked(card): return "首枪铺火线，两轮普攻引爆" if current()==WOLF else "普攻 2 次早爆，或等 3 秒"
@@ -2326,6 +2355,7 @@ func entry(mask,origin,dir,point,mult,card=WIND,element=-1,plus=false,cast_by_pl
 					z.feather_guard=true
 					z.mouse_wall=true
 					z.charge_wall=true
+					night.web.burn(self,z)
 				# A passive fire road shares this hitbox but must leave a dash possible.
 				if cast_by_player and hunt.route==2 and free_build.active:
 					z.briar_wall=true
