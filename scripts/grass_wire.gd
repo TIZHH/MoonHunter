@@ -87,14 +87,14 @@ func entry(g,origin,dir,reach,radius) -> float:
 	var along=(origin+dir*distance-start).dot(axis)
 	return distance if along>=0 and along<=start.distance_to(finish) else -1.0
 
-func _charger(g,e) -> bool:
+func ordinary_charger(g,e) -> bool:
 	if e.k!=1 or e.hp<=0 or e.ice>0 or e.get("bound_until",0)>g.elapsed: return false
 	if e.get("night_elite",false) or e.has("clash_pair") or e.has("species") or e.has("breed"): return false
 	return e.charge>0 or (e.windup>0 and e.rays.is_empty())
 
 func _available(g,e) -> bool:
 	if not active or left<=0 or rest>0 or not g.night.active or not g.glade.active: return false
-	return _charger(g,e) and not _locked(g) and not g.night.snare.holds_wire(g)
+	return ordinary_charger(g,e) and not _locked(g) and not g.night.snare.holds_wire(g)
 
 # Unlike a pounce, a charge does not trip on the plants themselves.
 # Include the round ends but never the extended discharge of a focused wire.
@@ -116,7 +116,7 @@ func _first(g,e,seconds:float,preview:bool) -> bool:
 			later=true
 			continue
 		if not preview and (not later or other.charge<=0): continue
-		if not _charger(g,other): continue
+		if not ordinary_charger(g,other): continue
 		var delay=maxf(0,other.windup)
 		if delay>seconds: continue
 		var travel=other.charge if other.charge>0 else g.charge_length(other.p,other.dir)
@@ -130,13 +130,13 @@ func _first(g,e,seconds:float,preview:bool) -> bool:
 		elif arrival<seconds: return false
 	return true
 
-func charge_preview(g,e):
+func charge_preview(g,e,check_hunter=true):
 	if not _available(g,e): return null
 	var travel=e.charge if e.charge>0 else g.charge_length(e.p,e.dir)
 	if travel<=0: return null
 	var finish=e.p+e.dir*travel
 	var at=_crossing(g,e,finish)
-	if at<0 or _hunter_first(g,e,finish,at): return null
+	if at<0 or (check_hunter and _hunter_first(g,e,finish,at)): return null
 	var seconds=maxf(0,e.windup)+at*travel/g.CHARGE_SPEED
 	if seconds>=left or not _first(g,e,seconds,true): return null
 	return e.p.lerp(finish,at)
@@ -149,6 +149,8 @@ func intercept(g,e,finish:Vector2) -> bool:
 		g.hurt("冲锋",e.p-g.hero)
 	charge_at=g.elapsed
 	charge_point=e.p.lerp(finish,at)
+	g.night.fire_charge.travel(g,e,charge_point,true)
+	if e.has("fire_origin"): g.night.fire_charge.clear(e)
 	e.p=charge_point
 	e.charge=0.0
 	e.windup=0.0

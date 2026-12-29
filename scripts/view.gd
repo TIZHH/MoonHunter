@@ -911,6 +911,7 @@ func draw_effect(f):
 		"tower_cut": creature_cues.tower_cut(self,f,t)
 		"reaver_cut": creature_cues.reaver_cut(self,f,t)
 		"feather_burst": creature_cues.feather_burst(self,f,t)
+		"charge_ember": creature_cues.charge_ember(self,f,t)
 		"sweep_aside": creature_cues.sweep_aside(self,f,t)
 		"sweep_grass": creature_cues.sweep_grass(self,f,t)
 		"chime_return": creature_cues.chime_return(self,f,t)
@@ -1552,6 +1553,7 @@ func draw_fight():
 	var healer=null
 	for e in enemies:
 		if e.hp<=0: continue
+		if e.has("fire_origin"): creature_cues.fire_charge(self,e)
 		draw_monster(e)
 		if e.windup>0 and e.has("patient"): healer=e
 	# Draw above the ground shadows but below attacks and warnings.
@@ -2201,6 +2203,10 @@ func draw_hud(slam_left=0.0):
 		var note="一星先冲 · 侧移躲开" if duo==1 else ("二星锁定 · 再次侧移" if duo==2 else "二星待命 · 等红线")
 		if wire_cue: note="雷盾就位 · 只能挡一冲"
 		draw_encounter_label(note,MINT if wire_cue else GOLD)
+	elif night.active and not wire_notice and glade.phase not in ["flank","track","lock","rush"] and slam_left<=0 and elapsed-night.fire_charge.fired_at<night.fire_charge.rules.notice:
+		draw_encounter_label("冲锋传火 · 追兵着火",FLAME)
+	elif night.active and not wire_notice and slam_left<=0 and glade.phase not in ["flank","track","lock","rush"] and night.fire_charge.prompt(self):
+		draw_encounter_label("按 E 放火墙 · 侧移躲开",GOLD)
 	elif show_wisp: wisp_art.hud(self)
 	elif spiders.active and spider_art.visible(self): spider_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif mill.active: mill_art.hud(self,raid.is_empty() and slam_left<=0)

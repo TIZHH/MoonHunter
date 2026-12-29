@@ -1080,6 +1080,7 @@ func end_double_charge(e):
 	e.erase("duo_at")
 
 func interrupt_attack(e,color):
+	if e.has("fire_origin"): night.fire_charge.clear(e)
 	if e.has("clash_pair"):
 		night.clash.cancel()
 		fx("interrupt",e.p,color,0.34)
@@ -1311,6 +1312,7 @@ func damage(e,amount,direct=true,owner=-1,origin=null):
 	e.hp -= amount
 	e.hurt = 0.075
 	if e.hp>0: return
+	if e.has("fire_origin"): night.fire_charge.clear(e)
 	if is_same(e,night.creatures.runner): night.creatures.runner=null
 	if e.get("species","")=="reaver": night.creatures.reaver.cancel(self,e)
 	if is_same(e,night.snare.spider): night.snare.cancel(e)
@@ -1846,11 +1848,19 @@ func fire_wall(origin,dir,card,active_cast=false):
 	var move=Book.technique(WOLF,card)
 	if active_cast and night.active and card<0 and not manual:
 		var mouse=night.creatures.runner
-		if mouse!=null and mouse.mouse_turned and not mouse.mouse_blocked and night.creatures.mouse.available(self,mouse):
-			# Only assist a missed interception. The wall still needs to reach
-			# the grass after clipping, and incoming feathers take priority.
+		var feather=night.fire_guard.facing(self,Vector2.ZERO)
+		if feather!=Vector2.ZERO:
+			dir=feather
+		elif mouse!=null and mouse.mouse_turned and not mouse.mouse_blocked and night.creatures.mouse.available(self,mouse):
 			dir=_mouse_wall_facing(origin,dir,card,move,mouse.lock)
-		dir=night.fire_guard.facing(self,dir)
+		else:
+			var incoming=night.fire_charge.incoming(self)
+			if incoming!=null:
+				# Leave a stretch of the rush clear for carrying embers.
+				# Never throw the wall beyond an approaching runner.
+				dir=-incoming.dir
+				var offset=clampf((incoming.p-origin).dot(dir),0.0,night.fire_charge.rules.offset)
+				origin+=dir*(offset-move.offset)
 	return _wall_segment(origin,dir,card,move)
 
 func _wall_segment(origin,dir,card,move):
@@ -2312,6 +2322,7 @@ func entry(mask,origin,dir,point,mult,card=WIND,element=-1,plus=false,cast_by_pl
 				if cast_by_player and night.active:
 					z.feather_guard=true
 					z.mouse_wall=true
+					z.charge_wall=true
 				# A passive fire road shares this hitbox but must leave a dash possible.
 				if cast_by_player and hunt.route==2 and free_build.active:
 					z.briar_wall=true
@@ -3983,8 +3994,10 @@ func update_enemy(e,dt,lure):
 		if e.k==1 and grass_wire.left>0 and grass_wire.intercept(self,e,finish):
 			if e.has("duo_order"): end_double_charge(e)
 			return
+		if e.k==1 and night.active: night.fire_charge.travel(self,e,finish)
 		e.charge-=travel
 		e.p=finish
+		if e.charge<=0 and e.has("fire_origin"): night.fire_charge.clear(e)
 		if e.charge<=0 and e.has("duo_order"): end_double_charge(e)
 	elif e.windup>0:
 		e.windup-=dt

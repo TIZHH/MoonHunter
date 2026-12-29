@@ -25,6 +25,7 @@
     "shatter": {"priority":6,"text":"换面碎冰 · 霜鸦减速，烬狼首枪击伤周围敌人"},
     "grass_shatter": {"priority":6.1,"text":"火铳借霜 · 烬狼首枪穿过冰草，碎冰击伤周围敌人"},
     "wire_charge": {"priority":6.16,"text":"雷网截冲 · 鸣鹿架网挡住冲锋，沿线放电"},
+    "fire_charge": {"priority":6.14,"text":"冲锋传火 · 冲锋怪穿过火墙，点燃沿途的追兵"},
     "fox_parry": {"priority":6.15,"text":"赤狐截扑 · 回旋斩挡住了影豹的飞扑"},
     "sweep": {"priority":6.25,"text":"诱镰开路 · 借刃螳的横扫推开追兵"},
     "reaver_cut": {"priority":6.3,"text":"借刃开路 · 引回程飞刃击中追兵"},

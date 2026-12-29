@@ -155,6 +155,22 @@ const CHARGE_STAR=[
 	"....bab....",
 	"....bbb...."
 ]
+const CHARGE_EMBER=[
+	".....bb....",
+	"....baab...",
+	"....byab...",
+	".bb.bbyab..",
+	".bab.byaab.",
+	".baabbyyab.",
+	"bayabyyyabb",
+	"bayyyyyyaab",
+	"bayywwayyab",
+	"baywwwwyyab",
+	".baywwyyab.",
+	"..baaaaab..",
+	"...bbbbb..."
+]
+var _charge_ember:Texture2D
 var _charge_star:Texture2D
 var _gold_bell:Texture2D
 var _tower_bell:Texture2D
@@ -803,6 +819,42 @@ func feather_burst(g,f,t):
 		g.diamond(f.p,25*flash,Color(f.c,flash))
 		g.diamond(f.p,16*flash,Color(g.WHITE,flash))
 
+# Draw behind the runner, never ahead of it or past the actual wall contact.
+func fire_charge(g,e):
+	var span=minf(g.night.fire_charge.rules.trail,(e.p-e.fire_origin).dot(e.dir))
+	var cross=e.dir.orthogonal()
+	var phase=0 if g.subtle else floori(g.elapsed*21)
+	for d in range(floori((span-9)/5)*5,10,-5):
+		var heat=1.0-d/span
+		var flicker=(phase+floori(d/5))%3-1
+		var at=(e.p-e.dir*d+cross*flicker*2).round()
+		var size=Vector2.ONE*(3+roundi(heat*6))
+		g.draw_rect(Rect2(at-size,size*2),Color("bb3c23"))
+		size-=Vector2.ONE*2
+		g.draw_rect(Rect2(at-size,size*2),g.FLAME if heat<0.5 else g.GOLD)
+		if heat>0.64:
+			g.draw_rect(Rect2(at-Vector2(2,2),Vector2(4,4)),g.WHITE)
+		if not g.subtle and flicker!=0 and d>20:
+			var spark=at+cross*flicker*12
+			g.draw_rect(Rect2(spark.round()-Vector2(2,2),Vector2(4,4)),g.GOLD)
+
+# The contact badge marks the hit site, separate from the small burn
+# indicator. Low FX keeps this flame still and skips the sparks.
+func charge_ember(g,f,t):
+	if _charge_ember==null: _charge_ember=g.Pixels.texture(CHARGE_EMBER,g.FLAME)
+	var alpha=minf(1,3*(1-t))
+	var up=f.p.y>g.FIELD.position.y+f.r+42
+	var lift=Vector2.UP if up else Vector2.DOWN
+	var badge=f.p+lift*(f.r+23+(0 if g.subtle else 15*t))
+	g.sprite(_charge_ember,badge,2,Color(Color.WHITE,alpha))
+	if g.subtle: return
+	var axis=Vector2.from_angle(f.a)
+	for side in SIDES:
+		var dir=axis.orthogonal()*side
+		var spark=(f.p+dir*(f.r+21*t)+axis*(12*t)-Vector2.DOWN*(14*t)).round()
+		g.draw_rect(Rect2(spark-Vector2(4,4),Vector2(8,8)),Color(f.c,1-t))
+		g.draw_rect(Rect2(spark-Vector2(2,2),Vector2(4,4)),Color(g.GOLD,1-t))
+
 # A hollow pair waits. Only a real lock fills the cores and turns them red.
 # Mount the stars behind the runner, away from its lane and the wire shield.
 func double_charge(g,e):
@@ -817,6 +869,7 @@ func double_charge(g,e):
 		var site=(e.p+side*gap).clamp(safe.position,safe.end)
 		if (site-e.p).dot(side)<gap-1: continue
 		var score=-side.dot(axis)
+		if e.has("fire_origin") and score>0.7: score-=1.5
 		if site.distance_squared_to(g.hero)<42*42: score-=2
 		if score>best:
 			best=score
