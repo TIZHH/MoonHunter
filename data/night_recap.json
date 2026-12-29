@@ -38,6 +38,7 @@
     "sweep_grass": {"priority":6.4,"text":"横扫入草 · 追兵撞上萤草或雷网"},
     "chime": {"priority":6.35,"text":"守住环心 · 把铃声送回咒铃师"},
     "shell": {"priority":6.5,"text":"借火破盾 · 击杀蓄爆的火囊兽，炸开盾甲虫的金盾"},
+    "hammer_shell": {"priority":6.48,"text":"引锤破盾 · 借重甲落锤震开盾甲虫的金盾"},
     "bat_shell": {"priority":6.45,"text":"引翼撞盾 · 侧移让暮翼蝠撞开盾甲虫的金盾"},
     "clash": {"priority":7,"text":"引冲破甲 · 冲锋怪撞上重甲，两敌破甲"},
     "grass": {"priority":8,"text":"萤草截停月角王 · 获得金星，刷新上场 E"},

@@ -167,6 +167,43 @@ func _guard_site(g,room,side):
 		axis=-axis
 	return null
 
+# Keep a sidestep clear. Recheck when the escort actually enters:
+# the hunter may have moved between the elite and the scheduled pack.
+func _shell_exit(g,room):
+	var r=rules.hammer_shell
+	var toward=-1 if g.hero.y>=g.CENTER.y else 1
+	for side in [toward,-toward]:
+		var escape=g.hero+Vector2.DOWN*side*r.exit
+		if not room.has_point(escape): continue
+		var clear=true
+		for e in g.enemies:
+			if e.hp<=0: continue
+			var foot=Geometry2D.get_closest_point_to_segment(e.p,g.hero,escape)
+			if foot.distance_squared_to(e.p)<(e.r+r.clearance)**2:
+				clear=false
+				break
+		if clear: return side
+	return 0
+
+func _hammer_site(g,room,side):
+	var r=rules.hammer_shell
+	if not _can_introduce(g,"beetle") or _shell_exit(g,room)==0: return null
+	var axis=Vector2.RIGHT if side%2==0 else Vector2.LEFT
+	for flip in 2:
+		var point=g.hero+axis*r.depth
+		var front=g.hero+axis*r.front
+		if room.has_point(point) and _layout._free(g,point,3) and _layout._free(g,front,0): return point
+		axis=-axis
+	return null
+
+func _beetle_site(g,room,guard):
+	var r=rules.hammer_shell
+	if not _can_introduce(g,"beetle") or g.hero.distance_to(guard.p)<r.front+_layout.rules.spacing: return null
+	var point=g.hero.move_toward(guard.p,r.front)
+	if not room.has_point(point) or not _layout._free(g,point,0): return null
+	var side=_shell_exit(g,room)
+	return {"point":point,"exit":side} if side!=0 else null
+
 func _clear_lane(g,room,p,kind):
 	# Keep reinforcements arriving during the charge behind the two sides
 	# instead of directly above/below the hunter's sidestep. Retain the
@@ -213,6 +250,9 @@ func _elite(g):
 		var row=_layout.rules.formations.cross[i]
 		var volley=kind==3 and float(minute) in rules.escort.minutes
 		var p=_guard_site(g,room,side) if volley else null
+		var lead=kind==3 and minute==rules.hammer_shell.minute and not volley
+		if lead: p=_hammer_site(g,room,side)
+		lead=lead and p!=null
 		if i<pair.size(): p=pair[i]
 		if p==null: p=_layout._site(g,room,side,lane,0.0,row,kind)
 		if p==null: p=_layout._site(g,room,side,lane,0.0,row,0)
@@ -226,6 +266,7 @@ func _elite(g):
 		e.speed*=rules.elite_speed*_speed(g)
 		if kind==3:
 			if volley: e.volley_guard=true
+			if lead: e.shell_due=true
 			e.slam=Vector2.ZERO
 			e.escort_due=true
 			e.hammer_hint=g.elapsed+rules.hammer.hint
@@ -261,7 +302,9 @@ func _flank_site(g,room,guard,index):
 	var r=rules.hammer
 	var axis=g.hero.direction_to(guard.p)
 	var side=axis.orthogonal()
-	if side.dot(g.CENTER-guard.p)<0: side=-side
+	if guard.has("shell_exit"):
+		if side.y*guard.shell_exit>0: side=-side
+	elif side.dot(g.CENTER-guard.p)<0: side=-side
 	var depth=maxf(r.approach,g.hero.distance_to(guard.p)-r.lead)
 	var p=g.hero+axis*depth+side*r.flank_offsets[index]
 	p=p.clamp(room.position,room.end)
@@ -735,7 +778,7 @@ func pack(g,reaver_from_left=false):
 			wing_sites=_moth_sites(g,room)
 		# Adjacent packs retain their bodies and timing. Approach from
 		# the flanks without aiming an extra charge or arrow at the gap.
-		for intro in [duo,arrow,web,wings,pair,rules.bomb_intro,rules.reaver_intro,rules.mantis_intro,rules.oracle_intro]:
+		for intro in [duo,arrow,web,wings,pair,rules.hammer_shell,rules.bomb_intro,rules.reaver_intro,rules.mantis_intro,rules.oracle_intro]:
 			if _minute!=intro.minute or _batch==intro.batch or absi(_batch-int(intro.batch))>intro.clear_batches: continue
 			plain_flank=true
 			flank=true
@@ -752,6 +795,7 @@ func pack(g,reaver_from_left=false):
 	# Spend at most two slots and leave a runner in front. A blocked site
 	# or a full class falls back to the same ordinary runner, never a retry.
 	var volley=escort!=null and escort.get("volley_guard",false)
+	var beetle=_beetle_site(g,room,escort) if escort!=null and escort.get("shell_due",false) else null
 	var archer=volley and count>=2 and _alive[2]<pattern.caps[1]
 	if volley and not archer: _recruit_archer(g,escort)
 	var armored=false
@@ -769,7 +813,10 @@ func pack(g,reaver_from_left=false):
 		if kind==2 and _minute==rules.ember_intro.minute and _batch+1==rules.ember_intro.batch: kind=0
 		if (kind==3 and armored) or (kind>0 and _alive[kind]>=pattern.caps[kind-1]): kind=0
 		var point=null
-		if not web_sites.is_empty():
+		if beetle!=null:
+			kind=0
+			if i==0: point=beetle.point
+		elif not web_sites.is_empty():
 			kind=0
 			point=web_sites[i]
 		elif not arrow_sites.is_empty():
@@ -832,7 +879,14 @@ func pack(g,reaver_from_left=false):
 		if rank:
 			e.rank_until=g.elapsed+r.mark
 			e.wing=index>=2
-		if not web_sites.is_empty():
+		if beetle!=null and i==0:
+			g.night.creatures.assign(g,e,"beetle",scale*rules.hammer_shell.health,speed)
+			e.hammer_beetle=true
+			escort.hammer_hint=g.elapsed+rules.hammer.hint
+			escort.shell_guard=true
+			escort.shell_exit=beetle.exit
+			escort.cd=rules.hammer_shell.delay
+		elif not web_sites.is_empty():
 			e.web_intro=true
 			if i==0:
 				g.night.creatures.assign(g,e,"spider",scale*web.health,speed)

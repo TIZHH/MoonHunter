@@ -185,7 +185,8 @@ var _charge_star:Texture2D
 var _gold_bell:Texture2D
 var _tower_bell:Texture2D
 var _shield:Texture2D
-var _bat_shield:Texture2D
+var _gold_shield:Texture2D
+var _hammer_shield:Texture2D
 var _check:Texture2D
 var _web_mat:Texture2D
 var _web_hot:Texture2D
@@ -345,27 +346,46 @@ func reaver_blade(g,b):
 	g.sprite(frames[index],p,2,Color("8ea9cbba") if spent else g.WHITE)
 
 # Gold predicts a break. The mint shield and timer only appear on contact.
-# Keep this marker off the remaining flight path, even at the field edge.
-func _swoop_shield(g,e,beetle):
-	if _bat_shield==null: _bat_shield=g.Pixels.texture(g.impact_art.BROKEN_SHIELD,g.GOLD)
+# Keep this marker off the flight path or hammer shaft and the red rim.
+func _shield_preview(g,e,beetle,hammer=false):
+	if hammer and _hammer_shield==null:
+		# A solid gold face stays readable over grass and the red countdown.
+		var rows=[]
+		for row in g.impact_art.BROKEN_SHIELD: rows.append(row.replace("a","w").replace("c","a"))
+		_hammer_shield=g.Pixels.texture(rows,g.GOLD)
+	elif not hammer and _gold_shield==null: _gold_shield=g.Pixels.texture(g.impact_art.BROKEN_SHIELD,g.GOLD)
+	var end=e.slam if hammer else e.lock
 	var best=-INF
 	var side=Vector2.DOWN
 	for dir in BADGE_DIRS:
 		var p=beetle.p+dir*(beetle.r+39)
 		if not g.FIELD.has_point(p): continue
-		var path=Geometry2D.get_closest_point_to_segment(p,e.p,e.lock)
+		var path=Geometry2D.get_closest_point_to_segment(p,e.p,end)
 		var gap=minf(p.distance_squared_to(path),p.distance_squared_to(g.hero))
+		if hammer:
+			var rim_gap=absf(p.distance_to(end)-g.SLAM_RADIUS)
+			gap=minf(gap,4*rim_gap*rim_gap)
+			for plant in g.glade.patches:
+				gap=minf(gap,p.distance_squared_to(plant))
 		if gap>best:
 			best=gap
 			side=dir
 		if gap>=46*46: break
 	var badge=(beetle.p+side*(beetle.r+39)).round()
-	g.sprite(_bat_shield,badge,2)
+	g.sprite(_hammer_shield if hammer else _gold_shield,badge,2)
 	g.night.forms.chevron(g,badge-side*21,-side,5,g.MINT)
+
+func hammer_shields(g,guard) -> bool:
+	var ready=false
+	for target in g.enemies:
+		if g.night.hammer.can_break(g,guard,target):
+			_shield_preview(g,guard,target,true)
+			ready=true
+	return ready
 
 func _swoop(g,e,r):
 	var beetle=g.night.creatures.bat.preview(g,e)
-	if beetle!=null: _swoop_shield(g,e,beetle)
+	if beetle!=null: _shield_preview(g,e,beetle)
 	# Only the remaining segment is dangerous. The two rounded ends follow
 	# the same swept contact radius as the bat, including at a clipped wall.
 	var start=e.launch if e.windup>0 else e.p

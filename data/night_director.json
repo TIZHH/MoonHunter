@@ -15,6 +15,11 @@
     "push": 124, "clearance": 40, "life": 0.38, "stop": 0.04,
     "hint": 3.0, "notice": 1.05, "warning_gap": 0.25
   },
+  "hammer_shell": {
+    "minute": 6, "batch": 21, "clear_batches": 1,
+    "depth": 392, "front": 248, "health": 1.65,
+    "exit": 154, "clearance": 34, "delay": 1.55
+  },
   "escort": {
     "minutes": [12, 15], "depth": 350, "angles": [0, 24, -24, 48, -48, 72, -72],
     "archer": [174, 148, 198], "lantern": [88, 110, 62], "reuse": 270

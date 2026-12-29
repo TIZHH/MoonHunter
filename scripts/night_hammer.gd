@@ -32,6 +32,13 @@ func ordinary_runner(e):
 func in_blast(g,point,e):
 	return ordinary_runner(e) and e.p.distance_squared_to(point)<=g.SLAM_RADIUS*g.SLAM_RADIUS
 
+# Lock only the ground. A shield can leave the circle or crack from a
+# different counter between the preview and the first hammer landing.
+func can_break(g,guard,e) -> bool:
+	if not g.night.active or not g.night.creatures._armored(g,e): return false
+	if not guard.has("slam") or not enabled(g,guard) or guard.get("practice_hammer",false): return false
+	return e.p.distance_squared_to(guard.slam)<=g.SLAM_RADIUS*g.SLAM_RADIUS
+
 # Prefer a radial push. At a wall or when the hunter just dodged into the
 # path of the push, fan out to the nearest clear side instead.
 const ANGLES=[0.0,PI/4,-PI/4,PI/2,-PI/2]
@@ -64,10 +71,13 @@ func strike(g,guard):
 	caught=g.in_slam(guard.slam) and g.invul<=0
 	scattered=false
 	for e in g.enemies:
-		if not in_blast(g,guard.slam,e): continue
-		e.push=direction(g,guard,e)*r.push
-		scattered=true
+		if in_blast(g,guard.slam,e):
+			e.push=direction(g,guard,e)*r.push
+			scattered=true
+		elif can_break(g,guard,e):
+			g.night.creatures._break_shell(g,e,"hammer_shell")
 	if not scattered: return
 	g.fx("hammer_wave",guard.slam,g.GOLD,r.life,g.SLAM_RADIUS,Vector2.ZERO,guard.dir.angle())
-	g.play_fx("crack")
+	# A simultaneous shell break already played this sound.
+	if g.night.creatures.shell_at!=g.elapsed: g.play_fx("crack")
 	if not g.subtle: g.impact_time=maxf(g.impact_time,r.stop)

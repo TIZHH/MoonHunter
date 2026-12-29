@@ -68,6 +68,7 @@ var _arrow_cut=null
 var _cut_dir=Vector2.ZERO
 var _arrow_miss=false
 var web_contact=null
+var hammer_shell_ready=false
 
 func _stamp(rows,main,highlight,shade):
 	var image=Image.create(rows[0].length(),rows.size(),false,Image.FORMAT_RGBA8)
@@ -522,6 +523,7 @@ func shell_hint(g) -> bool:
 		return true
 	if g.elapsed-c.shell_at<c.by_id.beetle.notice:
 		var message="引翼撞盾" if c.shell_source=="bat_shell" else "借火破盾"
+		if c.shell_source=="hammer_shell": message="引锤破盾"
 		for e in g.enemies:
 			if e.hp<=0 or e.get("shell_until",0)<=g.elapsed: continue
 			message+=" · 靠近出刀" if g.current()==g.FOX else " · 正面追击"
@@ -537,6 +539,29 @@ func shell_hint(g) -> bool:
 		return true
 	return false
 
+# The reserved lane can close before the hammer locks. Only point away
+# from the centre, with enough time and room to clear the actual circle.
+func hammer_exit(g,guard) -> int:
+	var side=guard.get("shell_exit",0)
+	if not guard.has("shell_guard") or side==0 or g.dash>0: return 0
+	var offset=g.hero-guard.slam
+	if offset.y*side<0 or not g.in_slam(guard.slam): return 0
+	var distance=sqrt(maxf(0,g.SLAM_RADIUS**2-offset.x**2))-absf(offset.y)+g.PLAYER_RADIUS
+	var end=g.hero+Vector2(0,side*distance)
+	if not g.FIELD.has_point(end): return 0
+	var speed=g.hunter.walk_speed*g.free_build.speed()
+	var web=g.night.web
+	if web.active(g) and web.contains(Geometry2D.get_closest_point_to_segment(web.p,g.hero,end)):
+		speed*=web.rules.hunter
+	if speed*guard.windup<distance: return 0
+	for e in g.enemies:
+		if e.hp<=0: continue
+		var foot=Geometry2D.get_closest_point_to_segment(e.p,g.hero,end)
+		var approach=g.hero.distance_to(foot)/speed*e.speed
+		var margin=maxf(g.night.director.rules.hammer_shell.clearance,g.PLAYER_RADIUS+approach)
+		if foot.distance_squared_to(e.p)<(e.r+margin)**2: return 0
+	return side
+
 func hammer_hint(g) -> bool:
 	if g.glade.phase in ["flank","track","lock","rush"]: return false
 	var hammer=g.night.hammer
@@ -544,11 +569,14 @@ func hammer_hint(g) -> bool:
 	var archer=shot.archer
 	if archer!=null and (archer.hp<=0 or archer.windup<=0): archer=null
 	var early=false
+	var lesson=false
 	# A locked hammer takes priority over advice about another approaching one.
 	for guard in g.enemies:
 		if not guard.has("slam") or not hammer.enabled(g,guard): continue
 		if guard.windup<=0:
-			if g.elapsed<guard.get("hammer_hint",0.0): early=true
+			if g.elapsed<guard.get("hammer_hint",0.0):
+				early=true
+				if guard.has("shell_guard"): lesson=true
 			continue
 		var inside=g.in_slam(guard.slam)
 		if archer!=null and is_same(archer.get("volley_guard"),guard):
@@ -556,6 +584,12 @@ func hammer_hint(g) -> bool:
 				g.draw_encounter_label("躲开红圈和箭线！射手还会放箭",g.RED)
 			elif inside: g.draw_encounter_label("快走出红圈！重锤会反击射手",g.RED)
 			else: g.draw_encounter_label("留在圈外 · 金箭会反击射手",g.GOLD)
+		elif hammer_shell_ready:
+			var cue="快走出红圈 · 重锤能破盾" if inside else "留在圈外 · 等落锤破盾"
+			if inside:
+				var side=hammer_exit(g,guard)
+				if side!=0: cue="向上走出红圈 · 引锤破盾" if side<0 else "向下走出红圈 · 引锤破盾"
+			g.draw_encounter_label(cue,g.RED if inside else g.GOLD,guard.slam.y<220)
 		elif inside: g.draw_encounter_label("快走出红圈！落锤会砸开追兵",g.RED)
 		else: g.draw_encounter_label("留在圈外 · 带金箭头的追兵会被推开",g.GOLD)
 		return true
@@ -570,6 +604,10 @@ func hammer_hint(g) -> bool:
 	if g.elapsed-shot.last_return<shot.rules.notice:
 		g.draw_encounter_label("重锤断箭 · 灯灵暂时无法治疗" if shot.stopped_heal else "重锤断箭 · 反击射手",g.MINT)
 		return true
+	# The same hammer can push back runners and break a shell. Give the
+	# short attack opening the label; the push arrows still show the exit.
+	var c=g.night.creatures
+	if c.shell_source=="hammer_shell" and g.elapsed-c.shell_at<c.by_id.beetle.notice: return false
 	if hammer.scattered and not hammer.caught and g.elapsed-hammer.landed<g.night.director.rules.hammer.notice:
 		g.draw_encounter_label("追兵被砸开了，趁现在脱身",g.MINT)
 		return true
@@ -578,6 +616,11 @@ func hammer_hint(g) -> bool:
 			if e.k==2 and e.hp>0 and e.has("volley_guard") and hammer.enabled(g,e.volley_guard):
 				g.draw_encounter_label("射手跟着重甲 · 引锤砸箭线，红圈亮起再走",g.GOLD)
 				return true
+		if lesson:
+			for e in g.enemies:
+				if e.has("hammer_beetle") and c._armored(g,e):
+					g.draw_encounter_label("引盾甲虫到锤下 · 等红圈再躲",g.GOLD)
+					return true
 		g.draw_encounter_label("金冠重甲来了 · 把追兵引到锤下，等红圈出现再躲开",g.GOLD)
 		return true
 	return false

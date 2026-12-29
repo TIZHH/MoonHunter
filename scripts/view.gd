@@ -1741,6 +1741,7 @@ func draw_fight():
 	if night.clash.active(): impact_art.draw_clash(self,night.clash)
 	elif night.clash.phase=="break" and night.clash.left>0: impact_art.broken_armor(self,night.clash)
 	var slam_guard=null
+	night_art.hammer_shell_ready=false
 	wire_cue=false
 	wait_return=false
 	for e in enemies:
@@ -1910,6 +1911,9 @@ func draw_warning(e):
 		var countdown=maxf(1,r*e.windup/SLAM_WINDUP)
 		if counter: countdown=minf(r-6,countdown)
 		draw_circle(p,r,Color(RED,0.15 if inside else 0.08))
+		# Keep the hammer's full danger boundary above the break preview.
+		if counter and night.active and e.windup>0:
+			night_art.hammer_shell_ready=creature_cues.hammer_shields(self,e)
 		draw_arc(p,r,0,TAU,48,INK,8)
 		draw_arc(p,r,0,TAU,48,RED,4)
 		draw_arc(p,countdown,0,TAU,48,INK,5)
