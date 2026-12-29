@@ -4,7 +4,7 @@ var range_rules=JSON.parse_string(FileAccess.get_file_as_string("res://data/grow
 var offer=[]
 var enhanced=false
 var showcase=false
-enum Lesson { NONE, SWAP, HAMMER, PINCER, CROSSFIRE, CLASH, KING, DUET, REAVER }
+enum Lesson { NONE, SWAP, HAMMER, PINCER, CROSSFIRE, CLASH, KING, DUET, REAVER, ARROW }
 var lesson=Lesson.NONE
 var swap_drill: bool:
 	get: return lesson==Lesson.SWAP
@@ -22,8 +22,18 @@ var duet_drill: bool:
 	get: return lesson==Lesson.DUET
 var reaver_drill: bool:
 	get: return lesson==Lesson.REAVER
+var arrow_drill: bool:
+	get: return lesson==Lesson.ARROW
+var arrow_room=preload("res://scripts/night_arrow_drill.gd").new()
 var reaver_room=preload("res://scripts/night_reaver_drill.gd").new()
 var duet=preload("res://scripts/night_duet.gd").new()
+var book_room:
+	get:
+		match lesson:
+			Lesson.ARROW: return arrow_room
+			Lesson.REAVER: return reaver_room
+			Lesson.DUET: return duet
+		return null
 var pincer_result=0
 var pincer_batch=0
 var trainer=null
@@ -135,13 +145,17 @@ func _restart_range():
 	night.creatures.reset()
 	duet.reset()
 	reaver_room.reset()
+	arrow_room.reset()
 	if hammer_drill or crossfire_drill: _place_hammer()
 	elif pincer_drill: _pincer_pack()
 	elif clash_drill: night.clash.practice(self)
 	elif king_drill: night.king.begin(self)
-	elif duet_drill: duet.begin(self)
-	elif reaver_drill: reaver_room.begin(self)
+	elif book_room!=null: book_room.begin(self)
 	else: _place_targets()
+
+# Use the real arrow contacts while keeping the hunt, drops and saves inactive.
+func uses_night_arrows() -> bool:
+	return arrow_drill or super.uses_night_arrows()
 
 func pincer_live() -> bool:
 	return pincer_drill and pincer_result==0
@@ -169,17 +183,14 @@ func _pincer_pack():
 	pincer_batch+=1
 
 func practice_finished():
-	if reaver_drill: return reaver_room.finished()
-	return pincer_result!=0 or (king_drill and night.king.finished()) or (duet_drill and duet.finished())
+	if book_room!=null: return book_room.finished()
+	return pincer_result!=0 or (king_drill and night.king.finished())
 
 func step(dt):
 	if practice_finished(): return
 	super.step(dt)
-	if reaver_drill:
-		reaver_room.resolve(self)
-		return
-	if duet_drill:
-		duet.resolve(self)
+	if book_room!=null:
+		book_room.resolve(self)
 		return
 	if not pincer_live() or not pincer_ready(): return
 	var r=range_rules.pincer_drill
@@ -246,6 +257,7 @@ func _place_targets():
 func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 	# Leave the first warning visible without auto fire and aid captions.
 	# Deliberate shots and skills still use normal timing.
+	if arrow_drill and not controlled: return 0.05
 	if (hammer_drill or crossfire_drill) and not controlled and trainer.hp>0 and trainer.pattern==0: return 0.05
 	if clash_drill and not controlled and night.clash.active(): return 0.05
 	var first=_opening and mask==offer[0] and mult==1.0 and current()==mask
@@ -284,7 +296,7 @@ func opening_count():
 	return total
 
 func direct_wave(dt):
-	if duet_drill or reaver_drill:
+	if book_room!=null:
 		grass.tick(self,dt)
 		if grass_wire.active: grass_wire.tick(self,dt)
 		return
@@ -307,9 +319,8 @@ func direct_wave(dt):
 		fx("ring",start,GOLD,0.2,19)
 
 func hurt(source,towards=Vector2.ZERO):
-	if duet_drill and duet.settling(): return
-	if reaver_drill and reaver_room.settling(): return
-	if king_drill or duet_drill or reaver_drill:
+	if book_room!=null and book_room.settling(): return
+	if king_drill or book_room!=null:
 		if not practice_finished(): super.hurt(source,towards)
 		return
 	if pincer_live() and invul<=0:
@@ -318,6 +329,6 @@ func hurt(source,towards=Vector2.ZERO):
 
 func finish_wave():
 	# The short challenge owns its result, including death and slow kiting.
-	if duet_drill or reaver_drill: return
+	if book_room!=null: return
 	restarts+=1
 	_restart_range()

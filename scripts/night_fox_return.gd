@@ -5,6 +5,7 @@ static var rules=JSON.parse_string(FileAccess.get_file_as_string("res://data/nig
 var active=[]
 var pool=[]
 var hits=0
+var runner_hits=0
 var fired_at=-INF
 var hit_at=-INF
 
@@ -16,6 +17,7 @@ func reset():
 	for arrow in active: _recycle(arrow)
 	active.clear()
 	hits=0
+	runner_hits=0
 	fired_at=-INF
 	hit_at=-INF
 
@@ -54,6 +56,7 @@ func _travel(g,arrow,finish):
 		if arrow.hits.is_empty(): g.night.recap.record(g,"fox_return")
 		arrow.hits.append(target)
 		hits+=1
+		if g.night.hammer.ordinary_runner(target): runner_hits+=1
 		if hit_at!=g.elapsed: g.play_fx("crack")
 		hit_at=g.elapsed
 		var point=arrow.p.lerp(finish,first)

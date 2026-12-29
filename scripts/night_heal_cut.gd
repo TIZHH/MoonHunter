@@ -22,7 +22,7 @@ func cancel(e):
 	if is_same(e,lamp): lamp=null
 
 func open(g,e) -> bool:
-	if not g.night.active or e==null or not is_same(e,lamp): return false
+	if not g.uses_night_arrows() or e==null or not is_same(e,lamp): return false
 	if e.hp<=0 or e.windup<=0 or not e.has("patient") or e.patient.hp<=0: return false
 	var r=g.night.creatures.by_id.lantern
 	var length=e.p.distance_to(e.patient.p)
@@ -42,7 +42,7 @@ func defer_choices(g):
 	return open(g,lamp) or g.elapsed-cut_at<g.night.creatures.by_id.lantern.breath or arrow_approaching(g)
 
 func begin(g,e,r):
-	if not g.night.active: return
+	if not g.uses_night_arrows(): return
 	lamp=e
 	if e.has("arrow_lamp"): e.windup=e.heal_duration
 	if e.has("lantern_intro") and not e.has("heal_duration"): e.windup=r.intro_windup

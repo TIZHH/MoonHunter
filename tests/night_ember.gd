@@ -32,6 +32,29 @@ func _ember_lock():
 	check(g.shots.is_empty() and g.grass.left[0]>0 and g.grass.frost[0]>0,"crossing the plant spends the arrow and preserves frost")
 	check(g.grass.owners[0]==g.CROW and g.hp==8,"credit for a sidestepped arrow")
 
+func _occupied():
+	for scene in ["core","rim","spider","special"]:
+		var bow=_ember_lane()
+		var patch=g.glade.patches[0]
+		var runner=g.spawn(0,patch+Vector2.DOWN*(45 if scene=="rim" else 0))
+		if scene=="special": g.night.creatures.assign(g,runner,"beetle",1.0,1.0)
+		if scene=="spider":
+			var spider=g.spawn(0,patch+Vector2.RIGHT*96)
+			g.night.creatures.assign(g,spider,"spider",1.0,1.0)
+			spider.lock=patch
+			g.night.snare.begin(g,spider)
+		var b=_release_arrow(bow)
+		if b==null: return
+		g.hero.y+=96
+		key(KEY_Q)
+		g.update_shots(300/b.v.length())
+		check(b.get("lit_patch",-1)==0,"land on the predicted plant "+scene)
+		if scene=="core":
+			check(g.grass.blasts==1 and g.grass.left[0]==0 and g.grass.rest[0]>0,"one blast consumes the flame")
+			check(runner.hp<runner.maxhp and g.dealt[g.CROW]>0 and g.dealt[g.STAG]==0,"damage credited to original mask")
+		else:
+			check(g.grass.blasts==0 and g.grass.left[0]>0 and runner.hp==runner.maxhp,"save the grass for later "+scene)
+
 func _ember_blocks():
 	for reason in ["hunter","bait","rest","lit","wire","panther","ordinary"]:
 		var e=_ember_lane()
@@ -154,6 +177,7 @@ func run():
 	f=g.free_build
 	species=g.night.creatures
 	_ember_lock()
+	_occupied()
 	_ember_blocks()
 	_exclusions()
 	_intro_arrow()

@@ -1,8 +1,5 @@
 extends RefCounted
 
-func has_duet(row):
-	return row.id in ["mantis","oracle"]
-
 # Use the glade's cached body with a standing pose independent of the live hunt.
 func _panther(g,p,px):
 	var body=p+Vector2(2,-2)*px
@@ -64,10 +61,9 @@ func draw(g,rows:Array,selected:int):
 	g.diamond(Vector2(253,81),5,g.RED)
 	g.label("萤火林",274,91,23,g.GOLD,true)
 	g.mid("点击图标查看    ←   →   切换",530,86,19,g.PALE)
-	var row=rows[selected]
-	if has_duet(row) or row.id=="reaver":
-		var title="回刃对练" if row.id=="reaver" else "镰铃连战"
-		g.button(Rect2(754,50,228,55),title+"   Enter","creature_duet",0,true)
+	var challenge=g.BOOK_CHALLENGES.get(rows[selected].id)
+	if challenge!=null:
+		g.button(Rect2(754,50,228,55),challenge.title+"   Enter","creature_duet",0,true)
 	g.button(Rect2(1006,50,210,55),"返回准备页   Esc","creature_back")
 	for i in rows.size():
 		_tile(g,rows[i],i,i==selected)

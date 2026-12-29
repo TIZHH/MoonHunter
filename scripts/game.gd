@@ -7,6 +7,12 @@ var config=ConfigFile.new()
 var accumulator=0.0
 const RunSave=preload("res://scripts/hunt_save.gd")
 const TrialRoom=preload("res://scripts/growth_trial.gd")
+const BOOK_CHALLENGES={
+	"lantern":{"lesson":TrialRoom.Lesson.ARROW,"title":"引箭连战"},
+	"reaver":{"lesson":TrialRoom.Lesson.REAVER,"title":"回刃对练"},
+	"mantis":{"lesson":TrialRoom.Lesson.DUET,"title":"镰铃连战"},
+	"oracle":{"lesson":TrialRoom.Lesson.DUET,"title":"镰铃连战"}
+}
 var save_path=""
 var menu_press=false
 var trial_room=null
@@ -280,10 +286,11 @@ func camp_action(action,v):
 
 func activate(action,v=0,_right=false):
 	if action=="free_leave": action="title"
+	var challenge=null
 	if action=="creature_duet":
 		if mode!="creatures" or not night.active or trial_room!=null: return
-		var row=night.creatures.rows[creature_index]
-		if row.id!="reaver" and not bestiary.has_duet(row): return
+		challenge=BOOK_CHALLENGES.get(night.creatures.rows[creature_index].id)
+		if challenge==null: return
 	play_fx("click")
 	buttons.clear()
 	match action:
@@ -403,8 +410,7 @@ func activate(action,v=0,_right=false):
 		"creature_pick":
 			if mode=="creatures": creature_index=posmod(v,night.creatures.rows.size())
 		"creature_duet":
-			var reaver=night.creatures.rows[creature_index].id=="reaver"
-			_open_range([pair[free_build.edit],-1],TrialRoom.Lesson.REAVER if reaver else TrialRoom.Lesson.DUET)
+			_open_range([pair[free_build.edit],-1],challenge.lesson)
 		"creature_back":
 			if mode=="creatures": mode="free_menu"
 		"night_drill":

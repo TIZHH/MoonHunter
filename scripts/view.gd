@@ -1589,7 +1589,7 @@ func draw_fight():
 	# Keep the player's volley beneath enemy warnings and incoming shots.
 	feather_preview=false
 	night_art.begin_arrows()
-	if night.active:
+	if uses_night_arrows():
 		for arrow in night.fox_return.active: creature_cues.fox_return(self,arrow)
 	for b in shots:
 		if b.mask>=0:
@@ -1610,7 +1610,7 @@ func draw_fight():
 			diamond(b.p,5*scale_shot,WHITE)
 			if b.weapon.has("shape") or b.has("ember_source") or b.has("grass_ember"): night.forms.round_art(self,b)
 			if b.has("grass_frost"): impact_art.draw_frost_pellet(self,b)
-		elif night.active and b.has("ember_owner"):
+		elif uses_night_arrows() and b.has("ember_owner"):
 			night_art.ember_arrow(self,b,true)
 		elif night.active and b.has("moth_shot"):
 			# Draw the predicted impact below hostile telegraphs and red cores.
@@ -1750,7 +1750,7 @@ func draw_fight():
 		if e.has("slam"): slam_guard=e
 		else: draw_warning(e)
 	if slam_guard!=null: draw_warning(slam_guard)
-	if night.active: night_art.draw_arrow_cut(self)
+	if uses_night_arrows(): night_art.draw_arrow_cut(self)
 	var fox_ready=card_cd<=0 and current()==FOX
 	var guard_move=Book.technique(FOX,next_card()) if fox_ready else null
 	var aid=[]
@@ -1949,7 +1949,7 @@ func draw_warning(e):
 				glade_art.wire_charge(self,e,point)
 	else:
 		var ring=e.rays.size()>7
-		if night.active and e.k==2: night_art.ember_arrow(self,e,false)
+		if uses_night_arrows() and e.k==2: night_art.ember_arrow(self,e,false)
 		for ray in e.rays:
 			var dir=ray.normalized()
 			var extent=194 if ring else (405 if e.k==BOSS else 620)

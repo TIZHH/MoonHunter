@@ -625,6 +625,40 @@ func _reaver(g):
 	g.mid(score,640,350,21,g.WHITE,true)
 	g.mid("R 再战     Esc 返回图鉴",640,400,18,g.PALE,true)
 
+func _arrow_drill(g):
+	var d=g.arrow_room
+	_bestiary_frame(g,"引箭连战",d.rules.hearts)
+	var won=d.phase=="win"
+	var waiting=d.phase=="break" or d.settling()
+	for i in 2:
+		var x=166+i*126
+		var active=d.round_no==i+1
+		var hue=g.PALE
+		if active:
+			hue=g.MINT if waiting or won else (g.RED if d.finished() else g.GOLD)
+			g.draw_rect(Rect2(x-18,58,108,4),hue)
+		elif d.round_no>i+1: hue=g.MINT
+		if i==0: g.creature_art.draw(g,"lantern",Vector2(x,32),2,g.WHITE,false,0)
+		else: g.sprite(g.glade_art._tex("lit"),Vector2(x,32),2)
+		g.label("第一箭" if i==0 else "第二箭",x+24,40,20,hue,true)
+	g.night.forms.chevron(g,Vector2(270,32),Vector2.RIGHT,6,g.BLUE)
+	g.draw_rect(Rect2(394,11,2,43),g.BLUE)
+	if not d.finished():
+		var cue=d.reply if waiting and not d.reply.is_empty() else d.hint
+		var size=22 if g.heavy.get_string_size(cue,HORIZONTAL_ALIGNMENT_LEFT,-1,22).x<=466 else 18
+		g.mid(cue,644,41,size,g.MINT if waiting else g.GOLD,true)
+		g.mid("WASD 移动     Q 换面     E 技能     空格冲刺     按住左键射击",640,637,16,g.PALE,true)
+		return
+	var edge=g.GOLD if won else g.RED
+	g.draw_rect(Rect2(0,65,1280,551),Color("050b208c"))
+	g.box(Rect2(370,226,540,226),g.PANEL,edge)
+	g.mid("连战通过" if won else "挑战失败",640,281,32,edge,true)
+	var two=not d.first_reply.is_empty()
+	if two: g.mid("第一箭  ·  "+d.first_reply,640,328,20,g.MINT,true)
+	var result=d.reply if not d.reply.is_empty() else d.hint
+	g.mid(("第二箭" if two else "第一箭")+"  ·  "+result,640,368 if two else 348,20,g.MINT if won else g.WHITE,true)
+	g.mid("R 再战     Esc 返回图鉴",640,422,18,g.PALE,true)
+
 func _practice_controls(g):
 	var sub=g.pair[1-g.hand]
 	var next="躲锤"
@@ -659,6 +693,9 @@ func hud(g):
 		return
 	if g.reaver_drill:
 		_reaver(g)
+		return
+	if g.arrow_drill:
+		_arrow_drill(g)
 		return
 	if g.king_drill:
 		_king(g)

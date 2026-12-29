@@ -2290,7 +2290,7 @@ func entry(mask,origin,dir,point,mult,card=WIND,element=-1,plus=false,cast_by_pl
 		mult*=night.rules.skill_scale[mask]
 		if mask==STAG:
 			night.thunder.cast(self,origin,mult)
-			if night.active and night.creatures.heal_cut.lamp!=null:
+			if uses_night_arrows() and night.creatures.heal_cut.lamp!=null:
 				night.creatures.heal_cut.cross(self,hero)
 			return
 	match mask:
@@ -2355,8 +2355,11 @@ func entry(mask,origin,dir,point,mult,card=WIND,element=-1,plus=false,cast_by_pl
 			z.element = element
 			z.plus = plus
 
+func uses_night_arrows() -> bool:
+	return night.active
+
 func returnable_arrow(b):
-	return night.active and glade.active and b.has("ember_owner") and b.v!=Vector2.ZERO and not b.has("gold_tail") and not b.has("wing_source") and not b.has("reaver")
+	return uses_night_arrows() and glade.active and b.has("ember_owner") and b.v!=Vector2.ZERO and not b.has("gold_tail") and not b.has("wing_source") and not b.has("reaver")
 
 func deflect(origin,mult,move=null,dir=Vector2.RIGHT,beam_end=null,active_fox=false):
 	if move==null: move=Book.technique(FOX,WIND)
@@ -3084,7 +3087,7 @@ func show_crow_link(volley,point):
 	fx("crow_link",point,color,crow_links.rules.feedback.life,volley.sub,volley.link_a,volley.form,0,label)
 
 func update_shots(dt):
-	if night.active: night.fox_return.tick(self,dt)
+	if uses_night_arrows(): night.fox_return.tick(self,dt)
 	var bait=live_decoy() if not shots.is_empty() else null
 	if night.active and not zones.is_empty() and not shots.is_empty():
 		night.fire_guard.resolve(self,dt,bait)
@@ -3864,7 +3867,7 @@ func start_warning(e,dir,lured=false,lock_point=null):
 	elif e.k==2:
 		e.rays.append(e.dir*205)
 		e.erase("ember_owner")
-		if night.active and glade.active and not e.has("night_elite") and not e.has("volley_guard") and not e.has("salvo"):
+		if uses_night_arrows() and glade.active and not e.has("night_elite") and not e.has("volley_guard") and not e.has("salvo"):
 			e.ember_owner=current()
 	elif e.k==BOSS and e.pattern%3==1:
 		for i in range(-3,4): e.rays.append(e.dir.rotated(i*0.18)*236)
@@ -4121,7 +4124,7 @@ func step(dt):
 		hero+=walking.normalized()*dt*hunter.walk_speed*free_build.speed()*pace
 	hero=bound(hero)
 	if alley.active: hero=rubble.move_hunter(self,old_pos,hero)
-	if night.active and night.creatures.heal_cut.lamp!=null: night.creatures.heal_cut.cross(self,old_pos)
+	if uses_night_arrows() and night.creatures.heal_cut.lamp!=null: night.creatures.heal_cut.cross(self,old_pos)
 	if dash<=0 and resonant_start!=null:
 		finish_resonance(resonant_start,hero)
 		resonant_start=null
