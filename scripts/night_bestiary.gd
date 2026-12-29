@@ -64,8 +64,10 @@ func draw(g,rows:Array,selected:int):
 	g.diamond(Vector2(253,81),5,g.RED)
 	g.label("萤火林",274,91,23,g.GOLD,true)
 	g.mid("点击图标查看    ←   →   切换",530,86,19,g.PALE)
-	if has_duet(rows[selected]):
-		g.button(Rect2(754,50,228,55),"镰铃连战   Enter","creature_duet",0,true)
+	var row=rows[selected]
+	if has_duet(row) or row.id=="reaver":
+		var title="回刃对练" if row.id=="reaver" else "镰铃连战"
+		g.button(Rect2(754,50,228,55),title+"   Enter","creature_duet",0,true)
 	g.button(Rect2(1006,50,210,55),"返回准备页   Esc","creature_back")
 	for i in rows.size():
 		_tile(g,rows[i],i,i==selected)

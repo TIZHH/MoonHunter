@@ -57,19 +57,31 @@ func _pack_at(row,batch):
 
 # Use the trial's own director and RNG. Only the scheduled spawn sees the
 # debut time. Nothing advances the real hunt or runs the night save loop.
-func practice_pack(g,id):
+func practice_pack(g,id,reaver_from_left=false):
 	var intro=rules[id+"_intro"]
 	var now=g.elapsed
 	_minute=int(intro.minute)
 	g.elapsed=_pack_at(_profile(_minute),int(intro.batch))
 	g.night.active=true
 	resume(g)
-	pack(g)
+	pack(g,reaver_from_left)
 	g.night.active=false
 	g.elapsed=now
 	g.next_spawn=INF
 	next_panther=INF
 	next_elite=INF
+
+# Replay the same four slots and their rolled stats on both passes. Only
+# the preferred flank changes. Near a wall the normal clearance tests win.
+func practice_reaver(g,second:bool):
+	var first=g.enemies.size()
+	practice_pack(g,"reaver",second)
+	for i in range(first,g.enemies.size()):
+		var e=g.enemies[i]
+		if e.get("species","")=="reaver":
+			e.practice_cast=false
+			return e
+	return null
 
 func _schedule(g):
 	var row=_profile(_minute)
@@ -447,7 +459,7 @@ func _shell_sites(g,room,side,lane):
 # The bat flies beside one runner. The mantis catches two runners in its
 # fan. The reaver and the oracle throw from behind a rank of three.
 # Keep the vertical exit clear, shifting the rank together near a wall.
-func _guarded_sites(g,room,r,count):
+func _guarded_sites(g,room,r,count,prefer_left=false):
 	var gap=r.spread if count==4 else 2*r.spread
 	if r.lead<_layout.rules.safe or r.depth-r.lead<_layout.rules.spacing or gap<_layout.rules.spacing: return {}
 	var y=clampf(g.hero.y,room.position.y+r.spread,room.end.y-r.spread-1)
@@ -455,7 +467,7 @@ func _guarded_sites(g,room,r,count):
 	var pressure=0
 	for foe in g.enemies:
 		if g.night.hammer.ordinary_runner(foe): pressure+=signi(roundi(foe.p.x-g.hero.x))
-	var preferred=-1 if pressure>0 else 1
+	var preferred=-1 if prefer_left or pressure>0 else 1
 	for side in [preferred,-preferred]:
 		var rear=Vector2(g.hero.x+side*r.depth,y)
 		var front=Vector2(g.hero.x+side*r.lead,y)
@@ -514,7 +526,7 @@ func pincer_hint(g):
 	if t>=r.rest: return "增援暂歇 · 留意残敌，趁机捡蓝晶"
 	return ""
 
-func pack(g):
+func pack(g,reaver_from_left=false):
 	if not g.night.active or g.elapsed>=g.night.rules.duration: return
 	if g.elapsed-_due>rules.minute/_profile(_minute).packs:
 		_seek_pack(g)
@@ -567,7 +579,7 @@ func pack(g):
 	elif species=="lantern" and count==3 and previous<g.night.creatures.by_id.lantern.start:
 		debut=_lantern_sites(g,room)
 	elif species=="reaver" and count==4 and previous<g.night.creatures.by_id.reaver.start:
-		debut=_guarded_sites(g,room,rules.reaver_intro,count)
+		debut=_guarded_sites(g,room,rules.reaver_intro,count,reaver_from_left)
 	elif species=="mantis" and count==3 and previous<g.night.creatures.by_id.mantis.start:
 		debut=_guarded_sites(g,room,rules.mantis_intro,count)
 	elif species=="oracle" and count==4 and previous<g.night.creatures.by_id.oracle.start:

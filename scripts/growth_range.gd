@@ -4,7 +4,7 @@ var range_rules=JSON.parse_string(FileAccess.get_file_as_string("res://data/grow
 var offer=[]
 var enhanced=false
 var showcase=false
-enum Lesson { NONE, SWAP, HAMMER, PINCER, CROSSFIRE, CLASH, KING, DUET }
+enum Lesson { NONE, SWAP, HAMMER, PINCER, CROSSFIRE, CLASH, KING, DUET, REAVER }
 var lesson=Lesson.NONE
 var swap_drill: bool:
 	get: return lesson==Lesson.SWAP
@@ -20,6 +20,9 @@ var king_drill: bool:
 	get: return lesson==Lesson.KING
 var duet_drill: bool:
 	get: return lesson==Lesson.DUET
+var reaver_drill: bool:
+	get: return lesson==Lesson.REAVER
+var reaver_room=preload("res://scripts/night_reaver_drill.gd").new()
 var duet=preload("res://scripts/night_duet.gd").new()
 var pincer_result=0
 var pincer_batch=0
@@ -131,11 +134,13 @@ func _restart_range():
 	pincer_result=0
 	night.creatures.reset()
 	duet.reset()
+	reaver_room.reset()
 	if hammer_drill or crossfire_drill: _place_hammer()
 	elif pincer_drill: _pincer_pack()
 	elif clash_drill: night.clash.practice(self)
 	elif king_drill: night.king.begin(self)
 	elif duet_drill: duet.begin(self)
+	elif reaver_drill: reaver_room.begin(self)
 	else: _place_targets()
 
 func pincer_live() -> bool:
@@ -164,11 +169,15 @@ func _pincer_pack():
 	pincer_batch+=1
 
 func practice_finished():
+	if reaver_drill: return reaver_room.finished()
 	return pincer_result!=0 or (king_drill and night.king.finished()) or (duet_drill and duet.finished())
 
 func step(dt):
 	if practice_finished(): return
 	super.step(dt)
+	if reaver_drill:
+		reaver_room.resolve(self)
+		return
 	if duet_drill:
 		duet.resolve(self)
 		return
@@ -275,7 +284,7 @@ func opening_count():
 	return total
 
 func direct_wave(dt):
-	if duet_drill:
+	if duet_drill or reaver_drill:
 		grass.tick(self,dt)
 		if grass_wire.active: grass_wire.tick(self,dt)
 		return
@@ -299,7 +308,8 @@ func direct_wave(dt):
 
 func hurt(source,towards=Vector2.ZERO):
 	if duet_drill and duet.settling(): return
-	if king_drill or duet_drill:
+	if reaver_drill and reaver_room.settling(): return
+	if king_drill or duet_drill or reaver_drill:
 		if not practice_finished(): super.hurt(source,towards)
 		return
 	if pincer_live() and invul<=0:
@@ -308,6 +318,6 @@ func hurt(source,towards=Vector2.ZERO):
 
 func finish_wave():
 	# The short challenge owns its result, including death and slow kiting.
-	if duet_drill: return
+	if duet_drill or reaver_drill: return
 	restarts+=1
 	_restart_range()

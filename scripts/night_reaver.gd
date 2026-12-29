@@ -79,6 +79,7 @@ func cancel(g,e):
 
 func reflect(g,b,amount):
 	if b.reaver.hp<=0: return
+	b.reflected=true
 	g.fx("rebound",b.p,g.GOLD,g.night.creatures.by_id.reaver.flash,0,b.reaver.p)
 	g.damage(b.reaver,amount,false,g.FOX,b.p)
 

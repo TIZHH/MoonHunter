@@ -282,7 +282,8 @@ func activate(action,v=0,_right=false):
 	if action=="free_leave": action="title"
 	if action=="creature_duet":
 		if mode!="creatures" or not night.active or trial_room!=null: return
-		if not bestiary.has_duet(night.creatures.rows[creature_index]): return
+		var row=night.creatures.rows[creature_index]
+		if row.id!="reaver" and not bestiary.has_duet(row): return
 	play_fx("click")
 	buttons.clear()
 	match action:
@@ -402,7 +403,8 @@ func activate(action,v=0,_right=false):
 		"creature_pick":
 			if mode=="creatures": creature_index=posmod(v,night.creatures.rows.size())
 		"creature_duet":
-			_open_range([pair[free_build.edit],-1],TrialRoom.Lesson.DUET)
+			var reaver=night.creatures.rows[creature_index].id=="reaver"
+			_open_range([pair[free_build.edit],-1],TrialRoom.Lesson.REAVER if reaver else TrialRoom.Lesson.DUET)
 		"creature_back":
 			if mode=="creatures": mode="free_menu"
 		"night_drill":

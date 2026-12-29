@@ -529,23 +529,26 @@ func _duet_cue(g):
 				hue=g.MINT
 	g.mid(cue,686,41,22,hue,true)
 
+func _bestiary_frame(g,title,hearts):
+	g.label(title,24,26,19,g.WHITE,true)
+	for i in int(hearts):
+		g.sprite(g.emblems[3],Vector2(37+i*31,45),3,g.RED if g.hp>i else Color("394362"))
+	g.draw_rect(Rect2(130,11,2,43),g.BLUE)
+	g.button(Rect2(896,9,142,46),"重试   R","trial_reset")
+	g.button(Rect2(1051,9,209,46),"返回图鉴   Esc","trial_leave")
+	g.draw_rect(Rect2(0,616,1280,104),Color("080e20f7"))
+	g.free_build_art.hud(g)
+
 func _duet(g):
 	var d=g.duet
 	var score=int(d.swept)+int(d.answered)
-	g.label("镰铃连战",24,26,19,g.WHITE,true)
-	for i in int(d.rules.hearts):
-		g.sprite(g.emblems[3],Vector2(37+i*31,45),3,g.RED if g.hp>i else Color("394362"))
-	g.draw_rect(Rect2(130,11,2,43),g.BLUE)
+	_bestiary_frame(g,"镰铃连战",d.rules.hearts)
 	_duet_foe(g,"mantis",168,d.swept)
 	g.night.forms.chevron(g,Vector2(298,32),Vector2.RIGHT,7,g.BLUE)
 	_duet_foe(g,"oracle",331,d.answered)
 	g.draw_rect(Rect2(455,11,2,43),g.BLUE)
 	g.mid("反击",508,25,16,g.PALE,true)
 	g.mid("%d / 2"%score,508,51,21,g.MINT if score>0 else g.WHITE,true)
-	g.button(Rect2(896,9,142,46),"重试   R","trial_reset")
-	g.button(Rect2(1051,9,209,46),"返回图鉴   Esc","trial_leave")
-	g.draw_rect(Rect2(0,616,1280,104),Color("080e20f7"))
-	g.free_build_art.hud(g)
 	if not g.practice_finished():
 		_duet_cue(g)
 		g.mid("WASD 移动     左键瞄准     Q 换面     E 技能     空格冲刺",640,637,16,g.PALE,true)
@@ -564,6 +567,63 @@ func _duet(g):
 		g.diamond(Vector2(x-82,356),6,hue if scored else g.BLUE)
 		g.mid(name+("  成功" if scored else "  未触发"),x+9,363,18,hue,true)
 	g.mid("R 再战     Esc 返回图鉴",640,422,18,g.PALE,true)
+
+func _reaver_cue(g,d):
+	var reaver=g.night.creatures.reaver
+	var b=reaver.blade
+	var cue="等青箭亮起，再侧移"
+	var hue=g.WHITE
+	if d.phase=="break" or d.settling():
+		cue="准备迎战第二轮" if d.phase=="break" else "第二轮结束"
+		hue=g.GOLD
+		if not d.reply.is_empty():
+			cue=d.reply+(" · 准备第二轮" if d.phase=="break" else "")
+			hue=g.MINT
+	elif reaver.active():
+		if b.spent:
+			cue="飞刃已变灰 · 小心追兵"
+		elif g.current()==g.FOX and g.card_cd<=0:
+			cue="躲开红线 · 金圈亮时按 E 弹反"
+			hue=g.GOLD
+		elif b.stage=="out":
+			cue="先躲开，再看回程红线"
+			hue=g.GOLD
+		else:
+			var point=Geometry2D.get_closest_point_to_segment(g.hero,b.p,b.home)
+			var danger=point.distance_to(g.hero)<=g.night.creatures.by_id.reaver.radius
+			cue="快走出回程红线" if danger else "留在红线外 · 让飞刃打追兵"
+			if not danger and b.cuts>0: cue="借刃开路 × %d · 留在红线外"%b.cuts
+			hue=g.RED if danger else g.MINT
+	elif d.foe!=null and d.foe.windup>0:
+		cue="朝青箭方向侧移 · 引追兵入线"
+		hue=g.MINT
+	g.mid(cue,669,41,22,hue,true)
+
+func _reaver(g):
+	var d=g.reaver_room
+	_bestiary_frame(g,"回刃对练",d.rules.hearts)
+	g.creature_art.draw(g,"reaver",Vector2(169,32),2,g.WHITE,false,0)
+	g.label("第 %d / 2 轮"%d.round_no,200,40,20,g.GOLD,true)
+	g.mid("借刃",334,25,16,g.PALE,true)
+	g.mid(str(d.cuts),334,51,21,g.MINT if d.cuts>0 else g.WHITE,true)
+	g.mid("弹反",404,25,16,g.PALE,true)
+	g.mid(str(d.parries),404,51,21,g.GOLD if d.parries>0 else g.WHITE,true)
+	g.draw_rect(Rect2(450,11,2,43),g.BLUE)
+	if not d.finished():
+		_reaver_cue(g,d)
+		var tip="青色双刃标出可能被击中的追兵"
+		if g.pair[1-g.hand]==g.FOX: tip="换赤狐 · 金圈亮时按 E 弹反"
+		g.mid("WASD 移动     Q 换面     E 技能     空格冲刺        "+tip,640,637,16,g.PALE,true)
+		return
+	var won=d.phase=="win"
+	var edge=g.GOLD if won else g.RED
+	g.draw_rect(Rect2(0,65,1280,551),Color("050b208c"))
+	g.box(Rect2(400,244,480,190),g.PANEL,edge)
+	g.mid("两轮通过" if won else "挑战失败",640,302,32,edge,true)
+	var score="借刃击中 %d 人  ·  弹反 %d 次"%[d.cuts,d.parries]
+	if d.blocks>0: score+="  ·  截弹 %d 次"%d.blocks
+	g.mid(score,640,350,21,g.WHITE,true)
+	g.mid("R 再战     Esc 返回图鉴",640,400,18,g.PALE,true)
 
 func _practice_controls(g):
 	var sub=g.pair[1-g.hand]
@@ -596,6 +656,9 @@ func hud(g):
 	g.draw_rect(Rect2(0,63,1280,2),g.BLUE)
 	if g.duet_drill:
 		_duet(g)
+		return
+	if g.reaver_drill:
+		_reaver(g)
 		return
 	if g.king_drill:
 		_king(g)
