@@ -1307,6 +1307,7 @@ func damage(e,amount,direct=true,owner=-1,origin=null):
 	if e.has("wing_order"): night.creatures.wings.release(e)
 	if is_same(e,night.creatures.heal_cut.lamp): night.creatures.heal_cut.cancel(e)
 	if is_same(e,night.creatures.chime.caster): night.creatures.chime.cancel(e)
+	night.creatures.sweep.trap.cancel(e)
 	if e.has("clash_pair"): night.clash.cancel()
 	if e.k==2 and e.has("volley_guard"): night.crossfire.release(e)
 	if e.has("plume_hawk"): plumes.defeat(self,e)
@@ -3765,9 +3766,13 @@ func update_enemy(e,dt,lure):
 	if e.has("knot") or fixed_caster(e) or brute.anchored(e): e.push=Vector2.ZERO
 	if e.push.length_squared()>0.1:
 		if e.windup<=0 and e.charge<=0:
-			var shift=e.push*minf(1,dt*24)
+			var previous=e.p
+			var impulse=e.push
+			var shift=impulse*minf(1,dt*24)
 			e.p=bound(e.p+shift)
 			e.push-=shift
+			night.creatures.sweep.trap.moved(self,e,previous,impulse)
+			if e.hp<=0: return
 		else: e.push=Vector2.ZERO
 	e.hurt-=dt
 	e.immune-=dt

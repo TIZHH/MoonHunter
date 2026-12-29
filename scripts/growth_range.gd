@@ -275,7 +275,10 @@ func opening_count():
 	return total
 
 func direct_wave(dt):
-	if duet_drill: return
+	if duet_drill:
+		grass.tick(self,dt)
+		if grass_wire.active: grass_wire.tick(self,dt)
+		return
 	if king_drill:
 		night.king.tick(self,dt)
 		return

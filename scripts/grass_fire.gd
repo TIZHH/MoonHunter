@@ -150,7 +150,7 @@ func _freeze(g,source,i):
 		g.chill(e,int(rules.frost_layers),g.CROW,false)
 		count+=1
 	g.fx("frost_ring",p,g.HUES[g.CROW],0.32,rules.frost_radius)
-	g.fx("note",p+Vector2.UP*60,g.HUES[g.CROW],0.82,0,Vector2.ZERO,0,0,"冰火齐发" if left[i]>0 else ("冰草减速" if g.night.active or g.night.king.active else "冰草群冻"))
+	g.fx("note",p+Vector2.UP*60,g.HUES[g.CROW],0.82,0,Vector2.ZERO,0,0,"冰火齐发" if left[i]>0 else ("冰草减速" if not g.free_build.ranks.is_empty() else "冰草群冻"))
 	g.play_fx("frost")
 
 func trigger(g,source,index):

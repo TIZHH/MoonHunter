@@ -89,6 +89,7 @@ func interrupt(g,e,color):
 	if e.species=="spider": g.night.snare.cancel(e)
 	if e.species=="lantern": heal_cut.cancel(e)
 	if e.species=="oracle": chime.cancel(e)
+	if e.species=="mantis": sweep.trap.clear_preview()
 	if e.has("wing_order"):
 		wings.release(e)
 		e.cd=maxf(e.cd,by_id.moth.cooldown)
@@ -241,6 +242,7 @@ func _resolve(g,e,r):
 		"mantis":
 			e.bound_until=g.elapsed+r.rest
 			hit=sweep.contains(e,g.hero,r)
+			sweep.trap.clear_preview()
 			g.fx("night_slice",point,g.RED,0.18,r.reach,Vector2.ZERO,e.dir.angle(),r.angle)
 			g.play_fx("slash")
 			if not hit: sweep.open_lane(g,e,r)

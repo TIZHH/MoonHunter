@@ -903,6 +903,7 @@ func draw_effect(f):
 		"heal_cut": creature_cues.heal_cut(self,f,t)
 		"feather_burst": creature_cues.feather_burst(self,f,t)
 		"sweep_aside": creature_cues.sweep_aside(self,f,t)
+		"sweep_grass": creature_cues.sweep_grass(self,f,t)
 		"chime_return": creature_cues.chime_return(self,f,t)
 		"shatter": impact_art.draw_shatter(self,f,t)
 		"arrow_hit","arrow_turn","arrow_bend": impact_art.draw_arrow(self,f,t)
@@ -2180,6 +2181,8 @@ func draw_hud(slam_left=0.0):
 	elif night.active and night_art.pincer_notice(self): pass
 	elif night.active and night_art.chime_hint(self): pass
 	elif night.active and night_art.heal_hint(self): pass
+	elif night.active and elapsed-night.creatures.sweep.trap.caught_at<night.creatures.by_id.mantis.grass_notice and glade.phase not in ["flank","track","lock","rush"]:
+		draw_encounter_label("横扫入草",MINT)
 	elif night.active and elapsed<night.creatures.until and glade.phase not in ["flank","track","lock","rush"]:
 		draw_encounter_label(night.creatures.hint,GOLD)
 	elif glade.active and not glade.hint.is_empty():

@@ -2,10 +2,12 @@ extends RefCounted
 
 var _hit=[]
 var opened_at=-INF
+var trap=preload("res://scripts/night_sweep_grass.gd").new()
 
 func reset():
 	_hit.clear()
 	opened_at=-INF
+	trap.reset()
 
 func defer_choices(g):
 	if g.elapsed-opened_at<g.night.creatures.by_id.mantis.breath: return true
@@ -47,11 +49,14 @@ func side(g,e,foe):
 
 func open_lane(g,e,r):
 	if targets(g,e).is_empty(): return
+	trap.preview(g,e,_hit)
 	for foe in _hit:
 		var axis=side(g,e,foe)
 		foe.push=g.bound(foe.p+axis*r.push)-foe.p
 		foe.bound_until=maxf(foe.get("bound_until",0.0),g.elapsed+r.stagger)
-		g.fx("sweep_aside",foe.p,g.MINT,r.trail,foe.r,Vector2.ZERO,foe.push.angle(),foe.push.length())
+		var distance=foe.p.distance_to(trap.point) if is_same(foe,trap.runner) else foe.push.length()
+		g.fx("sweep_aside",foe.p,g.MINT,r.trail,foe.r,Vector2.ZERO,foe.push.angle(),distance)
+	trap.arm()
 	_hit.clear()
 	opened_at=g.elapsed
 	g.night.recap.record(g,"sweep")

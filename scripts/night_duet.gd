@@ -17,6 +17,10 @@ func reset():
 func begin(g):
 	rules=g.range_rules.duet
 	g.hp=int(rules.hearts)
+	g.glade.begin(true)
+	g.grass.clear()
+	g.grass_wire.begin(g.STAG in g.pair)
+	g.hero.x+=rules.approach
 	_enter(g,"mantis")
 
 func finished():

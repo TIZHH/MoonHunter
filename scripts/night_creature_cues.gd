@@ -45,6 +45,16 @@ const LEAF=[
 	"bacb..",
 	"bb...."
 ]
+const SPARK=[
+	"...bbbb",
+	"..baab.",
+	".baab..",
+	"baaaabb",
+	"bbbaab.",
+	"..bab..",
+	".bab...",
+	".bb...."
+]
 const BELL=[
 	".....bbb.....",
 	"....bawab....",
@@ -66,6 +76,8 @@ var _tower_bell:Texture2D
 var _shield:Texture2D
 var _check:Texture2D
 var _leaf:Texture2D
+var _sweep_leaf:Texture2D
+var _spark:Texture2D
 var _feather:Texture2D
 var _fire_guard:Texture2D
 var _gold_feather:Texture2D
@@ -484,8 +496,12 @@ func _slice(g,e,r,left):
 	# Keep the red border and countdown above the rescue marks.
 	if g.night.active or e.has("practice_cast"):
 		var sweep=g.night.creatures.sweep
+		var runners=sweep.targets(g,e)
+		var trap=sweep.trap
+		trap.preview(g,e,runners)
+		if trap.runner!=null: _sweep_contact(g,trap)
 		var lift=0 if g.subtle else roundi(3*sin(left*TAU*2))
-		for runner in sweep.targets(g,e):
+		for runner in runners:
 			var axis=sweep.side(g,e,runner)
 			# Leave room for both arrowheads. If they would straddle the
 			# red edge, slide them just across it along the projected push.
@@ -497,6 +513,8 @@ func _slice(g,e,r,left):
 			var tip=runner.p+axis*distance
 			if not g.FIELD.has_point(tip) or tip.distance_squared_to(g.hero)<32*32:
 				tip=runner.p+axis*(runner.r+15)-e.dir*18
+			if is_same(trap.runner,runner) and Geometry2D.get_closest_point_to_segment(trap.point,tip-axis*18,tip).distance_squared_to(trap.point)<20*20:
+				tip+=e.dir*22
 			_sweep_mark(g,tip,axis,1.0)
 	for side in SIDES:
 		var dir=e.dir.rotated(side*r.angle)
@@ -510,6 +528,45 @@ func _slice(g,e,r,left):
 func _sweep_mark(g,tip,axis,alpha):
 	g.night.forms.chevron(g,(tip-axis*10).round(),axis,5,Color(g.WHITE,alpha))
 	g.night.forms.chevron(g,tip.round(),axis,7,Color(g.MINT,alpha))
+
+func _sweep_icon(g,hue):
+	if hue==g.HUES[g.STAG]:
+		if _spark==null: _spark=g.Pixels.texture(SPARK,Color.WHITE)
+		return _spark
+	if _sweep_leaf==null: _sweep_leaf=g.Pixels.texture(LEAF,Color.WHITE)
+	return _sweep_leaf
+
+func _sweep_contact(g,trap):
+	# Keep the physical contact on the rim, even when the runner is close.
+	var p=trap.point.round()
+	var hue=trap.hue(g,trap.site)
+	var axis=trap.runner.p.direction_to(p)
+	var start=trap.runner.p+axis*trap.runner.r
+	var end=p-axis*12
+	if (end-start).dot(axis)>4:
+		g.draw_dashed_line(start,end,g.INK,6,5)
+		g.draw_dashed_line(start,end,hue,3,5)
+	g.diamond(p,15,g.INK)
+	g.diamond(p,12,hue)
+	g.diamond(p,10,g.INK)
+	g.sprite(_sweep_icon(g,hue),p,2,hue)
+
+func sweep_grass(g,f,t):
+	var alpha=minf(1.0,3*(1-t))
+	var hue=Color(f.c,alpha)
+	var icon=_sweep_icon(g,f.c)
+	var spread=1-pow(1-t,3)
+	for s in SIDES:
+		var p=f.p+Vector2(s*(9+f.r*spread),10*t-24*sin(PI*t))
+		g.sprite(icon,p,2,hue,s<0)
+		if not g.subtle:
+			var high=f.p+Vector2(s*18*spread,-12-38*sin(PI*t))
+			g.sprite(icon,high,2,hue,s<0)
+			g.diamond(p.lerp(high,0.5),4,Color(g.WHITE,alpha))
+	var flash=1.0-minf(t*2,1.0)
+	if flash>0:
+		g.diamond(f.p,18*flash,hue)
+		g.diamond(f.p,10*flash,Color(g.WHITE,alpha))
 
 func sweep_aside(g,f,t):
 	# f.arc carries the actual travel, shortened at the field edge.

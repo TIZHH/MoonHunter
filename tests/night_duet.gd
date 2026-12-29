@@ -43,6 +43,8 @@ func _both():
 	await _capture("sweep")
 	if not _until("break"): return
 	check(duel.swept and not duel.answered and room.hp==2,"walk out of the fan and scatter runners")
+	_step(10)
+	check(room.night.creatures.sweep.trap.caught_at>=0,"the tutorial push reaches a real patch")
 	await _capture("break")
 	if not _until("oracle",true): return
 	_step(41)

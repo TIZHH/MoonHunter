@@ -504,6 +504,7 @@ func _duet_cue(g):
 		hue=g.RED if inside else g.MINT
 	elif d.phase=="break":
 		cue="诱镰开路成功" if d.swept else "先拉开距离，再守环心"
+		if g.night.creatures.sweep.trap.caught_at>=0: cue="横扫入草成功"
 		hue=g.MINT if d.swept else g.GOLD
 	elif d.phase=="oracle":
 		var chime=g.night.creatures.chime
