@@ -869,6 +869,7 @@ func draw_effect(f):
 	var p=f.p
 	match f.k:
 		"critical","carry_fire","arc_fire","flare","chain_label": impact_art.draw(self,f)
+		"arrow_hit","arrow_turn","arrow_bend": impact_art.draw_arrow(self,f,t)
 		"bridge_splash": bridge_art.splash(self,p,t,f.r)
 		"keg_burst": kegs.draw_burst(self,f,t)
 		"keg_fire": kegs.draw_fire(self,f,t)
@@ -1495,6 +1496,9 @@ func draw_fight():
 				draw_line(b.p,tail,FLAME,8 if not subtle else 5)
 				draw_line(b.p,tail.lerp(b.p,0.2),GOLD,4)
 				diamond(b.p,10,FLAME)
+			if b.volley.has("arrow_form"):
+				night.forms.round_art(self,b)
+				continue
 			var tail_size=minf(b.v.length()*(0.06 if heavy_shot else 0.035),70.0)
 			draw_line(b.p,b.p-b.v.normalized()*tail_size,HUES[b.mask],(9 if heavy_shot else 5)*scale_shot)
 			if heavy_shot: draw_line(b.p,b.p-b.v*0.046,WHITE,3)

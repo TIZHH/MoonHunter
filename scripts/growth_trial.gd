@@ -37,6 +37,10 @@ func advance(dt):
 		step(DT)
 	queue_redraw()
 
+func _show_shape(mask,id):
+	if not showcase or mask not in pair or not growth.is_shape(id): return
+	open(get_parent(),[mask,id],true)
+
 func handle(event):
 	if event is InputEventMouseMotion: hover=event.position
 	if event is InputEventMouseButton:
@@ -48,6 +52,7 @@ func handle(event):
 					ui_pressed=true
 					if button_info[1]=="trial_leave": return true
 					if button_info[1]=="trial_toggle": open(get_parent(),offer,not enhanced)
+					if button_info[1]=="trial_shape": _show_shape(offer[0],button_info[2])
 					return false
 		elif event.pressed and event.button_index==MOUSE_BUTTON_RIGHT:
 			cursor=event.position
@@ -58,7 +63,14 @@ func handle(event):
 		KEY_ESCAPE,KEY_V: return true
 		KEY_R: open(get_parent(),offer,enhanced)
 		KEY_TAB: open(get_parent(),offer,not enhanced)
-		KEY_Q: switch_mask()
+		KEY_LEFT,KEY_RIGHT:
+			if showcase:
+				var i=growth.SHAPES.find(offer[1])
+				var offset=1 if event.keycode==KEY_RIGHT else -1
+				_show_shape(offer[0],growth.SHAPES[posmod(i+offset,growth.SHAPES.size())])
+		KEY_Q:
+			if showcase: _show_shape(pair[1-hand],offer[1])
+			else: switch_mask()
 		KEY_E:
 			cursor=get_local_mouse_position()
 			request_card()

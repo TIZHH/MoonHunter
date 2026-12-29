@@ -3,6 +3,7 @@ extends "res://scripts/view.gd"
 var range_rules=JSON.parse_string(FileAccess.get_file_as_string("res://data/growth_range.json"))
 var offer=[]
 var enhanced=false
+var showcase=false
 var restarts=0
 var _snapshot={}
 var _refill_at=INF
@@ -17,6 +18,7 @@ func setup(host,selection:Array,with_upgrade:bool):
 	if not _snapshot.is_empty(): restarts+=1
 	offer=selection.duplicate()
 	enhanced=with_upgrade
+	showcase=host.mode=="free_menu" and host.night.active and host.growth.is_shape(offer[1])
 	# Never keep references to the parent's mutable arrays. The same snapshot
 	# can also rebuild a fresh range after the normal 30-second wave timer.
 	_snapshot={
@@ -61,7 +63,13 @@ func _restart_range():
 	free_build.returns=_snapshot.returns.duplicate()
 	free_build.edit=pair.find(offer[0])
 	growth.owned=_snapshot.owned.duplicate(true)
-	if enhanced: growth.take(offer[0],offer[1])
+	if enhanced:
+		if showcase:
+			# Preview only the shape on a clean copy. Do not grant a passive or
+			# relax the prerequisites in the real hunt or gold selection.
+			growth.owned[offer[0]].append(offer[1])
+		else:
+			growth.take(offer[0],offer[1])
 	free_build.apply(self)
 	free_build.picks=free_build.reward_times().size()
 	# Keep the true unlock stage for E evolutions, without loading a boss.

@@ -102,6 +102,60 @@ func draw(g,f):
 			g.draw_rect(Rect2(x-46,y-13,3,16),Color(f.c,alpha))
 			g.mid(f.text,x+2,y+1,17,Color(f.c,alpha),true)
 
+func draw_arrow(g,f,t):
+	if t<0: return
+	var p=f.p.round()
+	match f.k:
+		"arrow_hit": _arrow_hit(g,f,p,t,minf(1,(1-t)*3.5))
+		"arrow_bend": _bend(g,f,p,t)
+		"arrow_turn": _turn(g,f,p,t)
+
+func _arrow_hit(g,f,p,t,alpha):
+	var axis=Vector2.from_angle(f.a)
+	var side=axis.orthogonal()
+	var hue=Color(f.c,alpha)
+	var white=Color(g.WHITE,alpha)
+	if f.r==g.growth.WIDE:
+		# Keep a glancing hit's afterimage on the actual lane.
+		var length=maxf(0,(p-f.to).dot(axis))
+		g.night.forms.fan_trail(g,f.to+axis*length,axis,length,f.c,1-t)
+	elif f.r==g.growth.FOCUSED:
+		# A long exit streak and two shorter ice splinters point downstream.
+		var reach=g.night.forms.art.pierce.spark
+		var exit=p+axis*reach*(0.42+0.58*t)
+		g.draw_line(p-axis*8,exit,hue,3)
+		g.draw_line(p,exit,white,1)
+		if not g.subtle:
+			for i in 2:
+				var dir=axis+side*(0.53 if i==0 else -0.53)
+				var tip=p+dir*reach*(0.29+0.65*t)
+				g.draw_line(tip-dir*(11-8*t),tip,hue,3)
+	var ray=side*(1-t)*(7 if g.subtle else 13)
+	g.draw_line(p-ray,p+ray,hue,3)
+	g.draw_rect(Rect2(p-Vector2(4,4),Vector2(8,8)),Color(g.INK,alpha))
+	g.draw_rect(Rect2(p-Vector2(3,3),Vector2(6,6)),hue)
+	g.draw_rect(Rect2(p-Vector2(2,2),Vector2(4,4)),white)
+
+func _bend(g,f,p,t):
+	var axis=Vector2.from_angle(f.a)
+	var length=minf(p.distance_to(f.to),g.night.forms.art.wind.trail)
+	var start=p+p.direction_to(f.to)*length
+	var end=p+axis*f.r
+	var hue=Color(f.c,1-t)
+	g.draw_line(start,p,hue,3)
+	g.draw_line(p,end,hue,3)
+	g.draw_rect(Rect2(p-Vector2(4,4),Vector2(8,8)),Color(g.WHITE,1-t))
+	if not g.subtle: g.night.forms.chevron(g,end,axis,5,hue)
+
+func _turn(g,f,p,t):
+	var axis=Vector2.from_angle(f.a)
+	var side=axis.orthogonal()*11
+	var tip=p+axis*(12+17*t)
+	var hue=Color(f.c,1-t)
+	g.draw_line(p-side,p+side,Color(g.HUES[g.CROW],1-t),3)
+	g.night.forms.chevron(g,tip,axis,7,hue)
+	if not g.subtle: g.night.forms.chevron(g,tip+axis*10,axis,7,hue)
+
 func _critical(g,p,t,alpha,mult):
 	var pop=minf(1.0,t*2.3)
 	if pop<1.0:

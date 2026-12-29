@@ -1,6 +1,6 @@
 {
-  "shape_level": 12,
-  "shape_upgrades": 2,
+  "shape_level": 5,
+  "shape_upgrades": 1,
   "path_limit": 5,
   "offer_order": [0,4,12,13,1,2,3,5,6,7,8,9,10,11],
   "cards": [

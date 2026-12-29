@@ -1,6 +1,6 @@
 # 月影猎手
 
-**0.131.1 试玩版 · Godot 4.6.1 · Windows x64 / Linux x86_64**
+**0.132.0 试玩版 · Godot 4.6.1 · Windows x64 / Linux x86_64**
 
 [操作说明](试玩说明.txt) · [搭配与成长](面具与循环牌.md)
 
@@ -8,8 +8,8 @@
 
 | 平台 | 启动 | 离线包 |
 | --- | --- | --- |
-| Windows x64 | [MoonHunter.exe](dist/MoonHunter.exe) | [Win64.zip](dist/MoonHunter-0.131.1-Win64.zip) |
-| Linux x86_64 | `./dist/MoonHunter.x86_64` | [Linux-x86_64.tar.gz](dist/MoonHunter-0.131.1-Linux-x86_64.tar.gz) |
+| Windows x64 | [MoonHunter.exe](dist/MoonHunter.exe) | [Win64.zip](dist/MoonHunter-0.132.0-Win64.zip) |
+| Linux x86_64 | `./dist/MoonHunter.x86_64` | [Linux-x86_64.tar.gz](dist/MoonHunter-0.132.0-Linux-x86_64.tar.gz) |
 
 Linux 玩家下载离线包后完整解压，在解压出的目录执行 `./MoonHunter.x86_64`。首次连按两次 Enter 开局。F11 切换全屏。Hyprland 下推荐默认的 XWayland 路径。纯 Wayland 桌面可加 `--display-driver wayland`，在 Hyprland 平铺窗口下 F11 可能无效。
 
@@ -19,7 +19,9 @@ Linux 存档和设置分别是 `firefly-night.dat` 和 `hunter-v2.cfg`，默认�
 
 开局 Tab 换搭档，Q 换首发，Enter 出发。默认霜鸦和烬狼。无牌开局，在萤火林生存 20 分钟。
 
-- **金星**　一颗金星只能选一项。按 1–3 或点选面具强化，按 V 可先试打。想升级 E 技能就按 R 查看，按 Q 选要升级的面具，按 R 或 Esc 返回。选定才花金星。每副面具最多学 5 个被动，12 级且学过 2 个被动后，还能选一种武器形态。金冠精英必掉金星。
+**先试武器**　在准备页按 V。用霜鸦向右射击，观察多重射击分开的三条箭路。按 → 换穿云箭，看一箭射穿几只靶。按 Tab 看原武器，R 重置，Q 试搭档的武器。也可点击下方四种形态。按 V 或 Esc 返回，试打不改变开局。
+
+- **金星**　一颗金星只能选一项。按 1–3 或点选面具强化，按 V 可先试打。想升级 E 技能就按 R 查看，按 Q 选要升级的面具，按 R 或 Esc 返回。选定才花金星。每副面具最多学 5 个被动。达到 5 级且该面具学过 1 个被动，之后的金星就能选它的武器形态。升级 E 不算学被动。金冠精英必掉金星。
 - **蓝晶**　升级时随机给三项属性，选一项，两面共享，可重复点。每次至少有一项攻击、攻速或暴击。每四次升级为一组，十种属性都会出现。
 - **红心**　受伤后靠近回复 1 心。满血时留在地上。
 
@@ -33,15 +35,15 @@ WASD 移动，自动普攻。按住左键瞄准，空格冲刺。Q 换面具，E
 
 **想玩雷塔**　在准备页按两次 Tab 选烬狼和鸣鹿，再按 Q 让鸣鹿首发。E 放下雷塔。选「游雷杖」让雷光沿敌群跳跃，或用「雷池阵」封住追兵的路线。
 
-进度保存在 `user://firefly-night.dat`。可续玩 0.127.0–0.131.0 的萤火林存档，保留已选属性、被动、形态和技能。旧地图与 13 波流程的进度仍使用 [0.126.0 试玩包](dist/MoonHunter-0.126.0-Win64.zip)。
+进度保存在 `user://firefly-night.dat`。可续玩 0.127.0–0.131.1 的萤火林存档，保留已选属性、被动、形态和技能。旧地图与 13 波流程的进度仍使用 [0.126.0 试玩包](dist/MoonHunter-0.126.0-Win64.zip)。
 
 ### Linux 验证与导出
 
 使用 Bash 和 Godot **4.6.1**。从 [Godot 官方 4.6.1 发布页](https://github.com/godotengine/godot-builds/releases/tag/4.6.1-stable) 获取 Linux x86_64 标准编辑器和同版本标准导出模板。编辑器放在 `.build/godot-4.6.1/Godot_v4.6.1-stable_linux.x86_64` 或使用 PATH 里的 `godot`。将模板包内的 `templates/linux_release.x86_64` 解压至 `.build/godot-4.6.1/`，也可以通过编辑器安装标准模板。`GODOT` 和 `GODOT_TEMPLATE` 可分别指定两个文件的路径。
 
 ```bash
-./tests/verify.sh              # 六组萤火林无窗口回归
-./tests/verify.sh --window     # 额外验证字体、全屏、鼠标、换面、存档续玩并截图
+./tests/verify.sh              # 七组萤火林无窗口回归
+./tests/verify.sh --window     # 额外验证字体、全屏、鼠标、试武器、换面、存档续玩并截图
 ./tests/release.sh             # 导出、核对 JSON、解压校验、启动试玩包
 ```
 

@@ -680,7 +680,11 @@ func _night(g):
 		text+="     ·     每副面具 %d 种形态，只能选一种"%g.growth.SHAPES.size()
 	elif g.growth.learned(mask)+1>=rules.path_limit: text+="     ·     最后一个被动名额"
 	g.mid(text,640,573,19,g.HUES[mask],true)
-	if g.growth.shape_locked(mask):
+	if g.growth.is_shape(id):
+		var cue="换"+g.MASKS[mask]+"上场即可使用" if mask!=g.current() else "选定后，下一轮普攻就会改变"
+		if id in [g.growth.WIDE,g.growth.FOCUSED]: cue=g.free_build_art.shape_move(g,mask,id)
+		g.mid(cue+"    ·    按 V 免费试打，Tab 对比",640,605,17,g.MINT,true)
+	elif g.growth.shape_locked(mask):
 		g.mid("当前 %d 级    ·    达到 %d 级且%s学会 %d 个被动后，可选武器形态"%[g.growth.night_level,rules.shape_level,g.MASKS[mask],rules.shape_upgrades],640,605,16,g.PALE)
 	elif g.growth.shape_id(mask)>=0:
 		g.mid("武器形态已选定，本局保留",640,605,16,g.PALE)

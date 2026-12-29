@@ -108,8 +108,9 @@ func menu(g):
 	g.sprite(stamps[2],Vector2(600,541),2)
 	g.label("红心回血",625,548,18,g.PALE)
 	g.label("普攻命中 %d 轮，下次空格冲刺触发%s"%[g.bond.rules.interval,g.bond.combo(g).name],742,548,17,g.MINT)
-	g.button(Rect2(138,603,244,64),"换搭档   Tab","free_pair")
-	g.button(Rect2(402,603,220,64),"换首发   Q","free_edit",1-g.free_build.edit)
+	g.button(Rect2(138,603,207,64),"换搭档   Tab","free_pair")
+	g.button(Rect2(361,603,184,64),"换首发   Q","free_edit",1-g.free_build.edit)
+	g.button(Rect2(561,603,200,64),"试武器   V","night_practice")
 	g.button(Rect2(780,603,362,64),"出发    Enter","free_start",0,true)
 
 func _clock(seconds):

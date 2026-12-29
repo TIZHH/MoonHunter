@@ -17,6 +17,7 @@ func _card(g):
 		elif night and id==11:
 			state="Q 换面"
 			hue=g.GOLD
+	if g.showcase: state="试武器" if g.enhanced else "原武器"
 	g.draw_rect(Rect2(20,6,86,27),Color(hue,0.14))
 	g.mid(state,63,26,17,hue,true)
 	g.label(g.MASKS[mask]+"  ·  "+card.name,121,28,22,accent,true)
@@ -30,6 +31,14 @@ func _card(g):
 	g.label(tip,21,55,size,g.WHITE if g.enhanced else g.PALE)
 
 func _partner(g):
+	if g.showcase:
+		var form=g.offer[1]
+		var mask=g.offer[0]
+		g.label("试打  ·  "+g.MASKS[mask],436,26,18,g.HUES[mask],true)
+		g.label("首轮命中  %d 靶"%g.opening_count(),661,26,18,g.GOLD,true)
+		var hint=g.free_build_art.shape_move(g,mask,form) if g.enhanced else "正在试原武器，按 Tab 再看强化后"
+		g.label(hint,436,55,17,g.WHITE)
+		return
 	var main=g.current()
 	var sub=g.pair[1-g.hand]
 	var rule=g.partner_attack.rule(main,sub) if g.free_build.ranks.is_empty() else g.free_build_art.night_weapon(g,main)
@@ -47,7 +56,8 @@ func _buttons(g):
 	g.box(toggle,Color("234458") if comparing else Color("132e41"),g.WHITE if comparing else g.MINT)
 	g.mid(("看强化前" if g.enhanced else "看强化后")+"   Tab",937,39,19,g.WHITE,true)
 	g.box(leave,Color("2d3a5a") if leaving else g.PANEL,g.WHITE if leaving else g.BLUE)
-	g.mid("返回选牌   V / Esc",1157,39,18,g.WHITE,true)
+	var back="返回准备" if g.showcase else "返回选牌"
+	g.mid(back+"   V / Esc",1157,39,18,g.WHITE,true)
 
 func _controls(g):
 	# The field ends at y=615. Keep room for the hunter's feet and scarf
@@ -195,6 +205,81 @@ func _opening(g):
 		elif links.charges>0: note="刀印已消失 · 尚未回斩"
 		g.mid(note,x,201,16,color,true)
 
+# Miniature firing diagrams double as the buttons' silhouettes at small scales.
+func _symbol(g,p,mask,i,c):
+	var white=g.WHITE
+	var right=Vector2.RIGHT
+	var up=Vector2.UP
+	if mask==g.FOX:
+		if i==1:
+			g.draw_line(p-right*21,p+right*19,c,5)
+			g.diamond(p+right*16,5,white)
+		else:
+			g.draw_arc(p,15,-1.4,4.8 if i==0 else 1.4,16,c,4)
+			if i==2: g.draw_arc(p,15,PI-1.4,PI+1.4,10,white,3)
+			if i==3: g.draw_arc(p-right*9,15,-1.4,1.4,10,white,3)
+			g.diamond(p,4,white)
+	elif mask==g.STAG:
+		if i==3: g.draw_arc(p,16,0,TAU,16,c,3)
+		for j in (3 if i==0 else 1):
+			var a=p+right*(j-1)*13 if i==0 else p
+			if i==1: a-=right*13
+			g.draw_line(a+up*11+right*3,a-right*3,c,4)
+			g.draw_line(a-right*3,a+right*3,white,4)
+			g.draw_line(a+right*3,a-up*11-right*3,c,4)
+		if i in [1,2]:
+			var turn=p+up*9 if i==2 else p
+			g.draw_line(p-right*7,turn,c,2)
+			g.draw_line(turn,p+right*17,c,2)
+			g.diamond(turn,4,white)
+			g.diamond(p+right*17,4,white)
+	elif mask==g.WOLF and i==2:
+		for j in 8:
+			var d=right.rotated(TAU*j/8)
+			g.draw_line(p+d*8,p+d*(17 if j%2==0 else 13),c,3)
+		g.diamond(p,6,white)
+	elif i==0 or (mask==g.WOLF and i==3):
+		for j in [-1,0,1]:
+			var end=p+Vector2(14-abs(j)*4,13*j)
+			g.draw_line(p-right*16,end,c,3)
+			g.diamond(end,3,white)
+		if mask==g.WOLF and i==0:
+			for j in [-1,1]: g.diamond(p+Vector2(19,j*7),3,c)
+	elif i==1:
+		g.draw_line(p-right*19,p+right*19,c,3)
+		for j in [-1,0,1]: g.draw_line(p+right*10*j-up*6,p+right*10*j+up*6,white,2)
+	elif i==2:
+		g.draw_line(p+Vector2(-17,-7),p+Vector2(10,-7),c,3)
+		g.draw_arc(p+right*10,7,-PI/2,PI/2,8,c,3)
+		g.draw_line(p+Vector2(10,7),p+Vector2(-17,7),g.GOLD,3)
+		g.diamond(p+Vector2(-17,7),4,white)
+	else:
+		var a=p+Vector2(-16,7)
+		for j in 3:
+			var b=p+Vector2(-5+11*j,-8 if j!=1 else 6)
+			g.draw_line(a,b,c,3)
+			g.diamond(b,4,white)
+			a=b
+
+func _showcase(g):
+	var mask=g.offer[0]
+	var c=g.HUES[mask]
+	g.draw_rect(Rect2(0,616,1280,104),Color("080e20f7"))
+	g.draw_rect(Rect2(0,616,1280,2),g.BLUE)
+	g.label("← →  换武器     Q  换面具     R  重置",42,643,17,g.WHITE,true)
+	g.label("WASD 移动    左键瞄准    E 技能    空格冲刺",443,643,16,g.PALE)
+	g.label("试打不带入正式战斗",1085,643,16,g.MINT)
+	for i in g.growth.SHAPES.size():
+		var id=g.growth.SHAPES[i]
+		var area=Rect2(41+303*i,654,289,54)
+		var chosen=g.offer[1]==id
+		var hot=g.click_area(area,"trial_shape",id)
+		g.box(area,g.PANEL.lerp(c,0.19 if chosen else 0.08 if hot else 0.0),g.WHITE if hot else c if chosen else g.BLUE)
+		if chosen: g.draw_rect(Rect2(area.position,Vector2(5,54)),c)
+		_symbol(g,area.position+Vector2(46,27),mask,i,c)
+		g.label(g.growth.card(mask,id).name,area.position.x+94,689,22,g.WHITE if chosen else g.PALE,true)
+		if chosen: g.diamond(area.end-Vector2(25,27),5,g.GOLD)
+
 func hud(g):
 	g.draw_rect(Rect2(0,0,1280,65),Color("080e20f7"))
 	g.draw_rect(Rect2(0,63,1280,2),g.BLUE)
@@ -202,6 +287,9 @@ func hud(g):
 	_card(g)
 	_partner(g)
 	_buttons(g)
+	if g.showcase:
+		_showcase(g)
+		return
 	_opening(g)
 	_controls(g)
 	g.draw_rect(Rect2(0,646,1280,74),Color("080e20ec"))

@@ -48,6 +48,10 @@ func night_weapon(g,mask):
 # Only the original two forms use a dedicated partner combo. Other forms
 # get a positioning cue and a reminder of their elemental interaction.
 func shape_move(g,mask,id):
+	if id==g.growth.WIDE:
+		return ["让三支箭分别射向左、中、右三路", "站到两敌之间，一刀扫到前后", "贴近目标，让更多散弹打中它", "瞄准三只相邻的敌人，连成雷阵"][mask]
+	if id==g.growth.FOCUSED:
+		return ["把追兵引成一列，一箭穿到底", "拉开一点距离，用刀尖刺中目标", "瞄准一列敌人，点燃后排", "瞄准一列敌人，让落雷穿过整排"][mask]
 	match mask:
 		g.CROW: return "对准一列敌人，让回箭再穿一次" if id==12 else "先射前排，箭会转向附近两敌"
 		g.FOX: return "站到两敌之间，朝任一侧挥刀" if id==12 else "出刀后移开，原位再斩"

@@ -1,6 +1,20 @@
 extends "res://tests/ferry_play.gd"
 
 var n
+var focus_losses=0
+
+# Windowed screenshots yield to the desktop. If it moved focus while the
+# scripted fight was frozen, resume through the normal input path and retake.
+func snap(id):
+	var fighting=g.mode=="fight"
+	var before=focus_losses
+	await super.snap(id)
+	if fighting and g.mode=="pause" and focus_losses>before:
+		var at=g.elapsed
+		key(KEY_ESCAPE)
+		check(g.mode=="fight" and g.elapsed==at,"resume after desktop focus loss")
+		await super.snap(id)
+
 func wait_for_pick():
 	for i in 1800:
 		if g.mode!="fight": break
@@ -174,6 +188,7 @@ func start():
 	check(g.mode=="free_result" and not g.win,"defeat")
 
 func run():
+	root.focus_exited.connect(func(): focus_losses+=1)
 	g=load("res://main.tscn").instantiate()
 	root.add_child(g)
 	g.set_process(false)

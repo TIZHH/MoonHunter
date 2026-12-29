@@ -46,8 +46,8 @@ func branches():
 	var tree=g.growth
 	for mask in g.pair:
 		check(tree.options(mask).size()==10,"ten independent choices")
-		study(mask,[6,3])
-	level_to(12)
+		study(mask,[6])
+	level_to(5)
 	var before=g.RunSave.snapshot(g)
 	var offer=n.draft.choices(g)
 	g.new_hunt(true)
@@ -56,6 +56,8 @@ func branches():
 	n.resolve(g)
 	check(f.offers==offer and offer.size()==3,"same gold after load")
 	for mask in g.pair:
+		for id in tree.SHAPES:
+			check(id in tree.options(mask),"all shapes available at level 5 after one passive")
 		check(offer.any(func(x):return x[0]==mask and tree.is_shape(x[1])),"shape guarantee for each mask")
 	check(offer.any(func(x):return not tree.is_shape(x[1])),"still offers a passive")
 	key(KEY_LEFT)
@@ -71,6 +73,23 @@ func branches():
 	key(KEY_ESCAPE)
 	key(KEY_3)
 	check(picked[1] in tree.owned[picked[0]],"third shortcut")
+	var early=g.RunSave.snapshot(g)
+	var path="res://.build/night132-forms.dat"
+	check(g.RunSave.write(g,path,early),"write level 5 form after one passive")
+	var loaded=g.RunSave.read(g,path)
+	check(loaded==early,"read early form checkpoint")
+	if loaded.is_empty(): return
+	var next=n.draft.choices(g)
+	g.new_hunt(true)
+	n.restore(g,loaded)
+	check(tree.owned==early.owned and n.draft.choices(g)==next,"replay next offer after early form")
+	for id in [12,13]:
+		early.owned[g.CROW]=[5,id]
+		check(g.RunSave.valid(g,early),"one passive unlocks new form at level 5")
+		for bad in [[id],[id,5]]:
+			early.owned[g.CROW]=bad
+			check(not g.RunSave.valid(g,early),"reject missing or late passive on this mask")
+	level_to(12)
 	for mask in g.pair:
 		while not tree.options(mask).is_empty():
 			if not tree.take(mask,tree.options(mask).front()): break
@@ -89,7 +108,7 @@ func branches():
 		for other in tree.SHAPES:
 			saved.owned[g.CROW]=[1,5,id,other]
 			check(not g.RunSave.valid(g,saved),"reject multiple or duplicate forms")
-	for bad in [[1,2,5,6,7,8],[1,5,0,4],[5,5],[5,12],[13,1,2],[1,2,14]]:
+	for bad in [[1,2,5,6,7,8],[1,5,0,4],[5,5],[1,2,14]]:
 		saved.owned[g.CROW]=bad
 		check(not g.RunSave.valid(g,saved),"invalid tree "+str(bad))
 

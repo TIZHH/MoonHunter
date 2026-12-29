@@ -14,12 +14,15 @@ var _range_cache=null
 func _try_growth(index):
 	if mode!="growth" or index<0 or index>=free_build.offers.size(): return
 	free_build.focus=index
+	_open_range(free_build.offers[index])
+
+func _open_range(choice):
 	if _range_cache==null:
 		_range_cache=preload("res://scripts/growth_trial.gd").new()
 		add_child(_range_cache)
 	trial_room=_range_cache
 	trial_room.ui_pressed=false
-	trial_room.open(self,free_build.offers[index],true)
+	trial_room.open(self,choice,true)
 
 func _leave_trial():
 	if trial_room==null: return
@@ -372,6 +375,9 @@ func activate(action,v=0,_right=false):
 				mode="pause"
 		"resume":
 			if mode=="pause": mode="fight"
+		"night_practice":
+			if night.active and mode=="free_menu":
+				_open_range([pair[free_build.edit],growth.SHAPES[0]])
 		"night_stat": night.take_stat(self,v)
 		"night_skill": night.take_skill(self,v)
 		"night_e":
@@ -498,6 +504,7 @@ func _input(event):
 		if k==KEY_ENTER: activate("growth_take",f.focus)
 		return
 	if mode=="free_menu":
+		if k==KEY_V and night.active: activate("night_practice")
 		if k>=KEY_1 and k<=KEY_4: activate("free_stat",(k-KEY_1+1)*(-1 if event.shift_pressed else 1))
 		if k in [KEY_A,KEY_D]: activate("free_main",-1 if k==KEY_A else 1)
 		if k in [KEY_W,KEY_S]: activate("free_link",-1 if k==KEY_W else 1)

@@ -4,6 +4,9 @@ static var rules=JSON.parse_string(FileAccess.get_file_as_string("res://data/nig
 var _reserve=PackedInt32Array(rules.reserve)
 var _rng=RandomNumberGenerator.new()
 
+func _support_slot(g,mask:int) -> int:
+	return posmod(hash([g.hunt_seed,mask,0x414944]),int(rules.support_window))
+
 # Weight indices match card IDs. Shapes use a separate guaranteed slot.
 # Rotating a seeded order keeps an E upgrade from repeating the same deal.
 func _ordered(g,mask:int,ids:Array,spent:int,slots:int) -> Array:
@@ -25,7 +28,7 @@ func _ordered(g,mask:int,ids:Array,spent:int,slots:int) -> Array:
 		weights.remove_at(i)
 	# With the same reserve, show at least one passive usable without
 	# swapping within the first two stars. The other slot stays random.
-	var slot=posmod(hash([g.hunt_seed,mask,0x414944]),int(rules.support_window))
+	var slot=_support_slot(g,mask)
 	if mask!=g.current() and spent==slot and order.size()>slot:
 		for i in order.size():
 			if order[i] in _reserve:
@@ -61,9 +64,15 @@ func choices(g) -> Array:
 	var forms=g.growth.SHAPES.size()
 	if g.growth.WIDE in a and a.size()==forms and g.growth.WIDE in b and b.size()>forms:
 		front=1
-	var back=mini(b.size(),int(rules.slots)-front)
 	var spent=g.growth.owned[lead].size()+g.growth.owned[sub].size()
 	for rank in g.free_build.ranks: spent+=rank
+	# A first-star reserve passive can unlock a form just as support is due.
+	# Keep one usable lead choice and give the reserve both guarantees.
+	var support_due=spent==1 and _support_slot(g,sub)==spent
+	if support_due and g.growth.WIDE in b and g.growth.owned[sub][0] not in _reserve:
+		front=1
+		a.erase(int(rules.reserve_only))
+	var back=mini(b.size(),int(rules.slots)-front)
 	var reserve=_ordered(g,sub,b,spent,back)
 	# Do not spend two of the three early slots on choices requiring Q.
 	if a.size()>front and not reserve.is_empty() and not reserve.any(func(o):return o[1] in _reserve):

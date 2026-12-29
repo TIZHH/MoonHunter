@@ -2668,6 +2668,9 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 		# Share only this volley's contacts and one opportunity to split.
 		var volley={"hits":[],"spent":false,"swap":swaps if mult==1.0 and current()==mask else -1,
 			"origin":p,"hand":hand_revision}
+		if mask==CROW and not free_build.ranks.is_empty():
+			var arrow_form=growth.shape_id(CROW)
+			if arrow_form>=0: volley.arrow_form=arrow_form
 		if (reversal.active or lake.active) and controlled and mult==1.0 and current()==mask: volley.aimed=true
 		# The whole volley owns its shape and partner, even if Q is pressed in flight.
 		if free_build.active and mask in [CROW,WOLF] and current()==mask and mult==1.0:
@@ -3082,6 +3085,7 @@ func update_shots(dt):
 							fx("cut",e.p,GOLD,0.25,30,Vector2.ZERO,b.v.angle())
 							play_fx("ember")
 						ignite(e)
+				if b.volley.has("arrow_form"): night.forms.arrow_hit(self,b,e.p)
 				if live and b.mult==1.0 and b.weapon.get("pierce",1)+b.volley.get("pierce",0)>1:
 					carried=night.reactions.transfer(self,b,e,hot)
 				if b.heated: ignite(e,0,b.mask)

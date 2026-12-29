@@ -43,7 +43,7 @@ static func _skills(g,s) -> bool:
 
 static func _growth(g,s) -> bool:
 	# IDs 0 and 4 can predate the shape gate even on a migrated V3 save.
-	# New forms must follow two passives on the same mask.
+	# For newer forms, count only passives learned earlier on the same mask.
 	var growth=g.growth
 	var limit=int(growth.night_rules.path_limit)
 	var cards=growth.rules.cards if s.night_version==1 else growth.night_rules.cards
