@@ -39,6 +39,14 @@ const PAW=[
 	"##yy##yy#y#","#w##oo###w#","#y#oyyo###.",
 	".#oywwyo#..",".#ywwwwy#..",".#yy##yy#..","..##..##..."
 ]
+const FOX_KEY=[
+	"..###########..",".#wwwwwwwwwww#.","#wyyyyyyyyyyyw#",
+	"#wy########yyw#","#wy########yyy#","#wy##yyyyyyyyy#",
+	"#wy#######yyyy#","#wy#######yyyy#","#wy##yyyyyyyyy#",
+	"#wy##yyyyyyyyy#","#wy########yyy#","#wy########yyy#",
+	"#wyyyyyyyyyyyy#","#ooooooooooooo#",".#ooooooooooo#.",
+	"..###########.."
+]
 const VOLT=Color("c991ff")
 const BOLT=[
 	".....####","....#nkn#","...#nkn#.","..#nkn#..",
@@ -54,6 +62,7 @@ func _tex(id):
 	var rows=CAT if id=="cat" else GRASS
 	if id=="ice": rows=SHARDS
 	if id=="paw": rows=PAW
+	if id=="fox_key": rows=FOX_KEY
 	if id=="bolt": rows=BOLT
 	var img=Image.create(rows[0].length(),rows.size(),false,Image.FORMAT_RGBA8)
 	for y in rows.size():
@@ -451,7 +460,7 @@ func _lane(g,f):
 			g.diamond(grass,13,g.INK)
 			g.diamond(grass,10,color)
 			g.diamond(grass,5,g.WHITE)
-	elif f.phase!="rush": _claws(g,b,col)
+	elif f.phase!="rush" and not f.fox_armed: _claws(g,b,col)
 
 # Keep both arrowheads together on one side of the red boundary. The
 # predicted direction can change as the hunter sidesteps or a wall nears.
@@ -492,6 +501,66 @@ func _lane_trails(g,f):
 			g.draw_line(tail,front,Color(g.INK,fade),6)
 			g.draw_line(tail,front,Color(g.GOLD,fade),3)
 			if not g.subtle: g.diamond(front,4,Color(g.WHITE,fade))
+
+func _fox_key(g,f,axis):
+	# Leave the reserve banner above the hunter unobscured. Anchor the
+	# key below the red lane unless the field edge gets in the way.
+	var side=axis.orthogonal()
+	if side.y<0: side=-side
+	var safe=g.FIELD.grow(-19)
+	for signum in [1,-1]:
+		var normal=side*signum
+		var offset=maxf(0,(f.p-g.hero).dot(normal))
+		for along in [60,20,-44]:
+			var key=(g.hero+normal*(offset+f.width+28)+axis*along).round()
+			if not safe.has_point(key): continue
+			if g.hero.y>=162 and key.y<136 and absf(key.x-640)<200: continue
+			g.sprite(_tex("fox_key"),key,2)
+			return
+
+func _fox_clash(g,f,axis,t):
+	var fade=1.0-t*t
+	var gold=Color(g.GOLD,fade)
+	var white=Color(g.WHITE,fade)
+	var ink=Color(g.INK,fade)
+	# Burst out from the blade side of the impact, leaving the cat visible.
+	var at=f.fox_point-axis*25
+	for signum in [-1,1]:
+		for i in (1 if g.subtle else 3):
+			var ray=axis.rotated(signum*(1.23+i*0.57))
+			var end=(at+ray*(37+28*t-i*6)).round()
+			if end.distance_squared_to(g.hero)<36*36: continue
+			var tail=(end-ray*(4+16*fade)).round()
+			g.draw_line(tail,end,ink,7)
+			g.draw_line(tail,end,gold,4)
+			g.draw_rect(Rect2(end-Vector2(2,2),Vector2(4,4)),white)
+
+func fox_counter(g):
+	var f=g.glade
+	if not g.night.active: return
+	var axis=-f.dir
+	var age=g.elapsed-f.fox_at
+	if age>=0 and age<f.rules.fox.trail:
+		_fox_clash(g,f,axis,age/f.rules.fox.trail)
+		return
+	if f.phase not in ["lock","rush"]: return
+	var point=f.fox_point if f.fox_armed else f.fox_preview(g)
+	if point==null: return
+	if not f.fox_armed: _fox_key(g,f,axis)
+	# Two short arcs leave the centre line and both edges visible. The
+	# committed blade stays put if the player swaps or moves away.
+	var center=point-axis*43
+	for signum in [-1,1]:
+		var a=axis.angle()+signum*0.14
+		var b=axis.angle()+signum*0.69
+		var tip=(center+Vector2.from_angle(b)*43).round()
+		if tip.distance_squared_to(g.hero)<30*30: continue
+		g.draw_arc(center,43,a,b,7,g.INK,9)
+		g.draw_arc(center,43,a,b,7,g.GOLD,6)
+		g.draw_arc(center,44,a,b,7,g.WHITE,3 if f.fox_armed else 1)
+		if f.fox_armed:
+			g.diamond(tip,6,g.INK)
+			g.diamond(tip,4,g.WHITE)
 
 func overlay(g):
 	has_lane_targets=false

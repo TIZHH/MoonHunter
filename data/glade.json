@@ -19,6 +19,7 @@
     "targets": 2, "push": 112, "stagger": 0.68, "clearance": 26,
     "trail": 0.36, "stop": 0.028, "notice": 0.95
   },
+  "fox": {"reach": 95, "window": 0.50, "trail": 0.36, "stop": 0.04},
   "guide_margin": 8,
   "trip_damage": 64,
   "stun": 1.45,

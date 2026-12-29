@@ -24,6 +24,7 @@
     "wing_return": {"priority":5.9,"text":"双蛾夹射 · 赤狐把弹丸打回月蛾"},
     "shatter": {"priority":6,"text":"换面碎冰 · 霜鸦减速，烬狼首枪击伤周围敌人"},
     "grass_shatter": {"priority":6.1,"text":"火铳借霜 · 烬狼首枪穿过冰草，碎冰击伤周围敌人"},
+    "fox_parry": {"priority":6.15,"text":"赤狐截扑 · 回旋斩挡住了影豹的飞扑"},
     "sweep": {"priority":6.25,"text":"诱镰开路 · 借刃螳的横扫推开追兵"},
     "reaver_cut": {"priority":6.3,"text":"借刃开路 · 引回程飞刃击中追兵"},
     "tower_fuse": {"priority":6.31,"text":"雷塔诱爆 · 火囊兽在雷塔旁爆炸"},

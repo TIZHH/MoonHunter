@@ -20,7 +20,7 @@
     {"id":"charger","name":"冲锋怪","start":5,"role":"突进","action":"停下蓄力，沿红线直冲","tip":"红线定住就侧移，最后一组能引它撞重甲"},
     {"id":"archer","name":"射手","start":120,"role":"远射","action":"沿线射箭，后半场会跟着金冠重甲","tip":"横移或用赤狐挡箭，也能引锤砸断箭线"},
     {"id":"armor","name":"重甲","start":35,"role":"封路","action":"金冠重甲第一锤会砸开普通追兵","tip":"把追兵引进红圈，侧移躲锤"},
-    {"id":"panther","name":"影豹","start":4,"role":"追扑","action":"从侧面盯住你，沿红线扑来","tip":"把红线引过萤草，锁定后再侧移"},
+    {"id":"panther","name":"影豹","start":4,"role":"追扑","action":"从侧面盯住你，沿红线扑来","tip":"引它撞草，或用赤狐等金光按 E 截扑"},
     {"id":"bat","name":"暮翼蝠","start":18,"role":"绕侧","action":"收翼亮爪，沿短线掠过你身边","tip":"亮爪就侧移，赤狐挥刀能截停",
       "hp":19,"speed":108,"body":12,"cap":3,"turn":0.84,"frequency":4.2,
       "reach":174,"hold":110,"windup":0.58,"duration":0.30,"overshoot":64,"rest":0.86,"cooldown":1.2,"min_dive_speed":0.5,"warning_gap":0.08},

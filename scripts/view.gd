@@ -1718,7 +1718,9 @@ func draw_fight():
 	if traits.guard_time>0: pair_ui.fox_guard(self)
 	if queen and boss!=null: draw_web()
 	if mirror!=null: mirror_art.overlay(self)
-	if glade.active: glade_art.overlay(self)
+	if glade.active:
+		glade_art.overlay(self)
+		if night.active: glade_art.fox_counter(self)
 	if night.king.active: king_art.warning(self)
 	if ferry.active: ferry_art.overlay(self)
 	if lamp.foe!=null: lamp_art.overlay(self)
@@ -2246,6 +2248,18 @@ func draw_hud(slam_left=0.0):
 				if glade.phase!="track":
 					message="侧移躲红线 · 影豹会撞开追兵" if opening else "扑击锁定 · 侧移避开红线"
 					color=RED
+		if glade.fox_armed:
+			message="留在刀光后 · 准备追击"
+			color=MINT
+		elif glade.fox_ready(self):
+			message="按 E 截扑 · 或侧移躲开"
+			color=GOLD
+		elif glade.fox_waiting(self):
+			message="等金光按 E · 或侧移躲开"
+			color=RED
+		elif glade.phase=="rest" and elapsed-glade.fox_at<glade.duration:
+			message="赤狐截扑 · 趁机追击"
+			color=MINT
 		draw_encounter_label(message,color)
 	elif grass_wire.active and (grass_wire.left>0 or grass_wire.rest>0 or current()==STAG or (current()==FOX and elapsed<4.0)):
 		draw_grass_wire_hint()

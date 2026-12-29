@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Contact=preload("res://scripts/night_wall_contact.gd")
 static var rules=JSON.parse_string(FileAccess.get_file_as_string("res://data/glade.json"))
 var attack_rules=rules
 var lane=preload("res://scripts/night_panther_lane.gd").new()
@@ -31,6 +32,9 @@ var duration=0.0
 var left=0.0
 var progress=0.0
 var hint=""
+var fox_armed=false
+var fox_at=-INF
+var fox_point=Vector2.ZERO
 
 func _init():
 	for at in rules.patches: patches.append(Vector2(at[0],at[1]))
@@ -59,8 +63,14 @@ func _enter(state,seconds,message):
 	progress=0.0
 	hint=message
 
-func _clear():
+func _reset_pounce():
 	lane.reset()
+	fox_armed=false
+	fox_at=-INF
+	fox_point=Vector2.ZERO
+
+func _clear():
+	_reset_pounce()
 	if foe!=null: foe.hp=0
 	foe=null
 	patch_index=-1
@@ -80,7 +90,7 @@ func release_pounce():
 	attack_rules=rules
 
 func _spawn(g,side):
-	lane.reset()
+	_reset_pounce()
 	# Approach from open space. Keep the launch point out of the grass and
 	# inside the arena even when the hunter hugs an edge.
 	var area=g.FIELD.grow(-rules.panther_radius)
@@ -113,7 +123,7 @@ func _spawn(g,side):
 	g.fx("ring",start,g.GOLD,0.25,32)
 
 func start_pounce(g,attacker):
-	lane.reset()
+	_reset_pounce()
 	# An existing attacker can use a single pounce, without the panther's
 	# spawn schedule, flank or pursuit AI.
 	foe=attacker
@@ -230,6 +240,7 @@ func _aim(g):
 	else: hint="影豹瞄准 · 让萤草挡在身前"
 
 func _rest(message):
+	fox_armed=false
 	lured=false
 	foe.lured=false
 	fire_target=-1
@@ -244,6 +255,70 @@ func _interrupt(g,e):
 	_rest("飞扑已打断 · 追击影豹")
 	g.fx("interrupt",e.p,g.MINT,0.3)
 	return true
+
+# The threatened segment already ends at the first locked patch or wire.
+# Check the hunter before the wider blade, so a near miss or a safe spot
+# behind terrain never offers a parry. Only the live panther can be caught.
+func _fox_contact(g,radius):
+	if not active or not g.night.active or g.current()!=g.FOX: return null
+	if fox_armed or hit or phase not in ["lock","rush"]: return null
+	if foe==null or foe.hp<=0 or not foe.get("panther",false) or foe.has("king"): return null
+	if foe.ice>0 or foe.get("bound_until",0)>g.elapsed: return null
+	if (g.hero-p).dot(end-p)<=0: return null
+	var touch=Contact.circle(p,end,g.hero,width)
+	if touch<0 or (aligned and touch>=1): return null
+	var at=Contact.circle(p,end,g.hero,minf(radius,rules.fox.reach))
+	if at<0 or at>touch: return null
+	return p.lerp(end,at)
+
+func _fox_in_time(point):
+	var delay=left if phase=="lock" else 0.0
+	return delay+p.distance_to(point)/attack_rules.rush_speed<=rules.fox.window
+
+func fox_preview(g,waiting=false):
+	if not g.night.active or g.current()!=g.FOX or g.card_cd>0 or phase not in ["lock","rush"]: return null
+	var card=g.next_card()
+	if card==g.THROW or g.Book.style(card)!="环": return null
+	var point=_fox_contact(g,g.Book.technique(g.FOX,card).radius)
+	if point==null or _fox_in_time(point)==waiting: return null
+	return point
+
+func fox_ready(g) -> bool:
+	return fox_preview(g)!=null
+
+func fox_waiting(g) -> bool:
+	return fox_preview(g,true)!=null
+
+# Called only for a committed player cast, after its normal hit and cooldown.
+# Shortening the locked path keeps the warning, swept push and actual leap
+# on the same segment even when the hunter walks away or swaps masks.
+func fox_cast(g,center,radius) -> bool:
+	if center!=g.hero: return false
+	var point=_fox_contact(g,radius)
+	if point==null or not _fox_in_time(point): return false
+	fox_armed=true
+	fox_point=point
+	end=point
+	aligned=false
+	wire_trip=false
+	frozen_trip=false
+	patch_index=-1
+	fire_target=-1
+	if p==end:
+		_fox_stop(g)
+	elif phase=="rush":
+		duration=origin.distance_to(end)/attack_rules.rush_speed
+		left=p.distance_to(end)/attack_rules.rush_speed
+		progress=1.0-left/duration
+	return true
+
+func _fox_stop(g):
+	fox_at=g.elapsed
+	foe.push=Vector2.ZERO
+	_rest("赤狐截扑 · 趁收势追击")
+	g.night.recap.record(g,"fox_parry")
+	g.play_fx("parry")
+	if not g.subtle: g.impact_time=maxf(g.impact_time,rules.fox.stop)
 
 func _trip(g):
 	# The basic impact or the optional burning patch may kill the panther.
@@ -279,6 +354,7 @@ func _trip(g):
 func hold_pounce_choices(g):
 	if not active or foe==null or not foe.get("panther",false): return false
 	if phase in ["lock","rush"]: return true
+	if phase=="rest" and g.elapsed-fox_at<rules.fox.trail: return true
 	return phase in ["stun","rest"] and lane.count>0 and duration-left<rules.lane.trail
 
 func _rush(g):
@@ -292,8 +368,13 @@ func _rush(g):
 		var foot=old if old==p else Geometry2D.get_closest_point_to_segment(g.hero,old,p)
 		if foot.distance_squared_to(g.hero)<=width*width:
 			hit=true
+			# Stepping beyond the committed arc forfeits the counter.
+			fox_armed=false
 			if g.dash<=0 and g.invul<=0: g.hurt(attack_rules.source,-dir)
 	if left>0.000001: return
+	if fox_armed and not hit:
+		_fox_stop(g)
+		return
 	# Wait for the entire dodge. A lethal grass hit can clear the glade.
 	if lane.count>0 and not hit: g.night.recap.record(g,"panther_lane")
 	if stopped: _trip(g)

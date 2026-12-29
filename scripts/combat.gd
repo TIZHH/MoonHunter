@@ -2294,6 +2294,10 @@ func entry(mask,origin,dir,point,mult,card=WIND,element=-1,plus=false,cast_by_pl
 		FOX:
 			deflect(origin,mult,move,dir)
 			slash(origin,dir,move.radius,TAU if wide else 2*move.half_angle,move.damage*mult,element,plus)
+			# Resolve the slash with the pounce's original damage reduction.
+			# The same technique can also be fired by echoes and reserves.
+			if cast_by_player and wide and night.active and current()==FOX and origin==hero and card!=THROW:
+				glade.fox_cast(self,origin,move.radius)
 		WOLF,STAG:
 			var z
 			if mask==WOLF:
