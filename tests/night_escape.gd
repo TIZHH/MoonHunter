@@ -86,7 +86,9 @@ func _drill():
 	check(room.night.reactions.splash_count>0,"first shotgun shatters crowd after both E casts")
 	await _capture(room,"fire")
 	key(KEY_TAB)
-	check(room.swap_drill and room.free_build.mains==original and not room.pincer_live(),"practice loadout removed")
+	check(room.crossfire_drill and room.free_build.mains==original and not room.pincer_live(),"practice loadout removed")
+	key(KEY_TAB)
+	check(room.swap_drill and room.drill_archer==null,"return to swap lesson")
 	key(KEY_ESCAPE)
 	check(g.mode=="free_menu" and g.checkpoint==saved and f.mains==original and f.ranks==[0,0],"isolated from run")
 

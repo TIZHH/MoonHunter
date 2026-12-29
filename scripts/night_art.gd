@@ -101,7 +101,7 @@ func menu(g):
 	g.label("萤火林",138,105,41,g.WHITE,true)
 	g.label("生存 %d 分钟"%roundi(g.night.rules.duration/60.0),317,101,23,g.GOLD,true)
 	g.free_build_art._button(g,Rect2(548,62,184,51),"怪物图鉴   B","creatures")
-	g.free_build_art._button(g,Rect2(755,62,211,51),"换面 / 躲锤 / 包夹  R","night_drill")
+	g.free_build_art._button(g,Rect2(755,62,211,51),"战斗练习   R","night_drill")
 	g.free_build_art._button(g,Rect2(989,62,151,51),"返回   Esc","free_leave")
 	_mask(g,0,138)
 	_mask(g,1,658)
@@ -204,18 +204,45 @@ func pincer_notice(g) -> bool:
 func hammer_hint(g) -> bool:
 	if g.glade.phase in ["flank","track","lock","rush"]: return false
 	var hammer=g.night.hammer
+	var shot=g.night.crossfire
+	var archer=shot.archer
+	if archer!=null and (archer.hp<=0 or archer.windup<=0): archer=null
+	var early=false
+	# A locked hammer takes priority over advice about another approaching one.
+	for guard in g.enemies:
+		if not guard.has("slam") or not hammer.enabled(g,guard): continue
+		if guard.windup<=0:
+			if g.elapsed<guard.get("hammer_hint",0.0): early=true
+			continue
+		var inside=g.in_slam(guard.slam)
+		if archer!=null and is_same(archer.get("volley_guard"),guard):
+			if shot.crossing(g,archer)==null:
+				g.draw_encounter_label("躲开红圈和箭线！射手还会放箭",g.RED)
+			elif inside: g.draw_encounter_label("快走出红圈！重锤会反击射手",g.RED)
+			else: g.draw_encounter_label("留在圈外 · 金箭会反击射手",g.GOLD)
+		elif inside: g.draw_encounter_label("快走出红圈！落锤会砸开追兵",g.RED)
+		else: g.draw_encounter_label("留在圈外 · 带金箭头的追兵会被推开",g.GOLD)
+		return true
+	if archer!=null:
+		var guard=archer.get("volley_guard")
+		if guard!=null and hammer.enabled(g,guard) and archer.windup>maxf(guard.cd,0)+g.SLAM_WINDUP:
+			g.draw_encounter_label("引重锤砸箭线 · 红圈亮起再侧移",g.GOLD)
+		else:
+			g.draw_encounter_label("箭还会射出 · 横移躲开红线",g.RED)
+		return true
+	if g.elapsed-shot.last_return<shot.rules.notice:
+		g.draw_encounter_label("重锤断箭 · 灯灵暂时无法治疗" if shot.stopped_heal else "重锤断箭 · 反击射手",g.MINT)
+		return true
 	if hammer.scattered and not hammer.caught and g.elapsed-hammer.landed<g.night.director.rules.hammer.notice:
 		g.draw_encounter_label("追兵被砸开了，趁现在脱身",g.MINT)
 		return true
-	for guard in g.enemies:
-		if not guard.has("slam") or not hammer.enabled(g,guard): continue
-		if guard.windup>0:
-			if g.in_slam(guard.slam): g.draw_encounter_label("快走出红圈！落锤会砸开追兵",g.RED)
-			else: g.draw_encounter_label("留在圈外 · 带金箭头的追兵会被推开",g.GOLD)
-			return true
-		if g.elapsed<guard.get("hammer_hint",0.0):
-			g.draw_encounter_label("金冠重甲来了 · 把追兵引到锤下，等红圈出现再躲开",g.GOLD)
-			return true
+	if early:
+		for e in g.enemies:
+			if e.k==2 and e.hp>0 and e.has("volley_guard") and hammer.enabled(g,e.volley_guard):
+				g.draw_encounter_label("射手跟着重甲 · 引锤砸箭线，红圈亮起再走",g.GOLD)
+				return true
+		g.draw_encounter_label("金冠重甲来了 · 把追兵引到锤下，等红圈出现再躲开",g.GOLD)
+		return true
 	return false
 
 func loot(g):

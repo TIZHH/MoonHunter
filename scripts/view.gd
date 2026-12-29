@@ -308,7 +308,7 @@ func heading(s,hint):
 func draw_help():
 	heading("猎人手册","萤火林   ·   守到天亮，生存 20 分钟")
 	var rows=[
-		["准备","Tab 换搭档，Q 选首发。V 试武器。R 练换面，按 Tab 切到躲锤、包夹。"],
+		["准备","Tab 换搭档，Q 选首发。V 试武器。R 练换面，按 Tab 练躲锤、包夹和断箭。"],
 		["战斗","WASD 移动，自动普攻。按住左键瞄准，按空格冲刺。"],
 		["放技能","按 E 或右键释放上场面具的技能。换面后可用另一副面具的 E。"],
 		["搭档出手","普攻每命中 %d 轮，后备自动帮忙，下次冲刺有额外效果。一轮多箭只算一次。"%bond.rules.interval],
@@ -978,6 +978,7 @@ func draw_effect(f):
 			draw_line(p,f.to,Color(c,c.a*0.4),f.r*2)
 			draw_line(p,f.to,Color(WHITE,c.a),5)
 		"hammer_wave": impact_art.draw_hammer_wave(self,f,t)
+		"rebound": impact_art.draw_rebound(self,f,t)
 		"slam":
 			draw_arc(p,f.r,0,TAU,48,c,5)
 			for i in 12:
@@ -1761,6 +1762,9 @@ func draw_fight():
 	if mode=="fight": draw_hud(slam_guard.windup if slam_guard!=null and in_slam(slam_guard.slam) else 0.0)
 
 func draw_warning(e):
+	if is_same(e,night.crossfire.archer):
+		impact_art.draw_crossfire(self,e)
+		return
 	if e.has("species"):
 		creature_cues.warning(self,e,night.creatures.by_id[e.species])
 		return

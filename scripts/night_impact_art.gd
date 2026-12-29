@@ -161,6 +161,67 @@ func draw_hammer_target(g,e,dir:Vector2):
 	var at=e.p+Vector2(side*(e.r+9),dir.y*8)
 	g.night.forms.chevron(g,(at+dir*5).round(),dir,7,GOLD)
 
+func draw_crossfire(g,e):
+	var shot=g.night.crossfire
+	var end=shot.endpoint(g,e)
+	var axis=e.p.direction_to(end)
+	if axis==Vector2.ZERO: return
+	var start=e.p+axis*minf(e.r,e.p.distance_to(end))
+	var left=clampf(e.windup/shot.rules.aim_time,0.0,1.0)
+	var danger=Color("ff9574") if e.windup<0.2 else g.RED
+	# An interrupted hammer can still leave a live shot. Keep its exact lane
+	# visible until the counter actually resolves.
+	g.draw_line(start,end,Color(g.RED,0.11),g.SHOT_HIT_RADIUS*2)
+	g.draw_dashed_line(start,end,g.INK,7,11)
+	g.draw_dashed_line(start,end,danger,3,11)
+	var head=start+axis*minf(18+(0 if g.subtle else 24*left),start.distance_to(end))
+	g.night.forms.chevron(g,head.round(),axis,7,danger)
+	var cut=shot.crossing(g,e)
+	if cut==null: return
+	# Mark the real intersection, with a second cue beyond the hunter's feet.
+	var p=cut.round()
+	for signum in [-1,1]:
+		var offset=Vector2(9,9*signum)
+		g.draw_line(p-offset,p+offset,g.INK,8)
+		g.draw_line(p-offset,p+offset,GOLD,4)
+	g.diamond(p,4,g.WHITE)
+	var reach=minf(cut.distance_to(e.p)-e.r-10,78)
+	if reach<24: return
+	var tip=(cut-axis*reach).round()
+	g.draw_line(p-axis*14,tip,g.INK,7)
+	g.draw_line(p-axis*14,tip,GOLD,3)
+	g.night.forms.chevron(g,tip,-axis,8,GOLD)
+	if reach>=50 and not g.subtle: g.night.forms.chevron(g,tip+axis*13,-axis,6,g.WHITE)
+
+func draw_rebound(g,f,t):
+	if t<0 or t>=1: return
+	var axis=f.p.direction_to(f.to)
+	var alpha=minf(1.0,3*(1-t))
+	var gold=Color(GOLD,alpha)
+	var bright=Color(g.WHITE,alpha)
+	if axis==Vector2.ZERO:
+		# The hammer can land directly on the shooter at the start of the line.
+		g.diamond(f.p,12+10*t,gold)
+		g.diamond(f.p,7,bright)
+		return
+	var side=axis.orthogonal()
+	var tip=f.p.lerp(f.to,minf(1.0,t*1.65)).round()
+	var tail=tip-axis*minf(f.p.distance_to(tip),42)
+	g.draw_line(f.p,tip,Color(AMBER,alpha*0.6),2)
+	g.draw_line(tail,tip,Color(g.INK,alpha),8)
+	g.draw_line(tail,tip,gold,5)
+	g.draw_line(tail-side,tip-side,bright,2)
+	g.night.forms.chevron(g,tip,axis,9,gold)
+	if g.subtle: return
+	# Two halves of the snapped red shaft scatter away from the return path.
+	for signum in [-1,1]:
+		var chip=(f.p+(side*24+axis*16)*signum*t).round()
+		var edge=chip+(axis*17+side*7)*signum
+		g.draw_line(chip,edge,Color(g.INK,alpha),7)
+		g.draw_line(chip,edge,Color(ORANGE,alpha),3)
+		g.diamond(chip,4,bright)
+		g.draw_rect(Rect2(chip+side*signum*14*t,Vector2(4,4)),gold)
+
 func draw_hammer_wave(g,f,t):
 	if t<0 or t>=1: return
 	var spread=1.0-pow(1.0-t,3)

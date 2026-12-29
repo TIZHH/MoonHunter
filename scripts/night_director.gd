@@ -116,6 +116,18 @@ func _panther(g):
 	e.hp*=lerpf(1.0,health_scale(g),rules.panther_growth)
 	e.maxhp=e.hp
 
+# Leave enough room for the first hammer to be led away from the back line.
+# Keep the seeded side when there is space, then try the opposite half.
+func _guard_site(g,room,side):
+	var r=rules.escort
+	var axis=Vector2.RIGHT if side%2==0 else Vector2.LEFT
+	for flip in 2:
+		for angle in r.angles:
+			var p=g.hero+axis.rotated(deg_to_rad(angle))*r.depth
+			if room.has_point(p) and _layout._free(g,p,3): return p
+		axis=-axis
+	return null
+
 func _elite(g):
 	var minute=floori(next_elite/rules.minute)
 	var group=[rules.elite_order[minute%rules.elite_order.size()]]
@@ -136,7 +148,9 @@ func _elite(g):
 		var kind=int(group[i])
 		var lane=_rng.randf_range(-0.7,0.7)
 		var row=_layout.rules.formations.cross[i]
-		var p=_layout._site(g,room,side,lane,0.0,row,kind)
+		var volley=kind==3 and float(minute) in rules.escort.minutes
+		var p=_guard_site(g,room,side) if volley else null
+		if p==null: p=_layout._site(g,room,side,lane,0.0,row,kind)
 		if p==null: p=_layout._site(g,room,side,lane,0.0,row,0)
 		if p==null: continue
 		var e=g.spawn(kind,p)
@@ -146,6 +160,7 @@ func _elite(g):
 		e.r=roundi(e.r*rules.elite_size)
 		e.speed*=rules.elite_speed*_speed(g)
 		if kind==3:
+			if volley: e.volley_guard=true
 			e.slam=Vector2.ZERO
 			e.escort_due=true
 			e.hammer_hint=g.elapsed+rules.hammer.hint
@@ -165,8 +180,8 @@ func tick(g,dt):
 		_elite(g)
 		next_elite=_next_elite(g,next_elite+EPS)
 
-# Redirect runners from just the next scheduled pack. The opposite flank
-# stays open and the roster, cap and random stream are unchanged.
+# Only the next scheduled pack can supply escorts. A cancelled hammer
+# leaves that pack on its ordinary schedule.
 func _escort(g):
 	for e in g.enemies:
 		if e.hp>0 and e.get("escort_due",false):
@@ -184,6 +199,37 @@ func _flank_site(g,room,guard,index):
 	p=p.clamp(room.position,room.end)
 	if p.distance_squared_to(g.hero)<_layout.rules.safe**2 or not _layout._free(g,p,0): return null
 	return p
+
+func _support_site(g,room,guard,offsets):
+	var axis=g.hero.direction_to(guard.p)
+	var side=axis.orthogonal()
+	if side.dot(g.CENTER-guard.p)<0: side=-side
+	for offset in offsets:
+		var p=(g.hero+axis*rules.escort.depth+side*offset).clamp(room.position,room.end)
+		if p.distance_squared_to(g.hero)<_layout.rules.safe**2: continue
+		if _layout._free(g,p,0): return p
+	return null
+
+func _can_add_lantern(g):
+	var total=0
+	for e in g.enemies:
+		if e.hp<=0 or not e.has("species"): continue
+		if e.species=="lantern": return false
+		total+=1
+	return total<g.night.creatures.rules.limit
+
+func _recruit_archer(g,guard):
+	var axis=g.hero.direction_to(guard.p)
+	var best=rules.escort.reuse**2
+	var candidate=null
+	for e in g.enemies:
+		if e.k!=2 or e.hp<=0 or e.windup>0 or e.charge>0: continue
+		if e.has("night_elite") or e.has("volley_guard") or (e.p-g.hero).dot(axis)<=0: continue
+		var d=e.p.distance_squared_to(guard.p)
+		if d>best: continue
+		best=d
+		candidate=e
+	if candidate!=null: g.night.crossfire.assign(g,candidate,guard)
 
 # Hold each rank's origin between its two batches. Recheck the live hunter
 # position so moving towards a formation never spawns a body on the player.
@@ -247,6 +293,11 @@ func pack(g):
 	var rank=_minute==r.minute and index>=0 and index<r.rows.size()
 	if rank and (index%2==0 or _anchor==Vector2.ZERO): _anchor=g.hero
 	var species="" if escort!=null or rank else g.night.creatures.choose(g,_minute,_batch,previous,_due)
+	# Spend at most two slots and leave a runner in front. A blocked site
+	# or a full class falls back to the same ordinary runner, never a retry.
+	var volley=escort!=null and escort.get("volley_guard",false)
+	var archer=volley and count>=2 and _alive[2]<pattern.caps[1]
+	if volley and not archer: _recruit_archer(g,escort)
 	var armored=false
 	for i in count:
 		var kind=int(pattern.kinds[(_cursor+i)%pattern.kinds.size()])
@@ -255,7 +306,18 @@ func pack(g):
 		if rank:
 			kind=0
 			point=_rank_site(g,room,index,i)
-		if kind==0 and escort!=null and flank_index<rules.hammer.flank_offsets.size():
+		elif volley:
+			kind=0
+			if i==0 and archer:
+				point=_support_site(g,room,escort,rules.escort.archer)
+				if point!=null: kind=2
+				else: _recruit_archer(g,escort)
+			elif i==1 and count>=3 and _can_add_lantern(g):
+				point=_support_site(g,room,escort,rules.escort.lantern)
+				if point!=null and point.distance_to(escort.p)<=g.night.creatures.by_id.lantern.reach:
+					species="lantern"
+				else: point=null
+		if point==null and kind==0 and escort!=null and flank_index<rules.hammer.flank_offsets.size():
 			point=_flank_site(g,room,escort,flank_index)
 			flank_index+=1
 		if point==null: point=_layout._site(g,room,side,lane,jitter,formation[i],kind)
@@ -264,6 +326,7 @@ func pack(g):
 			point=_layout._site(g,room,side,lane,jitter,formation[i],kind)
 		if point==null: continue
 		var e=g.spawn(kind,point)
+		if volley and kind==2: g.night.crossfire.assign(g,e,escort)
 		e.hp*=scale*(r.health if rank else 1.0)
 		e.maxhp=e.hp
 		e.speed*=speed

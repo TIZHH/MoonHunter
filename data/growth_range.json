@@ -18,6 +18,11 @@
   "pincer_drill": {
     "exit_x": 204, "exit_half_height": 90
   },
+  "crossfire_drill": {
+    "guard_x": 190, "guard_speed": 0, "delay": 1.4,
+    "offsets": [[-49,-44],[57,75]], "speed": 0, "hp": 120,
+    "archer": [325,-160], "lantern": [352,12], "heal_lead": 0.6
+  },
   "edge_incoming": {
     "first": 0.18,
     "interval": 1.29,

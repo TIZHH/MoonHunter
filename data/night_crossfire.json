@@ -1,0 +1,11 @@
+{
+  "wait": 7.0,
+  "lead": 0.62,
+  "aim_time": 1.92,
+  "line": 620,
+  "damage": 84,
+  "silence_radius": 215,
+  "silence": 3.0,
+  "life": 0.42,
+  "notice": 1.65
+}

@@ -4,7 +4,7 @@ var range_rules=JSON.parse_string(FileAccess.get_file_as_string("res://data/grow
 var offer=[]
 var enhanced=false
 var showcase=false
-enum Lesson { NONE, SWAP, HAMMER, PINCER }
+enum Lesson { NONE, SWAP, HAMMER, PINCER, CROSSFIRE }
 var lesson=Lesson.NONE
 var swap_drill: bool:
 	get: return lesson==Lesson.SWAP
@@ -12,9 +12,12 @@ var hammer_drill: bool:
 	get: return lesson==Lesson.HAMMER
 var pincer_drill: bool:
 	get: return lesson==Lesson.PINCER
+var crossfire_drill: bool:
+	get: return lesson==Lesson.CROSSFIRE
 var pincer_result=0
 var pincer_batch=0
 var trainer=null
+var drill_archer=null
 var restarts=0
 var _snapshot={}
 var _refill_at=INF
@@ -116,9 +119,10 @@ func _restart_range():
 		_incoming=range_rules.edge_incoming if moon_guard else range_rules.incoming
 		_next_round=_incoming.first
 	trainer=null
+	drill_archer=null
 	pincer_batch=0
 	pincer_result=0
-	if hammer_drill: _place_hammer()
+	if hammer_drill or crossfire_drill: _place_hammer()
 	elif pincer_drill: _pincer_pack()
 	else: _place_targets()
 
@@ -157,7 +161,7 @@ func step(dt):
 		play_fx("ready")
 
 func _place_hammer():
-	var r=range_rules.hammer_drill
+	var r=range_rules.crossfire_drill if crossfire_drill else range_rules.hammer_drill
 	trainer=spawn(3,CENTER+Vector2.RIGHT*r.guard_x)
 	trainer.night_elite=true
 	trainer.practice_hammer=true
@@ -172,6 +176,18 @@ func _place_hammer():
 		runner.speed=r.speed
 		runner.hp=r.hp
 		runner.maxhp=r.hp
+	if not crossfire_drill: return
+	night.director.next_panther=INF
+	trainer.volley_guard=true
+	drill_archer=spawn(2,CENTER+Vector2(r.archer[0],r.archer[1]))
+	night.crossfire.assign(self,drill_archer,trainer)
+	drill_archer.speed=0
+	# Give the lantern a real patient. Its first heal should still be winding
+	# up at impact so a successful return visibly severs the green line.
+	var lamp=spawn(0,CENTER+Vector2(r.lantern[0],r.lantern[1]))
+	night.creatures.assign(self,lamp,"lantern",1.0,0.0)
+	trainer.hp-=night.creatures.by_id.lantern.maximum
+	lamp.cd=r.delay+night.crossfire.rules.lead+SLAM_WINDUP-r.heal_lead
 
 func burning_trial() -> bool:
 	if free_build.ranks.is_empty(): return false
@@ -203,7 +219,7 @@ func _place_targets():
 func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 	# Leave the first warning visible without auto fire and aid captions.
 	# Deliberate shots and skills still use normal timing.
-	if hammer_drill and not controlled and trainer.hp>0 and trainer.pattern==0: return 0.05
+	if (hammer_drill or crossfire_drill) and not controlled and trainer.hp>0 and trainer.pattern==0: return 0.05
 	var first=_opening and mask==offer[0] and mult==1.0 and current()==mask
 	var previous=stag_links.counters
 	var start=shots.size()
@@ -240,7 +256,7 @@ func opening_count():
 	return total
 
 func direct_wave(_dt):
-	if hammer_drill: return
+	if hammer_drill or crossfire_drill: return
 	if pincer_drill:
 		_pincer_pack()
 		return

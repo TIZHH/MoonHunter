@@ -116,6 +116,7 @@ func _can_warn(g,e,r):
 		e.patient=patient
 		return true
 	if g.glade.phase in ["flank","track","lock","rush"]: return false
+	if g.night.crossfire.archer!=null: return false
 	if g.night.director.next_panther-g.elapsed<=r.windup+r.get("duration",0.0): return false
 	for other in g.enemies:
 		if other.hp<=0 or (other.windup<=0 and other.charge<=0): continue

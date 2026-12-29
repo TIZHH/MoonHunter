@@ -679,6 +679,7 @@ func start_wave():
 	night.forms.reset()
 	night.reactions.reset()
 	night.hammer.reset()
+	night.crossfire.reset()
 	night.thunder.reset()
 	partner_attack.reset()
 	crow_links.reset()
@@ -1082,6 +1083,7 @@ func interrupt_attack(e,color):
 	# Longer than the 0.26 s between wind pulses. Never shorten a spent attack's cooldown.
 	e.cd=maxf(e.cd,0.45)
 	if e.charge<=0 and e.windup<=0: return
+	if e.k==2 and e.has("volley_guard"): night.crossfire.release(e)
 	if e.get("standard",false): break_banner(e)
 	e.erase("salvo")
 	if e.has("slam"): e.pattern=1
@@ -1294,6 +1296,7 @@ func damage(e,amount,direct=true,owner=-1,origin=null):
 	e.hp -= amount
 	e.hurt = 0.075
 	if e.hp>0: return
+	if e.k==2 and e.has("volley_guard"): night.crossfire.release(e)
 	if e.has("plume_hawk"): plumes.defeat(self,e)
 	if eclipse.active: eclipse.defeat(self,e)
 	if e.has("rope_cutter"): rope_span.defeat(self,e)
@@ -3857,6 +3860,7 @@ func update_enemy(e,dt,lure):
 				for ray in e.rays:
 					projectile(e.p,ray)
 					if e.has("salvo"): shots.back().gold_tail=true
+				if e.k==2 and e.has("volley_guard"): night.crossfire.release(e)
 				e.erase("salvo")
 				e.erase("standard")
 			e.pattern+=1
@@ -3865,15 +3869,16 @@ func update_enemy(e,dt,lure):
 			if e.k==Hunt.TRAPPER: e.cd=4.0
 	elif e.k==3 and e.has("slam") and e.pattern==0 and e.cd<=0 and dist<SLAM_REACH+SLAM_RADIUS-12 and slam_available():
 		# A single locked strike per formation guard. Lures only affect initial aim.
-		e.slam=bound(e.p+d.limit_length(SLAM_REACH))
-		e.dir=dir
-		e.windup=SLAM_WINDUP
-		e.push=Vector2.ZERO
-		play_fx("raise")
+		if not night.crossfire.aim(self,e,target,lured):
+			e.slam=bound(e.p+d.limit_length(SLAM_REACH))
+			e.dir=dir
+			e.windup=SLAM_WINDUP
+			e.push=Vector2.ZERO
+			play_fx("raise")
 	elif e.cd<=0 and e.k>BOSS and dist<660:
 		start_warning(e,dir,lured)
 		if e.k==Hunt.TRAPPER: hunt.lock_trap(self,target)
-	elif e.cd<=0 and ((e.k==1 and dist<335) or (e.k==2 and dist<560) or e.k==BOSS):
+	elif e.cd<=0 and ((e.k==1 and dist<335) or (e.k==2 and dist<560 and (not e.has("volley_guard") or not night.crossfire.waiting(self,e))) or e.k==BOSS):
 		start_warning(e,dir,lured,target)
 	else:
 		if e.k==2 and dist<375: dir=dir.orthogonal()*0.42

@@ -55,6 +55,7 @@ func direction(g,guard,e):
 
 func strike(g,guard):
 	var r=g.night.director.rules.hammer
+	g.night.crossfire.strike(g,guard)
 	landed=g.elapsed
 	caught=g.in_slam(guard.slam) and g.invul<=0
 	scattered=false
