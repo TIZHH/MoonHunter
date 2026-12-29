@@ -1743,6 +1743,7 @@ func draw_fight():
 		if e.has("slam"): slam_guard=e
 		else: draw_warning(e)
 	if slam_guard!=null: draw_warning(slam_guard)
+	if night.active: night_art.draw_arrow_cut(self)
 	var fox_ready=card_cd<=0 and current()==FOX
 	var guard_move=Book.technique(FOX,next_card()) if fox_ready else null
 	var aid=[]

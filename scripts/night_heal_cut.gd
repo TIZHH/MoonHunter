@@ -7,6 +7,7 @@ var cut_at=-INF
 var refunded_mask=-1
 var notice=""
 var relayed=false
+var by_arrow=false
 
 func reset():
 	lamp=null
@@ -14,8 +15,10 @@ func reset():
 	refunded_mask=-1
 	notice=""
 	relayed=false
+	by_arrow=false
 
 func cancel(e):
+	e.erase("arrow_lamp")
 	if is_same(e,lamp): lamp=null
 
 func open(g,e) -> bool:
@@ -25,19 +28,30 @@ func open(g,e) -> bool:
 	var length=e.p.distance_to(e.patient.p)
 	return length>2*r.margin and length<=r.reach
 
+func arrow_approaching(g):
+	if not by_arrow or g.elapsed-cut_at>=g.night.creatures.by_id.lantern.notice: return false
+	for b in g.shots:
+		if b.has("cut_link") and b.t>0 and (g.hero-b.p).dot(b.v)>0: return true
+	return false
+
+# Stagger new warnings, never cancel an attack already in progress.
+func teaching(g):
+	return (lamp!=null and lamp.has("arrow_lamp")) or arrow_approaching(g)
+
 func defer_choices(g):
-	return open(g,lamp) or g.elapsed-cut_at<g.night.creatures.by_id.lantern.breath
+	return open(g,lamp) or g.elapsed-cut_at<g.night.creatures.by_id.lantern.breath or arrow_approaching(g)
 
 func begin(g,e,r):
 	if not g.night.active: return
 	lamp=e
+	if e.has("arrow_lamp"): e.windup=e.heal_duration
 	if e.has("lantern_intro") and not e.has("heal_duration"): e.windup=r.intro_windup
 	e.heal_duration=e.windup
 	cross(g,g.hero)
 
-# Clip the movement to the bright middle of the beam, then test the closest
-# approach on that interval. Rounded ends would reward brushing the patient.
-func _point(a,b,start,finish,r):
+# Clip against both axes of the bright strip. Keep the first contact
+# fraction to order a crossing against a plant, decoy or hunter in one step.
+func _entry(a,b,start,finish,r) -> float:
 	var length=a.distance_to(b)
 	var axis=(b-a)/length
 	var x=axis.dot(start-a)
@@ -45,18 +59,40 @@ func _point(a,b,start,finish,r):
 	var lo=0.0
 	var hi=1.0
 	if is_zero_approx(dx):
-		if x<r.margin or x>length-r.margin: return null
+		if x<r.margin or x>length-r.margin: return -1.0
 	else:
 		var t0=(r.margin-x)/dx
 		var t1=(length-r.margin-x)/dx
 		lo=maxf(0,minf(t0,t1))
 		hi=minf(1,maxf(t0,t1))
-		if lo>hi: return null
+		if lo>hi: return -1.0
 	var y=axis.cross(start-a)
 	var dy=axis.cross(finish-start)
-	var t=lo if is_zero_approx(dy) else clampf(-y/dy,lo,hi)
-	if absf(y+t*dy)>r.width: return null
-	return a+axis*(x+t*dx)
+	if is_zero_approx(dy):
+		return lo if absf(y)<=r.width else -1.0
+	var ta=(-r.width-y)/dy
+	var tb=(r.width-y)/dy
+	lo=maxf(lo,minf(ta,tb))
+	hi=minf(hi,maxf(ta,tb))
+	return lo if lo<=hi else -1.0
+
+func _point(a,b,start,finish,r):
+	var t=_entry(a,b,start,finish,r)
+	if t<0: return null
+	return Geometry2D.get_closest_point_to_segment(start.lerp(finish,t),a,b)
+
+func arrow_entry(g,start,finish) -> float:
+	if not open(g,lamp): return -1.0
+	return _entry(lamp.p,lamp.patient.p,start,finish,g.night.creatures.by_id.lantern)
+
+func cut_arrow(g,point):
+	var e=lamp
+	var target=e.patient.p
+	var center=Geometry2D.get_closest_point_to_segment(point,e.p,target)
+	_stop(g,e,false,true)
+	notice="引箭断疗 · 侧移躲箭"
+	g.night.recap.record(g,"arrow_cut")
+	_flash(g,e,target,center)
 
 func on_link(g,point) -> bool:
 	if not open(g,lamp): return false
@@ -67,6 +103,14 @@ func _tower(g):
 		if z.k=="post" and z.get("night_tower",false) and z.t>0 and on_link(g,z.p):
 			return z
 	return null
+
+func _stop(g,e,tower,arrow):
+	g.night.creatures.interrupt(g,e,g.HUES[g.STAG] if tower else g.MINT)
+	e.cd=g.night.creatures.by_id.lantern.cooldown
+	cut_at=g.elapsed
+	refunded_mask=-1
+	relayed=tower
+	by_arrow=arrow
 
 func cross(g,start):
 	if not open(g,lamp): return
@@ -79,11 +123,7 @@ func cross(g,start):
 	# the tower. Spend the link before either endpoint can die in a callback.
 	var tower=_tower(g) if point==null else null
 	if point==null and tower==null: return
-	g.night.creatures.interrupt(g,e,g.MINT if tower==null else g.HUES[g.STAG])
-	e.cd=r.cooldown
-	cut_at=g.elapsed
-	refunded_mask=-1
-	relayed=tower!=null
+	_stop(g,e,tower!=null,false)
 	g.night.recap.record(g,"tower_cut" if tower!=null else "heal_cut")
 	if tower!=null:
 		notice="雷塔截流 · 两端放电"
@@ -98,5 +138,8 @@ func cross(g,start):
 		refunded_mask=g.current()
 		g.card_cd=maxf(0,g.card_cd-r.refund)
 		notice+=" · "+g.MASKS[refunded_mask]+(" E 就绪" if g.card_cd<=0 else " E 冷却 -%.1f 秒"%r.refund)
+	_flash(g,e,target,point)
+
+func _flash(g,e,target,point):
 	g.fx("heal_cut",point,g.MINT,0.42,0,e.p,(target-e.p).angle(),e.p.distance_to(target))
 	g.play_fx("split")

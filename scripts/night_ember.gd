@@ -37,11 +37,52 @@ static func preview(g,source):
 		b=a+source.dir*g.night.crossfire.rules.line
 	return _plant(g,a,b,_decoy(g,g.live_decoy(),a,b))
 
+# Only the ordinary archer's single arrows use this path. The beam
+# breaks without consuming the arrow, so also resolve its next impact.
+static func _link(g,a,b,hunter,decoy,site) -> float:
+	var cut=g.night.creatures.heal_cut
+	var t=cut.arrow_entry(g,a,b)
+	if t<0 or t>=decoy or (hunter>=0 and t>=hunter): return -1
+	if site>=0 and t>=Contact.circle(a,b,g.glade.patches[site],g.glade.rules.radius): return -1
+	return t
+
+static func link_preview(g,source):
+	var cut=g.night.creatures.heal_cut
+	if cut.lamp==null or not source.has("ember_owner"): return null
+	var a=source.p
+	var delay=0.0
+	var velocity
+	var span
+	if source.has("v"):
+		if source.t<=0: return null
+		velocity=source.v
+		span=source.t
+	else:
+		if source.windup<=0 or source.rays.size()!=1 or source.has("volley_guard") or source.has("salvo"): return null
+		delay=source.windup
+		velocity=source.rays[0]
+		span=g.night.crossfire.rules.line/velocity.length()
+	span=minf(span,cut.lamp.windup-delay)
+	if span<=0: return null
+	var b=a+velocity*span
+	var hunter=Contact.circle(a,b,g.hero,g.SHOT_HIT_RADIUS)
+	var decoy=_decoy(g,g.live_decoy(),a,b)
+	var site=_plant(g,a,b,minf(decoy,hunter if hunter>=0 else INF))
+	var t=_link(g,a,b,hunter,decoy,site)
+	if t<0: return null
+	return Geometry2D.get_closest_point_to_segment(a.lerp(b,t),cut.lamp.p,cut.lamp.patient.p)
+
 static func contact(g,shot,a,bait):
 	var b=shot.p
 	var hunter=Contact.circle(a,b,g.hero,g.SHOT_HIT_RADIUS)
 	var decoy=_decoy(g,bait,a,b)
 	var site=_plant(g,a,b,minf(decoy,hunter if hunter>=0 else INF))
+	var cut=g.night.creatures.heal_cut
+	if cut.lamp!=null and not shot.has("cut_link"):
+		var t=_link(g,a,b,hunter,decoy,site)
+		if t>=0:
+			shot.cut_link=true
+			cut.cut_arrow(g,a.lerp(b,t))
 	if site>=0:
 		g.grass._charge(g,site,shot.ember_owner,true)
 		return true

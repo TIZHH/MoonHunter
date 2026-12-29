@@ -275,9 +275,11 @@ func _patient(g,e,r):
 	var missing=0.0
 	for other in g.enemies:
 		if other.hp<=0 or other.get("species","")=="lantern" or other.p.distance_squared_to(e.p)>r.reach*r.reach: continue
+		if e.has("arrow_lamp") and other.has("arrow_patient") and other.hp<other.maxhp: return other
 		if other.maxhp-other.hp>missing:
 			missing=other.maxhp-other.hp
 			best=other
+	e.erase("arrow_lamp")
 	return best
 
 func _can_warn(g,e,r):
@@ -287,6 +289,7 @@ func _can_warn(g,e,r):
 		if patient==null: return false
 		e.patient=patient
 		return true
+	if heal_cut.teaching(g): return false
 	if not e.has("wing_order") and wings.busy(g): return false
 	if reaver.dangerous(): return false
 	if g.glade.phase in ["flank","track","lock","rush"]: return false
@@ -433,6 +436,7 @@ func update(g,e,dt,target:Vector2,lured,speed):
 			e.p=g.bound(e.p+g.hero.direction_to(e.p)*14)
 		return
 	e.dir=aim
+	if e.has("arrow_lamp") and e.cd>0: return
 	if e.has("wing_order") and wings.waiting(g,e): return
 	if e.cd<=0 and (dist<=r.reach or e.species=="lantern") and _can_warn(g,e,r):
 		e.windup=r.windup

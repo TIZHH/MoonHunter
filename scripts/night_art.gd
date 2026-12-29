@@ -64,6 +64,9 @@ var _ready_group=false
 var _ember
 var _marked_grass=0
 var ember_prompt=false
+var _arrow_cut=null
+var _cut_dir=Vector2.ZERO
+var _arrow_miss=false
 
 func _stamp(rows,main,highlight,shade):
 	var image=Image.create(rows[0].length(),rows.size(),false,Image.FORMAT_RGBA8)
@@ -313,17 +316,30 @@ func heal_hint(g) -> bool:
 	var c=g.night.creatures
 	var cut=c.heal_cut
 	if g.elapsed-cut.cut_at<c.by_id.lantern.notice:
-		g.draw_encounter_label(cut.notice,g.HUES[g.STAG] if cut.relayed else g.MINT)
+		g.draw_encounter_label(cut.notice,g.GOLD if cut.by_arrow else (g.HUES[g.STAG] if cut.relayed else g.MINT))
 		return true
 	if not cut.open(g,cut.lamp): return false
+	var below=minf(cut.lamp.p.y,cut.lamp.patient.p.y)<160
+	if _arrow_cut!=null:
+		g.draw_encounter_label("箭已对准绿线 · 侧移躲箭",g.GOLD,below)
+		return true
+	if _arrow_miss and cut.lamp.get("arrow_lamp",false):
+		g.draw_encounter_label("先躲箭 · 再穿过绿线",g.GOLD,below)
+		return true
 	# A tower can be dropped while dodging a charge. Never ask the hunter
 	# to walk into the beam during a hostile warning.
-	var below=minf(cut.lamp.p.y,cut.lamp.patient.p.y)<160
 	var tower=g.tower_cut_site()!=null
+	var waiting=false
 	for e in g.enemies:
-		if e.hp<=0 or is_same(e,cut.lamp) or (e.windup<=0 and e.charge<=0): continue
+		if e.hp<=0 or is_same(e,cut.lamp): continue
+		if e.get("arrow_archer",false) and e.pattern==0 and e.windup<=0: waiting=true
+		if e.windup<=0 and e.charge<=0: continue
 		if not tower or e.k!=1: return false
 		g.draw_encounter_label("侧移躲冲锋 · 按 E 放雷塔",g.GOLD,below)
+		return true
+	if waiting and cut.lamp.get("arrow_lamp",false):
+		var guide="站在绿线后 · 引箭断疗" if not tower else "引箭穿绿线 · 也可按 E 放塔"
+		g.draw_encounter_label(guide,g.GOLD,below)
 		return true
 	if tower:
 		g.draw_encounter_label("按 E 放雷塔 · 截断治疗",g.HUES[g.STAG],below)
@@ -355,13 +371,28 @@ func spider_hint(g) -> bool:
 func begin_arrows():
 	_marked_grass=0
 	ember_prompt=false
+	_arrow_cut=null
+	_arrow_miss=false
+
+func draw_arrow_cut(g):
+	if _arrow_cut!=null: g.creature_cues.arrow_cut(g,_arrow_cut,_cut_dir)
 
 # Re-evaluate in flight so parrying the arrow or lighting the grass clears
 # the cue. Keep the flame beside the lane, never over the red centre line.
 func ember_arrow(g,source,flying):
+	var dir=source.v.normalized() if flying else source.dir
+	# A single arrow can sever a link, then hit a plant farther downrange.
+	# Recheck both predictions each frame in case the patient moves.
+	if g.night.creatures.heal_cut.lamp!=null and source.has("ember_owner"):
+		var point=g.arrow_cut_target(source)
+		if point!=null:
+			if _arrow_cut==null:
+				_arrow_cut=point
+				_cut_dir=dir
+		elif source.get("arrow_archer",false) and (not flying or (g.hero-source.p).dot(dir)>0):
+			_arrow_miss=true
 	var i=g.ember_target(source)
 	if i<0: return
-	var dir=source.v.normalized() if flying else source.dir
 	if source.get("ember_intro",false):
 		ember_prompt=(g.hero-source.p).dot(dir)>0 if flying else source.pattern==0
 	if flying:

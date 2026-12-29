@@ -384,6 +384,45 @@ func _lantern_sites(g,room):
 			return {"points":points,"hint":r.hints[index]}
 	return {}
 
+# The firing lane crosses the bright middle of the healing link. A plant
+# before the beam would swallow the arrow. A plant past it is fair cover.
+func _arrow_cut_sites(g,room):
+	var r=rules.arrow_cut
+	if not g.glade.active or g.glade.phase in ["flank","track","lock","rush"]: return []
+	if not room.grow(-r.wall).has_point(g.hero) or not _can_add_lantern(g): return []
+	if r.spread*2>g.night.creatures.by_id.lantern.reach or r.archer-r.depth<_layout.rules.spacing: return []
+	for signum in [1,-1]:
+		for angle in r.angles:
+			var axis=Vector2.RIGHT.rotated(deg_to_rad(angle))*signum
+			var center=g.hero+axis*r.depth
+			var side=axis.orthogonal()
+			var archer=g.hero+axis*r.archer
+			var points=[center+side*r.spread,center-side*r.spread,archer]
+			var clear=true
+			for p in points:
+				if not room.has_point(p) or p.distance_squared_to(g.hero)<_layout.rules.safe**2 or not _layout._free(g,p,0):
+					clear=false
+					break
+			if not clear: continue
+			for patch in g.glade.patches:
+				var near=Geometry2D.get_closest_point_to_segment(patch,center,archer)
+				if patch.distance_squared_to(near)<=g.glade.rules.radius**2:
+					clear=false
+					break
+			if not clear: continue
+			for offset in [side,-side]:
+				var exit_point=g.hero+offset*r.exit
+				if not room.has_point(exit_point): continue
+				var open=true
+				for e in g.enemies:
+					if e.hp<=0: continue
+					var near=Geometry2D.get_closest_point_to_segment(e.p,g.hero,exit_point)
+					if e.p.distance_squared_to(near)<(r.clearance+e.r)**2:
+						open=false
+						break
+				if open: return points
+	return []
+
 func _room_for_pair(g,first,second):
 	var creatures=g.night.creatures
 	var slots=int(creatures.rules.limit)
@@ -621,6 +660,8 @@ func pack(g,reaver_from_left=false):
 	var wings=rules.moth_pair
 	var pair=rules.bat_pair
 	var duo=rules.double_charge
+	var arrow=rules.arrow_cut
+	var arrow_sites=[]
 	var duo_sites=[]
 	var bat_sites=[]
 	var wing_sites=[]
@@ -628,6 +669,8 @@ func pack(g,reaver_from_left=false):
 	var plain_flank=false
 	var ember={}
 	if escort==null and not king:
+		if _minute==arrow.minute and _batch==arrow.batch and count==3 and species.is_empty() and _alive[2]<pattern.caps[1]:
+			arrow_sites=_arrow_cut_sites(g,room)
 		if _minute==duo.minute and _batch==duo.batch and count==3 and species.is_empty() and _alive[1]==0 and pattern.caps[0]>=2:
 			duo_sites=_double_charge_sites(g,room)
 		if _minute==rules.ember_intro.minute and _batch==rules.ember_intro.batch and count==2 and species.is_empty() and _alive[2]<pattern.caps[1]:
@@ -638,7 +681,7 @@ func pack(g,reaver_from_left=false):
 			wing_sites=_moth_sites(g,room)
 		# Adjacent packs retain their bodies and timing. Approach from
 		# the flanks without aiming an extra charge or arrow at the gap.
-		for intro in [duo,wings,pair,rules.bomb_intro,rules.reaver_intro,rules.mantis_intro,rules.oracle_intro]:
+		for intro in [duo,arrow,wings,pair,rules.bomb_intro,rules.reaver_intro,rules.mantis_intro,rules.oracle_intro]:
 			if _minute!=intro.minute or _batch==intro.batch or absi(_batch-int(intro.batch))>intro.clear_batches: continue
 			plain_flank=true
 			flank=true
@@ -663,12 +706,18 @@ func pack(g,reaver_from_left=false):
 		# Move batch 20's charge to join batch 23's own charge. Keep
 		# the donor's two bodies and all subsequent pattern cursors.
 		if kind==1 and _minute==duo.minute and _batch==duo.donor: kind=0
+		# This minute has just one archer slot. Keep batch 12's body
+		# but leave that slot free for the archer already in batch 15.
+		if kind==2 and _minute==arrow.minute and _batch==arrow.reserve_archer: kind=0
 		# Move the previous pack's archer here instead of adding a fourth
 		# shooter or letting three survivors crowd out the lesson.
 		if kind==2 and _minute==rules.ember_intro.minute and _batch+1==rules.ember_intro.batch: kind=0
 		if (kind==3 and armored) or (kind>0 and _alive[kind]>=pattern.caps[kind-1]): kind=0
 		var point=null
-		if not duo_sites.is_empty():
+		if not arrow_sites.is_empty():
+			kind=2 if i==2 else 0
+			point=arrow_sites[i]
+		elif not duo_sites.is_empty():
 			kind=1 if i<2 else 0
 			point=duo_sites[i]
 		elif i==0 and not ember.is_empty():
@@ -725,7 +774,20 @@ func pack(g,reaver_from_left=false):
 		if rank:
 			e.rank_until=g.elapsed+r.mark
 			e.wing=index>=2
-		if not duo_sites.is_empty() and i<2:
+		if not arrow_sites.is_empty():
+			if i==0:
+				g.night.creatures.assign(g,e,"lantern",scale*arrow.health,speed)
+				e.arrow_lamp=true
+				e.heal_duration=arrow.duration
+			elif i==1:
+				e.arrow_patient=true
+				e.maxhp*=arrow.patient_health
+				e.hp=e.maxhp*arrow.remaining
+				e.bound_until=g.elapsed+g.night.creatures.by_id.lantern.delay+arrow.duration+arrow.recovery
+			else:
+				e.arrow_archer=true
+				e.cd=arrow.aim_delay
+		elif not duo_sites.is_empty() and i<2:
 			e.duo_order=i+1
 			e.duo_at=g.elapsed+(duo.delay if i==1 else 0.0)
 			if i==0:

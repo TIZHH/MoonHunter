@@ -692,6 +692,18 @@ func _heal(g,e,r,left):
 	g.draw_line(p-Vector2(8,0),p+Vector2(8,0),g.MINT,4)
 	g.draw_line(p-Vector2(0,8),p+Vector2(0,8),g.MINT,4)
 
+# Opposing pixel blades bracket the cut. Leave the arrow's centre line
+# open, including when the projectile passes through the mark.
+func arrow_cut(g,point,dir):
+	var lift=0 if g.subtle else roundi(1.5*sin(g.elapsed*15))
+	var normal=dir.orthogonal()
+	for side in SIDES:
+		for wing in SIDES:
+			for i in 4:
+				var p=(point+normal*side*(8+3*i+lift)+dir*wing*(2+3*i)).round()
+				g.draw_rect(Rect2(p-Vector2(3,3),Vector2(7,7)),g.INK)
+				g.draw_rect(Rect2(p-Vector2(2,2),Vector2(5,5)),g.WHITE if i==0 else g.GOLD)
+
 func _tower_site(g,site,axis):
 	# Bracket the actual foot of the tower. Keep the icon off the pulse.
 	var hue=g.HUES[g.STAG]

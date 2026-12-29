@@ -50,6 +50,13 @@
     "hints": ["灯灵来了 · 向右走进绿线中间", "灯灵来了 · 向左走进绿线中间",
               "灯灵来了 · 向上走进绿线中间", "灯灵来了 · 向下走进绿线中间"]
   },
+  "arrow_cut": {
+    "minute": 3, "batch": 15, "clear_batches": 2, "reserve_archer": 12,
+    "depth": 240, "spread": 94, "archer": 400, "angles": [0, 16, -16, 28, -28],
+    "wall": 40, "exit": 94, "clearance": 20,
+    "duration": 2.10, "aim_delay": 0.85, "recovery": 0.08,
+    "health": 3.5, "patient_health": 4.1, "remaining": 0.65
+  },
   "moth_pair": {
     "minute": 6, "batch": 6, "clear_batches": 2, "health": 2.0,
     "depths": [330, 274, 386],

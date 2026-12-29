@@ -1098,6 +1098,7 @@ func interrupt_attack(e,color):
 	if e.has("duo_order"): end_double_charge(e)
 	if e.charge<=0 and e.windup<=0: return
 	if e.k==2 and e.has("volley_guard"): night.crossfire.release(e)
+	e.erase("arrow_archer")
 	if e.get("standard",false): break_banner(e)
 	e.erase("ember_owner")
 	e.erase("salvo")
@@ -3002,6 +3003,10 @@ func projectile(p,v):
 func ember_target(source):
 	return Ember.preview(self,source)
 
+func arrow_cut_target(source):
+	if source.has("cut_link"): return null
+	return Ember.link_preview(self,source)
+
 # Shared by actual projectile travel and the aiming guide. Parallel fire lanes count.
 func fire_crossing(start,finish,include_trail=true,lamp_only=false,ordered=false):
 	var first=elements_tool.fire_crossing(start,finish) if include_trail else null
@@ -3964,7 +3969,8 @@ func update_enemy(e,dt,lure):
 	if e.frost>0: speed*=e.get("slow_factor",0.72)
 	# Pause the countdown of the next attack, never a live warning.
 	# Keeping the remaining cooldowns avoids a synchronized volley on release.
-	if e.k in [1,2,3] and e.windup<=0 and e.charge<=0 and (night.creatures.wings.busy(self) or night.clash.hold_warnings() or night.king.hold_warnings() or night.director.king_lead(self)):
+	var hold_for_arrow=e.k==1 and night.active and night.creatures.heal_cut.teaching(self)
+	if e.k in [1,2,3] and e.windup<=0 and e.charge<=0 and (hold_for_arrow or night.creatures.wings.busy(self) or night.clash.hold_warnings() or night.king.hold_warnings() or night.director.king_lead(self)):
 		e.cd=maxf(e.cd,dt)
 	else: e.cd-=dt
 	if e.has("species"):
@@ -3973,6 +3979,11 @@ func update_enemy(e,dt,lure):
 	if e.has("breed"):
 		foes.update(self,e,dt,target,lured)
 		return
+	# Hold the archer only until its first aim. A retreat can still pull
+	# it out of range, and a decoy can still turn the shot.
+	if e.has("arrow_archer") and e.windup<=0:
+		if e.cd>0: return
+		if dist>=560: e.erase("arrow_archer")
 	# The second charger waits for a fresh target. Once telegraphed,
 	# both attacks use the ordinary locked path, cooldown and counters.
 	if e.get("duo_order",0)==2 and e.pattern==0 and e.windup<=0 and e.charge<=0:
@@ -4019,7 +4030,9 @@ func update_enemy(e,dt,lure):
 					if e.has("salvo"): shots.back().gold_tail=true
 					elif e.has("ember_owner") and e.rays.size()==1 and not e.has("volley_guard"):
 						shots.back().ember_owner=e.ember_owner
+						if e.has("arrow_archer"): shots.back().arrow_archer=true
 						if e.get("ember_intro",false) and e.pattern==0: shots.back().ember_intro=true
+				e.erase("arrow_archer")
 				e.erase("ember_owner")
 				if e.k==2 and e.has("volley_guard"): night.crossfire.release(e)
 				e.erase("salvo")
