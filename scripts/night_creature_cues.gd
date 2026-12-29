@@ -44,6 +44,17 @@ const CUT_MARK=[
 	"bbb..bbb......"
 ]
 var _cut_mark:Texture2D
+const FUSE_SHARD=[
+	"...bb..",
+	"..bwb..",
+	".bwabb.",
+	".bwaab.",
+	"bwaadb.",
+	"bwaacb.",
+	".badb..",
+	"..bb..."
+]
+var _fuse_shard:Texture2D
 const WINGS=[Color("ffbc65"),Color("ff92dc")]
 const FEATHER=[
 	"bbbb....",
@@ -173,7 +184,9 @@ func warning(g,e,r):
 		"bomb":
 			var beetle=g.night.creatures.crack_target(g,e)
 			if beetle!=null: _shell_link(g,e,beetle)
-			_zone(g,e.p,r.radius,0,clampf(e.windup/r.windup,0,1),e.r)
+			var delayed=e.get("fuse_delay",0.0)>0
+			var span=e.fuse_span if delayed else r.windup
+			_zone(g,e.p,r.radius,0,clampf(e.windup/span,0,1),e.r,delayed)
 		"mantis":
 			_slice(g,e,r,clampf(e.windup/r.windup,0,1))
 		"oracle":
@@ -459,7 +472,24 @@ func _arc(g,p,radius,color,start=0.0,end=TAU):
 	g.draw_arc(p,radius,start,end,48,g.INK,6)
 	g.draw_arc(p,radius,start,end,48,color,3)
 
-func _zone(g,p,radius,inner,left,bomb_radius=0.0):
+func _ice_chip(g,p,dir,alpha):
+	if p.distance_squared_to(g.hero)<26*26: return
+	if _fuse_shard==null: _fuse_shard=g.Pixels.texture(FUSE_SHARD,g.HUES[g.CROW])
+	g.sprite(_fuse_shard,p,2,Color(Color.WHITE,alpha),dir.x<0)
+
+func frost_fuse(g,f,t):
+	var spread=1.0-pow(1.0-t,3)
+	var fade=minf(1.0,2.5*(1.0-t))
+	for i in 4:
+		var dir=Vector2.from_angle((i+0.5)*PI*0.5)
+		var at=(f.p+dir*(f.r+12+spread*(12 if g.subtle else 35))).round()
+		if not g.subtle:
+			var tail=(at-dir*(1-t)*18).round()
+			g.draw_line(tail,at,Color(f.c,fade),3)
+			g.draw_rect(Rect2(tail+dir.orthogonal()*7,Vector2(4,4)),Color(g.WHITE,fade))
+		_ice_chip(g,at,dir,fade)
+
+func _zone(g,p,radius,inner,left,bomb_radius=0.0,delayed=false):
 	var wash=Color(g.RED,0.19 if left<0.25 else 0.11)
 	if inner>0:
 		# Keep the safe center clear even when other warnings overlap it.
@@ -469,8 +499,14 @@ func _zone(g,p,radius,inner,left,bomb_radius=0.0):
 		g.draw_circle(p,radius,wash)
 	_arc(g,p,radius,g.RED)
 	var light=g.WHITE if left<0.25 else g.GOLD
-	var countdown=lerpf(maxf(inner,bomb_radius)+5.0,radius-5.0,left)
-	_arc(g,p,countdown,light)
+	# The ice moves with the fuse, never with the red damage boundary.
+	# Keep crystals on the diagonals, away from the shield-link arrows.
+	var countdown=lerpf(maxf(inner,bomb_radius)+5.0,radius-(17 if delayed else 5),left)
+	_arc(g,p,countdown,g.HUES[g.CROW] if delayed else light)
+	if delayed and countdown>36:
+		for i in 4:
+			var axis=Vector2.from_angle((i+0.5)*PI*0.5)
+			_ice_chip(g,p+axis*countdown,axis,1.0)
 	var count=8 if bomb_radius>0 else 4
 	for i in count:
 		var dir=Vector2.from_angle(TAU*i/count)

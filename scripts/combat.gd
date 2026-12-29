@@ -2288,6 +2288,8 @@ func entry(mask,origin,dir,point,mult,card=WIND,element=-1,plus=false,cast_by_pl
 				if e.hp>0 and in_technique(move,origin,dir,e.p):
 					chill(e,3)
 					hit(e,move.damage*mult,mask,element,plus,origin)
+					if cast_by_player and wide and night.active and is_same(e,night.creatures.fuse):
+						night.creatures.delay_fuse(self,e)
 		FOX:
 			deflect(origin,mult,move,dir)
 			slash(origin,dir,move.radius,TAU if wide else 2*move.half_angle,move.damage*mult,element,plus)

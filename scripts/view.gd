@@ -904,6 +904,7 @@ func draw_effect(f):
 	match f.k:
 		"critical","carry_fire","arc_fire","flare","chain_label": impact_art.draw(self,f)
 		"shell_break": creature_cues.shell_break(self,f,t)
+		"frost_fuse": creature_cues.frost_fuse(self,f,t)
 		"web_catch": creature_cues.web_catch(self,f,t)
 		"heal_cut": creature_cues.heal_cut(self,f,t)
 		"tower_cut": creature_cues.tower_cut(self,f,t)

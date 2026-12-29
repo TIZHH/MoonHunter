@@ -407,11 +407,30 @@ func creature_hint(g):
 			return
 	g.draw_encounter_label(c.hint,g.GOLD)
 
+func _bomb_hint(g,c,e):
+	var shell=c.crack_target(g,e)!=null
+	var below=e.p.y<200
+	var r=c.by_id.bomb
+	var inside=g.hero.distance_to(e.p)<=r.radius
+	if inside and e.windup<=r.escape_warning:
+		g.draw_encounter_label("快走出红圈",g.RED,below)
+	elif e.has("fuse_delay"):
+		var action="击杀反爆" if not shell else "击杀破盾"
+		if not shell and g.current()==g.CROW and g.pair[1-g.hand]==g.WOLF and g.mask_cd<=0:
+			action="Q 换烬狼近射"
+		g.draw_encounter_label("霜环延时 %.1f 秒 · "%e.fuse_delay+action,g.HUES[g.CROW],below)
+	elif shell:
+		g.draw_encounter_label("击杀火囊兽破盾 · 或走出红圈",g.GOLD,below)
+	elif g.current()==g.CROW and g.card_cd<=0 and g.next_card()<0 and c.fuse_time(g,e)>0 and g.hero.distance_to(e.p)<=g.Book.technique(g.CROW,-1).radius:
+		g.draw_encounter_label("按 E 延缓自爆 · 或走出红圈",g.GOLD,below)
+	else:
+		g.draw_encounter_label("击杀火囊兽反爆 · 或走出红圈",g.GOLD,below)
+
 func shell_hint(g) -> bool:
 	var c=g.night.creatures
 	if g.glade.phase in ["flank","track","lock","rush"]: return false
-	if c.crack_target(g,c.fuse)!=null:
-		g.draw_encounter_label("击杀火囊兽破盾 · 或走出红圈",g.GOLD)
+	if c.fuse!=null and c.fuse.hp>0 and c.fuse.windup>0:
+		_bomb_hint(g,c,c.fuse)
 		return true
 	if g.elapsed-c.shell_at<c.by_id.beetle.notice:
 		var message="引翼撞盾" if c.shell_source=="bat_shell" else "借火破盾"
@@ -420,6 +439,9 @@ func shell_hint(g) -> bool:
 			message+=" · 靠近出刀" if g.current()==g.FOX else " · 正面追击"
 			break
 		g.draw_encounter_label(message,g.MINT)
+		return true
+	if g.elapsed-c.frost_blast_at<c.by_id.bomb.fuse_notice:
+		g.draw_encounter_label("霜环压爆 · 反爆命中",g.MINT)
 		return true
 	return false
 

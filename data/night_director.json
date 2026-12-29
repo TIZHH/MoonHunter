@@ -50,6 +50,10 @@
     "depths": [330, 274, 386],
     "offsets": [[330,0], [274,0], [324,78], [236,124], [182,180], [122,220], [-122,220], [-180,215]]
   },
+  "bomb_intro": {
+    "minute": 7, "batch": 8, "clear_batches": 2,
+    "depth": 308, "lead": 252, "spread": 62, "health": 1.6
+  },
   "shell_pair": {
     "minute": 8, "batch": 7, "clear_batches": 1,
     "beetle_depth": 258, "beetle_health": 1.65, "bomb_depth": 344, "angles": [36, -36],

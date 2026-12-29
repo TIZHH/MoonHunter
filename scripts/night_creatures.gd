@@ -15,6 +15,7 @@ var wings=preload("res://scripts/night_wings.gd").new()
 var sweep=preload("res://scripts/night_sweep.gd").new()
 var chime=preload("res://scripts/night_chime.gd").new()
 var fuse=null
+var frost_blast_at=-INF
 var shell_at=-INF
 var shell_source=""
 var _preview=[]
@@ -37,6 +38,7 @@ func reset():
 	sweep.reset()
 	chime.reset()
 	fuse=null
+	frost_blast_at=-INF
 	shell_at=-INF
 	shell_source=""
 	_preview.clear()
@@ -97,7 +99,10 @@ func shield(g,e,amount,origin):
 	return amount*r.factor
 
 func interrupt(g,e,color):
-	if is_same(fuse,e): fuse=null
+	if is_same(fuse,e):
+		fuse=null
+		e.erase("fuse_delay")
+		e.erase("fuse_span")
 	if e.species=="bat":
 		e.erase("bat_hit")
 		end_pair_hint(g,e)
@@ -148,9 +153,9 @@ func crack_target(g,bomb):
 	return first
 
 func prefer(g,p,mask,nearest):
-	if nearest==null or is_same(nearest,fuse): return nearest
+	if nearest==null or fuse==null or is_same(nearest,fuse): return nearest
 	if p.distance_to(nearest.p)<=nearest.r+by_id.bomb.protect: return nearest
-	if crack_target(g,fuse)==null: return nearest
+	if not fuse.has("fuse_delay") and crack_target(g,fuse)==null: return nearest
 	var w=g.night.paths.profile(g,mask,g.weapon(mask))
 	var reach=w.get("reach",g.ARC_REACH)
 	if mask!=g.STAG: reach+=fuse.r-2
@@ -158,10 +163,31 @@ func prefer(g,p,mask,nearest):
 
 func defer_choices(g):
 	if reaver.dangerous() or g.elapsed-reaver.cut_at<by_id.reaver.cut_flash: return true
-	if g.elapsed-shell_at<by_id.beetle.stagger or crack_target(g,fuse)!=null: return true
+	if fuse!=null and fuse.hp>0 and fuse.windup>0: return true
+	if g.elapsed-shell_at<by_id.beetle.stagger or g.elapsed-frost_blast_at<by_id.bomb.fuse_flash: return true
 	for e in g.enemies:
 		if e.hp>0 and (e.windup>0 or e.charge>0) and e.get("species","") in ["bat","reaver"]: return true
 	return heal_cut.defer_choices(g) or wings.busy(g) or sweep.defer_choices(g) or chime.defer_choices(g)
+
+# Leave the panther on its absolute schedule. The prompt and actual cast
+# share this check so the last few frames never promise a useless delay.
+func fuse_time(g,e):
+	if e==null or e.hp<=0 or e.windup<=0 or e.has("fuse_spent"): return 0.0
+	if g.glade.phase in ["flank","track","lock","rush"]: return 0.0
+	var r=by_id.bomb
+	var room=g.night.director.next_panther-g.elapsed-e.windup-r.fuse_margin
+	return minf(r.fuse_delay,room) if room>=r.fuse_min else 0.0
+
+func delay_fuse(g,e):
+	if g.current()!=g.CROW: return
+	var extra=fuse_time(g,e)
+	if extra<=0: return
+	e.fuse_spent=true
+	e.fuse_delay=extra
+	e.windup+=extra
+	e.fuse_span=e.windup
+	g.fx("frost_fuse",e.p,g.HUES[g.CROW],by_id.bomb.fuse_flash,e.r)
+	g.play_fx("frost")
 
 func _break_shell(g,e,source="shell"):
 	var r=by_id.beetle
@@ -189,6 +215,9 @@ func detonate(g,e,owner):
 	if is_same(fuse,e): fuse=null
 	var r=by_id.bomb
 	var hostile=owner<0
+	var delayed=e.has("fuse_delay")
+	e.erase("fuse_delay")
+	e.erase("fuse_span")
 	e.windup=0.0
 	g.fx("ring",e.p,g.RED if hostile else g.MINT,0.24,r.radius)
 	g.play_fx("thud")
@@ -201,6 +230,9 @@ func detonate(g,e,owner):
 	# short victim list before applying damage or triggering any such calls.
 	var hit=[]
 	_targets(g,e,hit)
+	if delayed and not hit.is_empty():
+		frost_blast_at=g.elapsed
+		g.night.recap.record(g,"frost_fuse")
 	for other in hit:
 		if other.hp<=0: continue
 		if _armored(g,other): _break_shell(g,other)
@@ -369,6 +401,7 @@ func update(g,e,dt,target:Vector2,lured,speed):
 		if e.species=="bomb":
 			fuse=e
 			end_pair_hint(g,e)
+			if hint==r.name+" · "+r.tip: until=-INF
 		e.push=Vector2.ZERO
 		e.lured=lured
 		e.launch=e.p

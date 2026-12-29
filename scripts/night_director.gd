@@ -456,8 +456,8 @@ func _shell_sites(g,room,side,lane):
 				if axis.dot(gap)<=0 or absf(gap.x)<absf(gap.y): return [beetle,bomb,runner]
 	return []
 
-# The bat flies beside one runner. The mantis catches two runners in its
-# fan. The reaver and the oracle throw from behind a rank of three.
+# The bat flies beside one runner. The bomb overtakes two runners as
+# its fuse starts. The reaver and the oracle throw from behind three.
 # Keep the vertical exit clear, shifting the rank together near a wall.
 func _guarded_sites(g,room,r,count,prefer_left=false):
 	var gap=r.spread if count==4 else 2*r.spread
@@ -578,6 +578,8 @@ func pack(g,reaver_from_left=false):
 		debut=_spider_sites(g,room)
 	elif species=="lantern" and count==3 and previous<g.night.creatures.by_id.lantern.start:
 		debut=_lantern_sites(g,room)
+	elif species=="bomb" and count==3 and previous<g.night.creatures.by_id.bomb.start:
+		debut=_guarded_sites(g,room,rules.bomb_intro,count)
 	elif species=="reaver" and count==4 and previous<g.night.creatures.by_id.reaver.start:
 		debut=_guarded_sites(g,room,rules.reaver_intro,count,reaver_from_left)
 	elif species=="mantis" and count==3 and previous<g.night.creatures.by_id.mantis.start:
@@ -600,7 +602,7 @@ func pack(g,reaver_from_left=false):
 			wing_sites=_moth_sites(g,room)
 		# Adjacent packs retain their bodies and timing. Approach from
 		# the flanks without aiming an extra charge or arrow at the gap.
-		for intro in [wings,pair,rules.reaver_intro,rules.mantis_intro,rules.oracle_intro]:
+		for intro in [wings,pair,rules.bomb_intro,rules.reaver_intro,rules.mantis_intro,rules.oracle_intro]:
 			if _minute!=intro.minute or _batch==intro.batch or absi(_batch-int(intro.batch))>intro.clear_batches: continue
 			plain_flank=true
 			flank=true
@@ -713,7 +715,7 @@ func pack(g,reaver_from_left=false):
 				e.maxhp*=intro.patient_health
 				e.hp=e.maxhp*intro.remaining
 				e.bound_until=g.elapsed+intro.patient_rest
-		elif not debut.is_empty() and species in ["bat","reaver","mantis","oracle"]:
+		elif not debut.is_empty() and species in ["bat","bomb","reaver","mantis","oracle"]:
 			if i==0:
 				var health=scale*rules[species+"_intro"].get("health",1.0)
 				g.night.creatures.assign(g,e,species,health,speed)
