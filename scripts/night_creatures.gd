@@ -9,6 +9,7 @@ var introduced={}
 var heal_cut=preload("res://scripts/night_heal_cut.gd").new()
 var wings=preload("res://scripts/night_wings.gd").new()
 var sweep=preload("res://scripts/night_sweep.gd").new()
+var chime=preload("res://scripts/night_chime.gd").new()
 var fuse=null
 var shell_at=-INF
 var _preview=[]
@@ -27,6 +28,7 @@ func reset():
 	heal_cut.reset()
 	wings.reset()
 	sweep.reset()
+	chime.reset()
 	fuse=null
 	shell_at=-INF
 	_preview.clear()
@@ -86,6 +88,7 @@ func interrupt(g,e,color):
 	if is_same(fuse,e): fuse=null
 	if e.species=="spider": g.night.snare.cancel(e)
 	if e.species=="lantern": heal_cut.cancel(e)
+	if e.species=="oracle": chime.cancel(e)
 	if e.has("wing_order"):
 		wings.release(e)
 		e.cd=maxf(e.cd,by_id.moth.cooldown)
@@ -135,7 +138,8 @@ func prefer(g,p,mask,nearest):
 	return fuse if p.distance_to(fuse.p)<reach else nearest
 
 func defer_choices(g):
-	return g.elapsed-shell_at<by_id.beetle.stagger or crack_target(g,fuse)!=null or heal_cut.defer_choices(g) or wings.busy(g) or sweep.defer_choices(g)
+	if g.elapsed-shell_at<by_id.beetle.stagger or crack_target(g,fuse)!=null: return true
+	return heal_cut.defer_choices(g) or wings.busy(g) or sweep.defer_choices(g) or chime.defer_choices(g)
 
 func _break_shell(g,e):
 	var r=by_id.beetle
@@ -241,10 +245,12 @@ func _resolve(g,e,r):
 			if not hit: sweep.open_lane(g,e,r)
 		"oracle":
 			point=e.lock
-			var dist=point.distance_to(g.hero)
-			hit=dist>=r.inner and dist<=r.radius
+			var distance=point.distance_squared_to(g.hero)
+			hit=distance>=r.inner*r.inner and distance<=r.radius*r.radius
 			g.fx("night_ring",point,g.RED,0.2,r.radius,Vector2.ZERO,0,r.inner)
 			g.play_fx("thud")
+			# A tower can reply, but it never makes the red band safe.
+			chime.strike(g,e,r)
 	if hit: g.hurt(r.name,point-g.hero)
 
 func update(g,e,dt,target:Vector2,lured,speed):
@@ -259,6 +265,7 @@ func update(g,e,dt,target:Vector2,lured,speed):
 			if g.hero.distance_to(e.p)<=r.radius: g.hurt(r.name,e.p-g.hero)
 		return
 	if e.windup>0:
+		if e.species=="oracle": chime.watch(g,e,r,dt)
 		if e.has("patient"):
 			if e.patient.hp<=0 or e.patient.p.distance_to(e.p)>r.reach:
 				interrupt(g,e,g.MINT)
@@ -291,6 +298,9 @@ func update(g,e,dt,target:Vector2,lured,speed):
 		e.lured=lured
 		e.launch=e.p
 		e.lock=e.patient.p if e.has("patient") else g.bound(target)
+		if e.species=="oracle":
+			chime.caster=e
+			if hint==r.name+" · "+r.tip: until=-INF
 		if e.species=="spider": g.night.snare.begin(g,e)
 		if e.has("wing_order"): wings.aim(g,e,r)
 		if e.has("patient"): heal_cut.begin(g,e,r)

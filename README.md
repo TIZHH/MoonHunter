@@ -1,6 +1,6 @@
 # 月影猎手
 
-**0.140.0 试玩版 · Godot 4.6.1 · Windows x64 / Linux x86_64**
+**0.141.0 试玩版 · Godot 4.6.1 · Windows x64 / Linux x86_64**
 
 [操作说明](试玩说明.txt) · [搭配与成长](面具与循环牌.md) · [数值与构筑](数值与构筑.md) · [逐版更新](迭代记录.md) · [开发交接](项目交接.md) · [后续计划](后续制作计划.md)
 
@@ -14,8 +14,8 @@
 
 | 平台 | 启动 | 离线包 |
 | --- | --- | --- |
-| Windows x64 | `dist/MoonHunter.exe` | `MoonHunter-0.140.0-Win64.zip` |
-| Linux x86_64 | `./dist/MoonHunter.x86_64` | `MoonHunter-0.140.0-Linux-x86_64.tar.gz` |
+| Windows x64 | `dist/MoonHunter.exe` | `MoonHunter-0.141.0-Win64.zip` |
+| Linux x86_64 | `./dist/MoonHunter.x86_64` | `MoonHunter-0.141.0-Linux-x86_64.tar.gz` |
 
 Linux 玩家完整解压，在解压目录执行 `./MoonHunter.x86_64`。F11 切换全屏。若启动日志显示 `llvmpipe`，表示正在用 CPU 绘图。Wayland 桌面可改用 `./MoonHunter.x86_64 --display-driver wayland`，看 `Using Device` 后面是否出现显卡型号。Hyprland 平铺窗口下原生 Wayland 的 F11 可能无效，可去掉这个参数试用 XWayland。
 
@@ -32,6 +32,8 @@ Linux 存档和设置分别是 `firefly-night.dat` 和 `hunter-v2.cfg`，默认�
 **烬狼可以用火墙截羽**。等二星月蛾瞄准再按 E，基础火墙会自动朝威胁你的来弹展开。看墙上的金色盾标和预计交点，站在墙后。第一枚撞墙的月蛾弹会爆燃，随后火墙还能点火，下一枚弹要自己躲。
 
 **还剩 11:49 左右，借火破盾**。双层金弧的盾甲虫从侧面接近，斜后方跟着火囊兽。红圈亮起、青色箭头指向火囊兽时击杀它，就能炸开金盾。看青色碎盾下的计时条，从正面追打 2.6 秒。来不及就退出红圈，绕背仍能打。
+
+**还剩约 06:47，守住环心**。咒铃师画环时，留在内圈直到金铃响起，能把铃声打回去。用鸣鹿时在环心按 E，看到青铃就能换面跑出外圈。雷塔可以代守，红环仍然伤人。
 
 **结算按 R，原搭档再战**。无论最后用谁，开局仍是原首发。两副面具各自的伤害包含后备援助。若本局打出配合，结算会挑一次展示。例如霜鸦换烬狼打出碎冰后，下局可以试试普攻命中四轮再按空格，用冰火涡聚怪。Tab 回准备页换搭档，Esc 回标题。
 
@@ -108,7 +110,7 @@ $engine = 'D:\Godot\Godot_v4.6.1-stable_win64_console.exe'
 
 脚本隔离各组的 `APPDATA`，除萤火林外也覆盖旧模式。需要检查手感时，先把当前 PowerShell 会话的 `APPDATA` 指向 `.build` 下独立测试目录，再用 Godot 4.6.1 控制台程序运行 `-s tests/night_play.gd --resolution 960x540 --audio-driver Dummy`。按改动范围替换脚本，详见[开发交接](项目交接.md#代码参数和回归入口)。
 
-0.140.0 用 `night_sweep.gd` 检查刃螳首遇、扇形边界、假身、减速、打断和穿过追兵。用 `night_fire_guard.gd` 检查主动火墙、交点先后、换面归属、普通与双蛾来弹。用 `night_wings.gd` 检查双蛾错开预警、站桩和走位、靠墙与前批残敌、提前击杀、赤狐反击和选牌。用 `night_heal_cut.gd` 检查灯灵首遇、移动目标、冲刺、换面冷却、危险预警和延后选牌。用 `night_snare.gd` 检查跳蛛首次出场、落点边界、空中扩草、冰火与雷网、截停归属和暂缓选牌。用 `night_shell.gd` 检查借火破盾、读档复现和四面具反击，`night_creatures.gd` 检查怪物和调度。用 `night_recap.gd` 检查双面伤害、联动、12 种首发建议、重开和旧档，`night_weapons.gd` 覆盖 V1–V4。用 `night_king_hunt.gd` 检查正式局残敌、截停、击杀、撤离、延后选择与读档。用 `night_king.gd` 检查首领战、引扑、双面 E、近战反击、雷网、胜败与重试。用 `night_clash.gd` 检查末段精英、预警顺序、破甲与反击、练习重置和天亮判定。用 `night_escort.gd` 检查两段编队、数量上限和退路，用 `night_crossfire.gd` 检查断箭、失手、灯灵停手和练习重开。检查第五分钟时可用 `night_escape.gd` 的包夹练习和双面技能，以及 `night_pincer.gd` 的阵形、暂缓选牌和撤离路线。[小样本对照](后续制作计划.md#01351-第五分钟突围)可以单独运行。打包需要匹配的 `.build/windows_release_x86_64.exe`，关闭游戏和编辑器后在隔离 APPDATA 下使用 `./tests/release.ps1 -Engine $engine`。
+0.141.0 用 `night_chime.gd` 检查咒铃师首遇、连续守环、雷塔交接、换面、撤离、打断和归属。用 `night_sweep.gd` 检查刃螳首遇、扇形边界、假身、减速、打断和穿过追兵。用 `night_fire_guard.gd` 检查主动火墙、交点先后、换面归属、普通与双蛾来弹。用 `night_wings.gd` 检查双蛾错开预警、站桩和走位、靠墙与前批残敌、提前击杀、赤狐反击和选牌。用 `night_heal_cut.gd` 检查灯灵首遇、移动目标、冲刺、换面冷却、危险预警和延后选牌。用 `night_snare.gd` 检查跳蛛首次出场、落点边界、空中扩草、冰火与雷网、截停归属和暂缓选牌。用 `night_shell.gd` 检查借火破盾、读档复现和四面具反击，`night_creatures.gd` 检查怪物和调度。用 `night_recap.gd` 检查双面伤害、联动、12 种首发建议、重开和旧档，`night_weapons.gd` 覆盖 V1–V4。用 `night_king_hunt.gd` 检查正式局残敌、截停、击杀、撤离、延后选择与读档。用 `night_king.gd` 检查首领战、引扑、双面 E、近战反击、雷网、胜败与重试。用 `night_clash.gd` 检查末段精英、预警顺序、破甲与反击、练习重置和天亮判定。用 `night_escort.gd` 检查两段编队、数量上限和退路，用 `night_crossfire.gd` 检查断箭、失手、灯灵停手和练习重开。检查第五分钟时可用 `night_escape.gd` 的包夹练习和双面技能，以及 `night_pincer.gd` 的阵形、暂缓选牌和撤离路线。[小样本对照](后续制作计划.md#01351-第五分钟突围)可以单独运行。打包需要匹配的 `.build/windows_release_x86_64.exe`，关闭游戏和编辑器后在隔离 APPDATA 下使用 `./tests/release.ps1 -Engine $engine`。
 
 <details>
 <summary>0.126.0 及以前的多地图规则与验证方法</summary>

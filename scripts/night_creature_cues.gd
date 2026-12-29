@@ -45,6 +45,24 @@ const LEAF=[
 	"bacb..",
 	"bb...."
 ]
+const BELL=[
+	".....bbb.....",
+	"....bawab....",
+	"...bbbbbbb...",
+	"..bwwaaaacb..",
+	"..bwaaaaacb..",
+	"..bwaaaaacb..",
+	"..baaaaaacb..",
+	".baaaaaaaacb.",
+	"bcccccccccccb",
+	"bwwaaaaaaaaab",
+	"bbbbbbbbbbbbb",
+	"....bawab....",
+	".....bbb....."
+]
+const BADGE_DIRS=[Vector2.DOWN,Vector2.RIGHT,Vector2.LEFT,Vector2.UP]
+var _gold_bell:Texture2D
+var _tower_bell:Texture2D
 var _shield:Texture2D
 var _check:Texture2D
 var _leaf:Texture2D
@@ -73,6 +91,72 @@ func warning(g,e,r):
 			_slice(g,e,r,clampf(e.windup/r.windup,0,1))
 		"oracle":
 			_zone(g,e.lock,r.radius,r.inner,clampf(e.windup/r.windup,0,1))
+			if g.night.active: _chime(g,e,r)
+
+func _bell(g,hue):
+	if hue==g.MINT:
+		if _tower_bell==null: _tower_bell=g.Pixels.texture(BELL,hue)
+		return _tower_bell
+	if _gold_bell==null: _gold_bell=g.Pixels.texture(BELL,g.GOLD)
+	return _gold_bell
+
+# Keep the badge inside the safe area, clear of the hunter and tower crown.
+func _bell_site(g,center,inner,tower):
+	var best=-INF
+	var pos=center
+	for dir in BADGE_DIRS:
+		var p=center+dir*(inner-18)
+		if not g.FIELD.grow(12).has_point(p): continue
+		var gap=p.distance_squared_to(g.hero)
+		if tower!=null:
+			var stem=Geometry2D.get_closest_point_to_segment(p,tower.p,tower.p+Vector2.UP*45)
+			gap=minf(gap,p.distance_squared_to(stem))
+		if gap>=38*38: return p
+		if gap>best:
+			best=gap
+			pos=p
+	return pos
+
+func _chime(g,e,r):
+	var chime=g.night.creatures.chime
+	var tower=chime.tower(g,e)
+	var held=chime.progress(e)
+	var hue=g.MINT if tower!=null else g.GOLD
+	var p=_bell_site(g,e.lock,r.inner,tower)
+	var ready=held>=1.0
+	# The outer red telegraph still hurts, even when a tower holds the center.
+	if ready and not g.subtle: g.draw_circle(e.lock,r.inner-4,Color(hue,0.09))
+	for s in SIDES:
+		var angle=0.0 if s>0 else PI
+		if held>0:
+			var span=held*0.87
+			_arc(g,e.lock,r.inner-9,hue,angle-span,angle+span)
+		if ready:
+			var near=p+Vector2.RIGHT*s*15
+			var offset=0 if g.subtle else roundi(sin(g.elapsed*16)*2)
+			g.draw_arc(near,6+offset,angle-0.9,angle+0.9,6,g.INK,6)
+			g.draw_arc(near,6+offset,angle-0.9,angle+0.9,6,hue,3)
+	g.sprite(_bell(g,hue),p,2,Color.WHITE if ready else g.PALE.darkened(0.25))
+
+func chime_return(g,f,t):
+	var alpha=minf(1,(1-t)*4)
+	var travel=minf(1,t*1.6)
+	var axis=f.p.direction_to(f.to)
+	var pulse=f.p.lerp(f.to,travel)
+	var tail=f.p.lerp(f.to,t*t)
+	if tail.distance_squared_to(pulse)>4:
+		g.draw_line(tail,pulse,Color(g.INK,alpha),6)
+		g.draw_line(tail,pulse,Color(f.c,alpha),3)
+	if travel<1:
+		g.sprite(_bell(g,f.c),pulse,2)
+		if not g.subtle:
+			for i in 2:
+				var angle=axis.angle()
+				g.draw_arc(pulse,19+8*i,angle-0.8,angle+0.8,8,f.c,3)
+	else:
+		var spread=(t-0.625)/0.375
+		g.draw_arc(f.to,12+spread*f.r*0.6,0,TAU,24,Color(f.c,alpha),3)
+		g.diamond(f.to,13*alpha,Color(g.WHITE,alpha))
 
 func _shell_link(g,bomb,beetle):
 	# Keep the blast perimeter above this cue. Brackets identify the fuse

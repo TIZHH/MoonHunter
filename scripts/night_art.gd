@@ -253,6 +253,27 @@ func wings_hint(g) -> bool:
 		return true
 	return false
 
+func chime_hint(g) -> bool:
+	if g.glade.phase in ["flank","track","lock","rush"]: return false
+	var chime=g.night.creatures.chime
+	var e=chime.caster
+	var r=g.night.creatures.by_id.oracle
+	if e==null:
+		if g.elapsed-chime.answered_at>=r.notice: return false
+		g.draw_encounter_label("雷塔守环 · 反击命中" if chime.relayed else "守住环心 · 反击命中",g.MINT)
+		return true
+	var distance=g.hero.distance_squared_to(e.lock)
+	var below=e.lock.y<170
+	if distance>=r.inner*r.inner and distance<=r.radius*r.radius:
+		g.draw_encounter_label("快离开红环",g.RED,below)
+	elif chime.tower(g,e)!=null:
+		g.draw_encounter_label("雷塔守环 · 避开红色",g.MINT,below)
+	elif distance>=r.inner*r.inner:
+		g.draw_encounter_label("环外安全",g.MINT,below)
+	else:
+		g.draw_encounter_label("留在环心直到铃响",g.GOLD,below)
+	return true
+
 func heal_hint(g) -> bool:
 	if g.glade.phase in ["flank","track","lock","rush"]: return false
 	var c=g.night.creatures

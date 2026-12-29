@@ -370,14 +370,14 @@ func _shell_sites(g,room,side,lane):
 				if axis.dot(gap)<=0 or absf(gap.x)<absf(gap.y): return [beetle,bomb,runner]
 	return []
 
-# Two runners reach the inside of the fan as the mantis swings. Keep the
-# vertical sidestep open, shifting the entire rank inwards near a wall.
-func _mantis_sites(g,room):
-	var r=rules.mantis_intro
-	if r.lead<_layout.rules.safe or r.depth-r.lead<_layout.rules.spacing or 2*r.spread<_layout.rules.spacing: return {}
+# The mantis catches two runners in its fan. The oracle brings a wider
+# rank of three that cannot reach the ring centre before the first cast.
+# Keep the vertical exit clear, shifting the rank together near a wall.
+func _guarded_sites(g,room,r,count):
+	var gap=r.spread if count==4 else 2*r.spread
+	if r.lead<_layout.rules.safe or r.depth-r.lead<_layout.rules.spacing or gap<_layout.rules.spacing: return {}
 	var y=clampf(g.hero.y,room.position.y+r.spread,room.end.y-r.spread-1)
-	# Put the blade across the escape route. Spawning behind the previous
-	# pack leaves its runners behind the blade, ready to block the exit.
+	# Prefer the less crowded half so the previous pack cannot hide the cast.
 	var pressure=0
 	for foe in g.enemies:
 		if g.night.hammer.ordinary_runner(foe): pressure+=signi(roundi(foe.p.x-g.hero.x))
@@ -386,6 +386,7 @@ func _mantis_sites(g,room):
 		var rear=Vector2(g.hero.x+side*r.depth,y)
 		var front=Vector2(g.hero.x+side*r.lead,y)
 		var points=[rear,front+Vector2.UP*r.spread,front+Vector2.DOWN*r.spread]
+		if count==4: points.append(front)
 		var clear=true
 		for p in points:
 			if not room.has_point(p) or not _layout._free(g,p,0):
@@ -485,7 +486,9 @@ func pack(g):
 	elif species=="lantern" and count==3 and previous<g.night.creatures.by_id.lantern.start:
 		debut=_lantern_sites(g,room)
 	elif species=="mantis" and count==3 and previous<g.night.creatures.by_id.mantis.start:
-		debut=_mantis_sites(g,room)
+		debut=_guarded_sites(g,room,rules.mantis_intro,count)
+	elif species=="oracle" and count==4 and previous<g.night.creatures.by_id.oracle.start:
+		debut=_guarded_sites(g,room,rules.oracle_intro,count)
 	var wings=rules.moth_pair
 	var wing_sites=[]
 	var opener=null
@@ -495,11 +498,12 @@ func pack(g):
 			wing_sites=_moth_sites(g,room)
 		# Adjacent packs retain their bodies and timing. Approach from
 		# the flanks without aiming an extra charge or arrow at the gap.
-		var intro=wings if _minute==wings.minute else rules.mantis_intro
-		if _minute==intro.minute and _batch!=intro.batch and absi(_batch-int(intro.batch))<=intro.clear_batches:
+		for intro in [wings,rules.mantis_intro,rules.oracle_intro]:
+			if _minute!=intro.minute or _batch==intro.batch or absi(_batch-int(intro.batch))>intro.clear_batches: continue
 			plain_flank=true
 			flank=true
 			species=""
+			break
 	var shell=rules.shell_pair
 	var sites=[]
 	if _minute==shell.minute and escort==null:
@@ -583,10 +587,10 @@ func pack(g):
 				e.maxhp*=intro.patient_health
 				e.hp=e.maxhp*intro.remaining
 				e.bound_until=g.elapsed+intro.patient_rest
-		elif not debut.is_empty() and species=="mantis":
+		elif not debut.is_empty() and species in ["mantis","oracle"]:
 			if i==0:
-				g.night.creatures.assign(g,e,"mantis",scale,speed)
-				e.mantis_intro=true
+				g.night.creatures.assign(g,e,species,scale,speed)
+				e[species+"_intro"]=true
 		elif not sites.is_empty() and i<2:
 			g.night.creatures.assign(g,e,"beetle" if i==0 else "bomb",scale*shell.beetle_health if i==0 else scale,speed)
 			e.shell_pair=true

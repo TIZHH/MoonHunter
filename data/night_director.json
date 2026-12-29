@@ -44,6 +44,10 @@
     "minute": 10, "batch": 7, "clear_batches": 1,
     "depth": 334, "lead": 245, "spread": 25
   },
+  "oracle_intro": {
+    "minute": 13, "batch": 11, "clear_batches": 1,
+    "depth": 424, "lead": 332, "spread": 84
+  },
   "pincer": {
     "minute": 4, "first": 4,
     "offsets": [8.0, 8.35, 10.05, 10.4, 12.45, 13.3, 14.6],

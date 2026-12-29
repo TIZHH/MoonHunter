@@ -1306,6 +1306,7 @@ func damage(e,amount,direct=true,owner=-1,origin=null):
 	if is_same(e,night.snare.spider): night.snare.cancel(e)
 	if e.has("wing_order"): night.creatures.wings.release(e)
 	if is_same(e,night.creatures.heal_cut.lamp): night.creatures.heal_cut.cancel(e)
+	if is_same(e,night.creatures.chime.caster): night.creatures.chime.cancel(e)
 	if e.has("clash_pair"): night.clash.cancel()
 	if e.k==2 and e.has("volley_guard"): night.crossfire.release(e)
 	if e.has("plume_hawk"): plumes.defeat(self,e)
