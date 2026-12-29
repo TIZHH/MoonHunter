@@ -308,7 +308,7 @@ func heading(s,hint):
 func draw_help():
 	heading("猎人手册","萤火林   ·   守到天亮，生存 20 分钟")
 	var rows=[
-		["准备","Tab 换搭档，Q 选首发。V 试武器，R 练换面，再按 Tab 练躲锤。"],
+		["准备","Tab 换搭档，Q 选首发。V 试武器。R 练换面，按 Tab 切到躲锤、包夹。"],
 		["战斗","WASD 移动，自动普攻。按住左键瞄准，按空格冲刺。"],
 		["放技能","按 E 或右键释放上场面具的技能。换面后可用另一副面具的 E。"],
 		["搭档出手","普攻每命中 %d 轮，后备自动帮忙，下次冲刺有额外效果。一轮多箭只算一次。"%bond.rules.interval],
@@ -1486,6 +1486,8 @@ func draw_fight():
 	# A lethal switch can freeze the frame before the next simulation cleanup.
 	for e in enemies:
 		if e.hp>0: draw_monster(e)
+	# Draw above the ground shadows but below attacks and warnings.
+	if pincer_live(): night_art.pincer_marks(self)
 	if thread_anchor!=null and (card_cd<=0 or thread_corner!=null):
 		for e in enemies:
 			if e.hp<=0 or not on_thread(e): continue
@@ -2087,8 +2089,7 @@ func draw_hud(slam_left=0.0):
 	elif bamboo.active and (bamboo.phase!="idle" or bamboo.index==0 or bamboo.notice_left>0):
 		bamboo_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif night.active and night_art.hammer_hint(self): pass
-	elif night.active and glade.phase not in ["flank","track","lock","rush"] and not night.director.pincer_hint(self).is_empty():
-		draw_encounter_label(night.director.pincer_hint(self),GOLD)
+	elif night.active and night_art.pincer_notice(self): pass
 	elif night.active and elapsed<night.creatures.until and glade.phase not in ["flank","track","lock","rush"]:
 		draw_encounter_label(night.creatures.hint,GOLD)
 	elif glade.active and not glade.hint.is_empty():
@@ -2544,6 +2545,9 @@ func draw_grass_wire_hint():
 		hue=MINT
 	elif current()==FOX: msg="刀刃扫过萤草 · 后备鸣鹿架起雷网"
 	draw_encounter_label(msg,hue)
+
+func pincer_live() -> bool:
+	return night.active and night.director.pincer_active(self)
 
 func draw_encounter_label(msg,hue,below=false):
 	draw_encounter_label_at(msg,hue,614 if below else (593 if hero.y<162 else 105))

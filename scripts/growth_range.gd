@@ -4,8 +4,16 @@ var range_rules=JSON.parse_string(FileAccess.get_file_as_string("res://data/grow
 var offer=[]
 var enhanced=false
 var showcase=false
-var swap_drill=false
-var hammer_drill=false
+enum Lesson { NONE, SWAP, HAMMER, PINCER }
+var lesson=Lesson.NONE
+var swap_drill: bool:
+	get: return lesson==Lesson.SWAP
+var hammer_drill: bool:
+	get: return lesson==Lesson.HAMMER
+var pincer_drill: bool:
+	get: return lesson==Lesson.PINCER
+var pincer_result=0
+var pincer_batch=0
 var trainer=null
 var restarts=0
 var _snapshot={}
@@ -18,8 +26,7 @@ var _opening=true
 var _watch_swing=false
 
 func setup(host,selection:Array,with_upgrade:bool,drill=false):
-	swap_drill=drill
-	hammer_drill=false
+	lesson=Lesson.SWAP if drill else Lesson.NONE
 	if not _snapshot.is_empty(): restarts+=1
 	offer=selection.duplicate()
 	enhanced=with_upgrade
@@ -67,6 +74,10 @@ func _restart_range():
 	free_build.wind=_snapshot.wind.duplicate()
 	free_build.returns=_snapshot.returns.duplicate()
 	free_build.edit=pair.find(offer[0])
+	if pincer_drill:
+		# Practice two independent casts without changing the menu loadout.
+		free_build.mains.fill(WIND)
+		free_build.ranks.fill(1)
 	growth.owned=_snapshot.owned.duplicate(true)
 	if enhanced:
 		if showcase:
@@ -105,8 +116,45 @@ func _restart_range():
 		_incoming=range_rules.edge_incoming if moon_guard else range_rules.incoming
 		_next_round=_incoming.first
 	trainer=null
+	pincer_batch=0
+	pincer_result=0
 	if hammer_drill: _place_hammer()
+	elif pincer_drill: _pincer_pack()
 	else: _place_targets()
+
+func pincer_live() -> bool:
+	return pincer_drill and pincer_result==0
+
+func pincer_ready() -> bool:
+	return pincer_batch==night.director.rules.pincer.rows.size()
+
+func _pincer_pack():
+	var director=night.director
+	var r=director.rules.pincer
+	if pincer_ready() or elapsed+director.EPS<r.offsets[pincer_batch]-r.offsets[0]: return
+	# The range has its own director and clock. Borrow the exact night
+	# timestamp only for spawning, then express chevron expiry in range time.
+	var now=elapsed
+	var before=enemies.size()
+	elapsed=r.minute*director.rules.minute+r.offsets[pincer_batch]
+	night.active=true
+	if pincer_batch==0: director.resume(self)
+	director.pack(self)
+	night.active=false
+	elapsed=now
+	next_spawn=INF
+	for i in range(before,enemies.size()):
+		enemies[i].rank_until=elapsed+r.mark
+	pincer_batch+=1
+
+func step(dt):
+	if pincer_result!=0: return
+	super.step(dt)
+	if not pincer_live() or not pincer_ready(): return
+	var r=range_rules.pincer_drill
+	if enemies.is_empty() or (hero.x<=r.exit_x and absf(hero.y-CENTER.y)<=r.exit_half_height):
+		pincer_result=1
+		play_fx("ready")
 
 func _place_hammer():
 	var r=range_rules.hammer_drill
@@ -193,6 +241,9 @@ func opening_count():
 
 func direct_wave(_dt):
 	if hammer_drill: return
+	if pincer_drill:
+		_pincer_pack()
+		return
 	if enemies.is_empty():
 		if _refill_at==INF: _refill_at=elapsed+range_rules.refill_delay
 		if elapsed>=_refill_at: _place_targets()
@@ -205,7 +256,9 @@ func direct_wave(_dt):
 		fx("ring",start,GOLD,0.2,19)
 
 func hurt(_source,_towards=Vector2.ZERO):
-	pass
+	if pincer_live() and invul<=0:
+		pincer_result=-1
+		play_fx("hurt")
 
 func finish_wave():
 	restarts+=1

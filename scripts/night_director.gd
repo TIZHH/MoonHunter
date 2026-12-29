@@ -202,6 +202,11 @@ func _rank_site(g,room,index,slot):
 		if p.distance_squared_to(g.hero)>=_layout.rules.safe**2 and _layout._free(g,p,0): return p
 	return null
 
+func pincer_active(g) -> bool:
+	var r=rules.pincer
+	var t=g.elapsed+EPS-r.minute*rules.minute
+	return t>=r.offsets[0] and t<r.rest
+
 func pincer_hint(g):
 	var r=rules.pincer
 	var t=g.elapsed-r.minute*rules.minute

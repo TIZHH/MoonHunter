@@ -72,6 +72,48 @@ func _escape():
 	check(g.enemies.is_empty(),"time to collect")
 	await _visible("n135_clear")
 
+func _rewards():
+	_begin(g.CENTER)
+	var n=g.night
+	var loot=n.loot
+	g.elapsed=248.0-DT
+	check(not n.director.pincer_active(g),"no delay before the first rank")
+	# Include a guaranteed first star, a separate elite star and two levels.
+	var pity=int(loot.rules.first.pity)
+	for i in range(pity+1):
+		loot.drop(g,{"p":g.hero,"night_elite":i==pity})
+		g.kills+=1
+	g.hp-=1
+	loot._place(loot.HEART,g.hero)
+	g.step(DT)
+	check(g.hp==8 and loot.active.is_empty(),"healing and collection still work")
+	check(g.mode=="fight" and n.gold==2 and n.pending==2,"both choices held at first rank")
+	var drops=loot.snapshot()
+	key(KEY_E)
+	key(KEY_Q)
+	check(g.current()==g.WOLF and g.other_card_cd>0,"cast and swap with pending picks")
+	g.walking=Vector2.LEFT
+	for i in 30: g.step(DT)
+	g.walking=Vector2.ZERO
+	check(g.hero.x<g.CENTER.x and g.mode=="fight","keep moving after pickup")
+	await _visible("n135_waiting")
+	g.elapsed=256.2-DT
+	n.resolve(g)
+	check(g.mode=="fight","no menu during retreat")
+	var offer=n.draft.choices(g)
+	g.elapsed=256.2
+	n.resolve(g)
+	check(g.mode=="growth" and f.offers==offer and offer[0][0]==g.WOLF,"deal for current mask at break")
+	g.activate("night_e")
+	g.activate("night_skill",0)
+	check(n.gold==1 and g.mode=="growth" and f.ranks[g.hand]==1,"one skill, one star left")
+	g.activate("growth_take",0)
+	for level in [2,3]:
+		check(g.mode=="night_stat" and n.stat_offers==n.stat_draft.choices(level),"stat order after stars")
+		g.activate("night_stat",0)
+	check(g.mode=="fight" and n.gold==0 and n.pending==0 and loot.snapshot()==drops,"all paid once, pity intact")
+	check(g.RunSave.valid(g,g.RunSave.snapshot(g)),"checkpoint valid after picks")
+
 func run():
 	g=load("res://main.tscn").instantiate()
 	root.add_child(g)
@@ -82,5 +124,6 @@ func run():
 	for x in [54,190,640,1020,1226]:
 		for y in [87,225,351,568,615]: _ranks(Vector2(x,y))
 	await _escape()
+	await _rewards()
 	print("night pincer failures: ",errors)
 	quit(int(errors>0))

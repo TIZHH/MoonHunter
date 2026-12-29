@@ -142,7 +142,8 @@ func _process(dt):
 		while accumulator>=1.0/60 and mode=="fight" and impact_time<=0:
 			step(1.0/60)
 			accumulator-=1.0/60
-		if mode=="fight" and night.active and elapsed>=night.next_save:
+		# Checkpoints describe spent levels and stars. Let queued picks settle first.
+		if mode=="fight" and night.active and elapsed>=night.next_save and night.gold==0 and night.pending==0:
 			save_boundary()
 			night.next_save+=night.rules.interval
 		if mode!="fight":

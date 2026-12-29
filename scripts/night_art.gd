@@ -46,6 +46,8 @@ const CROWN=[
 const ICE=Color("60ceff")
 const HONEY=Color("ffc452")
 var stamps=[]
+var _group=[]
+var _ready_group=false
 
 func _stamp(rows,main,highlight,shade):
 	var image=Image.create(rows[0].length(),rows.size(),false,Image.FORMAT_RGBA8)
@@ -99,7 +101,7 @@ func menu(g):
 	g.label("萤火林",138,105,41,g.WHITE,true)
 	g.label("生存 %d 分钟"%roundi(g.night.rules.duration/60.0),317,101,23,g.GOLD,true)
 	g.free_build_art._button(g,Rect2(548,62,184,51),"怪物图鉴   B","creatures")
-	g.free_build_art._button(g,Rect2(755,62,211,51),"换面 / 躲锤   R","night_drill")
+	g.free_build_art._button(g,Rect2(755,62,211,51),"换面 / 躲锤 / 包夹  R","night_drill")
 	g.free_build_art._button(g,Rect2(989,62,151,51),"返回   Esc","free_leave")
 	_mask(g,0,138)
 	_mask(g,1,658)
@@ -125,12 +127,79 @@ func hud(g):
 	var need=maxi(1,n.need())
 	g.mid(_clock(remaining),640,36,33,g.GOLD if remaining<=60 else g.WHITE,true)
 	g.mid("等级  %d"%n.level,486,33,19,ICE,true)
-	g.mid("%d / %d"%[n.xp,need],767,33,17,g.PALE)
+	if n.gold+n.pending>0 and g.pincer_live():
+		g.mid("稍后选 ×%d"%(n.gold+n.pending),767,33,17,g.GOLD,true)
+	else:
+		g.mid("%d / %d"%[n.xp,need],767,33,17,g.PALE)
 	g.draw_rect(Rect2(444,46,376,9),Color("273d61"))
 	var width=roundi(376*clampf(float(n.xp)/need,0,1))
 	if width>0:
 		g.draw_rect(Rect2(444,46,width,9),ICE)
 		g.draw_rect(Rect2(444,46,width,2),Color("c5f5ff"))
+
+# Collect the enemies already in reach of the primary action. No aim changes,
+# predictions of later echoes or bonus damage for standing in a formation.
+func skill_group(g):
+	_group.clear()
+	_ready_group=false
+	if g.card_cd>0 or g.blade.phase!="idle": return
+	var mask=g.current()
+	var card=g.next_card()
+	var near=g.auto_target(g.hero,mask) if not g.manual else null
+	var focus=g.cursor if g.manual else (near.p if near!=null else g.hero)
+	var axis=g.hero.direction_to(focus) if focus!=g.hero else g.aim
+	var point=g.aimed_point(card,near) if card==g.THROW else g.hero
+	var move=g.Book.technique(mask,card)
+	var wall=g.fire_wall(point,axis,card) if mask==g.WOLF else null
+	if mask==g.STAG and card!=g.WIND:
+		var tower=g.night.thunder._near_tower(g,point,g.night.thunder.rules.tower.merge)
+		if tower!=null: point=tower.p
+	for e in g.enemies:
+		if e.hp<=0: continue
+		var inside=false
+		if card==g.WIND:
+			inside=e.p.distance_squared_to(g.hero)<g.WIND_REACH**2 and not g.fixed_caster(e) and not g.brute.anchored(e)
+		elif mask==g.WOLF:
+			var foot=Geometry2D.get_closest_point_to_segment(e.p,wall[0]-wall[1],wall[0]+wall[1])
+			inside=foot.distance_to(e.p)<e.r+g.crossing.wall_half_width
+		elif mask==g.STAG:
+			inside=e.p.distance_squared_to(point)<g.night.thunder.range_of(g)**2
+		else:
+			inside=g.in_technique(move,point,axis,e.p,e.r if mask==g.FOX else 0)
+		if inside: _group.append(e)
+	_ready_group=_group.size()>=g.night.director.rules.pincer.skill_group
+
+func pincer_marks(g):
+	skill_group(g)
+	if g.guide and _ready_group:
+		var lift=0 if g.subtle else 2*sin(g.clock_time*7)
+		for e in _group:
+			g.night.forms.chevron(g,(e.p+Vector2(0,e.r+7+lift)).round(),Vector2.UP,6,g.MINT)
+	_group.clear()
+
+func pincer_tip(g):
+	if g.swap_cue and g.current()==g.WOLF:
+		return "E 接火墙 · 首枪打金框碎冰" if g.card_cd<=0 else "瞄准金框 · 第一枪碎冰"
+	if _ready_group:
+		if g.next_card()==g.WIND: return "E 聚风 · 把追兵拉到一起"
+		match g.current():
+			g.CROW: return "E "+g.Book.technique(g.CROW,g.next_card()).name+" · 减速追兵"
+			g.FOX: return "E "+g.Book.technique(g.FOX,g.next_card()).name+" · 打开缺口"
+			g.WOLF: return "E 火墙 · 点燃追兵"
+			g.STAG: return "E 放塔 · 边打边走"
+	if g.swap_cue and g.current()==g.CROW:
+		return "Q 换烬狼 → E 接火墙 · 首枪碎冰" if g.other_card_cd<=0 else "Q 换烬狼 · 首枪打蓝框碎冰"
+	if g.current()==g.WOLF and g.card_cd<=0 and g.elapsed-g.night.reactions.last_shatter<g.night.reactions.rules.shatter.notice:
+		return "E 接火墙 · 趁现在脱身"
+	return ""
+
+func pincer_notice(g) -> bool:
+	if g.glade.phase in ["flank","track","lock","rush"]: return false
+	var cue=pincer_tip(g) if g.pincer_live() else ""
+	var line=g.night.director.pincer_hint(g) if cue.is_empty() else cue
+	if line.is_empty(): return false
+	g.draw_encounter_label(line,g.GOLD if cue.is_empty() else g.MINT)
+	return true
 
 func hammer_hint(g) -> bool:
 	if g.glade.phase in ["flank","track","lock","rush"]: return false

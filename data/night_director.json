@@ -20,7 +20,7 @@
     "offsets": [8.0, 8.35, 10.05, 10.4, 12.45, 13.3, 14.6],
     "depth": [325, 274], "spacing": 58, "mark": 1.5, "health": 0.74,
     "rows": [[-1,1], [0,-2,2], [-1,1,0], [-2,2]],
-    "intro": 1.1, "rest": 16.2, "resume": 21.2
+    "intro": 1.1, "rest": 16.2, "resume": 21.2, "skill_group": 3
   },
   "final_minutes": 2,
   "final_offsets": [18, 48],

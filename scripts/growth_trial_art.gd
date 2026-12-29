@@ -293,7 +293,7 @@ func _hammer(g):
 			hue=g.RED
 		elif h.scattered:
 			title="躲开了，重锤帮你推开了追兵！"
-			tip="从缺口走出去。按 R 再试一次，或按 Tab 练换面。"
+			tip="从缺口走出去。按 R 再试一次，或按 Tab 练包夹。"
 			hue=g.MINT
 		else:
 			title="躲开了，追兵也跑出了红圈"
@@ -341,15 +341,51 @@ func _drill(g):
 	var size=17 if g.font.get_string_size(tip,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x<=490 else 15
 	g.label(tip,30,53,size,color)
 
+func _pincer(g):
+	var r=g.range_rules.pincer_drill
+	var exit=Rect2(g.FIELD.position.x,g.CENTER.y-r.exit_half_height,r.exit_x-g.FIELD.position.x,r.exit_half_height*2)
+	var hue=g.MINT if g.pincer_ready() else g.BLUE
+	g.draw_rect(exit,Color(hue,0.08))
+	g.draw_rect(exit,Color(hue,0.75),false,2)
+	for y in [exit.position.y,exit.end.y]:
+		for dx in [-18,0,18]:
+			g.night.forms.chevron(g,Vector2(exit.get_center().x+dx,y),Vector2.LEFT,6,hue)
+	g.mid("出口" if g.pincer_ready() else "等第二队",exit.get_center().x,exit.position.y-14,18,g.MINT if g.pincer_ready() else g.PALE,true)
+	var title="第五分钟 · 包夹    无伤走进左侧青框"
+	var tip="两面都有聚风 · 看到青色箭头按 E，换面后再按 E。" if g.guide else "两面都有聚风 · 敌人靠近时按 E，换面后再按 E。"
+	var color=g.GOLD
+	if g.pincer_result<0:
+		title="被追兵碰到了"
+		tip="第二队出现后就按住 A 向左走。按 R 重试。"
+		color=g.RED
+		g.draw_arc(g.hero,31,0,TAU,24,color,3)
+	elif g.pincer_result>0:
+		title="无伤清场" if g.enemies.is_empty() else "无伤撤离"
+		if g.night.reactions.splash_count>0: title+="    碎冰波及 %d 敌"%g.night.reactions.splash_count
+		tip="按 R 再试一次，或按 Tab 练换面。"
+		color=g.MINT
+	else:
+		var cue=g.night_art.pincer_tip(g)
+		if not cue.is_empty(): tip=cue
+		elif g.pincer_ready(): tip="按住 A 向左走，不用冲刺也能脱身。"
+	g.label(title,30,28,21,color,true)
+	g.label(tip,30,53,17,g.WHITE)
+
 func _practice_controls(g):
 	var sub=g.pair[1-g.hand]
-	g.button(Rect2(533,9,155,46),"练换面  Tab" if g.hammer_drill else "练躲锤  Tab","trial_lesson")
+	var next="换面" if g.pincer_drill else "包夹" if g.hammer_drill else "躲锤"
+	g.button(Rect2(533,9,155,46),"练"+next+"  Tab","trial_lesson")
 	var wait="%.1f 秒"%g.mask_cd if g.mask_cd>0 else "Q"
-	g.button(Rect2(702,9,181,46),"换"+g.MASKS[sub]+"   "+wait,"trial_swap")
+	if g.pincer_result!=0:
+		g.mid("击杀   %d"%g.kills,792,39,19,g.WHITE,true)
+	else:
+		g.button(Rect2(702,9,181,46),"换"+g.MASKS[sub]+"   "+wait,"trial_swap")
 	g.button(Rect2(896,9,142,46),"重置   R","trial_reset")
 	g.button(Rect2(1051,9,209,46),"返回准备   V / Esc","trial_leave")
 	g.draw_rect(Rect2(0,616,1280,104),Color("080e20f7"))
-	if g.hammer_drill and g.trainer.hp>0 and g.trainer.pattern==0:
+	if g.pincer_result!=0:
+		g.mid("R 重练     Tab 练换面     Esc 返回准备",640,637,16,g.PALE,true)
+	elif g.hammer_drill and g.trainer.hp>0 and g.trainer.pattern==0:
 		g.mid("WASD 移动     空格冲刺     本次练习在落锤后自动开火，按住左键可提前射击",640,637,16,g.PALE,true)
 	else:
 		g.mid("WASD 移动     左键瞄准     Q 换面     E 技能     空格冲刺     练习不影响正式开局",640,637,16,g.PALE,true)
@@ -358,8 +394,9 @@ func _practice_controls(g):
 func hud(g):
 	g.draw_rect(Rect2(0,0,1280,65),Color("080e20f7"))
 	g.draw_rect(Rect2(0,63,1280,2),g.BLUE)
-	if g.swap_drill or g.hammer_drill:
+	if g.lesson!=g.Lesson.NONE:
 		if g.hammer_drill: _hammer(g)
+		elif g.pincer_drill: _pincer(g)
 		else: _drill(g)
 		_practice_controls(g)
 		return
