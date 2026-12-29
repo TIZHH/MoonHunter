@@ -397,6 +397,23 @@ func _slice(g,e,r,left):
 	var end=e.dir.angle()+r.angle
 	var wash=Color(g.RED,0.19 if left<0.25 else 0.11)
 	g.draw_arc(e.p,(r.reach+e.r)*0.5,start,end,32,wash,r.reach-e.r)
+	# Keep the red border and countdown above the rescue marks.
+	if g.night.active:
+		var sweep=g.night.creatures.sweep
+		var lift=0 if g.subtle else roundi(3*sin(left*TAU*2))
+		for runner in sweep.targets(g,e):
+			var axis=sweep.side(g,e,runner)
+			# Leave room for both arrowheads. If they would straddle the
+			# red edge, slide them just across it along the projected push.
+			var rel=runner.p-e.p
+			var depth=rel.dot(e.dir)
+			var edge=minf(depth*tan(r.angle),sqrt(maxf(0,r.reach*r.reach-depth*depth)))-rel.dot(axis)
+			var distance=runner.r+28+lift
+			if edge<distance+9: distance=maxf(distance,edge+27+lift)
+			var tip=runner.p+axis*distance
+			if not g.FIELD.has_point(tip) or tip.distance_squared_to(g.hero)<32*32:
+				tip=runner.p+axis*(runner.r+15)-e.dir*18
+			_sweep_mark(g,tip,axis,1.0)
 	for side in SIDES:
 		var dir=e.dir.rotated(side*r.angle)
 		var a=e.p+dir*e.r
@@ -405,3 +422,27 @@ func _slice(g,e,r,left):
 		g.draw_line(a,b,g.RED,3)
 	_arc(g,e.p,r.reach,g.RED,start,end)
 	_arc(g,e.p,lerpf(e.r+3,r.reach-5,left),g.WHITE if left<0.25 else g.GOLD,start,end)
+
+func _sweep_mark(g,tip,axis,alpha):
+	g.night.forms.chevron(g,(tip-axis*10).round(),axis,5,Color(g.WHITE,alpha))
+	g.night.forms.chevron(g,tip.round(),axis,7,Color(g.MINT,alpha))
+
+func sweep_aside(g,f,t):
+	# f.arc carries the actual travel, shortened at the field edge.
+	var axis=Vector2.from_angle(f.a)
+	var alpha=minf(1,3*(1-t))
+	var spread=1-pow(1-t,3)
+	var tip=f.p+axis*(f.arc*spread)
+	var tail=f.p+axis*(f.arc*t*t)
+	if tip.distance_squared_to(tail)>4:
+		g.draw_line(tail,tip,Color(g.INK,alpha),7)
+		g.draw_line(tail,tip,Color(f.c,alpha),4)
+		g.draw_line(tail,tip,Color(g.WHITE,alpha),2)
+	_sweep_mark(g,tip,axis,alpha)
+	if g.subtle: return
+	for side in SIDES:
+		var normal=axis.orthogonal()*side
+		for i in 3:
+			var shard=tip.lerp(tail,0.32+i*0.20)+normal*(9+10*spread-i*3)
+			g.draw_rect(Rect2(shard.round()-Vector2(2,2),Vector2(5,5)),Color(f.c,alpha))
+			g.draw_line(shard,shard+axis*6-normal*5,Color(g.WHITE,alpha),2)

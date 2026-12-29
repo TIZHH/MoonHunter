@@ -8,6 +8,7 @@ var until=-INF
 var introduced={}
 var heal_cut=preload("res://scripts/night_heal_cut.gd").new()
 var wings=preload("res://scripts/night_wings.gd").new()
+var sweep=preload("res://scripts/night_sweep.gd").new()
 var fuse=null
 var shell_at=-INF
 var _preview=[]
@@ -25,6 +26,7 @@ func reset():
 	introduced.clear()
 	heal_cut.reset()
 	wings.reset()
+	sweep.reset()
 	fuse=null
 	shell_at=-INF
 	_preview.clear()
@@ -133,7 +135,7 @@ func prefer(g,p,mask,nearest):
 	return fuse if p.distance_to(fuse.p)<reach else nearest
 
 func defer_choices(g):
-	return g.elapsed-shell_at<by_id.beetle.stagger or crack_target(g,fuse)!=null or heal_cut.defer_choices(g) or wings.busy(g)
+	return g.elapsed-shell_at<by_id.beetle.stagger or crack_target(g,fuse)!=null or heal_cut.defer_choices(g) or wings.busy(g) or sweep.defer_choices(g)
 
 func _break_shell(g,e):
 	var r=by_id.beetle
@@ -233,9 +235,10 @@ func _resolve(g,e,r):
 			return
 		"mantis":
 			e.bound_until=g.elapsed+r.rest
-			hit=point.distance_to(g.hero)<=r.reach and (point==g.hero or point.direction_to(g.hero).dot(e.dir)>=cos(r.angle))
+			hit=sweep.contains(e,g.hero,r)
 			g.fx("night_slice",point,g.RED,0.18,r.reach,Vector2.ZERO,e.dir.angle(),r.angle)
 			g.play_fx("slash")
+			if not hit: sweep.open_lane(g,e,r)
 		"oracle":
 			point=e.lock
 			var dist=point.distance_to(g.hero)

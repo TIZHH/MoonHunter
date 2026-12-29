@@ -37,8 +37,9 @@
       "window":5.8,"clearance":100,"reflect":2.0,"flash":0.34,"notice":1.15},
     {"id":"bomb","name":"火囊兽","start":432,"role":"自爆","action":"靠近后停下，红圈收完就自爆","tip":"蓄爆时击杀它，爆炸只伤附近敌人",
       "hp":40,"speed":105,"body":16,"cap":2,"delay":0.45,"windup":1.14,"reach":89,"radius":121,"damage":54,"targets":4,"protect":32},
-    {"id":"mantis","name":"刃螳","start":609,"role":"横扫","action":"举起双镰，朝前方扇形区域横扫","tip":"绕到背后，趁它收镰时还击",
-      "hp":48,"speed":93,"body":17,"cap":2,"delay":0.36,"windup":0.92,"reach":161,"angle":0.99,"rest":0.8,"cooldown":2.3},
+    {"id":"mantis","name":"刃螳","start":609,"role":"横扫","action":"举起双镰，朝前方扇形区域横扫","tip":"走出红扇，借横扫推开追兵",
+      "hp":48,"speed":93,"body":17,"cap":2,"delay":0.36,"windup":0.92,"reach":161,"angle":0.99,"rest":0.8,"cooldown":2.3,
+      "targets":4,"push":92,"stagger":0.78,"breath":0.45,"stop":0.035,"trail":0.32},
     {"id":"oracle","name":"咒铃师","start":792,"role":"封路","action":"在你脚下画一个空心红环","tip":"留在环心，或一口气跑到环外",
       "hp":43,"speed":63,"body":16,"cap":1,"delay":0.74,"windup":1.26,"reach":465,"hold":276,"inner":59,"radius":154,"cooldown":4.3}
   ]

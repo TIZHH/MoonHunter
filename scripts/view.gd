@@ -902,6 +902,7 @@ func draw_effect(f):
 		"web_catch": creature_cues.web_catch(self,f,t)
 		"heal_cut": creature_cues.heal_cut(self,f,t)
 		"feather_burst": creature_cues.feather_burst(self,f,t)
+		"sweep_aside": creature_cues.sweep_aside(self,f,t)
 		"shatter": impact_art.draw_shatter(self,f,t)
 		"arrow_hit","arrow_turn","arrow_bend": impact_art.draw_arrow(self,f,t)
 		"bridge_splash": bridge_art.splash(self,p,t,f.r)

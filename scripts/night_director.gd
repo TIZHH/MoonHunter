@@ -370,6 +370,30 @@ func _shell_sites(g,room,side,lane):
 				if axis.dot(gap)<=0 or absf(gap.x)<absf(gap.y): return [beetle,bomb,runner]
 	return []
 
+# Two runners reach the inside of the fan as the mantis swings. Keep the
+# vertical sidestep open, shifting the entire rank inwards near a wall.
+func _mantis_sites(g,room):
+	var r=rules.mantis_intro
+	if r.lead<_layout.rules.safe or r.depth-r.lead<_layout.rules.spacing or 2*r.spread<_layout.rules.spacing: return {}
+	var y=clampf(g.hero.y,room.position.y+r.spread,room.end.y-r.spread-1)
+	# Put the blade across the escape route. Spawning behind the previous
+	# pack leaves its runners behind the blade, ready to block the exit.
+	var pressure=0
+	for foe in g.enemies:
+		if g.night.hammer.ordinary_runner(foe): pressure+=signi(roundi(foe.p.x-g.hero.x))
+	var preferred=-1 if pressure>0 else 1
+	for side in [preferred,-preferred]:
+		var rear=Vector2(g.hero.x+side*r.depth,y)
+		var front=Vector2(g.hero.x+side*r.lead,y)
+		var points=[rear,front+Vector2.UP*r.spread,front+Vector2.DOWN*r.spread]
+		var clear=true
+		for p in points:
+			if not room.has_point(p) or not _layout._free(g,p,0):
+				clear=false
+				break
+		if clear: return {"points":points}
+	return {}
+
 func _recruit_archer(g,guard):
 	var axis=g.hero.direction_to(guard.p)
 	var best=rules.escort.reuse**2
@@ -460,17 +484,20 @@ func pack(g):
 		debut=_spider_sites(g,room)
 	elif species=="lantern" and count==3 and previous<g.night.creatures.by_id.lantern.start:
 		debut=_lantern_sites(g,room)
+	elif species=="mantis" and count==3 and previous<g.night.creatures.by_id.mantis.start:
+		debut=_mantis_sites(g,room)
 	var wings=rules.moth_pair
 	var wing_sites=[]
 	var opener=null
-	var wing_flank=false
-	if _minute==wings.minute and escort==null and not king:
-		if _batch==wings.batch:
-			if count==2: wing_sites=_moth_sites(g,room)
-		elif absi(_batch-int(wings.batch))<=wings.clear_batches:
-			# Adjacent packs retain their bodies and timing. Approach from
-			# the flanks without aiming an extra charge or arrow at the gap.
-			wing_flank=true
+	var plain_flank=false
+	if escort==null and not king:
+		if _minute==wings.minute and _batch==wings.batch and count==2:
+			wing_sites=_moth_sites(g,room)
+		# Adjacent packs retain their bodies and timing. Approach from
+		# the flanks without aiming an extra charge or arrow at the gap.
+		var intro=wings if _minute==wings.minute else rules.mantis_intro
+		if _minute==intro.minute and _batch!=intro.batch and absi(_batch-int(intro.batch))<=intro.clear_batches:
+			plain_flank=true
 			flank=true
 			species=""
 	var shell=rules.shell_pair
@@ -488,7 +515,7 @@ func pack(g):
 	if volley and not archer: _recruit_archer(g,escort)
 	var armored=false
 	for i in count:
-		var kind=0 if wing_flank else int(pattern.kinds[(_cursor+i)%pattern.kinds.size()])
+		var kind=0 if plain_flank else int(pattern.kinds[(_cursor+i)%pattern.kinds.size()])
 		if (kind==3 and armored) or (kind>0 and _alive[kind]>=pattern.caps[kind-1]): kind=0
 		var point=null
 		if not wing_sites.is_empty():
@@ -556,6 +583,10 @@ func pack(g):
 				e.maxhp*=intro.patient_health
 				e.hp=e.maxhp*intro.remaining
 				e.bound_until=g.elapsed+intro.patient_rest
+		elif not debut.is_empty() and species=="mantis":
+			if i==0:
+				g.night.creatures.assign(g,e,"mantis",scale,speed)
+				e.mantis_intro=true
 		elif not sites.is_empty() and i<2:
 			g.night.creatures.assign(g,e,"beetle" if i==0 else "bomb",scale*shell.beetle_health if i==0 else scale,speed)
 			e.shell_pair=true

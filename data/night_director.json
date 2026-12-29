@@ -40,6 +40,10 @@
     "beetle_depth": 258, "beetle_health": 1.65, "bomb_depth": 344, "angles": [36, -36],
     "hint": "火囊兽亮红圈再击杀 · 爆炸能破盾"
   },
+  "mantis_intro": {
+    "minute": 10, "batch": 7, "clear_batches": 1,
+    "depth": 334, "lead": 245, "spread": 25
+  },
   "pincer": {
     "minute": 4, "first": 4,
     "offsets": [8.0, 8.35, 10.05, 10.4, 12.45, 13.3, 14.6],
