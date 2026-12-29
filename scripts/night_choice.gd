@@ -5,7 +5,7 @@ const STAT_TIPS=[
 	"缩短普攻间隔",
 	"提高移动速度",
 	"缩短两副面具的 E 冷却",
-	"普攻命中累积，保留余量",
+	"每次普攻命中都积攒暴击进度",
 	"扩大武器和雷塔的攻击范围",
 	"从更远处吸取掉落物",
 	"缩短空格冲刺的冷却",
@@ -53,7 +53,7 @@ func _stat(g,slot):
 	g.mid(values,x,398,19,g.WHITE,true)
 	g.draw_rect(Rect2(x-120,420,240,1),g.BLUE)
 	g.mid(STAT_TIPS[i],x,455 if i in [4,8,9] else 467,17,g.PALE)
-	if i==4: g.mid("满 100% 暴击，燃敌爆炸",x,480,17,g.PALE)
+	if i==4: g.mid("每满 100% 暴击一次，余量保留",x,480,17,g.PALE)
 	elif i==8: g.mid("落雷波及范围扩大",x,480,17,g.PALE)
 	elif i==9: g.mid("赤狐和鸣鹿改为攻速 +%d%%"%roundi(rule.instant_step*100),x,480,17,g.PALE)
 	if selected: g.diamond(Vector2(x,509),7,col)
@@ -69,6 +69,29 @@ func _stats(g):
 	g.mid("1–3 或点击直选    ·    ← → 切换    ·    Enter 确认",640,570,18,g.WHITE,true)
 	if n.pending>1: g.label("剩余 %d 次"%n.pending,1048,570,17,g.GOLD)
 
+func _skill_hint(g,rank,id):
+	var i=g.night.editing
+	var mask=g.pair[i]
+	var f=g.free_build
+	var main=id if rank==0 else f.mains[i]
+	var skill=g.night.skill_name(g,mask,main)
+	if rank==0:
+		match id:
+			g.WIND: return "被包围时按 E，聚拢敌人并施放"+skill
+			g.THROW: return "按住左键瞄准，再按 E 把"+skill+"放到目标位置"
+			g.BAIT: return "按 E 施放%s，%d 秒内按空格冲刺可引爆假身"%[skill,g.decoy.lifetime]
+			g.FUSE: return "按 E 施放%s，炸弹 %d 秒后爆炸，普攻击中该敌人 %d 轮可提前引爆"%[skill,g.fuse.duration,g.Book.actions.fuse_hits]
+	elif rank==1:
+		match id:
+			g.ECHO: return "按一次 E，%.1f 秒后再放一次%s"%[f.rules.echo_delay,skill]
+			g.FIRE: return "按 E 后持续 %d 秒，边走边烧伤追兵"%g.ElementTools.rules.duration
+			g.SHADE: return "按 E 后拉开距离，让"+g.MASKS[g.pair[1-i]]+"从另一侧出手"
+	elif rank==2:
+		match main:
+			g.WIND: return "冲进敌群时用风保护自己" if id==1 else "对准一排敌人按 E，风会沿瞄准方向前进"
+			g.THROW: return "按 E 后移动，让敌人站在你和飞刃之间"
+	return "按一次 E 自动触发，保留已有的其他效果"
+
 func draw(g):
 	g.draw_rect(g.SCREEN,Color("03091bb0"))
 	if g.mode=="night_stat":
@@ -77,30 +100,36 @@ func draw(g):
 	var n=g.night
 	var f=g.free_build
 	var rows=n.choices(g)
-	g.box(Rect2(233,71,814,578),Color("0c162cf8"),g.BLUE)
-	g.sprite(g.night_art.stamps[1],Vector2(306,138),4)
-	var rank=f.ranks[n.editing]
-	var step=["选择主招","附加联动","进化主招","觉醒联动"][rank]
-	g.label(g.MASKS[g.pair[n.editing]]+"    ·    "+step,354,151,32,g.GOLD,true)
-	if f.ranks[1-n.editing]<4:
-		g.free_build_art._button(g,Rect2(797,111,191,52),"换面具    Q","night_edit")
-	g.draw_rect(Rect2(287,191,705,2),g.BLUE)
-	var top=217+(4-rows.size())*43
+	var slot=n.editing
+	var rank=f.ranks[slot]
+	var mask=g.pair[slot]
+	var step=["选择施放方式","加一个额外效果","强化施放方式","强化额外效果"][rank]
+	var top=50+(4-rows.size())*47
+	var bottom=720-top
+	g.box(Rect2(158,top,964,bottom-top),Color("0c162cf8"),g.BLUE)
+	g.sprite(g.night_art.stamps[1],Vector2(220,top+54),4)
+	g.label("升级 E 技能",261,top+65,30,g.GOLD,true)
+	g.label(g.MASKS[mask]+("  ·  上场" if slot==g.hand else "  ·  后备"),477,top+63,22,g.HUES[mask],true)
+	if f.ranks[1-slot]<4:
+		g.free_build_art._button(g,Rect2(850,top+30,228,48),"Q    查看"+g.MASKS[g.pair[1-slot]]+"的 E","night_edit")
+	g.label("第 %d 步   ·   "%[rank+1]+step,203,top+113,19,g.WHITE,true)
+	g.label("当前 E    "+g.free_build_art._loadout(g,slot),645,top+113,18,g.PALE)
 	for i in rows.size():
 		var item=rows[i]
-		var y=top+i*86
-		var rect=Rect2(287,y,705,71)
+		var y=top+137+i*94
+		var rect=Rect2(202,y,876,83)
 		g.click_area(rect,g.mode,i)
-		var col=g.GOLD
 		var selected=n.focus==i
-		g.box(rect,Color("203454") if selected else Color("101e38"),col if selected else g.BLUE)
-		g.draw_rect(Rect2(308,y+19,34,34),col)
-		g.mid(str(i+1),325,y+43,20,g.INK,true)
-		var icon=item[0] if rank<2 else (f.mains[n.editing] if rank==2 else f.links[n.editing])
-		g.sprite(g.icons[icon],Vector2(391,y+35),3,g.PIGMENT[icon])
-		g.label(item[1],432,y+44,22,col,true)
-		g.label(item[2],589,y+43,18,g.WHITE)
+		var col=g.GOLD if selected else g.PALE
+		g.box(rect,Color("203454") if selected else Color("101e38"),g.GOLD if selected else g.BLUE)
+		g.draw_rect(Rect2(222,y+24,34,34),col)
+		g.mid(str(i+1),239,y+49,20,g.INK,true)
+		var icon=item[0] if rank<2 else (f.mains[slot] if rank==2 else f.links[slot])
+		g.sprite(g.icons[icon],Vector2(301,y+41),3,g.PIGMENT[icon])
+		g.label(item[1],344,y+49,22,g.GOLD,true)
+		g.label(item[2],462,y+34,20,g.WHITE,true)
+		g.label(_skill_hint(g,rank,item[0]),462,y+63,17,g.PALE)
 	if not f.offers.is_empty():
-		g.free_build_art._button(g,Rect2(287,572,242,48),"返回面具强化    R","night_back")
-	else: g.label("战斗已暂停",290,605,17,g.PALE)
-	g.label("数字键直选    ·    方向键 + Enter",695,605,18,g.PALE)
+		g.free_build_art._button(g,Rect2(202,bottom-80,252,48),"R / Esc    返回面具强化","night_back")
+	else: g.label("面具强化已学满",204,bottom-49,17,g.PALE)
+	g.label("按数字键或点击选定    ·    花费 1 颗金星，本局保留",593,bottom-49,18,g.WHITE,true)

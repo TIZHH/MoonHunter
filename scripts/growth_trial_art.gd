@@ -4,7 +4,7 @@ func _card(g):
 	var mask=g.offer[0]
 	var card=g.growth.card(mask,g.offer[1])
 	var accent=g.HUES[mask]
-	var state="原构筑"
+	var state="强化前"
 	var hue=g.PALE
 	var night=not g.free_build.ranks.is_empty()
 	var id=g.offer[1]
@@ -33,7 +33,7 @@ func _partner(g):
 	var main=g.current()
 	var sub=g.pair[1-g.hand]
 	var rule=g.partner_attack.rule(main,sub) if g.free_build.ranks.is_empty() else g.free_build_art.night_weapon(g,main)
-	g.label(g.MASKS[main]+"主手",436,26,18,g.HUES[main],true)
+	g.label(g.MASKS[main]+"上场",436,26,18,g.HUES[main],true)
 	g.label("+",526,26,18,g.PALE,true)
 	g.label(g.MASKS[sub]+"后备",557,26,18,g.HUES[sub],true)
 	g.label("普攻 · "+rule.name,668,26,18,g.GOLD,true)
@@ -45,7 +45,7 @@ func _buttons(g):
 	var comparing=g.click_area(toggle,"trial_toggle")
 	var leaving=g.click_area(leave,"trial_leave")
 	g.box(toggle,Color("234458") if comparing else Color("132e41"),g.WHITE if comparing else g.MINT)
-	g.mid(("看原构筑" if g.enhanced else "试用强化")+"   Tab",937,39,19,g.WHITE,true)
+	g.mid(("看强化前" if g.enhanced else "看强化后")+"   Tab",937,39,19,g.WHITE,true)
 	g.box(leave,Color("2d3a5a") if leaving else g.PANEL,g.WHITE if leaving else g.BLUE)
 	g.mid("返回选牌   V / Esc",1157,39,18,g.WHITE,true)
 
@@ -55,7 +55,7 @@ func _controls(g):
 	var x=640
 	if g.hero.y>566: x=960 if g.hero.x<640 else 320
 	g.draw_rect(Rect2(x-309,616,618,30),Color("080e20e6"))
-	g.mid("WASD 移动   左键瞄准   Q 换面   E 施法   空格冲刺   R 重置   Tab 对照   试打不选牌",x,637,16,g.PALE,true)
+	g.mid("WASD 移动   左键瞄准   Q 换面   E 技能   空格冲刺   R 重置   Tab 对比   试打免费",x,637,16,g.PALE,true)
 
 func _support(g,mask,id):
 	var x=1100 if g.hero.x<890 or g.hero.y>250 else 180
@@ -69,9 +69,9 @@ func _support(g,mask,id):
 			match mask:
 				g.CROW: action="距离超过 %d 再命中"%rule.distance
 				g.FOX: action="冲刺后在 %d 内命中"%rule.distance
-				_: action="主手普攻命中 %d 轮"%rule.rounds
+				_: action=g.MASKS[sub]+"普攻命中 %d 轮"%rule.rounds
 	elif reserve:
-		action="主手按 E，再普攻命中" if id==5 else "按 Q 切回"+g.MASKS[mask]
+		action="按 E 后普攻命中" if id==5 else "按 Q 切回"+g.MASKS[mask]
 	elif id==5:
 		match mask:
 			g.CROW: action="按 E 后连续射击"
@@ -85,7 +85,7 @@ func _support(g,mask,id):
 		if 5 in g.growth.owned[sub]: follow="普攻命中" if mask==g.STAG else "按 E 后普攻命中"
 		action=lead+"，"+follow
 	elif id==7:
-		action=["移动蓄满弓，再命中靶子","按 E 后冲刺穿过靶群","对着火的目标连续射击","E 放塔，移开后再按 E 放第二座"][mask]
+		action=["移动蓄力，射中靶子","按 E 后冲刺穿过靶群","对着火的目标连续射击","E 放塔，移开后再按 E 放第二座"][mask]
 	elif id==8:
 		match mask:
 			g.CROW: action="拉开至 %d 以外再射击"%rule.distance
@@ -100,10 +100,10 @@ func _support(g,mask,id):
 	if g.burning_trial(): hint="起手右侧首靶已燃 · 穿过可传火"
 	if id==5:
 		var verb=g.bond.rules.night_reserve[mask].verb
-		hint="首击追加"+verb if reserve else "按 Q 换面，试后备"+verb+"援助"
-	elif id in [6,10]: hint="让后备援助"+g.MASKS[mask]+"，触发「"+rule.name+"」"
+		hint="首击追加"+verb if reserve else "按 Q 让"+g.MASKS[mask]+"帮你"+verb
+	elif id in [6,10]: hint=g.MASKS[sub]+"出手时触发「"+rule.name+"」"
 	elif id==11: hint="仅"+g.MASKS[mask]+"作为后备时生效"
-	if not g.enhanced: hint="原构筑未启用此项 · Tab 试用"
+	if not g.enhanced: hint="当前为强化前 · 按 Tab 试用"
 	g.mid(hint,x,130,16,g.MINT if g.enhanced else g.PALE)
 
 func _night_shape(g,mask,id):
@@ -111,7 +111,7 @@ func _night_shape(g,mask,id):
 	var ui=g.free_build_art
 	g.draw_rect(Rect2(x-160,78,320,116),Color("080e20eb"))
 	var first="首轮直击  %d 靶"%g.opening_count()
-	var side="试用" if g.enhanced else "原构筑"
+	var side="强化后" if g.enhanced else "强化前"
 	g.mid(side+"  ·  "+first,x,102,17,g.HUES[mask],true)
 	g.mid("右侧首靶预先点燃    R 重置",x,129,16,g.FLAME,true)
 	if not g.enhanced:

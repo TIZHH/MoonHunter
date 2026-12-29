@@ -616,7 +616,7 @@ func _night_card(g,i,x):
 	g.sprite(g.players[mask],Vector2(x-93,182),2)
 	g.label(g.MASKS[mask],x-69,190,22,hue,true)
 	g.label(role,x-10,189,17,g.PALE)
-	g.mid("后备专属" if id==11 else card.type,x+118,189,18,g.GOLD if shape else g.MINT,true)
+	g.mid(card.type,x+118,189,18,g.GOLD if shape else g.MINT,true)
 	g.mid(card.name,x,256,30,g.WHITE,true)
 	g.draw_rect(Rect2(x-156,273,312,104),Color(g.INK,0.47))
 	_preview(g,mask,id,Vector2(x,326))
@@ -635,14 +635,19 @@ func _night_card(g,i,x):
 	else:
 		var used=g.growth.learned(mask)
 		var limit=int(g.growth.night_rules.path_limit)
-		var y=491 if id in [5,11] else 472
+		var other=g.MASKS[g.pair[1-g.pair.find(mask)]]
+		var who=g.MASKS[mask]
+		var hint=""
 		if id==5:
 			var verb=g.bond.rules.night_reserve[mask].verb
-			_caption(g,"后备时，主手 E 后首击追加"+verb,x,464,326,17,g.MINT,true)
+			hint="后备时，搭档放 E 后首次命中追加"+verb
+		elif id in [6,10]:
+			hint="%s普攻命中 %d 轮，%s就出手"%[who,g.bond.rules.interval,other]
 		elif id==11:
-			var lead=g.pair[1-g.pair.find(mask)]
-			var action="按 Q 切到" if g.current()==mask else "保持"
-			_caption(g,action+g.MASKS[lead]+"上场，"+g.MASKS[mask]+"在后备生效",x,464,326,17,g.MINT,true)
+			hint="让"+other+"上场，"+who+"留在后备"
+		elif mask!=g.current(): hint="按 Q 换"+who+"上场后生效"
+		var y=472 if hint.is_empty() else 491
+		if not hint.is_empty(): _caption(g,hint,x,464,326,17,g.MINT,true)
 		g.label("被动  %d → %d / %d"%[used,used+1,limit],x-135,y+7,17,g.PALE,true)
 		for j in limit:
 			var at=Vector2(x+31+j*24,y)
@@ -659,9 +664,10 @@ func _night(g):
 	g.draw_rect(g.SCREEN,Color("03091969"))
 	g.sprite(g.night_art.stamps[1],Vector2(87,78),3)
 	g.label("面具强化",120,90,33,g.WHITE,true)
-	var info="%d 级    ·    任选一项    ·    形态需 %d 级及本面具 %d 项被动"
-	g.mid(info%[g.growth.night_level,int(rules.shape_level),int(rules.shape_upgrades)],595,85,18,g.PALE)
-	if g.night.skills_left(g): g.button(Rect2(943,52,271,49),"改造 E    R","night_e")
+	var can_upgrade=g.night.skills_left(g)
+	var info="1 颗金星选一项强化"+("，也可以用来升级 E 技能" if can_upgrade else "，两副面具的 E 已升满")
+	g.mid(info,591,86,19,g.PALE)
+	if can_upgrade: g.button(Rect2(932,52,282,49),"按 R 查看技能升级","night_e")
 	g.draw_rect(Rect2(68,117,1144,2),g.BLUE)
 	for i in n:
 		_night_card(g,i,640+(2*i-n+1)*196)
@@ -673,7 +679,12 @@ func _night(g):
 	if g.growth.is_shape(id):
 		text+="     ·     每副面具 %d 种形态，只能选一种"%g.growth.SHAPES.size()
 	elif g.growth.learned(mask)+1>=rules.path_limit: text+="     ·     最后一个被动名额"
-	g.mid(text,640,588,19,g.HUES[mask],true)
+	g.mid(text,640,573,19,g.HUES[mask],true)
+	if g.growth.shape_locked(mask):
+		g.mid("当前 %d 级    ·    达到 %d 级且%s学会 %d 个被动后，可选武器形态"%[g.growth.night_level,rules.shape_level,g.MASKS[mask],rules.shape_upgrades],640,605,16,g.PALE)
+	elif g.growth.shape_id(mask)>=0:
+		g.mid("武器形态已选定，本局保留",640,605,16,g.PALE)
+	else: g.mid("武器形态会改变普攻方式，不占被动名额",640,605,16,g.PALE)
 	g.draw_rect(Rect2(68,625,1144,2),g.BLUE)
 	g.label("已暂停",72,674,17,g.PALE)
 	var keys="1 – %d 选取      ·      ← → 选牌      ·      Enter 确认"%n if n>1 else "1 或 Enter 确认"

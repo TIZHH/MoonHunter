@@ -87,7 +87,11 @@ func _mask(g,i,x):
 	g.label(weapon.tip,x+230,327,17,g.PALE)
 	g.label("E   "+weapon.skill,x+230,375,20,g.WHITE,true)
 	g.draw_rect(Rect2(x+28,404,428,1),Color("304565"))
-	var role="Q  切换面具，两副面具的 E 独立冷却" if lead else "普攻命中 %d 轮，后备自动援助"%int(g.bond.rules.interval)
+	var role="Q 切换面具，两副面具的 E 各自冷却"
+	if not lead:
+		role="普攻每命中 %d 轮，%s自动帮你%s"%[g.bond.rules.interval,g.MASKS[mask],g.bond.rules.night_reserve[mask].verb]
+	elif mask in [g.CROW,g.WOLF]:
+		role=("移动" if mask==g.CROW else "站稳")+"蓄满后，下一轮普攻伤害 +%d%%"%roundi((weapon.charged-1)*100)
 	g.mid(role,x+242,451,18,tint,true)
 
 func menu(g):
@@ -100,10 +104,10 @@ func menu(g):
 	g.sprite(stamps[0],Vector2(155,541),2)
 	g.label("拾取蓝晶升级",178,548,18,g.PALE)
 	g.sprite(stamps[1],Vector2(394,541),2)
-	g.label("金星强化普攻或 E",419,548,18,g.PALE)
+	g.label("金星选强化或升级 E",419,548,18,g.PALE)
 	g.sprite(stamps[2],Vector2(600,541),2)
 	g.label("红心回血",625,548,18,g.PALE)
-	g.label("空格冲刺   ·   共鸣 "+g.bond.combo(g).name,839,548,18,g.MINT)
+	g.label("普攻命中 %d 轮，下次空格冲刺触发%s"%[g.bond.rules.interval,g.bond.combo(g).name],742,548,17,g.MINT)
 	g.button(Rect2(138,603,244,64),"换搭档   Tab","free_pair")
 	g.button(Rect2(402,603,220,64),"换首发   Q","free_edit",1-g.free_build.edit)
 	g.button(Rect2(780,603,362,64),"出发    Enter","free_start",0,true)
@@ -145,6 +149,43 @@ func loot(g):
 			g.draw_arc(e.p,r,angle-0.48,angle+0.48,7,HONEY,2)
 		g.sprite(stamps[3],e.p+Vector2.UP*(r+9),2)
 
+func _inspect(g,i,x):
+	var f=g.free_build
+	var mask=g.pair[i]
+	var name=g.MASKS[mask]
+	var area=Rect2(x+96,233,380,40)
+	if area.has_point(g.hover):
+		var main=f.mains[i]
+		var link=f.links[i]
+		var skill=g.night.skill_name(g,mask,main)
+		var first=["减速身边的敌人","挥刀攻击周围敌人，弹开敌弹","在前方放一堵火墙","在脚下放一座自动攻击的雷塔"][mask]
+		if main>=0: first=f.tip(main)
+		if f.ranks[i]>=3: first=g.night.upgraded_tip(g,main,f.wind[i])
+		var second="捡到金星时按 R 查看技能升级"
+		if link>=0:
+			second=g.CARDS[link]+"    ·    "+(g.night.upgraded_tip(g,link) if f.ranks[i]>=4 else f.tip(link))
+		g.draw_rect(area,g.GOLD,false,2)
+		g.mid(name+"  E  "+skill+"    ·    "+first,640,520,19,g.GOLD,true)
+		g.mid(second,640,550,17,g.WHITE)
+		return true
+	var slot=0
+	for id in g.growth.owned[mask]:
+		if g.growth.is_shape(id): continue
+		area=Rect2(x+114+slot*71,352,70,55)
+		slot+=1
+		if not area.has_point(g.hover): continue
+		var card=g.growth.card(mask,id)
+		var other=g.MASKS[g.pair[1-i]]
+		var hint="让"+name+"上场时生效"
+		if id==11: hint="让"+other+"上场，"+name+"留在后备时生效"
+		elif id in [6,10]: hint="%s上场，普攻每命中 %d 轮，%s自动出手"%[name,g.bond.rules.interval,other]
+		elif id==5: hint=name+"留在后备时，"+other+"放 E 后的首次普攻命中还会追加"+g.bond.rules.night_reserve[mask].verb
+		g.draw_rect(area,g.GOLD,false,2)
+		g.mid(name+"  ·  "+card.name+"    "+card.tip,640,520,19,g.GOLD,true)
+		g.mid(hint,640,550,17,g.WHITE)
+		return true
+	return false
+
 func _summary(g,finished):
 	g.buttons.clear()
 	g.box(Rect2(95,48,1090,623),Color("0b142b"),g.BLUE)
@@ -169,8 +210,10 @@ func _summary(g,finished):
 		g.button(Rect2(222,575,378,60),"返回标题   Esc / T","free_leave")
 		g.button(Rect2(629,575,427,60),"重新开始   R","free_retry",0,true)
 	else:
-		g.mid("Q  换面     ·     E  施放主招和联动     ·     空格  冲刺",640,520,19,g.WHITE,true)
-		g.mid("拾取蓝晶升级    ·    每分钟自动存档",640,550,17,g.PALE)
+		if not _inspect(g,0,137) and not _inspect(g,1,653):
+			g.mid("鼠标移到 E 技能或已学的被动上，查看效果",640,520,19,g.WHITE,true)
+			var combo=g.bond.combo(g)
+			g.mid("普攻命中 %d 轮后，下次冲刺触发%s    ·    %s"%[g.bond.rules.interval,combo.name,combo.tip],640,550,17,g.PALE)
 		g.button(Rect2(222,575,378,60),"返回标题   T","free_leave")
 		g.button(Rect2(629,575,427,60),"继续战斗   Esc","resume",0,true)
 
