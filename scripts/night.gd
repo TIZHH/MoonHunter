@@ -130,6 +130,7 @@ func open_skill(g):
 	g.mode="night_skill"
 
 func defer_choices(g):
+	if g.grass_wire.active and g.elapsed-g.grass_wire.charge_at<g.grass_wire.rules.charge_flash: return true
 	return g.glade.hold_pounce_choices(g) or director.pincer_active(g) or clash.active() or king.defer_choices() or creatures.defer_choices(g) or snare.defer_choices(g)
 
 func resolve(g):

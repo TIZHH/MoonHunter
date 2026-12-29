@@ -3967,8 +3967,10 @@ func update_enemy(e,dt,lure):
 		trial.fly(self,e,dt,lure)
 	elif e.charge>0:
 		var travel=minf(e.charge,CHARGE_SPEED*dt)
+		var finish=bound(e.p+e.dir*travel)
+		if e.k==1 and grass_wire.left>0 and grass_wire.intercept(self,e,finish): return
 		e.charge-=travel
-		e.p=bound(e.p+e.dir*travel)
+		e.p=finish
 	elif e.windup>0:
 		e.windup-=dt
 		if e.windup<=0:

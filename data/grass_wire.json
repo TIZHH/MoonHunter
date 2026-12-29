@@ -1,6 +1,8 @@
 {
   "duration": 7.0,
   "rest": 1.6,
+  "charge_stun": 0.80,
+  "charge_flash": 0.26,
   "width": 15,
   "damage": 50,
   "shock": 28,

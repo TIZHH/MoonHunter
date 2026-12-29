@@ -53,6 +53,14 @@ const BOLT=[
 	".#mkk###.","#mnkkknm#",".###kkn#.","..#nkn#..",
 	".#nkn#...",".#mn#....",".###....."
 ]
+const WIRE_SHIELD=[
+	".....#####.....","..###nkkkn###..","#nnnmmvvvmmnnn#",
+	"#kmvdddnkkkdvm#","#nvdppnkkkdpvn#","#mvdpnkkkdppvm#",
+	"#mvpnkkknpppvm#","#mvnnkkkkknpvm#","#mvpppdkkndpvm#",
+	".#mvpdkkndpvm#.",".#mvpnkndppvm#.","..#mvndpppvm#..",
+	"...#nvvvvvn#...","....#nmmmn#....",".....#nkn#.....",
+	"......###......"
+]
 var stamps={}
 var grove
 var has_lane_targets=false
@@ -64,6 +72,7 @@ func _tex(id):
 	if id=="paw": rows=PAW
 	if id=="fox_key": rows=FOX_KEY
 	if id=="bolt": rows=BOLT
+	if id=="wire_shield": rows=WIRE_SHIELD
 	var img=Image.create(rows[0].length(),rows.size(),false,Image.FORMAT_RGBA8)
 	for y in rows.size():
 		for x in rows[y].length():
@@ -501,6 +510,46 @@ func _lane_trails(g,f):
 			g.draw_line(tail,front,Color(g.INK,fade),6)
 			g.draw_line(tail,front,Color(g.GOLD,fade),3)
 			if not g.subtle: g.diamond(front,4,Color(g.WHITE,fade))
+
+# The red border must stay visible if another attack takes the wire first.
+# Bracket the predicted stop and keep the shield outside the charge lane.
+func wire_charge(g,e,point:Vector2):
+	var normal=e.dir.orthogonal()
+	if normal.y<0: normal=-normal
+	var radius=e.r+g.PLAYER_RADIUS
+	var placed=false
+	for side in [1,-1]:
+		var axis=normal*side
+		var tip=(point+axis*(radius+6)).round()
+		if tip.distance_squared_to(g.hero)<36*36: continue
+		var back=tip+axis*10
+		for signum in [-1,1]:
+			var wing=(back+e.dir*signum*10).round()
+			g.draw_line(wing,tip,g.INK,8)
+			g.draw_line(wing,tip,VOLT,5)
+			g.draw_line(wing,tip,g.WHITE,2)
+		if placed: continue
+		var shield=(back+axis*20).round()
+		if not g.FIELD.grow(-18).has_point(shield) or shield.distance_squared_to(g.hero)<52*52: continue
+		g.sprite(_tex("wire_shield"),shield,2)
+		placed=true
+
+func wire_burst(g):
+	# Match the discharge pulse. Keep the staggered enemy and note legible.
+	var t=(g.elapsed-g.grass_wire.charge_at)/g.grass_wire.rules.charge_flash
+	if t<0 or t>=1: return
+	var point=g.grass_wire.charge_point
+	var patches=g.glade.patches
+	var axis=patches[0].direction_to(patches[1])
+	var alpha=1.0-t*t
+	for signum in [-1,1]:
+		var head=(point+axis*signum*(32+38*t)).round()
+		if head.distance_squared_to(g.hero)<40*40: continue
+		if not g.subtle:
+			var tail=(head-axis*signum*16).round()
+			g.draw_line(tail,head,Color(g.INK,alpha),7)
+			g.draw_line(tail,head,Color(VOLT,alpha),4)
+		g.sprite(_tex("bolt"),head,2,Color(Color.WHITE,alpha))
 
 func _fox_key(g,f,axis):
 	# Leave the reserve banner above the hunter unobscured. Anchor the

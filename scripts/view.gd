@@ -130,6 +130,7 @@ var sound_on = true
 var shake_on = true
 var guide=true
 var swap_cue=false
+var wire_cue=false
 var trained=false
 var buttons = []
 var hover = Vector2(-1,-1)
@@ -1721,6 +1722,7 @@ func draw_fight():
 	if glade.active:
 		glade_art.overlay(self)
 		if night.active: glade_art.fox_counter(self)
+		if grass_wire.active: glade_art.wire_burst(self)
 	if night.king.active: king_art.warning(self)
 	if ferry.active: ferry_art.overlay(self)
 	if lamp.foe!=null: lamp_art.overlay(self)
@@ -1728,6 +1730,7 @@ func draw_fight():
 	if night.clash.active(): impact_art.draw_clash(self,night.clash)
 	elif night.clash.phase=="break" and night.clash.left>0: impact_art.broken_armor(self,night.clash)
 	var slam_guard=null
+	wire_cue=false
 	for e in enemies:
 		if e.hp>0 and e.windup<=0 and e.has("tower_target"): creature_cues.tower_lure(self,e)
 		if e.hp>0 and e.get("shell_until",0)>elapsed: creature_cues.open_shell(self,e)
@@ -1922,6 +1925,12 @@ func draw_warning(e):
 			draw_dashed_line(e.p,dest,edge,2,10)
 			var arrow=e.p.lerp(dest,clampf(1-e.windup/0.74,0.1,1.0))
 			for s in [-1,1]: draw_line(arrow-e.dir*10+perp*s*0.27,arrow,WHITE,3)
+		# Another enemy can spend the wire. Preserve the full warning.
+		if e.k==1 and grass_wire.left>0:
+			var point=grass_wire.charge_preview(self,e)
+			if point!=null:
+				wire_cue=true
+				glade_art.wire_charge(self,e,point)
 	else:
 		var ring=e.rays.size()>7
 		if night.active and e.k==2: night_art.ember_arrow(self,e,false)
@@ -2154,7 +2163,8 @@ func draw_hud(slam_left=0.0):
 		draw_rect(Rect2(464,39,352*foe.hp/foe.maxhp,10),RED)
 		if hunt.ward>0 and hunt.silence<=0: draw_rect(Rect2(464,51,352*hunt.ward/Hunt.SHIELD,4),Hunt.GOLD)
 	else: draw_wave_progress()
-	var show_wisp=wisp.active and not wisp.hint.is_empty() and glade.phase not in ["flank","track","lock","rush"]
+	var wire_notice=grass_wire.active and (wire_cue or elapsed-grass_wire.charge_at<grass_wire.rules.charge_stun)
+	var show_wisp=wisp.active and not wire_notice and not wisp.hint.is_empty() and glade.phase not in ["flank","track","lock","rush"]
 	if glade.active and not show_wisp and glade.phase in ["track","lock","stun"] and slam_left<=0:
 		var tag={"track":"追踪","lock":"飞扑","stun":"易伤"}[glade.phase]
 		mid(tag,896,25,17,RED if glade.phase=="lock" else GOLD,true)
@@ -2692,14 +2702,20 @@ func draw_bell_hint():
 func draw_grass_wire_hint():
 	var msg="瞄准草心借雷 · 在草上放塔也能架网" if night.active else "按住左键瞄准草心借雷 · 雷柱落草也能架网"
 	var hue=HUES[STAG]
-	if grass_wire.rest>0:
+	if wire_cue:
+		msg="雷盾能挡冲锋 · 继续躲追兵"
+		hue=MINT
+	elif elapsed-grass_wire.charge_at<grass_wire.rules.charge_stun:
+		msg="雷网截冲 · 沿线放电"
+		hue=MINT
+	elif grass_wire.rest>0:
 		msg="雷网恢复中  %.1f 秒"%(ceilf(grass_wire.rest*10)/10)
 		hue=PALE
 	elif grass_wire.left>0:
 		var effect="沿线放电"
 		if grass_wire.form==growth.WIDE: effect="分岔雷 · 向网外跳雷"
 		elif grass_wire.form==growth.FOCUSED: effect="贯雷束 · 两端延长"
-		msg="雷网 %.1f 秒 · "%(ceilf(grass_wire.left*10)/10)+effect+" · 引影豹穿网"
+		msg="雷网 %.1f 秒 · "%(ceilf(grass_wire.left*10)/10)+effect+(" · 能挡飞扑和冲锋" if night.active else " · 引影豹穿网")
 		hue=MINT
 	elif current()==FOX: msg="刀刃扫过萤草 · 后备鸣鹿架起雷网"
 	draw_encounter_label(msg,hue)

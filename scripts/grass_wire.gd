@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Contact=preload("res://scripts/night_wall_contact.gd")
 static var rules=JSON.parse_string(FileAccess.get_file_as_string("res://data/grass_wire.json"))
 var active=false
 var left=0.0
@@ -10,6 +11,8 @@ var a=Vector2.ZERO
 var b=Vector2.ZERO
 var hits=0
 var counters=0
+var charge_at=-INF
+var charge_point=Vector2.ZERO
 var _victims=[]
 
 func begin(enabled:bool):
@@ -22,6 +25,8 @@ func begin(enabled:bool):
 	b=Vector2.ZERO
 	hits=0
 	counters=0
+	charge_at=-INF
+	charge_point=Vector2.ZERO
 	_victims.clear()
 
 func _locked(g) -> bool:
@@ -81,6 +86,77 @@ func entry(g,origin,dir,reach,radius) -> float:
 		if distance<0 or distance>reach: return -1.0
 	var along=(origin+dir*distance-start).dot(axis)
 	return distance if along>=0 and along<=start.distance_to(finish) else -1.0
+
+func _charger(g,e) -> bool:
+	if e.k!=1 or e.hp<=0 or e.ice>0 or e.get("bound_until",0)>g.elapsed: return false
+	if e.get("night_elite",false) or e.has("clash_pair") or e.has("species") or e.has("breed"): return false
+	return e.charge>0 or (e.windup>0 and e.rays.is_empty())
+
+func _available(g,e) -> bool:
+	if not active or left<=0 or rest>0 or not g.night.active or not g.glade.active: return false
+	return _charger(g,e) and not _locked(g) and not g.night.snare.holds_wire(g)
+
+# Unlike a pounce, a charge does not trip on the plants themselves.
+# Include the round ends but never the extended discharge of a focused wire.
+func _crossing(g,e,finish:Vector2) -> float:
+	var start=g.glade.patches[0]
+	var end=g.glade.patches[1]
+	return Contact.capsule(e.p,finish,(start+end)*0.5,(end-start)*0.5,rules.width+e.r)
+
+func _hunter_first(g,e,finish:Vector2,at:float) -> bool:
+	var hit=Contact.circle(e.p,finish,g.hero,e.r+g.PLAYER_RADIUS)
+	return hit>=0 and (hit<=at or is_equal_approx(hit,at))
+
+# Preview all imminent claims. During the actual enemy loop only later
+# enemies still have their starting positions. Preserve spawn order on ties.
+func _first(g,e,seconds:float,preview:bool) -> bool:
+	var later=false
+	for other in g.enemies:
+		if is_same(other,e):
+			later=true
+			continue
+		if not preview and (not later or other.charge<=0): continue
+		if not _charger(g,other): continue
+		var delay=maxf(0,other.windup)
+		if delay>seconds: continue
+		var travel=other.charge if other.charge>0 else g.charge_length(other.p,other.dir)
+		var t=_crossing(g,other,other.p+other.dir*travel)
+		if t<0: continue
+		var arrival=delay+t*travel/g.CHARGE_SPEED
+		# Comparing a full path with a short step can round the same
+		# impact a fraction of a microsecond earlier.
+		if is_equal_approx(arrival,seconds):
+			if not later: return false
+		elif arrival<seconds: return false
+	return true
+
+func charge_preview(g,e):
+	if not _available(g,e): return null
+	var travel=e.charge if e.charge>0 else g.charge_length(e.p,e.dir)
+	if travel<=0: return null
+	var finish=e.p+e.dir*travel
+	var at=_crossing(g,e,finish)
+	if at<0 or _hunter_first(g,e,finish,at): return null
+	var seconds=maxf(0,e.windup)+at*travel/g.CHARGE_SPEED
+	if seconds>=left or not _first(g,e,seconds,true): return null
+	return e.p.lerp(finish,at)
+
+func intercept(g,e,finish:Vector2) -> bool:
+	if e.charge<=0 or not _available(g,e): return false
+	var at=_crossing(g,e,finish)
+	if at<0 or not _first(g,e,at*e.p.distance_to(finish)/g.CHARGE_SPEED,false): return false
+	if g.elapsed>=e.get("contact_after",0) and _hunter_first(g,e,finish,at):
+		g.hurt("冲锋",e.p-g.hero)
+	charge_at=g.elapsed
+	charge_point=e.p.lerp(finish,at)
+	e.p=charge_point
+	e.charge=0.0
+	e.windup=0.0
+	e.push=Vector2.ZERO
+	e.bound_until=g.elapsed+rules.charge_stun
+	g.night.recap.record(g,"wire_charge")
+	trip(g,e,rules.charge_stun)
+	return true
 
 func _collect(g,panther):
 	_victims.clear()
