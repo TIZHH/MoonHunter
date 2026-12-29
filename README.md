@@ -2,16 +2,22 @@
 
 **0.135.0 试玩版 · Godot 4.6.1 · Windows x64 / Linux x86_64**
 
-[操作说明](试玩说明.txt) · [搭配与成长](面具与循环牌.md)
+[操作说明](试玩说明.txt) · [搭配与成长](面具与循环牌.md) · [数值与构筑](数值与构筑.md) · [逐版更新](迭代记录.md) · [开发交接](项目交接.md) · [后续计划](后续制作计划.md)
 
-本机打包后可从 `dist/` 启动，源码仓库不含可执行文件和试玩包。
+**从源码接手**　使用 `main`。`feature/linux` 已合入，Windows 和 Linux 共用同一个 Godot 工程。用 Godot 4.6.1 标准版导入 [project.godot](project.godot)，按 F5 运行。换电脑或换开发者时，先看[项目交接](项目交接.md)开头的代码和测试索引。
+
+从 0.131.0 到现在，游戏陆续加入了传火和 16 种武器形态、原生 Linux 支持、金星与技能说明、开局试武器、换面碎冰、借重锤开路、八种新敌人和第五分钟包夹。[迭代记录](迭代记录.md)按版本列出改动和对应提交。下一步计划对照优先升 E 和优先换武器在包夹时的表现。
+
+## 启动试玩版
+
+仓库只提供源码和资源。本地打包后，以下程序与离线包会出现在 `dist/`。首次运行连按两次 Enter 即可出发。
 
 | 平台 | 启动 | 离线包 |
 | --- | --- | --- |
-| Windows x64 | [MoonHunter.exe](dist/MoonHunter.exe) | [Win64.zip](dist/MoonHunter-0.135.0-Win64.zip) |
-| Linux x86_64 | `./dist/MoonHunter.x86_64` | [Linux-x86_64.tar.gz](dist/MoonHunter-0.135.0-Linux-x86_64.tar.gz) |
+| Windows x64 | `dist/MoonHunter.exe` | `MoonHunter-0.135.0-Win64.zip` |
+| Linux x86_64 | `./dist/MoonHunter.x86_64` | `MoonHunter-0.135.0-Linux-x86_64.tar.gz` |
 
-Linux 玩家完整解压，在解压目录执行 `./MoonHunter.x86_64`。首次连按两次 Enter 开局。F11 切换全屏。若启动日志显示 `llvmpipe`，表示正在用 CPU 绘图。Wayland 桌面可改用 `./MoonHunter.x86_64 --display-driver wayland`，看 `Using Device` 后面是否出现显卡型号。Hyprland 平铺窗口下原生 Wayland 的 F11 可能无效，可去掉这个参数试用 XWayland。
+Linux 玩家完整解压，在解压目录执行 `./MoonHunter.x86_64`。F11 切换全屏。若启动日志显示 `llvmpipe`，表示正在用 CPU 绘图。Wayland 桌面可改用 `./MoonHunter.x86_64 --display-driver wayland`，看 `Using Device` 后面是否出现显卡型号。Hyprland 平铺窗口下原生 Wayland 的 F11 可能无效，可去掉这个参数试用 XWayland。
 
 Linux 存档和设置分别是 `firefly-night.dat` 和 `hunter-v2.cfg`，默认保存在 `~/.local/share/godot/app_userdata/月影猎手/`。设置了 `XDG_DATA_HOME` 时，根目录从 `~/.local/share` 改为该变量指向的目录。
 
@@ -43,7 +49,9 @@ WASD 移动，自动普攻。按住左键瞄准，空格冲刺。Q 换面具，E
 
 **想玩雷塔**　在准备页按两次 Tab 选烬狼和鸣鹿，再按 Q 让鸣鹿首发。E 放下雷塔。选「游雷杖」让雷光沿敌群跳跃，或用「雷池阵」封住追兵的路线。
 
-进度保存在 `user://firefly-night.dat`。可续玩 0.127.0–0.133.0 的萤火林存档，保留已选属性、被动、形态和技能。旧地图与 13 波流程的进度仍使用 [0.126.0 试玩包](dist/MoonHunter-0.126.0-Win64.zip)。
+进度保存在 `user://firefly-night.dat`。沿用 0.127.0 以来的萤火林存档兼容逻辑，0.135.0 已实测可以续玩 0.134.0 的存档副本。续玩保留已选属性、被动、形态和技能，从存档时刻恢复出怪计划。旧地图与 13 波流程的进度请用留存的 0.126.0 试玩包打开。
+
+## 开发与验证
 
 ### Linux 验证与导出
 
@@ -55,13 +63,28 @@ WASD 移动，自动普攻。按住左键瞄准，空格冲刺。Q 换面具，E
 ./tests/release.sh             # 导出、核对 JSON、解压校验、启动试玩包
 ```
 
-脚本在 `.build/linux.*` 下复制工程并隔离 XDG 目录，运行时会显示日志路径。需要指定窗口后端时可用 `DISPLAY_DRIVER=x11 ./tests/verify.sh --window`。导出时若没有桌面会话，脚本只做无窗口启动检查。已存在同版本 Linux 压缩包时脚本会停止，保留原包。
+脚本在 `.build/linux.*` 下复制工程并隔离 XDG 目录，运行时显示日志路径。用 `DISPLAY_DRIVER=x11 ./tests/verify.sh --window` 指定窗口后端。如果默认 X11 连接异常，Wayland 桌面可用 `DISPLAY_DRIVER=wayland ./tests/release.sh` 验证解压包启动。无桌面时默认做无窗口启动检查。同版本 Linux 压缩包已存在时脚本会停止，保留原包。
+
+单独验证完整 20 分钟时钟、19 个分钟存档和满级后的金星处理，可在项目根目录启动一个隔离的 Bash 子进程。此项不在常规 11 组回归内，脚本开启无敌，不能衡量玩家胜率。
+
+```bash
+bash -c 'source tests/linux_common.sh && "$engine" --headless --path "$project" -s res://tests/night_endurance.gd'
+```
 
 Linux 包内置 [Noto 简体中文字体子集](art/linux_fonts/OFL.txt)。常规测试与导出直接使用仓库里的资源。新增文案用到新字时，在装有 `fc-match`、Noto CJK SC、Noto Sans Symbols 2 和 FontTools 的 `pyftsubset` 的环境运行 `python3 tests/linux_fonts.py`，再用 Godot 导入并检查截图。更新上游字体时同步核对版权声明。
 
 ### Windows 验证与导出
 
-在项目根目录将 APPDATA 指向 .build 下独立目录，再用 Godot 4.6.1 运行 `-s tests/night_play.gd --resolution 960x540 --audio-driver Dummy` 做窗口检查。换用 `tests/night_forms.gd` 验证八种新增形态和塔的绘制，`tests/night_reactions.gd` 检查传火、暴击与试打对照。`tests/night_talents.gd` 检查专属抽取、十六个新被动和后备联动，`tests/night_paths.gd` 检查支援、试打与读档，`tests/night_weapons.gd` 验证武器、形态和十项属性。`tests/night_range.gd` 检查准备页和金星试打，`tests/night_flank.gd` 对照三种夹击走位，验证首枪碎冰、低特效和换面练习。`tests/night_hammer.gd` 检查金冠落锤、影豹预警和躲锤练习。完整计时检查可单独运行 `--headless -s tests/night_endurance.gd`。检查通过后使用 `./tests/release.ps1` 在本地打包。
+若 Godot 控制台程序不在脚本的默认目录，将 `-Engine` 指向本机路径。例如在项目根目录运行以下 PowerShell 命令。
+
+```powershell
+$engine = 'D:\Godot\Godot_v4.6.1-stable_win64_console.exe'
+./tests/verify.ps1 -Engine $engine
+```
+
+脚本隔离各组的 `APPDATA`，除萤火林外也覆盖旧模式。需要检查手感时，先把当前 PowerShell 会话的 `APPDATA` 指向 `.build` 下独立测试目录，再用 Godot 4.6.1 控制台程序运行 `-s tests/night_play.gd --resolution 960x540 --audio-driver Dummy`。按改动范围替换脚本，详见[开发交接](项目交接.md#代码参数和回归入口)。
+
+0.135.0 的 Windows 实机检查重点是 `night_creatures.gd` 的怪物、图鉴与危险预警，以及 `night_pincer.gd` 的阵形和撤离路线。打包需要匹配的 `.build/windows_release_x86_64.exe`，关闭游戏和编辑器后使用 `./tests/release.ps1 -Engine $engine`。0.135.0 已从 Linux 核对 Windows 导出资源，Windows 运行和手感仍需实机确认。
 
 <details>
 <summary>0.126.0 及以前的多地图规则与验证方法</summary>
@@ -279,7 +302,7 @@ Windows 导出使用 `tests/release.ps1`，需要匹配的本地 .build/windows_
 
 Godot 4.6.1 · Windows x64 · 0.58.0 试玩版
 
-双击 [dist/MoonHunter.exe](dist/MoonHunter.exe) 即可离线游玩。游戏依赖 Windows 的中文字体显示中文。初次游玩按两次 Enter 即可让霜鸦和赤狐无牌进图。选人时 Tab 可以切到原来的三套带牌起手。
+双击 `dist/MoonHunter.exe` 即可离线游玩。游戏依赖 Windows 的中文字体显示中文。初次游玩按两次 Enter 即可让霜鸦和赤狐无牌进图。选人时 Tab 可以切到原来的三套带牌起手。
 
 ![标题画面](art/moon.png)
 
@@ -819,7 +842,7 @@ Godot 4.6.1 · Windows x64 · 0.58.0 试玩版
 
 ### 0.8 · 讨伐册与好友同局
 
-把 [免安装试玩包](dist/MoonHunter-0.58.0-Win64.zip) 发给朋友。完整解压后运行 MoonHunter.exe，无需联网或安装 Godot。文件未签名，Windows 可能提示未知发布者。请只运行来自可信来源的副本。
+把本地免安装试玩包 `dist/MoonHunter-0.58.0-Win64.zip` 发给朋友。完整解压后运行 MoonHunter.exe，无需联网或安装 Godot。文件未签名，Windows 可能提示未知发布者。请只运行来自可信来源的副本。
 
 **一起比一局**　普通狩猎结算按 C 复制同局码，朋友用同版本在标题按 J，粘贴后按两次 Enter。可试试 `EBT6-TD27-J`，从霜鸦、赤狐的「踏雪双斩」出发，终点是月下墓园。各自在本机挑战，起手、预选分路、怪潮编排、每幕三个候选和预选首领相同。双方可自行改变起手、路线、牌序和终点。代码不含存档、个人信息或即时操作，不支持实时联机。逐灯试炼仍按日期出题。
 
@@ -999,4 +1022,4 @@ $env:APPDATA = Join-Path $PWD '.build\manual-tests'
 & $godot --headless --export-release "Windows Desktop" dist/MoonHunter.exe
 ```
 
-[场景美术生成说明](art/Prompts.md) · [Godot 与第三方组件声明](dist/Godot-Notices.txt)
+[场景美术生成说明](art/Prompts.md) · [Godot 与第三方组件声明生成脚本](tests/licenses.gd)（打包时生成 `dist/Godot-Notices.txt`）
