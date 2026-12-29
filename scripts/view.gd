@@ -1725,6 +1725,7 @@ func draw_fight():
 	elif night.clash.phase=="break" and night.clash.left>0: impact_art.broken_armor(self,night.clash)
 	var slam_guard=null
 	for e in enemies:
+		if e.hp>0 and e.windup<=0 and e.has("tower_target"): creature_cues.tower_lure(self,e)
 		if e.hp>0 and e.get("shell_until",0)>elapsed: creature_cues.open_shell(self,e)
 		if e.hp>0 and e.get("snared_until",0)>elapsed: creature_cues.snared(self,e)
 		if e.hp>0 and e.has("crab") and e.crab_phase!="chase": crab_art.warning(self,e)

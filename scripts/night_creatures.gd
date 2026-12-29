@@ -16,6 +16,8 @@ var sweep=preload("res://scripts/night_sweep.gd").new()
 var chime=preload("res://scripts/night_chime.gd").new()
 var fuse=null
 var frost_blast_at=-INF
+var tower_blast_at=-INF
+var tower_counter=false
 var shell_at=-INF
 var shell_source=""
 var _preview=[]
@@ -39,6 +41,8 @@ func reset():
 	chime.reset()
 	fuse=null
 	frost_blast_at=-INF
+	tower_blast_at=-INF
+	tower_counter=false
 	shell_at=-INF
 	shell_source=""
 	_preview.clear()
@@ -99,6 +103,9 @@ func shield(g,e,amount,origin):
 	return amount*r.factor
 
 func interrupt(g,e,color):
+	if e.species=="bomb":
+		e.erase("tower_target")
+		e.erase("tower_fuse")
 	if is_same(fuse,e):
 		fuse=null
 		e.erase("fuse_delay")
@@ -164,7 +171,7 @@ func prefer(g,p,mask,nearest):
 func defer_choices(g):
 	if reaver.dangerous() or g.elapsed-reaver.cut_at<by_id.reaver.cut_flash: return true
 	if fuse!=null and fuse.hp>0 and fuse.windup>0: return true
-	if g.elapsed-shell_at<by_id.beetle.stagger or g.elapsed-frost_blast_at<by_id.bomb.fuse_flash: return true
+	if g.elapsed-shell_at<by_id.beetle.stagger or g.elapsed-maxf(frost_blast_at,tower_blast_at)<by_id.bomb.fuse_flash: return true
 	for e in g.enemies:
 		if e.hp>0 and (e.windup>0 or e.charge>0) and e.get("species","") in ["bat","reaver"]: return true
 	return heal_cut.defer_choices(g) or wings.busy(g) or sweep.defer_choices(g) or chime.defer_choices(g)
@@ -209,6 +216,25 @@ func end_pair_hint(g,e):
 	if e.get("shell_pair",false) and hint==g.night.director.rules.shell_pair.hint:
 		until=-INF
 
+# Keep only a position after lock, so neither a recast nor expiry can move it.
+# A decoy wins outright and ties with a tower favor the hunter.
+func _tower_target(g,e,r,lured):
+	if lured: return null
+	var closest=e.p.distance_squared_to(g.hero)
+	var site=null
+	for z in g.zones:
+		if z.k!="post" or not z.get("night_tower",false) or z.t<=0: continue
+		var distance=e.p.distance_squared_to(z.p)
+		if distance>=closest or distance>r.tower_reach*r.tower_reach: continue
+		closest=distance
+		site=z.p
+	return site
+
+func _tower_success(g,counter):
+	tower_blast_at=g.elapsed
+	tower_counter=counter
+	g.night.recap.record(g,"tower_fuse")
+
 # A player kill during the fuse can hurt four nearby enemies. Never ignite
 # another bomb or re-enter a direct weapon hit. Normal expiry pays no loot.
 func detonate(g,e,owner):
@@ -216,6 +242,9 @@ func detonate(g,e,owner):
 	var r=by_id.bomb
 	var hostile=owner<0
 	var delayed=e.has("fuse_delay")
+	var diverted=e.get("tower_fuse",false)
+	e.erase("tower_target")
+	e.erase("tower_fuse")
 	e.erase("fuse_delay")
 	e.erase("fuse_span")
 	e.windup=0.0
@@ -225,11 +254,13 @@ func detonate(g,e,owner):
 		end_pair_hint(g,e)
 		e.hp=0.0
 		if g.hero.distance_to(e.p)<=r.radius: g.hurt(r.name,e.p-g.hero)
+		elif diverted: _tower_success(g,false)
 		return
 	# A kill callback may request another target preview. Freeze this blast's
 	# short victim list before applying damage or triggering any such calls.
 	var hit=[]
 	_targets(g,e,hit)
+	if diverted and not hit.is_empty(): _tower_success(g,true)
 	if delayed and not hit.is_empty():
 		frost_blast_at=g.elapsed
 		g.night.recap.record(g,"frost_fuse")
@@ -377,6 +408,13 @@ func update(g,e,dt,target:Vector2,lured,speed):
 		e.windup=maxf(0,e.windup-dt)
 		if e.windup<=0: _resolve(g,e,r)
 		return
+	if e.species=="bomb":
+		var site=_tower_target(g,e,r,lured)
+		if site==null:
+			e.erase("tower_target")
+		else:
+			e.tower_target=site
+			target=site
 	var dist=e.p.distance_to(target)
 	var aim=e.p.direction_to(target) if dist>0 else e.dir
 	if e.species=="beetle":
@@ -400,6 +438,7 @@ func update(g,e,dt,target:Vector2,lured,speed):
 		e.windup=r.windup
 		if e.species=="bomb":
 			fuse=e
+			if e.has("tower_target"): e.tower_fuse=true
 			end_pair_hint(g,e)
 			if hint==r.name+" · "+r.tip: until=-INF
 		e.push=Vector2.ZERO

@@ -152,6 +152,7 @@ var _sweep_leaf:Texture2D
 var _spark:Texture2D
 var _tower_mark:Texture2D
 var _arc_nodes=PackedVector2Array()
+var _lure_arc=PackedVector2Array()
 var _feather:Texture2D
 var _fire_guard:Texture2D
 var _gold_feather:Texture2D
@@ -182,6 +183,7 @@ func warning(g,e,r):
 		"moth":
 			_wings(g,e,r,clampf(e.windup/r.windup,0,1))
 		"bomb":
+			if e.get("tower_fuse",false): _tower_badge(g,e)
 			var beetle=g.night.creatures.crack_target(g,e)
 			if beetle!=null: _shell_link(g,e,beetle)
 			var delayed=e.get("fuse_delay",0.0)>0
@@ -415,6 +417,45 @@ func chime_return(g,f,t):
 		var spread=(t-0.625)/0.375
 		g.draw_arc(f.to,12+spread*f.r*0.6,0,TAU,24,Color(f.c,alpha),3)
 		g.diamond(f.to,13*alpha,Color(g.WHITE,alpha))
+
+# The bolt belongs to the beast. After lock only this badge remains, even
+# if the tower is replaced. Draw it beneath the shell link and fuse clock.
+func _tower_badge(g,e,axis=Vector2.ZERO):
+	var hue=g.HUES[g.STAG]
+	for dir in BADGE_DIRS:
+		if dir.dot(axis)>0.86: continue
+		var p=e.p+dir*(e.r+(20 if dir==Vector2.DOWN else 28))
+		if not g.FIELD.has_point(p) or p.distance_squared_to(g.hero)<32*32: continue
+		g.sprite(_sweep_icon(g,hue),p.round(),3,hue)
+		return
+
+func tower_lure(g,e):
+	# Immobilised enemies skip target selection and may still hold an old site.
+	if e.ice>0 or e.get("bound_until",0)>g.elapsed: return
+	var axis=e.p.direction_to(e.tower_target)
+	_tower_badge(g,e,axis)
+	var start=e.p+axis*(e.r+16)
+	# Stop short of the life ring, or above the antlers for a vertical lure.
+	var end=e.tower_target-axis*(65 if axis.y>0.83 else 34)
+	var gap=(end-start).dot(axis)
+	if gap<14: return
+	var hue=g.HUES[g.STAG]
+	var span=minf(64,gap)
+	var offset=0.5 if g.subtle else fposmod(g.elapsed*1.9,1.0)
+	var tail=start+axis*(gap-span)*offset
+	if gap>span:
+		g.draw_dashed_line(start,end,g.INK,4,6)
+		g.draw_dashed_line(start,end,hue,2,6)
+	if _lure_arc.is_empty(): _lure_arc.resize(5)
+	var bend=axis.orthogonal()*minf(5,span*0.1)
+	_lure_arc[0]=tail.round()
+	_lure_arc[1]=(tail+axis*span*0.34+bend).round()
+	_lure_arc[2]=(tail+axis*span*0.46-bend).round()
+	_lure_arc[3]=(tail+axis*span*0.64).round()
+	_lure_arc[4]=(tail+axis*span).round()
+	g.draw_polyline(_lure_arc,g.INK,6)
+	g.draw_polyline(_lure_arc,hue,3)
+	g.night.forms.chevron(g,_lure_arc[4],axis,6,g.WHITE)
 
 func _shell_link(g,bomb,beetle):
 	# Keep the blast perimeter above this cue. Brackets identify the fuse

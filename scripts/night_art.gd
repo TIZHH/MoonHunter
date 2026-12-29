@@ -399,6 +399,17 @@ func mouse_hint(g):
 
 func creature_hint(g):
 	var c=g.night.creatures
+	var bomb=c.by_id.bomb
+	if c.hint==bomb.name+" · "+bomb.tip:
+		for e in g.enemies:
+			if e.hp<=0 or e.get("species","")!="bomb" or e.windup>0: continue
+			if e.ice>0 or e.get("bound_until",0)>g.elapsed: continue
+			if e.has("tower_target"):
+				g.draw_encounter_label("火囊兽转向雷塔 · 保持距离",g.HUES[g.STAG],e.p.y<200)
+				return
+			if g.current()==g.STAG and g.card_cd<=0 and g.next_card()<0 and g.live_decoy()==null:
+				g.draw_encounter_label("火囊兽 · 按 E 放塔再退开",g.GOLD,e.p.y<200)
+				return
 	if c.hint==g.night.director.rules.bat_pair.hint:
 		for e in g.enemies:
 			if not e.get("bat_pair",false) or e.species!="bat" or (e.windup<=0 and e.charge<=0): continue
@@ -422,7 +433,16 @@ func _bomb_hint(g,c,e):
 	elif shell:
 		g.draw_encounter_label("击杀火囊兽破盾 · 或走出红圈",g.GOLD,below)
 	elif g.current()==g.CROW and g.card_cd<=0 and g.next_card()<0 and c.fuse_time(g,e)>0 and g.hero.distance_to(e.p)<=g.Book.technique(g.CROW,-1).radius:
-		g.draw_encounter_label("按 E 延缓自爆 · 或走出红圈",g.GOLD,below)
+		var tip="按 E 延缓自爆 · 或走出红圈" if inside else "圈外安全 · 按 E 延时反击"
+		g.draw_encounter_label(tip,g.GOLD,below)
+	elif e.get("tower_fuse",false):
+		var crow=g.pair[1-g.hand]==g.CROW and g.other_deck.is_empty() and g.mask_cd<=0 and g.other_card_cd<=0
+		if inside:
+			g.draw_encounter_label("雷塔诱爆 · 走出红圈",g.RED,below)
+		elif crow and e.windup>r.escape_warning and c.fuse_time(g,e)>0 and g.hero.distance_to(e.p)<=g.Book.technique(g.CROW,-1).radius:
+			g.draw_encounter_label("雷塔诱爆 · Q 换霜鸦 → E 延时",g.HUES[g.STAG],below)
+		else:
+			g.draw_encounter_label("雷塔诱爆 · 留在圈外或击杀反爆",g.HUES[g.STAG],below)
 	else:
 		g.draw_encounter_label("击杀火囊兽反爆 · 或走出红圈",g.GOLD,below)
 
@@ -441,7 +461,11 @@ func shell_hint(g) -> bool:
 		g.draw_encounter_label(message,g.MINT)
 		return true
 	if g.elapsed-c.frost_blast_at<c.by_id.bomb.fuse_notice:
-		g.draw_encounter_label("霜环压爆 · 反爆命中",g.MINT)
+		var combo=c.frost_blast_at==c.tower_blast_at
+		g.draw_encounter_label("雷塔诱爆 · 霜环反击命中" if combo else "霜环压爆 · 反爆命中",g.MINT)
+		return true
+	if g.elapsed-c.tower_blast_at<c.by_id.bomb.fuse_notice:
+		g.draw_encounter_label("雷塔诱爆 · 反爆命中" if c.tower_counter else "雷塔诱爆 · 成功避开自爆",g.MINT)
 		return true
 	return false
 

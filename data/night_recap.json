@@ -23,6 +23,7 @@
     "shatter": {"priority":6,"text":"换面碎冰 · 霜鸦减速，烬狼首枪击伤周围敌人"},
     "sweep": {"priority":6.25,"text":"诱镰开路 · 借刃螳的横扫推开追兵"},
     "reaver_cut": {"priority":6.3,"text":"借刃开路 · 引回程飞刃击中追兵"},
+    "tower_fuse": {"priority":6.31,"text":"雷塔诱爆 · 火囊兽在雷塔旁爆炸"},
     "frost_fuse": {"priority":6.32,"text":"霜环压爆 · 延缓自爆，反爆命中附近敌人"},
     "sweep_grass": {"priority":6.4,"text":"横扫入草 · 追兵撞上萤草或雷网"},
     "chime": {"priority":6.35,"text":"守住环心 · 把铃声送回咒铃师"},
