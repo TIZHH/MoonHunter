@@ -902,7 +902,7 @@ func draw_effect(f):
 	var c=Color(f.c,1-t)
 	var p=f.p
 	match f.k:
-		"critical","carry_fire","arc_fire","flare","chain_label": impact_art.draw(self,f)
+		"critical","carry_fire","grass_ember","arc_fire","flare","chain_label": impact_art.draw(self,f)
 		"shell_break": creature_cues.shell_break(self,f,t)
 		"frost_fuse": creature_cues.frost_fuse(self,f,t)
 		"web_catch": creature_cues.web_catch(self,f,t)
@@ -1599,7 +1599,7 @@ func draw_fight():
 			if heavy_shot: draw_line(b.p,b.p-b.v*0.046,WHITE,3)
 			if b.mask==CROW and b.volley.has("form"): crow_art.feather(self,b)
 			diamond(b.p,5*scale_shot,WHITE)
-			if b.weapon.has("shape") or b.has("ember_source"): night.forms.round_art(self,b)
+			if b.weapon.has("shape") or b.has("ember_source") or b.has("grass_ember"): night.forms.round_art(self,b)
 		elif night.active and b.has("ember_owner"):
 			night_art.ember_arrow(self,b,true)
 		elif night.active and b.has("moth_shot"):
@@ -2265,7 +2265,10 @@ func draw_hud(slam_left=0.0):
 					dual=true
 				if dual: continue
 				if grass.frost[i]>0: tip="用烬狼射击冰草 · 撞草时减速并爆燃" if night.active else "用烬狼射击冰草 · 撞草时群冻再爆燃"
-				elif grass_fire[i]>0: tip="用霜鸦射击火草 · 撞草时减速并爆燃" if night.active else "用霜鸦射击火草 · 撞草时群冻再爆燃"
+				elif grass_fire[i]>0:
+					if not night.active: tip="用霜鸦射击火草 · 撞草时群冻再爆燃"
+					elif current()==WOLF and mask_cd<=0: tip="Q 换霜鸦 · 射穿火草点燃后排"
+					else: tip="冰箭射穿火草 · 减速并点燃敌人"
 		draw_encounter_label(tip,MINT)
 	elif lamp.active and lamp.phase=="rest" and lamp.stopped:
 		draw_encounter_label(lamp.hint,MINT)

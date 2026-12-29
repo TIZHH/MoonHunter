@@ -6,6 +6,7 @@ const MASKS = ["霜鸦", "赤狐", "烬狼", "鸣鹿"]
 const Book=preload("res://scripts/card_book.gd")
 const Armory=preload("res://scripts/armory.gd")
 const Ember=preload("res://scripts/night_ember.gd")
+const WallContact=preload("res://scripts/night_wall_contact.gd")
 const MaskPass=preload("res://scripts/mask_pass.gd")
 const MaskTraits=preload("res://scripts/mask_traits.gd")
 const MaskBond=preload("res://scripts/mask_bond.gd")
@@ -2982,7 +2983,7 @@ func ember_target(source):
 	return Ember.preview(self,source)
 
 # Shared by actual projectile travel and the aiming guide. Parallel fire lanes count.
-func fire_crossing(start,finish,include_trail=true,lamp_only=false):
+func fire_crossing(start,finish,include_trail=true,lamp_only=false,ordered=false):
 	var first=elements_tool.fire_crossing(start,finish) if include_trail else null
 	if resin.active and not lamp_only and sap.partner==WOLF:
 		var point=sap.flame(self,start,finish)
@@ -2991,6 +2992,17 @@ func fire_crossing(start,finish,include_trail=true,lamp_only=false):
 	for z in zones:
 		if z.k!="wall" or z.t<=0: continue
 		if lamp_only and not z.get("lamp_wall",false): continue
+		# A victim can be inside the near half of the wall. Compare the
+		# first contact with its edge, not the point closest to its axis.
+		if ordered:
+			var at=WallContact.capsule(start,finish,z.p,z.axis,crossing.wall_half_width)
+			if at>=0:
+				var entry=start.lerp(finish,at)
+				var depth=start.distance_squared_to(entry)
+				if depth<best:
+					best=depth
+					first=entry
+			continue
 		var a=z.p-z.axis
 		var b=z.p+z.axis
 		if Geometry2D.get_closest_point_to_segment(start,a,b).distance_to(start)<=crossing.wall_half_width:
@@ -3107,12 +3119,15 @@ func update_shots(dt):
 				kick.projectile(self,b,old)
 			if resin.active and b.volley.get("resin_event",-1)==resin.index:
 				sap.projectile(self,b,old)
+			var plants=glade.active and free_build.active and b.mult==1.0
+			var ordered=plants and night.active and b.mask==CROW and not free_build.ranks.is_empty()
+			var wall=null
 			if not b.heated and (not zones.is_empty() or elements_tool.trail_count>0 or (resin.active and sap.partner==WOLF)):
-				var contact=fire_crossing(old,b.p)
-				if contact!=null:
+				wall=fire_crossing(old,b.p,true,false,ordered)
+				if wall!=null and not ordered:
 					b.heated=true
-					fx("ring",contact,GOLD,0.16,16)
-			if glade.active and free_build.active and b.mult==1.0: grass.bolt(self,b.mask,old,b.p)
+					fx("ring",wall,GOLD,0.16,16)
+			if plants and not ordered: grass.bolt(self,b.mask,old,b.p)
 			var lifted=null
 			if dock.active and b.volley.get("dock_index",-1)==dock.index:
 				chimes.projectile(self,b,old)
@@ -3143,7 +3158,12 @@ func update_shots(dt):
 			var live=not free_build.ranks.is_empty()
 			var shape=b.weapon.get("shape",0)
 			var targets=night.forms.contacts(self,b,old,lifted) if live else enemies
-			for e in targets:
+			if ordered: night.forms.add_terrain(self,b,old,wall)
+			for slot_index in targets.size():
+				var e=targets[slot_index]
+				if e is int:
+					night.forms.touch_terrain(self,b,old,slot_index)
+					continue
 				if e.hp<=0 or e in b.seen: continue
 				if not live and e.p.distance_squared_to(b.p)>(e.r+SHOT_RADIUS)**2 and not is_same(e,lifted): continue
 				if b.mask==CROW and e in group and not b.get("returning",false): continue
@@ -3187,7 +3207,7 @@ func update_shots(dt):
 							play_fx("ember")
 						ignite(e)
 				if b.volley.has("arrow_form"): night.forms.arrow_hit(self,b,e.p)
-				if live and b.mult==1.0 and b.weapon.get("pierce",1)+b.volley.get("pierce",0)>1:
+				if live and b.mult==1.0 and (b.has("grass_ember") or b.weapon.get("pierce",1)+b.volley.get("pierce",0)>1):
 					carried=night.reactions.transfer(self,b,e,hot)
 				if b.heated: ignite(e,0,b.mask)
 				if b.mask==CROW:

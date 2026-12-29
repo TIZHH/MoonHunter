@@ -39,6 +39,21 @@ const FIRE=[
 	"..rayyyyar.",
 	"...raaar..."
 ]
+# Ice leaves on the left, a single flame with a pale heart on the right.
+const EMBER_BLOOM=[
+	"........b....",
+	".......byb...",
+	"...b...byyb..",
+	"..bwbb.byyrb.",
+	"..bwab.bwyrb.",
+	"b.bwaabwwyrbb",
+	"babwaawwwyyyb",
+	"bwaawaawwyyyb",
+	".baaaaawyyyrb",
+	".bdaaaayyyrb.",
+	"..bddaarrrb..",
+	"...bbbbbbb..."
+]
 const FLASH=[
 	".....aa..",
 	"....awa..",
@@ -94,6 +109,7 @@ const VOLT=Color("bd8cff")
 var _labels={}
 var _star:Texture2D
 var _fire:Texture2D
+var _bloom:Texture2D
 var _bolt:Texture2D
 var _wings:Texture2D
 var _fangs:Texture2D
@@ -131,6 +147,7 @@ func draw(g,f):
 	match f.k:
 		"critical": _critical(g,p,t,alpha,int(f.r))
 		"carry_fire": _carry(g,f.to,p,t,alpha)
+		"grass_ember": _grass_ember(g,f.to,p,t,alpha)
 		"arc_fire": _arc(g,f.to,p,t,alpha)
 		"flare": _flare(g,p,t,alpha)
 		"chain_label":
@@ -461,6 +478,29 @@ func _carry(g,source,p,t,alpha):
 			var color=GOLD if i<2 else ORANGE
 			g.diamond(ember.round(),5-i*0.55,Color(color,(1-i*0.13)*minf(1.0,(0.77-t)*4)))
 	g.sprite(_fire,p-Vector2(0,7+18*t),2,Color(Color.WHITE,alpha),t>0.58)
+
+func _grass_ember(g,source,p,t,alpha):
+	if _bloom==null: _bloom=g.Pixels.texture(EMBER_BLOOM,g.HUES[g.CROW])
+	var axis=source.direction_to(p)
+	if axis==Vector2.ZERO: axis=Vector2.RIGHT
+	var rise=0 if g.subtle else 10*t
+	var flank=24 if p.x<g.CENTER.x else -24
+	var lift=20 if p.y<g.FIELD.position.y+30 else -20
+	for side in [flank,-flank]:
+		var at=(p+Vector2(side,lift-rise)).round()
+		if at.distance_squared_to(g.hero)<30*30: continue
+		g.sprite(_bloom,at,2,Color(Color.WHITE,alpha))
+		break
+	if g.subtle: return
+	# Keep the short splinters local even on shots from a distant patch.
+	var spread=1.0-(1.0-t)*(1.0-t)
+	for s in [-1,1]:
+		var dir=axis.rotated(s*0.85)
+		var tip=(p+dir*(11+22*spread)).round()
+		if tip.distance_squared_to(g.hero)<27*27: continue
+		var hue=g.HUES[g.CROW] if s<0 else ORANGE
+		g.draw_line(tip-dir*(13-9*t),tip,Color(hue,alpha),4)
+		g.draw_rect(Rect2(tip-Vector2(2,2),Vector2(4,4)),Color(g.WHITE,alpha))
 
 func _arc(g,source,p,t,alpha):
 	if not g.subtle and t<0.66 and source!=Vector2.ZERO and source!=p:

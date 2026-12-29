@@ -18,6 +18,37 @@ func reset():
 	for list in [patches,echoes]:
 		while not list.is_empty(): _release(list,list.size()-1)
 
+const Contact=preload("res://scripts/night_wall_contact.gd")
+const HEAT=-1
+
+# Enemy entries are dictionaries. Terrain entries are patch indices or
+# HEAT for a fire wall. Insert after equal-depth hits, so a non-piercing
+# arrow stopped at the grass edge never borrows from behind the victim.
+func _surface(id,depth):
+	var slot=_depths.bsearch(depth,false)
+	_hits.insert(slot,id)
+	_depths.insert(slot,depth)
+
+func add_terrain(g,b,old,wall):
+	if wall!=null: _surface(HEAT,old.distance_to(wall))
+	for i in g.glade.patches.size():
+		if g.grass.rest[i]>0: continue
+		var t=Contact.circle(old,b.p,g.glade.patches[i],g.glade.rules.radius)
+		if t>=0: _surface(i,t*old.distance_to(b.p))
+
+func touch_terrain(g,b,old,slot):
+	var id=_hits[slot]
+	var point=old+old.direction_to(b.p)*_depths[slot]
+	if id==HEAT:
+		if b.has("grass_ember"):
+			b.erase("grass_ember")
+			b.fire_spent=true
+		b.heated=true
+		g.fx("ring",point,g.GOLD,0.16,16)
+		return
+	if g.grass.left[id]>0: g.night.reactions.take_grass(g,b,point)
+	g.grass._charge(g,id,g.CROW)
+
 func contacts(g,b,old,lifted):
 	_hits.clear()
 	_depths.clear()
@@ -237,6 +268,27 @@ func _arrow(g,b,axis,size):
 	if b.volley.has("form"): g.crow_art.feather(g,b)
 	g.draw_line(p-axis*6*size,p+axis*3*size,g.WHITE,3*size)
 
+# Split the fletching, leaving the shaft and the form's arrowhead readable.
+# The ordinary pierce carry and the split from a wall both use a single tail.
+func _ember_fletching(g,b,axis,side,size):
+	var scale=clampf(size,1.0,1.55)
+	var flicker=0 if g.subtle else roundi(2*sin(g.elapsed*31))
+	for s in [-1,1]:
+		var hue=g.HUES[g.CROW] if s<0 else g.FLAME
+		var light=g.WHITE if s<0 else g.GOLD
+		var flank=side*s
+		var neck=(b.p+(-axis*13+flank*4)*scale).round()
+		var wing=(b.p+(-axis*25+flank*10)*scale).round()
+		var end=(wing-axis*(13+flicker*s)*scale).round()
+		g.draw_line(neck,wing,g.INK,7)
+		g.draw_line(wing,end,g.INK,6)
+		g.draw_line(neck,wing,hue,5)
+		g.draw_line(wing,end,hue,4)
+		g.draw_rect(Rect2(wing-Vector2(2,2),Vector2(4,4)),light)
+		if not g.subtle:
+			var spark=(end-axis*(8+flicker*s)-flank*3).round()
+			g.draw_rect(Rect2(spark-Vector2(2,2),Vector2(4,4)),hue)
+
 func round_art(g,b):
 	var shape=b.weapon.get("shape",0)
 	var axis=b.v.normalized()
@@ -254,7 +306,9 @@ func round_art(g,b):
 			var tip=b.p-axis*14+side*sign*size*(9 if shape==12 else 6)
 			g.draw_line(tip,b.p,tint,4)
 			g.draw_line(tip,b.p,g.WHITE,1)
-	if b.has("ember_source"):
+	if b.has("grass_ember"):
+		_ember_fletching(g,b,axis,side,size)
+	elif b.has("ember_source"):
 		g.draw_line(b.p-axis*37,b.p,g.FLAME,7)
 		g.draw_line(b.p-axis*22,b.p,g.GOLD,3)
 		g.diamond(b.p,8,g.FLAME)

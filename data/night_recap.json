@@ -13,6 +13,7 @@
     "dash_12": {"priority":3,"text":"炎刃斩 · 冲刺后挥刀点燃敌人"},
     "dash_13": {"priority":3,"text":"反雷阵 · 冲刺落点挡住敌方攻击"},
     "dash_23": {"priority":3,"text":"焰电网 · 冲刺留下的电网击中敌人"},
+    "grass_ember": {"priority":4.2,"text":"霜箭借火 · 冰箭穿过火草，减速并点燃敌人"},
     "carry": {"priority":4,"text":"穿透传火 · 穿过燃烧目标，点燃后排"},
     "relay": {"priority":4,"text":"跳电传火 · 雷光把火带给另一只敌人"},
     "storm": {"priority":5,"text":"雷火暴击 · 鸣鹿暴击燃敌，跳电传火"},

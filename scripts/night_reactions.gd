@@ -90,10 +90,32 @@ func _show(g,p,text,color):
 	label_at=g.elapsed+rules.caption.gap
 	g.fx("chain_label",p,color,rules.caption.life,0,Vector2.ZERO,0,0,text)
 
-# Each physical projectile can take one ember from a burning enemy to a
-# different enemy. The fire wall's existing split is a separate effect.
+# Reserve one pickup for the entire fan, including missed and returning arrows.
+# Store the crossing point, not a reference to a patch that may expire.
+func take_grass(g,b,point:Vector2) -> bool:
+	if not g.night.active or b.mask!=g.CROW or b.mult!=1.0: return false
+	if b.heated or b.get("coast",false) or b.volley.get("grass_taken",false): return false
+	if b.has("ember_source") or b.get("fire_spent",false): return false
+	b.volley.grass_taken=true
+	b.grass_ember=point
+	return true
+
+# Grass and an enemy share one transfer per projectile. Only an enemy
+# source adds direct damage. The fire wall's existing split takes priority.
 func transfer(g,b,e,hot):
 	if b.get("fire_spent",false): return 0
+	if b.has("grass_ember"):
+		if e.hp<=0: return 0
+		var point=b.grass_ember
+		b.erase("grass_ember")
+		b.fire_spent=true
+		if b.heated: return 0
+		g.ignite(e,0,b.mask)
+		g.night.recap.record(g,"grass_ember")
+		g.fx("grass_ember",e.p,g.FLAME,rules.carry.life,0,point)
+		_show(g,e.p,"霜箭借火",g.GOLD)
+		g.play_fx("ember")
+		return 0
 	if b.has("ember_source"):
 		if is_same(e,b.ember_source): return 0
 		b.fire_spent=true
