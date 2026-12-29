@@ -14,7 +14,7 @@ func reset():
 	caught_at=-INF
 
 func begin(g,e):
-	if not g.night.active or not g.glade.active: return
+	if not g.uses_night_web() or not g.glade.active: return
 	spider=e
 	var lure=g.live_decoy() if e.lured else null
 	owner=lure.get("mask",g.current()) if lure!=null else g.current()
@@ -25,7 +25,7 @@ func cancel(e):
 		owner=-1
 
 func _site(g,include_reserved=false):
-	if spider==null or spider.hp<=0 or not g.night.active or not g.glade.active: return MISS
+	if spider==null or spider.hp<=0 or not g.uses_night_web() or not g.glade.active: return MISS
 	var field=g.glade
 	var reserved=not include_reserved and field.phase in ["lock","rush"]
 	# Only the centre of the landing counts. The warning radius describes

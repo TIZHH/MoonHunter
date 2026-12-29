@@ -29,6 +29,10 @@
     "plant": 0, "cover_gap": 160, "front": 300, "rear": 348, "pursuit": 34,
     "flank": 142, "flank_speed": 36, "clear": 66
   },
+  "web_drill": {
+    "hearts": 2, "break_time": 1.25, "result_delay": 0.72, "timeout": 6.5,
+    "approach": 115, "retreat": 172.5, "stop_margin": 32, "pursuit": [84, 76]
+  },
   "crossfire_drill": {
     "guard_x": 190, "guard_speed": 0, "delay": 1.4,
     "offsets": [[-49,-44],[57,75]], "speed": 0, "hp": 120,

@@ -27,13 +27,13 @@ func reset():
 	_targets.clear()
 
 func active(g) -> bool:
-	return g.elapsed<until and g.elapsed>=born_at and g.night.active and g.glade.active
+	return g.elapsed<until and g.elapsed>=born_at and g.uses_night_web() and g.glade.active
 
 func contains(point:Vector2) -> bool:
 	return point.distance_squared_to(p)<=rules.radius*rules.radius
 
 func spin(g,point:Vector2):
-	if not g.night.active or not g.glade.active or g.elapsed<rules.start: return
+	if not g.can_lay_web() or not g.glade.active: return
 	reset()
 	p=point
 	born_at=g.elapsed

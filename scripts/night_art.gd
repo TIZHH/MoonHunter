@@ -67,7 +67,7 @@ var ember_prompt=false
 var _arrow_cut=null
 var _cut_dir=Vector2.ZERO
 var _arrow_miss=false
-var _web_contact=null
+var web_contact=null
 
 func _stamp(rows,main,highlight,shade):
 	var image=Image.create(rows[0].length(),rows.size(),false,Image.FORMAT_RGBA8)
@@ -376,12 +376,12 @@ func spider_hint(g) -> bool:
 
 func web_ground(g):
 	var web=g.night.web
-	_web_contact=null
+	web_contact=null
 	if g.elapsed-web.burn_at<web.rules.flash:
 		g.creature_cues.web_burn(g,web)
 	elif web.active(g):
-		_web_contact=g.web_cast_contact()
-		if _web_contact!=null: g.creature_cues.web_ready(g,web,_web_contact)
+		web_contact=g.web_cast_contact()
+		if web_contact!=null: g.creature_cues.web_ready(g,web,web_contact)
 
 func web_hint(g) -> bool:
 	var web=g.night.web
@@ -392,7 +392,7 @@ func web_hint(g) -> bool:
 		return true
 	if not web.active(g): return false
 	var below=web.p.y<180
-	if _web_contact!=null:
+	if web_contact!=null:
 		var cue="按 E 烧网脱身" if web.contains(g.hero) else "按 E 烧网 · 点燃追兵"
 		if g.current()!=g.WOLF: cue="Q 换烬狼 · E 烧网"
 		g.draw_encounter_label(cue,g.GOLD,below)

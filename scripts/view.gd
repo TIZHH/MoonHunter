@@ -974,7 +974,7 @@ func draw_effect(f):
 				x=sail.gate.x-sail.dir.x*142
 			if y<141 and absf(x-640)<306: y=clampf(p.y+60,164,600)
 			# Leave the blast count above a trapped spider readable.
-			if night.active and elapsed-night.snare.caught_at<0.8:
+			if uses_night_web() and elapsed-night.snare.caught_at<0.8:
 				for patch in glade.patches:
 					if absf(x-patch.x)<170 and absf(y-patch.y+66)<62:
 						x=clampf(patch.x+190*signf(patch.x-CENTER.x),106,1174)
@@ -1395,7 +1395,7 @@ func draw_fight():
 	elif glade.active:
 		if web_live: creature_cues.web_floor(self,night.web)
 		glade_art.floor_art(self)
-		if night.active: night_art.web_ground(self)
+		if uses_night_web(): night_art.web_ground(self)
 		if night.king.active: king_art.ground(self)
 		if wisp.active: wisp_art.ground(self)
 	elif ferry.active: ferry_art.floor_art(self)

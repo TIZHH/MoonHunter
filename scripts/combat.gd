@@ -681,6 +681,7 @@ func start_wave():
 	night.forms.reset()
 	night.reactions.reset()
 	night.fox_return.reset()
+	night.snare.reset()
 	night.web.reset()
 	night.hammer.reset()
 	night.crossfire.reset()
@@ -1849,7 +1850,7 @@ func wind_center(snap_to_site=true):
 
 func fire_wall(origin,dir,card,active_cast=false):
 	var move=Book.technique(WOLF,card)
-	if active_cast and night.active and card<0 and not manual:
+	if active_cast and uses_night_web() and card<0 and not manual:
 		var mouse=night.creatures.runner
 		var feather=night.fire_guard.facing(self,Vector2.ZERO)
 		if feather!=Vector2.ZERO:
@@ -2351,7 +2352,7 @@ func entry(mask,origin,dir,point,mult,card=WIND,element=-1,plus=false,cast_by_pl
 				var wall=fire_wall(origin,dir,card,cast_by_player)
 				z = zone("wall",wall[0],6.0)
 				z.axis = wall[1]
-				if cast_by_player and night.active:
+				if cast_by_player and uses_night_web():
 					z.feather_guard=true
 					z.mouse_wall=true
 					z.charge_wall=true
@@ -2385,6 +2386,12 @@ func entry(mask,origin,dir,point,mult,card=WIND,element=-1,plus=false,cast_by_pl
 			z.mult = mult
 			z.element = element
 			z.plus = plus
+
+func uses_night_web() -> bool:
+	return night.active
+
+func can_lay_web() -> bool:
+	return night.active and elapsed>=night.web.rules.start
 
 func uses_night_arrows() -> bool:
 	return night.active
@@ -4228,7 +4235,7 @@ func step(dt):
 		if z.k=="bait": lure=z.p
 	if queen and boss!=null: loom.tick(self,dt,lure)
 	if night.clash.phase!="idle": night.clash.tick(self,dt,lure)
-	if night.active: night.web.begin_step(self)
+	if uses_night_web(): night.web.begin_step(self)
 	for i in enemies.size():
 		var e=enemies[i]
 		if e.hp<=0: continue

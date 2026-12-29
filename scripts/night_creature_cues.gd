@@ -218,7 +218,7 @@ func warning(g,e,r):
 		"spider":
 			var remaining=e.windup+(e.charge if e.charge>0 else r.duration)
 			var left=clampf(remaining/(r.windup+r.duration),0,1)
-			var kind=g.night.snare.kind(g,e) if g.night.active else ""
+			var kind=g.night.snare.kind(g,e)
 			_jump(g,e,r)
 			if kind.is_empty(): _zone(g,e.lock,r.radius,0,left)
 			else: _snare_zone(g,e.lock,r.radius,left,kind)

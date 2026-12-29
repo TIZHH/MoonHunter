@@ -4,7 +4,7 @@ var range_rules=JSON.parse_string(FileAccess.get_file_as_string("res://data/grow
 var offer=[]
 var enhanced=false
 var showcase=false
-enum Lesson { NONE, SWAP, HAMMER, PINCER, CROSSFIRE, CLASH, KING, DUET, REAVER, ARROW }
+enum Lesson { NONE, SWAP, HAMMER, PINCER, CROSSFIRE, CLASH, KING, DUET, REAVER, ARROW, WEB }
 var lesson=Lesson.NONE
 var swap_drill: bool:
 	get: return lesson==Lesson.SWAP
@@ -24,12 +24,16 @@ var reaver_drill: bool:
 	get: return lesson==Lesson.REAVER
 var arrow_drill: bool:
 	get: return lesson==Lesson.ARROW
+var web_drill: bool:
+	get: return lesson==Lesson.WEB
+var web_room=preload("res://scripts/night_web_drill.gd").new()
 var arrow_room=preload("res://scripts/night_arrow_drill.gd").new()
 var reaver_room=preload("res://scripts/night_reaver_drill.gd").new()
 var duet=preload("res://scripts/night_duet.gd").new()
 var book_room:
 	get:
 		match lesson:
+			Lesson.WEB: return web_room
 			Lesson.ARROW: return arrow_room
 			Lesson.REAVER: return reaver_room
 			Lesson.DUET: return duet
@@ -146,6 +150,7 @@ func _restart_range():
 	duet.reset()
 	reaver_room.reset()
 	arrow_room.reset()
+	web_room.reset()
 	if hammer_drill or crossfire_drill: _place_hammer()
 	elif pincer_drill: _pincer_pack()
 	elif clash_drill: night.clash.practice(self)
@@ -156,6 +161,14 @@ func _restart_range():
 # Use the real arrow contacts while keeping the hunt, drops and saves inactive.
 func uses_night_arrows() -> bool:
 	return arrow_drill or super.uses_night_arrows()
+
+# Use the real snare at both landings. Only the second pounce belongs
+# to the later encounter where missing on bare ground leaves a web.
+func uses_night_web() -> bool:
+	return web_drill or super.uses_night_web()
+
+func can_lay_web() -> bool:
+	return web_room.round_no==2 if web_drill else super.can_lay_web()
 
 func pincer_live() -> bool:
 	return pincer_drill and pincer_result==0
@@ -257,7 +270,7 @@ func _place_targets():
 func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 	# Leave the first warning visible without auto fire and aid captions.
 	# Deliberate shots and skills still use normal timing.
-	if arrow_drill and not controlled: return 0.05
+	if (arrow_drill or web_drill) and not controlled: return 0.05
 	if (hammer_drill or crossfire_drill) and not controlled and trainer.hp>0 and trainer.pattern==0: return 0.05
 	if clash_drill and not controlled and night.clash.active(): return 0.05
 	var first=_opening and mask==offer[0] and mult==1.0 and current()==mask

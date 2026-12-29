@@ -1,5 +1,22 @@
 extends RefCounted
 
+const DUEL=[
+	"bbb.......bbb",
+	"bwwb.....bwwb",
+	"bawwb...bwwab",
+	".bawwb.bwwab.",
+	"..bawwbwwab..",
+	"...bawwwab...",
+	".bb.bawabb.bb",
+	".bybbwawbbbyb",
+	"..bywbbawbyb.",
+	"..bryb.byrb..",
+	".brbbybybbrb.",
+	"byb.bbbbb.byb",
+	"bb.........bb"
+]
+var _duel:Texture2D
+
 # Use the glade's cached body with a standing pose independent of the live hunt.
 func _panther(g,p,px):
 	var body=p+Vector2(2,-2)*px
@@ -31,6 +48,7 @@ func _tile(g,row,index,chosen):
 		g.diamond(Vector2(x,y+3),7,g.GOLD)
 		g.diamond(Vector2(x,y+3),3,g.INK)
 	_portrait(g,row.id,index,Vector2(x,y+48),false)
+	if g.BOOK_CHALLENGES.has(row.id): g.sprite(_duel,r.position+Vector2(92,18),2)
 	g.mid(row.name,x,y+103,19,g.GOLD if chosen else g.WHITE,true)
 	g.mid(row.at,x,y+134,18,g.PALE)
 
@@ -61,9 +79,13 @@ func draw(g,rows:Array,selected:int):
 	g.diamond(Vector2(253,81),5,g.RED)
 	g.label("萤火林",274,91,23,g.GOLD,true)
 	g.mid("点击图标查看    ←   →   切换",530,86,19,g.PALE)
+	if _duel==null: _duel=g.Pixels.texture(DUEL,g.GOLD)
 	var challenge=g.BOOK_CHALLENGES.get(rows[selected].id)
 	if challenge!=null:
 		g.button(Rect2(754,50,228,55),challenge.title+"   Enter","creature_duet",0,true)
+	else:
+		g.sprite(_duel,Vector2(790,78),2)
+		g.label("选双剑图标练反击",815,86,19,g.GOLD,true)
 	g.button(Rect2(1006,50,210,55),"返回准备页   Esc","creature_back")
 	for i in rows.size():
 		_tile(g,rows[i],i,i==selected)

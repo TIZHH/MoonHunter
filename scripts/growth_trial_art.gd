@@ -625,28 +625,61 @@ func _reaver(g):
 	g.mid(score,640,350,21,g.WHITE,true)
 	g.mid("R 再战     Esc 返回图鉴",640,400,18,g.PALE,true)
 
-func _arrow_drill(g):
-	var d=g.arrow_room
-	_bestiary_frame(g,"引箭连战",d.rules.hearts)
+func _web_steps(g,d):
+	var first=d.phase=="first"
+	var spider=g.night.snare.spider
+	# The first move sets the landing. Wait for the second lock before
+	# showing the retreat, otherwise following the path moves the web too.
+	if first:
+		if spider!=null or g.glade.patches[0].distance_to(g.hero)<=g.glade.patch_radius(g,0): return
+	elif d.phase!="second" or spider==null or d.retreat_ready(g): return
+	var goal=g.glade.patches[0] if first else spider.lock+Vector2.RIGHT*d.rules.retreat
+	var axis=g.hero.direction_to(goal)
+	var gap=g.hero.distance_to(goal)
+	var pulse=0 if g.subtle else roundi(3*sin(g.elapsed*9))
+	# Keep the centre of the warning clear and stop the trail before the hunter.
+	for i in 3:
+		var distance=22+i*24-pulse
+		if distance+42>=gap: break
+		g.night.forms.chevron(g,(goal-axis*distance).round(),axis,7,g.MINT)
+	g.diamond(goal,14,g.INK)
+	g.diamond(goal,11,g.MINT)
+	g.diamond(goal,7,g.INK)
+	g.diamond(goal,4,g.WHITE)
+
+func _two_part_drill(g):
+	var d=g.book_room
+	var web=g.web_drill
+	_bestiary_frame(g,"引蛛反猎" if web else "引箭连战",d.rules.hearts)
 	var won=d.phase=="win"
 	var waiting=d.phase=="break" or d.settling()
+	var missed=web and d.settling() and not d.success
 	for i in 2:
 		var x=166+i*126
 		var active=d.round_no==i+1
 		var hue=g.PALE
 		if active:
 			hue=g.MINT if waiting or won else (g.RED if d.finished() else g.GOLD)
+			if missed: hue=g.RED
 			g.draw_rect(Rect2(x-18,58,108,4),hue)
 		elif d.round_no>i+1: hue=g.MINT
-		if i==0: g.creature_art.draw(g,"lantern",Vector2(x,32),2,g.WHITE,false,0)
-		else: g.sprite(g.glade_art._tex("lit"),Vector2(x,32),2)
-		g.label("第一箭" if i==0 else "第二箭",x+24,40,20,hue,true)
+		var icon=Vector2(x,32)
+		if web:
+			if i==0: g.sprite(g.glade_art._tex("grass"),icon,2)
+			else: g.creature_art.draw(g,"spider",icon,2,g.WHITE,false,0)
+			g.label("引蛛" if i==0 else "拦追",x+24,40,20,hue,true)
+		else:
+			if i==0: g.creature_art.draw(g,"lantern",icon,2,g.WHITE,false,0)
+			else: g.sprite(g.glade_art._tex("lit"),icon,2)
+			g.label("第一箭" if i==0 else "第二箭",x+24,40,20,hue,true)
 	g.night.forms.chevron(g,Vector2(270,32),Vector2.RIGHT,6,g.BLUE)
 	g.draw_rect(Rect2(394,11,2,43),g.BLUE)
 	if not d.finished():
+		if web and not waiting: _web_steps(g,d)
 		var cue=d.reply if waiting and not d.reply.is_empty() else d.hint
+		if web and not waiting: cue=d.prompt(g,g.night_art.web_contact)
 		var size=22 if g.heavy.get_string_size(cue,HORIZONTAL_ALIGNMENT_LEFT,-1,22).x<=466 else 18
-		g.mid(cue,644,41,size,g.MINT if waiting else g.GOLD,true)
+		g.mid(cue,644,41,size,g.RED if missed else (g.MINT if waiting else g.GOLD),true)
 		g.mid("WASD 移动     Q 换面     E 技能     空格冲刺     按住左键射击",640,637,16,g.PALE,true)
 		return
 	var edge=g.GOLD if won else g.RED
@@ -654,9 +687,11 @@ func _arrow_drill(g):
 	g.box(Rect2(370,226,540,226),g.PANEL,edge)
 	g.mid("连战通过" if won else "挑战失败",640,281,32,edge,true)
 	var two=not d.first_reply.is_empty()
-	if two: g.mid("第一箭  ·  "+d.first_reply,640,328,20,g.MINT,true)
+	var first="第一扑" if web else "第一箭"
+	var second="第二扑" if web else "第二箭"
+	if two: g.mid(first+"  ·  "+d.first_reply,640,328,20,g.MINT,true)
 	var result=d.reply if not d.reply.is_empty() else d.hint
-	g.mid(("第二箭" if two else "第一箭")+"  ·  "+result,640,368 if two else 348,20,g.MINT if won else g.WHITE,true)
+	g.mid((second if two else first)+"  ·  "+result,640,368 if two else 348,20,g.MINT if won else g.WHITE,true)
 	g.mid("R 再战     Esc 返回图鉴",640,422,18,g.PALE,true)
 
 func _practice_controls(g):
@@ -694,8 +729,8 @@ func hud(g):
 	if g.reaver_drill:
 		_reaver(g)
 		return
-	if g.arrow_drill:
-		_arrow_drill(g)
+	if g.arrow_drill or g.web_drill:
+		_two_part_drill(g)
 		return
 	if g.king_drill:
 		_king(g)
