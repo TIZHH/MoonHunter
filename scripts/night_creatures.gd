@@ -6,6 +6,9 @@ var rows=[]
 var hint=""
 var until=-INF
 var introduced={}
+var fuse=null
+var shell_at=-INF
+var _preview=[]
 
 func _init():
 	for row in rules.rows:
@@ -18,6 +21,9 @@ func reset():
 	hint=""
 	until=-INF
 	introduced.clear()
+	fuse=null
+	shell_at=-INF
+	_preview.clear()
 
 # Reconstruct the role at any batch from the absolute timetable. No random
 # rolls or persisted counters. A debut takes precedence over the rotation.
@@ -63,6 +69,7 @@ func assign(g,e,id,scale,speed):
 		until=g.elapsed+rules.hint_seconds
 
 func shield(g,e,amount,origin):
+	if e.get("shell_until",0)>g.elapsed: return amount
 	var r=by_id.beetle
 	var to_source=e.p.direction_to(g.hero if origin==null else origin)
 	if to_source.dot(e.dir)<cos(r.angle): return amount
@@ -70,6 +77,7 @@ func shield(g,e,amount,origin):
 	return amount*r.factor
 
 func interrupt(g,e,color):
+	if is_same(fuse,e): fuse=null
 	if e.charge>0 or e.windup>0: g.fx("interrupt",e.p,color,0.34)
 	e.windup=0.0
 	e.charge=0.0
@@ -77,25 +85,83 @@ func interrupt(g,e,color):
 	e.erase("patient")
 	e.cd=maxf(e.cd,rules.recovery)
 
+# The preview and the explosion use the same four closest targets. Keep
+# spawn order on ties, even when a second beetle reaches the blast edge.
+func _targets(g,bomb,hit):
+	hit.clear()
+	var r=by_id.bomb
+	for other in g.enemies:
+		if other.hp<=0 or other.get("species","")=="bomb": continue
+		var distance=other.p.distance_squared_to(bomb.p)
+		if distance>r.radius*r.radius: continue
+		var index=hit.size()
+		while index>0 and hit[index-1].p.distance_squared_to(bomb.p)>distance: index-=1
+		if index>=r.targets: continue
+		if hit.size()>=r.targets: hit.pop_back()
+		hit.insert(index,other)
+
+func _armored(g,e):
+	return e.get("species","")=="beetle" and e.get("shell_until",0)<=g.elapsed
+
+func crack_target(g,bomb):
+	if bomb==null or bomb.hp<=0 or bomb.windup<=0: return null
+	_targets(g,bomb,_preview)
+	var first=null
+	for other in _preview:
+		if _armored(g,other):
+			first=other
+			break
+	_preview.clear()
+	return first
+
+func prefer(g,p,mask,nearest):
+	if nearest==null or is_same(nearest,fuse): return nearest
+	if p.distance_to(nearest.p)<=nearest.r+by_id.bomb.protect: return nearest
+	if crack_target(g,fuse)==null: return nearest
+	var w=g.night.paths.profile(g,mask,g.weapon(mask))
+	var reach=w.get("reach",g.ARC_REACH)
+	if mask!=g.STAG: reach+=fuse.r-2
+	return fuse if p.distance_to(fuse.p)<reach else nearest
+
+func defer_choices(g):
+	return g.elapsed-shell_at<by_id.beetle.stagger or crack_target(g,fuse)!=null
+
+func _break_shell(g,e):
+	var r=by_id.beetle
+	e.shell_until=g.elapsed+r.opening
+	e.bound_until=maxf(e.get("bound_until",0),g.elapsed+r.stagger)
+	g.fx("shell_break",e.p,g.MINT,0.36,e.r,Vector2.ZERO,e.dir.angle())
+	if g.elapsed!=shell_at:
+		g.play_fx("crack")
+		if not g.subtle: g.impact_time=maxf(g.impact_time,r.stop)
+	shell_at=g.elapsed
+	g.night.recap.record(g,"shell")
+
+func end_pair_hint(g,e):
+	if e.get("shell_pair",false) and hint==g.night.director.rules.shell_pair.hint:
+		until=-INF
+
 # A player kill during the fuse can hurt four nearby enemies. Never ignite
 # another bomb or re-enter a direct weapon hit. Normal expiry pays no loot.
 func detonate(g,e,owner):
+	if is_same(fuse,e): fuse=null
 	var r=by_id.bomb
 	var hostile=owner<0
 	e.windup=0.0
 	g.fx("ring",e.p,g.RED if hostile else g.MINT,0.24,r.radius)
 	g.play_fx("thud")
 	if hostile:
+		end_pair_hint(g,e)
 		e.hp=0.0
 		if g.hero.distance_to(e.p)<=r.radius: g.hurt(r.name,e.p-g.hero)
 		return
+	# A kill callback may request another target preview. Freeze this blast's
+	# short victim list before applying damage or triggering any such calls.
 	var hit=[]
-	for other in g.enemies:
-		if other.hp<=0 or other.get("species","")=="bomb" or other.p.distance_to(e.p)>r.radius: continue
-		hit.append(other)
-	hit.sort_custom(func(a,b):return a.p.distance_squared_to(e.p)<b.p.distance_squared_to(e.p))
-	for i in mini(hit.size(),int(r.targets)):
-		var other=hit[i]
+	_targets(g,e,hit)
+	for other in hit:
+		if other.hp<=0: continue
+		if _armored(g,other): _break_shell(g,other)
 		g.fx("sever",e.p,g.MINT,0.18,4,other.p)
 		g.damage(other,r.damage*g.power,false,owner)
 
@@ -195,6 +261,9 @@ func update(g,e,dt,target:Vector2,lured,speed):
 	e.dir=aim
 	if e.cd<=0 and (dist<=r.reach or e.species=="lantern") and _can_warn(g,e,r):
 		e.windup=r.windup
+		if e.species=="bomb":
+			fuse=e
+			end_pair_hint(g,e)
 		e.push=Vector2.ZERO
 		e.lured=lured
 		e.launch=e.p

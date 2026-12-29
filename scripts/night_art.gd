@@ -128,7 +128,7 @@ func hud(g):
 	var need=maxi(1,n.need())
 	g.mid(_clock(remaining),640,36,33,g.GOLD if remaining<=60 else g.WHITE,true)
 	g.mid("等级  %d"%n.level,486,33,19,ICE,true)
-	if n.gold+n.pending>0 and (g.pincer_live() or n.clash.active()):
+	if n.gold+n.pending>0 and (g.pincer_live() or n.clash.active() or n.creatures.defer_choices(g)):
 		g.mid("稍后选 ×%d"%(n.gold+n.pending),767,33,17,g.GOLD,true)
 	else:
 		g.mid("%d / %d"%[n.xp,need],767,33,17,g.PALE)
@@ -217,6 +217,22 @@ func _clash_hint(g,c) -> bool:
 		if (c.guard!=null and c.guard.hp>0) or (c.charger!=null and c.charger.hp>0):
 			g.draw_encounter_label("破甲 · 趁现在回身反击",g.MINT)
 			return true
+	return false
+
+func shell_hint(g) -> bool:
+	var c=g.night.creatures
+	if g.glade.phase in ["flank","track","lock","rush"]: return false
+	if c.crack_target(g,c.fuse)!=null:
+		g.draw_encounter_label("击杀火囊兽破盾 · 或走出红圈",g.GOLD)
+		return true
+	if g.elapsed-c.shell_at<c.by_id.beetle.notice:
+		var message="借火破盾"
+		for e in g.enemies:
+			if e.hp<=0 or e.get("shell_until",0)<=g.elapsed: continue
+			message+=" · 靠近出刀" if g.current()==g.FOX else " · 正面追击"
+			break
+		g.draw_encounter_label(message,g.MINT)
+		return true
 	return false
 
 func hammer_hint(g) -> bool:

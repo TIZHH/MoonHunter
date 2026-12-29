@@ -679,12 +679,16 @@ func draw_monster(e):
 		var pose=0 if e.ice>0 else int(elapsed*(10 if e.windup>0 else 5)+e.phase)%2
 		if e.species=="spider" and e.charge>0:
 			p.y-=sin(PI*e.charge/night.creatures.by_id.spider.duration)*30
-		creature_art.draw(self,e.species,p,3,tint,e.dir.x<0,pose)
-		if e.species=="beetle":
+		var skin="beetle_open" if e.get("shell_until",0)>elapsed else e.species
+		creature_art.draw(self,skin,p,3,tint,e.dir.x<0,pose)
+		if skin=="beetle":
 			var face=e.dir.angle()
 			var angle=night.creatures.by_id.beetle.angle
 			draw_arc(p,e.r+5,face-angle,face+angle,12,INK,6)
 			draw_arc(p,e.r+5,face-angle,face+angle,12,GOLD,3)
+			if e.get("shell_pair",false):
+				draw_arc(p,e.r+10,face-angle*0.75,face+angle*0.75,10,INK,5)
+				draw_arc(p,e.r+10,face-angle*0.75,face+angle*0.75,10,GOLD,2)
 	elif e.has("crystal"): brute_art.monster(self,e,p,tint)
 	elif e.has("burrow"): burrow_art.monster(self,e,p,tint)
 	elif e.has("tomb_slot"): tomb_art.enemy(self,e,p,tint)
@@ -889,6 +893,7 @@ func draw_effect(f):
 	var p=f.p
 	match f.k:
 		"critical","carry_fire","arc_fire","flare","chain_label": impact_art.draw(self,f)
+		"shell_break": creature_cues.shell_break(self,f,t)
 		"shatter": impact_art.draw_shatter(self,f,t)
 		"arrow_hit","arrow_turn","arrow_bend": impact_art.draw_arrow(self,f,t)
 		"bridge_splash": bridge_art.splash(self,p,t,f.r)
@@ -943,6 +948,12 @@ func draw_effect(f):
 			if sail.active and sail.foe!=null and absf(x-sail.gate.x)<130 and absf(y-sail.gate.y)<80:
 				x=sail.gate.x-sail.dir.x*142
 			if y<141 and absf(x-640)<306: y=clampf(p.y+60,164,600)
+			if night.active and elapsed-night.creatures.shell_at<night.creatures.by_id.beetle.opening:
+				for beetle in enemies:
+					if beetle.get("shell_until",0)<=elapsed: continue
+					if absf(x-beetle.p.x)<116 and absf(y-beetle.p.y)<90:
+						y=beetle.p.y-106 if beetle.p.y>210 else beetle.p.y+103
+						break
 			if night.king.active:
 				# The raised maul reaches higher than ordinary enemy markers.
 				y=p.y-114-(0 if subtle else 14*t)
@@ -1674,6 +1685,7 @@ func draw_fight():
 	elif night.clash.phase=="break" and night.clash.left>0: impact_art.broken_armor(self,night.clash)
 	var slam_guard=null
 	for e in enemies:
+		if e.hp>0 and e.get("shell_until",0)>elapsed: creature_cues.open_shell(self,e)
 		if e.hp>0 and e.has("crab") and e.crab_phase!="chase": crab_art.warning(self,e)
 		if e.hp<=0 or (e.windup<=0 and e.charge<=0): continue
 		if e.has("slam"): slam_guard=e
@@ -2136,6 +2148,7 @@ func draw_hud(slam_left=0.0):
 	elif bamboo.active and (bamboo.phase!="idle" or bamboo.index==0 or bamboo.notice_left>0):
 		bamboo_art.hud(self,raid.is_empty() and slam_left<=0)
 	elif night.active and night_art.hammer_hint(self): pass
+	elif night.active and night_art.shell_hint(self): pass
 	elif night.active and elapsed<night.king.notice_until and not night.king.notice.is_empty():
 		draw_encounter_label(night.king.notice,MINT)
 	elif night.active and night_art.pincer_notice(self): pass

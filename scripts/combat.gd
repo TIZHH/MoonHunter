@@ -1362,6 +1362,7 @@ func damage(e,amount,direct=true,owner=-1,origin=null):
 	if night.active: night.loot.drop(self,e)
 	final_hits[owner]+=1
 	if free_build.active: growth.death(self,e,owner)
+	if e.has("shell_pair"): night.creatures.end_pair_hint(self,e)
 	if e.get("species","")=="bomb" and e.windup>0: night.creatures.detonate(self,e,owner)
 	if e.has("breed"): foes.on_death(self,e,owner)
 	burst(e.p,RED if e.k!=BOSS else GOLD,6)
@@ -1441,6 +1442,7 @@ func auto_target(p,mask):
 	if night.active and night.king.phase=="stun" and night.king.hold_warnings():
 		return night.king.prefer(self,p,mask,t)
 	if night.clash.phase=="break": return night.clash.prefer(self,p,mask,t)
+	if night.active and night.creatures.fuse!=null: return night.creatures.prefer(self,p,mask,t)
 	return loom.prefer(self,p,mask,t) if queen and boss!=null else t
 
 func choose_aim():

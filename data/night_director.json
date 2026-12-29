@@ -19,6 +19,11 @@
     "minutes": [12, 15], "depth": 350, "angles": [0, 24, -24, 48, -48, 72, -72],
     "archer": [174, 148, 198], "lantern": [88, 110, 62], "reuse": 270
   },
+  "shell_pair": {
+    "minute": 8, "batch": 7, "clear_batches": 1,
+    "beetle_depth": 258, "beetle_health": 1.65, "bomb_depth": 344, "angles": [36, -36],
+    "hint": "火囊兽亮红圈再击杀 · 爆炸能破盾"
+  },
   "pincer": {
     "minute": 4, "first": 4,
     "offsets": [8.0, 8.35, 10.05, 10.4, 12.45, 13.3, 14.6],

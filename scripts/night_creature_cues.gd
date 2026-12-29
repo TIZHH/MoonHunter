@@ -2,6 +2,7 @@ extends RefCounted
 
 const SIDES=[-1,1]
 const WINGS=[Color("ffbc65"),Color("ff92dc")]
+var _shield:Texture2D
 
 func warning(g,e,r):
 	match e.species:
@@ -14,11 +15,65 @@ func warning(g,e,r):
 		"moth":
 			_wings(g,e,r,clampf(e.windup/r.windup,0,1))
 		"bomb":
+			var beetle=g.night.creatures.crack_target(g,e)
+			if beetle!=null: _shell_link(g,e,beetle)
 			_zone(g,e.p,r.radius,0,clampf(e.windup/r.windup,0,1),e.r)
 		"mantis":
 			_slice(g,e,r,clampf(e.windup/r.windup,0,1))
 		"oracle":
 			_zone(g,e.lock,r.radius,r.inner,clampf(e.windup/r.windup,0,1))
+
+func _shell_link(g,bomb,beetle):
+	# Keep the blast perimeter above this cue. Brackets identify the fuse
+	# even when its partner is too close to draw the link between them.
+	var axis=bomb.p.direction_to(beetle.p)
+	var a=bomb.p+axis*(bomb.r+4)
+	var b=beetle.p-axis*(beetle.r+4)
+	if (b-a).dot(axis)>10:
+		g.draw_line(a,b,g.INK,6)
+		g.draw_dashed_line(a,b,g.GOLD,3,5)
+		var progress=0.6 if g.subtle else fposmod(g.elapsed*2,1.0)
+		g.night.forms.chevron(g,a.lerp(b,progress),axis,5,g.GOLD)
+	for side in SIDES:
+		var tip=(bomb.p+Vector2.RIGHT*side*(bomb.r+4)).round()
+		g.night.forms.chevron(g,tip,Vector2.LEFT*side,7,g.MINT)
+	var front=beetle.dir
+	var cross=front.orthogonal()
+	var p=beetle.p+Vector2.DOWN*2*sin(g.elapsed*7+beetle.phase)+front*(beetle.r+5)
+	var crack=PackedVector2Array([p-front*6-cross*7,p+front*3-cross*2,p-front*3+cross*2,p+front*6+cross*7])
+	g.draw_polyline(crack,g.INK,7)
+	g.draw_polyline(crack,g.WHITE,3)
+
+func open_shell(g,e):
+	# The same split shield as the last elite clash, with its own clock.
+	if _shield==null: _shield=g.Pixels.texture(g.impact_art.BROKEN_SHIELD,g.MINT)
+	var p=(e.p+Vector2.UP*(e.r+34)).round()
+	if p.y<92 or (p.distance_to(g.hero)<48 and e.p.y<562):
+		p=(e.p+Vector2.DOWN*(e.r+29)).round()
+	g.sprite(_shield,p,2)
+	var left=(e.shell_until-g.elapsed)/g.night.creatures.by_id.beetle.opening
+	g.draw_rect(Rect2(p.x-18,p.y+10,36,7),g.INK)
+	g.draw_rect(Rect2(p.x-16,p.y+12,ceili(32*clampf(left,0,1)),3),g.MINT)
+
+func shell_break(g,f,t):
+	# Split the front arc into two gold plates peeling off its normal.
+	var spread=1.0-pow(1.0-t,3)
+	var fade=minf(1.0,3.0*(1.0-t))
+	var face=Vector2.from_angle(f.a)
+	var p=f.p+face*(f.r+5)
+	var hue=Color(g.GOLD,fade)
+	for side in SIDES:
+		var wing=face.orthogonal()*side
+		var origin=f.p+wing*spread*(11 if g.subtle else 26)
+		var angle=f.a+side*(0.52+0.5*spread)
+		g.draw_arc(origin,f.r+5,angle-0.43,angle+0.43,6,Color(g.INK,fade),8)
+		g.draw_arc(origin,f.r+5,angle-0.43,angle+0.43,6,hue,4)
+		if g.subtle: continue
+		for i in 3:
+			var at=(p+wing*spread*(21+i*14)+face*spread*(21-i*16)-Vector2.DOWN*13*sin(t*PI)).round()
+			g.draw_rect(Rect2(at-Vector2(5,4),Vector2(10,8)),Color(g.INK,fade))
+			g.draw_rect(Rect2(at-Vector2(3,2),Vector2(6,4)),hue if i!=1 else Color(f.c,fade))
+	g.diamond(p,10*(1-t),Color(g.WHITE,fade))
 
 func _arc(g,p,radius,color,start=0.0,end=TAU):
 	g.draw_arc(p,radius,start,end,48,g.INK,6)

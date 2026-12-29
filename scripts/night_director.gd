@@ -256,6 +256,37 @@ func _can_add_lantern(g):
 		total+=1
 	return total<g.night.creatures.rules.limit
 
+# The faster bomb catches up with the shield just as its fuse starts.
+# Place all three or leave the original formation intact.
+func _shell_sites(g,room,side,lane):
+	var r=rules.shell_pair
+	var creatures=g.night.creatures
+	var slots=int(creatures.rules.limit)
+	var beetles=int(creatures.by_id.beetle.cap)
+	var bombs=int(creatures.by_id.bomb.cap)
+	for e in g.enemies:
+		if e.hp<=0 or not e.has("species"): continue
+		slots-=1
+		if e.species=="beetle": beetles-=1
+		if e.species=="bomb": bombs-=1
+	if slots<2 or beetles<=0 or bombs<=0: return []
+	if minf(r.beetle_depth,r.bomb_depth)<_layout.rules.safe: return []
+	var column=(g.hero.x-room.get_center().x)/(room.size.x*0.5)
+	for edge in [side,2-side]:
+		var axis=Vector2.RIGHT if edge==0 else Vector2.LEFT
+		var beetle=g.hero+axis*r.beetle_depth
+		if not room.has_point(beetle) or not _layout._free(g,beetle,0): continue
+		for angle in r.angles:
+			var bomb=g.hero+axis.rotated(deg_to_rad(angle))*r.bomb_depth
+			if not room.has_point(bomb) or not _layout._free(g,bomb,0): continue
+			# Use an adjacent edge for the runner if the hunter hugs a wall.
+			for entry in [2-edge,1,3]:
+				var runner=_layout._site(g,room,entry,lane if entry%2==0 else column,0,[0,0,0],0)
+				if runner==null or not _layout._free(g,runner,0): continue
+				var gap=runner-g.hero
+				if axis.dot(gap)<=0 or absf(gap.x)<absf(gap.y): return [beetle,bomb,runner]
+	return []
+
 func _recruit_archer(g,guard):
 	var axis=g.hero.direction_to(guard.p)
 	var best=rules.escort.reuse**2
@@ -341,6 +372,14 @@ func pack(g):
 	var rank=_minute==r.minute and index>=0 and index<r.rows.size()
 	if rank and (index%2==0 or _anchor==Vector2.ZERO): _anchor=g.hero
 	var species="" if king or escort!=null or rank else g.night.creatures.choose(g,_minute,_batch,previous,_due)
+	var shell=rules.shell_pair
+	var sites=[]
+	if _minute==shell.minute and escort==null:
+		if _batch==shell.batch and count==3:
+			sites=_shell_sites(g,room,side,lane)
+		# Move the adjacent specialists into this pack without changing the
+		# body count, the next spawn time or the future formation cursor.
+		if absi(_batch-int(shell.batch))<=shell.clear_batches: species=""
 	# Spend at most two slots and leave a runner in front. A blocked site
 	# or a full class falls back to the same ordinary runner, never a retry.
 	var volley=escort!=null and escort.get("volley_guard",false)
@@ -351,7 +390,10 @@ func pack(g):
 		var kind=int(pattern.kinds[(_cursor+i)%pattern.kinds.size()])
 		if (kind==3 and armored) or (kind>0 and _alive[kind]>=pattern.caps[kind-1]): kind=0
 		var point=null
-		if king:
+		if not sites.is_empty():
+			kind=0
+			point=sites[i]
+		elif king:
 			kind=0
 			var edge=2*(floori(float(_batch)/rules.king.stride)%2)
 			point=_side_site(g,room,edge,lane,kind,rules.king.flank_distance)
@@ -387,10 +429,16 @@ func pack(g):
 		if rank:
 			e.rank_until=g.elapsed+r.mark
 			e.wing=index>=2
-		if not species.is_empty() and kind==0:
+		if not sites.is_empty() and i<2:
+			g.night.creatures.assign(g,e,"beetle" if i==0 else "bomb",scale*shell.beetle_health if i==0 else scale,speed)
+			e.shell_pair=true
+		elif not species.is_empty() and kind==0:
 			g.night.creatures.assign(g,e,species,scale,speed)
 			species=""
 		_alive[kind]+=1
 		if kind==3: armored=true
+	if not sites.is_empty():
+		g.night.creatures.hint=shell.hint
+		g.night.creatures.until=g.elapsed+g.night.creatures.rules.hint_seconds
 	g.encounter_rng.state=state
 	_advance(g)
