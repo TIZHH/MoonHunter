@@ -7,6 +7,7 @@ var hint=""
 var until=-INF
 var introduced={}
 var bat=preload("res://scripts/night_bat.gd").new()
+var mouse=preload("res://scripts/night_mouse.gd").new()
 var heal_cut=preload("res://scripts/night_heal_cut.gd").new()
 var wings=preload("res://scripts/night_wings.gd").new()
 var sweep=preload("res://scripts/night_sweep.gd").new()
@@ -74,6 +75,9 @@ func assign(g,e,id,scale,speed):
 	if e.dir==Vector2.ZERO: e.dir=Vector2.RIGHT
 	e.launch=e.p
 	e.lock=e.p
+	if id=="mouse":
+		var patches=g.glade.patches
+		mouse.begin(g,e,r,0 if e.p.distance_squared_to(patches[0])<=e.p.distance_squared_to(patches[1]) else 1)
 	if not introduced.has(id):
 		introduced[id]=true
 		hint=r.name+" · "+r.tip
@@ -277,6 +281,21 @@ func _resolve(g,e,r):
 
 func update(g,e,dt,target:Vector2,lured,speed):
 	var r=by_id[e.species]
+	if e.species=="mouse":
+		var previous=e.mouse_state
+		mouse.update(g,e,r,dt,speed)
+		if e.mouse_state!=previous:
+			if e.mouse_state=="stumble":
+				e.weak=maxf(e.weak,r.stumble)
+				g.fx("ring",e.p,g.GOLD,0.24,r.catch_radius)
+				g.play_fx("parry")
+				hint="拦住了 · 追击逐晶鼠"
+				until=g.elapsed+r.stumble
+			elif e.mouse_state=="escaped":
+				g.burst(e.p,g.MINT,4)
+				hint="逐晶鼠逃走了"
+				until=g.elapsed+r.notice
+		return
 	if e.species=="bat":
 		var ready=e.cd<=0 and e.windup<=0 and e.charge<=0 and e.p.distance_squared_to(target)<=r.reach*r.reach
 		var rate=maxf(r.min_dive_speed,e.get("slow_factor",1.0)) if e.charge>0 and e.frost>0 else 1.0

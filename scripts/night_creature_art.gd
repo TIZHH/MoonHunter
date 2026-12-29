@@ -2,12 +2,66 @@ extends RefCounted
 
 const COLORS={
 	"#":"090e23", "n":"28264b", "w":"fff6db", "j":"c9eaff",
+	"x":"b7fbff", "s":"60ceff",
 	"b":"5386ec", "i":"4341ac", "v":"8050d6", "l":"bf99ff", "p":"ff76aa",
 	"m":"b3ffe3", "c":"53e6d0", "t":"239b9b", "d":"176064", "g":"51d87c", "a":"c7f461",
 	"y":"ffda71", "u":"cf873f", "h":"874333", "o":"ff832c", "r":"f33542", "f":"a02641"
 }
 
 const FRAMES={
+	"mouse":[[
+		"......##.........",
+		".....#wx#........",
+		"....#wxsb#..##...",
+		"....#xsbb###lp#..",
+		".....#sb#jw#lv#..",
+		".##.##yu#lp#jj#..",
+		"#p##lllv#lvjj#j#.",
+		".#p#vvvnlvljjjwp#",
+		"..#nivvijlwwwww#.",
+		"...#iv#nwn###p#..",
+		"..#pp#..###..##..",
+		"...##............"
+	],[
+		".................",
+		"......##.........",
+		".....#wx#...##...",
+		"....#wxsb#.#lp#..",
+		"....#xsbb###lv#..",
+		"##...#sb#jw#jj#..",
+		"#p#.##yu#lp#j#j#.",
+		".#p#lllv#lvjjjwp#",
+		"..#nvvvnlvwwwww#.",
+		"...#ivvijww###...",
+		"....#p##p##......",
+		".....#..#........"
+	],[
+		"......##.........",
+		".....#wx#........",
+		"....#wxsb#.......",
+		"....#xsbb#..##...",
+		".....#sb####lp#..",
+		"....##yu#jw#lv#..",
+		"..##lllv#lp#jj#..",
+		".#pnvvvn#lvj##j#.",
+		"#p##ivvijlljjjwp#",
+		".#..#vijwwwwwww#.",
+		"....#pp####pp#...",
+		".....##....##...."
+	],[
+		".................",
+		".................",
+		"..##.............",
+		".#p#.............",
+		".#p#..##.........",
+		"..#p##wx#........",
+		"...##wxsb#.......",
+		"....#xsbb###.....",
+		".....#sb#jw#.....",
+		"....##yu#lp###...",
+		"....#llv#lvjjj#..",
+		".....#########..."
+	]],
 	"bat":[[
 		"..##.....##..",
 		".#b#.....#b#.",
@@ -294,6 +348,66 @@ func draw(g,id:String,p:Vector2,scale_px:int,tint:Color,face_left:bool,frame:int
 		textures[id]=[]
 		for rows in FRAMES[id]: textures[id].append(_texture(rows))
 	g.sprite(textures[id][frame],p,scale_px,tint,face_left)
+
+func _mouse_path(g,a:Vector2,b:Vector2):
+	if a.distance_squared_to(b)<84*84: return
+	var center=a.lerp(b,0.5)
+	var axis=a.direction_to(b)
+	if not g.subtle:
+		g.draw_dashed_line(a+axis*30,b-axis*22,Color(g.night_art.ICE,0.46),2,5)
+	if center.distance_squared_to(g.hero)>28*28:
+		g.night.forms.chevron(g,center.round(),axis,6,g.night_art.ICE)
+
+func mouse(g,e,p,tint,pose):
+	var state=e.mouse_state
+	if state=="escaped": return
+	var ice=g.night_art.ICE
+	# The hollow turn and the suspended crystal are distinct from loose XP.
+	var goal=e.lock+Vector2.UP*56
+	if goal.distance_squared_to(g.hero)<38*38: goal=e.lock+Vector2.DOWN*56
+	g.sprite(g.night_art.stamps[0],goal,2)
+	var inward=goal.direction_to(e.lock)
+	g.night.forms.chevron(g,goal+inward*23,inward,6,ice)
+	if not e.mouse_turned:
+		var turn=e.mouse_turn
+		_mouse_path(g,e.launch if state=="approach" else e.p,turn)
+		_mouse_path(g,turn,e.lock)
+		if not e.mouse_blocked and turn.distance_squared_to(e.p)>26*26:
+			var reach=g.night.creatures.by_id.mouse.catch_radius
+			if turn.distance_squared_to(g.hero)<=reach*reach:
+				for dir in [Vector2.RIGHT,Vector2.LEFT,Vector2.UP,Vector2.DOWN]:
+					g.night.forms.chevron(g,turn+dir*reach,-dir,6,g.GOLD)
+			else:
+				g.diamond(turn,15,g.INK)
+				g.diamond(turn,12,ice)
+				g.diamond(turn,8,g.INK)
+				g.diamond(turn,3,g.WHITE)
+	else:
+		_mouse_path(g,e.p,e.lock)
+	if state=="stumble":
+		pose=2
+		for side in [-1,1]:
+			var lift=0 if g.subtle else roundi(3*sin(g.elapsed*19))*side
+			var star=(p+Vector2(side*22,-19+lift)).round()
+			g.diamond(star,6,g.INK)
+			g.diamond(star,4,g.GOLD)
+	elif state=="hide":
+		pose=3
+	elif state=="pause":
+		pose=1
+	elif e.ice<=0:
+		pose=int(g.elapsed*12+e.phase)%2
+		if not g.subtle:
+			for i in 3:
+				var age=fposmod(g.elapsed*5+i/3.0,1.0)
+				var dust=(e.p-e.dir*(20+age*34)+Vector2.DOWN*(6-i*5)).round()
+				g.draw_rect(Rect2(dust,Vector2(4,4)),Color(ice,1.0-age))
+	# Separate the pale crystal from lit foliage without hiding the patch rim.
+	if state in ["pause","hide","approach"]:
+		g.draw_circle(p,25,Color(g.INK,0.84))
+		for side in [-1,1]:
+			g.night.forms.chevron(g,p+Vector2(29*side,0),Vector2.LEFT*side,6,ice)
+	draw(g,"mouse",p,3,tint,e.dir.x<0,pose)
 
 # Frames 0 and 1 are also used in the bestiary.
 func bat(g,e,p,tint,pose):

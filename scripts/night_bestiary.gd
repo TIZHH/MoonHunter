@@ -56,20 +56,17 @@ func _details(g,row,index):
 	g.label("动作",734,420,22,Color("ff909e"),true)
 	g.label(row.action,704,464,22,g.WHITE)
 	g.diamond(Vector2(714,521),7,g.MINT)
-	g.label("躲法",734,529,22,g.MINT,true)
+	g.label("拦截" if row.id=="mouse" else "躲法",734,529,22,g.MINT,true)
 	g.label(row.tip,704,573,22,g.WHITE)
 
 func draw(g,rows:Array,selected:int):
 	g.label("怪物图鉴",64,96,41,g.WHITE,true)
 	g.diamond(Vector2(253,81),5,g.RED)
 	g.label("萤火林",274,91,23,g.GOLD,true)
+	g.mid("点击图标查看    ←   →   切换",530,86,19,g.PALE)
+	if has_duet(rows[selected]):
+		g.button(Rect2(754,50,228,55),"镰铃连战   Enter","creature_duet",0,true)
 	g.button(Rect2(1006,50,210,55),"返回准备页   Esc","creature_back")
 	for i in rows.size():
 		_tile(g,rows[i],i,i==selected)
-	if has_duet(rows[selected]):
-		g.mid("←   →   切换",532,521,19,g.PALE)
-		g.button(Rect2(418,548,228,56),"镰铃连战   Enter","creature_duet",0,true)
-	else:
-		g.mid("点击图标查看",532,537,19,g.PALE)
-		g.mid("←   →   切换",532,578,22,g.WHITE,true)
 	_details(g,rows[selected],selected)

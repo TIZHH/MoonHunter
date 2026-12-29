@@ -71,6 +71,16 @@ func drop(g,e):
 	var room=g.FIELD.grow(-rules.inset)
 	var p=e.p.clamp(room.position,room.end)
 	_place(XP,p)
+	if e.get("species","")=="mouse":
+		var r=g.night.creatures.by_id.mouse
+		# Use the existing pool, including merging at its reservation limit.
+		# Neither pity counter nor the drop RNG advances for the bonus.
+		for i in int(r.bonus):
+			var offset=Vector2.from_angle(TAU*i/r.bonus)*r.scatter
+			_place(XP,(p+offset).clamp(room.position,room.end))
+		g.night.creatures.hint="逐晶鼠 · 额外蓝晶 +%d"%int(r.bonus)
+		g.night.creatures.until=g.elapsed+r.notice
+		g.play_fx("lantern")
 	# Elites pay independently, without resetting a nearly guaranteed normal drop.
 	if e.get("night_elite",false):
 		_place(GOLD,p)

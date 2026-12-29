@@ -102,4 +102,7 @@ static func valid(g,s) -> bool:
 		if not g.RunSave._integer(amount,0,left): return false
 		left-=amount
 	if left!=0 or not night.loot.valid(s.loot): return false
-	return s.loot.totals[0]<=s.kills
+	if s.loot.totals[0]<=s.kills: return true
+	# A single scheduled mouse can pay a bounded bonus on top of its kill.
+	var mouse=night.creatures.by_id.mouse
+	return s.night_version>=4 and s.kills>0 and s.elapsed>=mouse.start and s.loot.totals[0]<=s.kills+int(mouse.bonus)

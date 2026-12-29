@@ -273,6 +273,19 @@ func _can_add_lantern(g):
 		total+=1
 	return total<g.night.creatures.rules.limit
 
+# Enter behind the farther patch. Try the other end if the lane is full.
+func _mouse_site(g,room):
+	if not g.glade.active: return null
+	var patches=g.glade.patches
+	var far=0 if g.hero.distance_squared_to(patches[0])>=g.hero.distance_squared_to(patches[1]) else 1
+	for i in [far,1-far]:
+		var axis=patches[1-i].direction_to(patches[i])
+		for gap in g.night.creatures.by_id.mouse.approach:
+			var p=patches[i]+axis*gap
+			if not room.has_point(p) or p.distance_squared_to(g.hero)<_layout.rules.safe**2: continue
+			if _layout._free(g,p,0): return p
+	return null
+
 # On the first jump, leave a clear walk to the nearer patch. A runner
 # approaches from behind so moving to the plant also opens a retreat.
 func _spider_sites(g,room):
@@ -509,6 +522,10 @@ func pack(g):
 	var rank=_minute==r.minute and index>=0 and index<r.rows.size()
 	if rank and (index%2==0 or _anchor==Vector2.ZERO): _anchor=g.hero
 	var species="" if king or escort!=null or rank else g.night.creatures.choose(g,_minute,_batch,previous,_due)
+	var mouse_site=null
+	if species=="mouse":
+		mouse_site=_mouse_site(g,room)
+		if mouse_site==null: species=""
 	var debut={}
 	if species=="bat" and count==2 and previous<g.night.creatures.by_id.bat.start:
 		debut=_guarded_sites(g,room,rules.bat_intro,count)
@@ -557,7 +574,10 @@ func pack(g):
 		var kind=0 if plain_flank else int(pattern.kinds[(_cursor+i)%pattern.kinds.size()])
 		if (kind==3 and armored) or (kind>0 and _alive[kind]>=pattern.caps[kind-1]): kind=0
 		var point=null
-		if not bat_sites.is_empty():
+		if i==0 and mouse_site!=null:
+			kind=0
+			point=mouse_site
+		elif not bat_sites.is_empty():
 			kind=0
 			point=bat_sites[i]
 		elif not wing_sites.is_empty():

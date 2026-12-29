@@ -152,7 +152,7 @@ func _schedule():
 			check(g.elapsed>=species.by_id[id].start and e.p.distance_to(g.hero)>=245 and not e.has("night_elite"),"safe debut "+id)
 		if packs>1000: check(false,"schedule stuck");break
 	print("first ",first," counts ",counts)
-	check(first.size()==8,"all eight new creatures appear")
+	check(first.size()==9 and counts.get("mouse",0)==1,"all nine species, one mouse per night")
 	for id in first: check(first[id]-species.by_id[id].start<=3,"timely debut "+id)
 	g.enemies.clear()
 	for id in ["bat","bat","beetle","spider","moth","mantis","oracle"]: _spawn(id,250)
@@ -177,11 +177,11 @@ func _gallery():
 	var before=g.checkpoint.duplicate(true)
 	await snap("n135_ready")
 	key(KEY_B)
-	check(g.mode=="creatures" and species.rows.size()==13,"field guide")
+	check(g.mode=="creatures" and species.rows.size()==14,"field guide")
 	key(KEY_LEFT)
 	key(KEY_RIGHT)
 	check(g.creature_index==5,"arrow keys")
-	for i in [5,6,12]:
+	for i in [5,6,12,13]:
 		g.activate("creature_pick",i)
 		await snap("n135_book_"+str(i))
 	key(KEY_ESCAPE)

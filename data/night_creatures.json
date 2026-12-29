@@ -44,6 +44,9 @@
       "grass_hold":1.45,"grass_flash":0.38,"grass_notice":1.1},
     {"id":"oracle","name":"咒铃师","start":792,"role":"封路","action":"在你脚下画一个空心红环","tip":"守住环心反击，雷塔也能守",
       "hp":43,"speed":63,"body":16,"cap":1,"delay":0.74,"windup":1.26,"reach":465,"hold":276,"inner":59,"radius":154,"cooldown":4.3,
-      "guard_time":0.45,"return_damage":42,"stagger":0.85,"breath":0.45,"trail":0.40,"stop":0.035,"notice":1.10}
+      "guard_time":0.45,"return_damage":42,"stagger":0.85,"breath":0.45,"trail":0.40,"stop":0.035,"notice":1.10},
+    {"id":"mouse","name":"逐晶鼠","start":171,"role":"带晶逃跑","action":"背着蓝晶跑向另一边的萤草","tip":"抢到菱形处拦住它，击杀多掉蓝晶",
+      "hp":94,"speed":173,"body":12,"cap":1,"approach":[86,140,200],"bend":104,
+      "pause":0.45,"stumble":1.28,"hide":0.33,"catch_radius":32,"bonus":4,"scatter":26,"notice":1.1}
   ]
 }

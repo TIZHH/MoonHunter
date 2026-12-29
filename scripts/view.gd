@@ -684,6 +684,7 @@ func draw_monster(e):
 		if e.get("snared_until",0)>elapsed: pose=0
 		var skin="beetle_open" if e.get("shell_until",0)>elapsed else e.species
 		if skin=="bat": creature_art.bat(self,e,p,tint,pose)
+		elif skin=="mouse": creature_art.mouse(self,e,p,tint,pose)
 		else: creature_art.draw(self,skin,p,3,tint,e.dir.x<0,pose)
 		if e.get("wing_order",0)>0: creature_cues.wing_order(self,e)
 		if skin=="beetle":
