@@ -21,7 +21,7 @@ verify_suite() {
     echo "PASS $log"
 }
 
-for suite in night_play night_weapons night_paths night_talents night_forms night_reactions night_range night_flank night_hammer night_hammer_shell night_hammer_tower night_creatures night_pincer night_escape night_escort night_crossfire night_clash night_king night_king_hunt night_recap night_shell night_snare night_web night_web_burn night_web_drill night_heal_cut night_tower_cut night_arrow_cut night_reaver night_reaver_cut night_reaver_drill night_arrow_drill night_frost_fuse night_tower_fuse night_panther_lane night_grass_ember night_grass_shatter night_fox_parry night_fox_return night_wire_charge night_double_charge night_fire_charge night_wings night_fire_guard night_sweep night_chime night_duet night_sweep_grass night_bat night_bat_shell night_mouse night_mouse_wall night_ember; do
+for suite in night_play night_weapons night_paths night_talents night_forms night_reactions night_range night_flank night_hammer night_hammer_shell night_hammer_tower night_hammer_drill night_creatures night_pincer night_escape night_escort night_crossfire night_clash night_king night_king_hunt night_recap night_shell night_snare night_web night_web_burn night_web_drill night_heal_cut night_tower_cut night_arrow_cut night_reaver night_reaver_cut night_reaver_drill night_arrow_drill night_frost_fuse night_tower_fuse night_panther_lane night_grass_ember night_grass_shatter night_fox_parry night_fox_return night_wire_charge night_double_charge night_fire_charge night_wings night_fire_guard night_sweep night_chime night_duet night_sweep_grass night_bat night_bat_shell night_mouse night_mouse_wall night_ember; do
     verify_suite "$suite" --headless --quit-after 400
 done
 if [[ ${1:-} == --window ]]; then
@@ -34,6 +34,7 @@ if [[ ${1:-} == --window ]]; then
     verify_suite night_hammer "${args[@]}" --audio-driver Dummy
     verify_suite night_hammer_shell "${args[@]}" --audio-driver Dummy
     verify_suite night_hammer_tower "${args[@]}" --audio-driver Dummy
+    verify_suite night_hammer_drill "${args[@]}" --audio-driver Dummy
     verify_suite night_creatures "${args[@]}" --audio-driver Dummy
     verify_suite night_pincer "${args[@]}" --audio-driver Dummy
     verify_suite night_escape "${args[@]}" --audio-driver Dummy

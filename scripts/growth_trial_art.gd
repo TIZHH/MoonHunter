@@ -283,32 +283,74 @@ func _showcase(g):
 func _hammer(g):
 	var h=g.night.hammer
 	var guard=g.trainer
-	var title="借锤开路"
-	var tip="等追兵靠近。红圈出现时，按住 W 或 S 走出去。"
+	var title="借锤破盾"
+	var tip="等盾甲虫靠近。红圈亮起，按住 W 或 S 走出去。"
 	var hue=g.GOLD
 	if h.landed>=0:
 		if h.caught:
 			title="被锤子砸中了"
-			tip="红圈一出现就往上或往下走，别等锤子落地。按 R 重试。"
+			tip="按 R 重试。放塔后也要马上出圈。" if h.shock_at>=0 else "按 R 重试。红圈一亮就按住 W 或 S 走出去。"
 			hue=g.RED
+		elif g.night.creatures.shell_source=="hammer_shell":
+			title="借锤破盾 · 推开追兵" if h.scattered else "借锤破盾成功"
+			hue=g.MINT
+			var left=g.drill_beetle.shell_until-g.elapsed
+			if h.shock_shell!=null:
+				title="雷塔借锤 · 两段反击"
+				hue=g.HUES[g.STAG]
+			if h.shock_shell!=null and g.elapsed-h.shock_at<g.night.thunder.rules.hammer.flash:
+				tip="紫电打回重甲，青电追击破盾的甲虫。"
+			elif g.hammer_follow>=0:
+				title=("雷塔借锤" if h.shock_shell!=null else "借锤破盾")+" · "+g.MASKS[g.hammer_follow]+"追击成功"
+				tip="普攻击中了破盾的甲虫。按 R 再试，Tab 练包夹。"
+				hue=g.MINT
+			elif g.drill_beetle.hp<=0:
+				tip="盾甲虫已倒下。按 R 再试，Tab 练包夹。"
+			elif left>0:
+				var action="靠近盾甲虫挥刀" if g.current()==g.FOX else "按住左键瞄准盾甲虫"
+				tip="追击还剩 %.1f 秒 · "%(ceilf(left*10)/10)+action
+			else:
+				tip="错过了追击。按 R 重试，趁青色计时条还在时出手。"
+		elif h.shock_at>=0:
+			title="雷塔反击了重甲"
+			tip="按 R 重试。把盾甲虫也引进红圈，就能接上跳电。"
+			hue=g.HUES[g.STAG]
 		elif h.scattered:
-			title="躲开了，重锤帮你推开了追兵！"
-			tip="从缺口走出去。按 R 再试一次，或按 Tab 练包夹。"
+			title="躲开了，重锤推开了追兵"
+			tip="按 R 重试。让盾甲虫留在红圈里才能破盾。"
 			hue=g.MINT
 		else:
-			title="躲开了，追兵也跑出了红圈"
-			tip="按 R 重试，等追兵靠近再引重甲出锤。"
+			title="躲开了，这一锤没能破盾"
+			tip="按 R 重试。先别动，等红圈亮起再走。"
 	elif guard.hp<=0 or guard.pattern>0:
 		tip="重甲没能砸下这一锤。按 R 重试。"
 	elif guard.windup>0:
+		var tower=h.tower(g,guard)!=null
 		if g.in_slam(guard.slam):
 			title="快走出红圈！    %.1f 秒"%(ceilf(guard.windup*10)/10)
-			tip="按住 W 或 S 侧移，不用冲刺。"
+			tip="按住 W 或 S 出圈，让雷塔反击。" if tower else "按住 W 或 S 侧移，不用冲刺。"
+			if not tower and g.dash<=0 and g.night.thunder.hammer_site(g,guard)!=null:
+				var distance=g.night_art._vertical_escape(g,g.hero-guard.slam)
+				var speed=g.hunter.walk_speed*g.free_build.speed()
+				if guard.windup>=distance/speed+g.night.thunder.rules.hammer.react:
+					tip="按 E 放塔，马上按住 W 或 S 出圈。"
 			hue=g.RED
 		else:
 			title="已在圈外"
-			tip="金箭头标出追兵会被推向哪边。"
+			tip="留在圈外，等雷塔反击。" if tower else "金箭头标出追兵会被推向哪边。"
+			if g.night_art.hammer_shell_ready:
+				tip="留在圈外，等雷塔跳电。" if tower else "金色裂盾亮起了，留在圈外等落锤。"
 			hue=g.MINT
+	elif g.night.thunder._near_tower(g,g.hero,g.SLAM_RADIUS)!=null:
+		title="雷塔借锤"
+		tip="在塔旁等红圈，亮起后按住 W 或 S 出圈。"
+		hue=g.HUES[g.STAG]
+	elif g.current()==g.STAG and g.card_cd<=0:
+		title="雷塔借锤"
+		tip="先按 E 放塔。红圈亮起后按住 W 或 S 出圈。"
+		hue=g.HUES[g.STAG]
+	elif g.pair[1-g.hand]==g.STAG and g.mask_cd<=0 and g.other_card_cd<=0:
+		tip="按 Q 换鸣鹿，按 E 放塔。红圈亮起再躲开。"
 	g.label(title,30,28,21,hue,true)
 	g.label(tip,30,53,17,g.WHITE)
 
@@ -702,7 +744,7 @@ func _practice_controls(g):
 	elif g.crossfire_drill: next="破甲"
 	elif g.clash_drill: next="换面"
 	g.button(Rect2(533,9,155,46),"练"+next+"  Tab","trial_lesson")
-	var wait="%.1f 秒"%g.mask_cd if g.mask_cd>0 else "Q"
+	var wait="%.1f 秒"%(ceilf(g.mask_cd*10)/10) if g.mask_cd>0 else "Q"
 	if g.pincer_result!=0:
 		g.mid("击杀   %d"%g.kills,792,39,19,g.WHITE,true)
 	else:

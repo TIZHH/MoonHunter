@@ -979,7 +979,7 @@ func draw_effect(f):
 					if absf(x-patch.x)<170 and absf(y-patch.y+66)<62:
 						x=clampf(patch.x+190*signf(patch.x-CENTER.x),106,1174)
 						break
-			if night.active and elapsed-night.creatures.shell_at<night.creatures.by_id.beetle.opening:
+			if elapsed-night.creatures.shell_at<night.creatures.by_id.beetle.opening:
 				for beetle in enemies:
 					if beetle.get("shell_until",0)<=elapsed: continue
 					if absf(x-beetle.p.x)<116 and absf(y-beetle.p.y)<90:
@@ -1578,7 +1578,7 @@ func draw_fight():
 	for f in effects:
 		if f.k in ["reaction","critical","chain_label"]: has_reaction=true
 		else: draw_effect(f)
-	if night.active and elapsed-night.hammer.shock_at<night.thunder.rules.hammer.flash:
+	if elapsed-night.hammer.shock_at<night.thunder.rules.hammer.flash:
 		impact_art.draw_hammer_shock(self,night.hammer)
 	if has_reaction:
 		for f in effects:
@@ -1914,7 +1914,7 @@ func draw_warning(e):
 		if counter: countdown=minf(r-6,countdown)
 		draw_circle(p,r,Color(RED,0.15 if inside else 0.08))
 		# Keep the hammer's full danger boundary above the break preview.
-		if counter and night.active and e.windup>0:
+		if counter and night.hammer.allows_counters(self,e) and e.windup>0:
 			impact_art.draw_hammer_charge(self,e)
 			night_art.hammer_shell_ready=creature_cues.hammer_shields(self,e)
 		draw_arc(p,r,0,TAU,48,INK,8)

@@ -31,6 +31,13 @@ func reset():
 func enabled(g,guard):
 	return (g.night.active or guard.get("practice_hammer",false)) and guard.k==3 and guard.get("night_elite",false) and guard.pattern==0 and guard.hp>0
 
+# Escort and clash trainers also use the first slam. Only the dedicated
+# lesson rehearses the shield and tower without starting a real hunt.
+func allows_counters(g,guard) -> bool:
+	if guard.get("practice_hammer",false):
+		return not g.night.active and guard.get("hammer_lesson",false)
+	return g.night.active
+
 func can_raise(g):
 	if not g.night.active: return true
 	if g.night.creatures.reaver.dangerous(): return false
@@ -52,15 +59,15 @@ func in_blast(g,point,e):
 # Lock only the ground. A shield can leave the circle or crack from a
 # different counter between the preview and the first hammer landing.
 func can_break(g,guard,e) -> bool:
-	if not g.night.active or not g.night.creatures._armored(g,e): return false
-	if not guard.has("slam") or not enabled(g,guard) or guard.get("practice_hammer",false): return false
+	if not g.night.creatures._armored(g,e): return false
+	if not guard.has("slam") or not enabled(g,guard) or not allows_counters(g,guard): return false
 	return e.p.distance_squared_to(guard.slam)<=g.SLAM_RADIUS*g.SLAM_RADIUS
 
 # Zones expire before enemies act. Round a live warning up to the actual
 # 60 Hz impact frame. At impact only the post's remaining life matters.
 func tower(g,guard):
-	if not g.night.active or not guard.has("slam") or not enabled(g,guard): return null
-	if guard.get("practice_hammer",false) or guard.has("tower_returned"): return null
+	if not guard.has("slam") or not enabled(g,guard): return null
+	if not allows_counters(g,guard) or guard.has("tower_returned"): return null
 	var delay=maxf(0,ceilf(guard.windup*60)/60.0)
 	var nearest=null
 	var best=INF

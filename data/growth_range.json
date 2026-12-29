@@ -13,7 +13,8 @@
   },
   "hammer_drill": {
     "guard_x": 296, "guard_speed": 49, "delay": 3.0,
-    "offsets": [[-153,-143],[-207,0],[-153,143]], "speed": 47, "hp": 240
+    "beetle_x": 232, "beetle_health": 3.0,
+    "offsets": [[-199,-94],[-199,94]], "speed": 47, "hp": 240
   },
   "pincer_drill": {
     "exit_x": 204, "exit_half_height": 90

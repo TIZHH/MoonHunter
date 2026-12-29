@@ -42,6 +42,8 @@ var pincer_result=0
 var pincer_batch=0
 var trainer=null
 var drill_archer=null
+var drill_beetle=null
+var hammer_follow=-1
 var restarts=0
 var _snapshot={}
 var _refill_at=INF
@@ -144,6 +146,8 @@ func _restart_range():
 		_next_round=_incoming.first
 	trainer=null
 	drill_archer=null
+	drill_beetle=null
+	hammer_follow=-1
 	pincer_batch=0
 	pincer_result=0
 	night.creatures.reset()
@@ -227,7 +231,14 @@ func _place_hammer():
 		runner.speed=r.speed
 		runner.hp=r.hp
 		runner.maxhp=r.hp
-	if not crossfire_drill: return
+	if hammer_drill:
+		# Approach opposite the runners, keeping both vertical exits open.
+		# At lock the shield is just inside the rim, in front of the guard.
+		trainer.hammer_lesson=true
+		drill_beetle=spawn(0,CENTER+Vector2.RIGHT*r.beetle_x)
+		night.creatures.assign(self,drill_beetle,"beetle",r.beetle_health,r.speed/night.creatures.by_id.beetle.speed)
+		drill_beetle.hammer_beetle=true
+		return
 	night.director.next_panther=INF
 	trainer.volley_guard=true
 	drill_archer=spawn(2,CENTER+Vector2(r.archer[0],r.archer[1]))
@@ -291,6 +302,12 @@ func attack(mask,p,dir,index,mult,element,plus,controlled,profile=null):
 func hit(e,base,mask,element=-1,plus=false,origin=null,weapon_shot=false,prior_fire=null):
 	if _watch_swing and weapon_swing and e.hp>0 and mask==offer[0]:
 		opening_hits.append(e)
+	# The tower's arc and E cannot complete the weapon follow-up for the player.
+	if hammer_drill and hammer_follow<0 and (weapon_shot or weapon_swing) and is_same(e,drill_beetle):
+		if e.hp>0 and not night.hammer.caught and e.get("shell_until",0)>elapsed:
+			hammer_follow=mask
+			fx("ring",e.p,MINT,0.26,e.r+16)
+			play_fx("ready")
 	super.hit(e,base,mask,element,plus,origin,weapon_shot,prior_fire)
 
 func opening_linked() -> bool:

@@ -4073,7 +4073,7 @@ func update_enemy(e,dt,lure):
 				if first: night.hammer.strike(self,e)
 				# Even lethal feedback cannot cancel a hammer already on the ground.
 				strike_ground(e.slam)
-				if first and night.active: night.hammer.discharge(self,e)
+				if first: night.hammer.discharge(self,e)
 			elif e.rays.is_empty():
 				e.charge=charge_length(e.p,e.dir)
 			else:

@@ -45,7 +45,7 @@ func _near_tower(g,p,reach):
 # Predict placement without changing aggro or snapping the cast to the hammer.
 # The same merge can turn a good throw into a refresh outside the circle.
 func hammer_site(g,guard):
-	if not g.night.active or g.current()!=g.STAG or g.card_cd>0 or guard.windup<=0: return null
+	if not g.night.hammer.allows_counters(g,guard) or g.current()!=g.STAG or g.card_cd>0 or guard.windup<=0: return null
 	var card=g.next_card()
 	var point=g.hero
 	if card==g.THROW:

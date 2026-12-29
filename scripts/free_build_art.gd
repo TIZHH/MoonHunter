@@ -340,7 +340,7 @@ func _hand(g,i,x):
 			g.draw_rect(cell,Color(g.MINT,1-age),false,2)
 			color=g.MINT
 	g.mid(state,x+381,676,17,color,true)
-	var action="上场" if active else ("Q 换面" if g.mask_cd<=0 else "Q %.1f"%g.mask_cd)
+	var action="上场" if active else ("Q 换面" if g.mask_cd<=0 else "Q %.1f"%(ceilf(g.mask_cd*10)/10))
 	var chance=g.swap_cue and mask==g.WOLF
 	if chance: action="首枪" if active else "Q 碎冰"
 	g.label(action,x+79,702,16,g.GOLD if chance else g.PALE,chance)
