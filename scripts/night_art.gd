@@ -323,43 +323,87 @@ func _inspect(g,i,x):
 		return true
 	return false
 
-func _summary(g,finished):
+func pause(g):
+	g.draw_rect(g.SCREEN,Color("030916af"))
 	g.buttons.clear()
 	g.box(Rect2(95,48,1090,623),Color("0b142b"),g.BLUE)
-	var title="战斗暂停"
-	if finished: title="守住萤火林" if g.win else "狩猎结束"
-	g.label(title,137,123,32,g.MINT if finished and g.win else g.WHITE,true)
-	var survived=g.night.rules.duration if finished and g.win else floorf(g.elapsed)
-	g.label("生存   "+_clock(survived),485,119,21,g.WHITE,true)
+	g.label("战斗暂停",137,123,32,g.WHITE,true)
+	g.label("生存   "+_clock(floorf(g.elapsed)),485,119,21,g.WHITE,true)
 	g.label("等级   %d"%g.night.level,748,119,20,ICE,true)
 	g.label("击杀   %d"%g.kills,970,119,20,g.GOLD,true)
 	var ui=g.free_build_art
 	for i in 2: ui._summary_mask(g,i,137+i*516)
 	ui.night_stats(g)
 	g.draw_rect(Rect2(137,488,1006,2),g.BLUE)
-	if finished:
-		var collected=g.night.loot.totals.duplicate()
-		for item in g.night.loot.active: collected[item.kind]-=item.value
-		for i in 3:
-			var x=395+i*245
-			g.sprite(stamps[i],Vector2(x-67,531),2)
-			g.label(["蓝晶","金星","红心"][i]+"   × %d"%collected[i],x-44,538,19,g.WHITE,true)
-		g.button(Rect2(222,575,378,60),"返回标题   Esc / T","free_leave")
-		g.button(Rect2(629,575,427,60),"重新开始   R","free_retry",0,true)
-	else:
-		if not _inspect(g,0,137) and not _inspect(g,1,653):
-			var tip="鼠标移到 E 技能或已学的被动上，查看效果"
-			if g.CROW in g.pair and g.WOLF in g.pair:
-				tip="霜鸦减速后按 Q，烬狼近射第一枪能炸开追兵    ·    鼠标移到 E 或被动上看效果"
-			g.mid(tip,640,520,19,g.WHITE,true)
-			var combo=g.bond.combo(g)
-			g.mid("普攻命中 %d 轮后，下次冲刺触发%s    ·    %s"%[g.bond.rules.interval,combo.name,combo.tip],640,550,17,g.PALE)
-		g.button(Rect2(222,575,378,60),"返回标题   T","free_leave")
-		g.button(Rect2(629,575,427,60),"继续战斗   Esc","resume",0,true)
+	if not _inspect(g,0,137) and not _inspect(g,1,653):
+		var tip="鼠标移到 E 技能或已学的被动上，查看效果"
+		if g.CROW in g.pair and g.WOLF in g.pair:
+			tip="霜鸦减速后按 Q，烬狼近射第一枪能炸开追兵    ·    鼠标移到 E 或被动上看效果"
+		g.mid(tip,640,520,19,g.WHITE,true)
+		var combo=g.bond.combo(g)
+		g.mid("普攻命中 %d 轮后，下次冲刺触发%s    ·    %s"%[g.bond.rules.interval,combo.name,combo.tip],640,550,17,g.PALE)
+	g.button(Rect2(222,575,378,60),"返回标题   T","free_leave")
+	g.button(Rect2(629,575,427,60),"继续战斗   Esc","resume",0,true)
 
-func pause(g):
-	g.draw_rect(g.SCREEN,Color("030916af"))
-	_summary(g,false)
+func _report_mask(g,i,total,percent):
+	# Credits follow the mask that caused each hit, including off-field damage.
+	var mask=g.starting_pair[i]
+	var amount=g.dealt[mask]
+	var tint=g.HUES[mask]
+	var x=137+i*516
+	g.draw_rect(Rect2(x,221,490,170),Color(tint,0.075))
+	g.draw_rect(Rect2(x,221,490,3),tint)
+	var face=Vector2(x+78,307)
+	g.draw_circle(face,60,Color(tint,0.09))
+	g.sprite(g.players[mask],face,6,Color.WHITE,i==1)
+	g.label(g.MASKS[mask],x+155,271,28,tint,true)
+	var lead="续玩首发" if g.night.recap.partial else "首发"
+	g.label(lead if i==0 else "搭档",x+230,269,17,g.PALE)
+	g.label(g.free_build_art.night_weapon(g,mask).name,x+335,269,18,g.WHITE,true)
+	var number=String.num(amount,1).trim_suffix(".0")
+	if amount>0 and number=="0": number="< 0.1"
+	g.label(number,x+155,325,35 if number.length()<=9 else 23,g.WHITE,true)
+	g.draw_rect(Rect2(x+155,346,307,12),g.INK)
+	if total<=0: return
+	var share=amount/float(total)
+	g.mid("%.1f%%"%percent,x+417,323,22,tint,true)
+	if amount<=0: return
+	var width=maxi(1,roundi(307*share))
+	g.draw_rect(Rect2(x+155,346,width,12),tint)
+	g.draw_rect(Rect2(x+155,346,width,3),tint.lightened(0.55))
+
+func _report_line(g,y,title,text,tint):
+	g.diamond(Vector2(153,y-7),6,tint)
+	g.label(title,178,y,20,tint,true)
+	g.label(text,306,y,21,g.WHITE,true)
 
 func result(g):
-	_summary(g,true)
+	g.buttons.clear()
+	g.box(Rect2(95,48,1090,623),Color("0b142b"),g.BLUE)
+	var recap=g.night.recap
+	var cause=not g.win and not g.last_hit.is_empty()
+	g.label("守住萤火林" if g.win else "狩猎结束",137,111 if cause else 126,37,g.MINT if g.win else g.WHITE,true)
+	if g.win: g.sprite(stamps[3],Vector2(360,111),4)
+	elif cause: g.label("最后一击   ·   "+g.last_hit,140,144,18,g.RED.lightened(0.3),true)
+	var time=g.night.rules.duration if g.win else floorf(g.elapsed)
+	var stats=[_clock(time),str(g.night.level),str(g.kills)]
+	for i in 3:
+		var x=629+i*204
+		g.mid(["生存","等级","击杀"][i],x,96,17,g.PALE)
+		g.mid(stats[i],x,135,29,[g.WHITE,ICE,g.GOLD][i],true)
+	g.draw_rect(Rect2(137,163,1006,2),g.BLUE)
+	g.label("面具伤害",137,202,20,g.WHITE,true)
+	g.label("上场与后备合计",246,201,17,g.PALE)
+	if recap.partial: g.label("仅计续玩后的伤害与配合",924,201,17,g.GOLD,true)
+	var lead=g.dealt[g.starting_pair[0]]
+	var total=lead+g.dealt[g.starting_pair[1]]
+	var percent=roundf(1000.0*lead/total)/10.0 if total>0 else 0.0
+	_report_mask(g,0,total,percent)
+	_report_mask(g,1,total,100.0-percent)
+	var highlight=recap.highlight(g)
+	if not highlight.is_empty():
+		_report_line(g,453,"本局配合",highlight,g.MINT)
+	_report_line(g,485 if highlight.is_empty() else 515,"下局试试",recap.tip(g),g.GOLD)
+	g.button(Rect2(137,575,253,60),"返回标题   Esc","title")
+	g.button(Rect2(410,575,292,60),"换搭档   Tab","night_repick")
+	g.button(Rect2(722,575,421,60),"原搭档再战   R","night_retry",0,true)

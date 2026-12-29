@@ -64,6 +64,7 @@ func _counter(kill,lethal=false):
 	frames(8)
 	check(g.hp==6 and g.card_cd<=0 and g.other_card_cd>0,"avoid both attacks and recover only active E")
 	check(k.rewarded and n.gold==1 and n.loot.totals[1]==0 and g.kills==0,"counter star bypasses drop pity")
+	check(n.recap.event=="grass","recap credits real interception")
 	check(g.mode=="fight" and k.defer_choices(),"opening is playable before choosing")
 	if kill:
 		await _capture("stun")

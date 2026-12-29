@@ -228,10 +228,22 @@ func launch_wave():
 	update_roads()
 	free_build.apply(self)
 	starting_pair=pair.duplicate()
+	if night.active and free_build.edit==1: starting_pair.reverse()
 	accumulator=0.0
 	start_wave()
 	if free_build.edit==1: exchange_decks()
 	save_boundary()
+
+func _replay_night(immediate):
+	if mode!="free_result" or not night.active: return
+	# Preserve the menu's pair order (used by Tab), not the last active hand.
+	var partners=pair.duplicate()
+	var lead=pair.find(starting_pair[0])
+	new_hunt(true)
+	pair=partners
+	free_build.edit=lead
+	hover=Vector2(-1,-1)
+	if immediate: launch_wave()
 
 func camp_action(action,v):
 	if night.active and action not in ["free_start","free_pair","free_edit"]: return
@@ -372,7 +384,9 @@ func activate(action,v=0,_right=false):
 			update_roads()
 			save_boundary()
 		"free_retry":
-			if mode=="free_result": new_hunt(night.active)
+			if mode=="free_result" and not night.active: new_hunt()
+		"night_retry","night_repick":
+			_replay_night(action=="night_retry")
 		"help","settings": mode=action
 		"pause":
 			if mode=="fight":
@@ -543,8 +557,11 @@ func _input(event):
 		return
 	match mode:
 		"free_result":
-			if k==KEY_ENTER and win: activate("free_continue")
-			if k==KEY_R: activate("free_retry")
+			if night.active:
+				if k==KEY_R: activate("night_retry")
+				if k==KEY_TAB: activate("night_repick")
+			elif k==KEY_ENTER and win: activate("free_continue")
+			elif k==KEY_R: activate("free_retry")
 			if k in [KEY_ESCAPE,KEY_T]: activate("title")
 		"title":
 			var actions=title_actions()

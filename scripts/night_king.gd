@@ -172,6 +172,7 @@ func tick(g,dt):
 				if g.night.active and not rewarded:
 					rewarded=true
 					g.night.add_gold(g)
+					g.night.recap.record(g,"wire" if field.wire_trip else "grass")
 					g.fx("king_star",foe.p,g.GOLD,0.55,0,g.hero)
 				# Only the mask on the field when the trap springs gets its E.
 				g.card_cd=0.0

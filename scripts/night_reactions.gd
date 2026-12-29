@@ -79,6 +79,7 @@ func shatter(g,b,target):
 			e.push=volley.origin.direction_to(e.p)*r.push
 		g.damage(e,r.damage*g.power,false,g.WOLF,center)
 	_near.clear()
+	g.night.recap.record(g,"shatter")
 	g.fx("shatter",center,g.HUES[g.CROW],r.life,r.radius,Vector2.ZERO,b.v.angle())
 	_show(g,center,"碎冰 %d 敌"%splash_count,g.GOLD)
 	g.play_fx("shatter")
@@ -97,6 +98,7 @@ func transfer(g,b,e,hot):
 		if is_same(e,b.ember_source): return 0
 		b.fire_spent=true
 		g.ignite(e,0,b.mask)
+		if e.hp>0: g.night.recap.record(g,"carry")
 		g.fx("carry_fire",e.p,g.FLAME,rules.carry.life,0,b.ember_at)
 		b.erase("ember_source")
 		_show(g,e.p,"穿透传火",g.GOLD)
@@ -112,6 +114,7 @@ func transfer(g,b,e,hot):
 func conduct(g,source,target,hot):
 	if not hot or target==null or target.hp<=0 or g.free_build.ranks.is_empty(): return
 	g.ignite(target,0,g.STAG)
+	g.night.recap.record(g,"relay")
 	g.fx("arc_fire",target.p,g.HUES[g.STAG],rules.jump.life,0,source)
 	_show(g,target.p,"跳电传火",Color("e2bfff"))
 
@@ -122,6 +125,7 @@ func jump(g,source,hot,amount):
 	g.fx("bolt",source.p,g.HUES[g.STAG],0.21,1,other.p)
 	conduct(g,source.p,other,hot)
 	g.damage(other,amount*g.power,false,g.STAG,source.p)
+	g.night.recap.record(g,"storm" if hot else "jump")
 
 # Only real weapon hits reach this function. Crit visuals are coalesced
 # per victim; the damage multiplier is always applied by the weapon.
@@ -151,3 +155,4 @@ func critical(g,e,mask,mult,hot):
 		g.damage(other,blast.damage*g.power,false,mask,e.p)
 		count+=1
 		if count>=blast.limit: break
+	if count>0: g.night.recap.record(g,"flare")

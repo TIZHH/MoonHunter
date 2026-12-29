@@ -262,7 +262,7 @@ func attributes():
 	check(e.hp==168 and f.crit_meter==0,"guaranteed critical hit")
 	f.crit_meter=60
 	var saved=g.RunSave.snapshot(g)
-	check(saved.night_version==3 and saved.stats.size()==10 and g.RunSave.valid(g,saved),"ten-stat V3 save")
+	check(saved.night_version==4 and saved.stats.size()==10 and g.RunSave.valid(g,saved),"ten-stat V4 save")
 	f.crit_meter=0
 	g.new_hunt(true)
 	n.restore(g,saved)
@@ -270,6 +270,10 @@ func attributes():
 	saved.crit_meter=100
 	check(not g.RunSave.valid(g,saved),"reject bad meter")
 	saved.crit_meter=60
+	saved.erase("recap")
+	check(not g.RunSave.valid(g,saved),"V4 requires recap")
+	saved.night_version=3
+	check(g.RunSave.valid(g,saved),"ten-stat V3 checkpoint")
 	saved.night_version=2
 	saved.level=9
 	saved.stats=[1,1,1,1,1,1,1,1]
@@ -279,13 +283,13 @@ func attributes():
 	n.restore(g,saved)
 	check(f.stats==saved.stats+[0,0] and f.crit_meter==60,"V2 retains all points and crit remainder")
 	var upgraded=g.RunSave.snapshot(g)
-	check(upgraded.night_version==3 and g.RunSave.valid(g,upgraded),"V2 can be re-saved as V3")
+	check(upgraded.night_version==4 and g.RunSave.valid(g,upgraded),"V2 can be re-saved as V4")
 	check(g.growth.shape_id(g.CROW)==4,"legacy form retained")
 	upgraded.owned[g.CROW]=[1,2,12]
 	check(g.RunSave.valid(g,upgraded),"migrated level 9 save can learn a new form")
 	upgraded.owned[g.CROW]=[4]
 	upgraded.stats.resize(8)
-	check(not g.RunSave.valid(g,upgraded),"V3 rejects a truncated stat array")
+	check(not g.RunSave.valid(g,upgraded),"V4 rejects a truncated stat array")
 	saved.erase("crit_meter")
 	saved.night_version=1
 	saved.level=5
@@ -295,7 +299,7 @@ func attributes():
 	g.new_hunt(true)
 	n.restore(g,saved)
 	check(f.stats==[4,0,0,0,0,0,0,0,0,0] and f.crit_meter==0 and g.weapon(g.CROW).count==3,"V1 retains points and early form")
-	check(g.RunSave.valid(g,g.RunSave.snapshot(g)),"V1 can be re-saved as V3")
+	check(g.RunSave.valid(g,g.RunSave.snapshot(g)),"V1 can be re-saved as V4")
 	g.new_hunt(false)
 	check(f.stats.size()==4 and g.growth.night_level==0 and f.projectile_size()==1 and f.projectile_speed()==1 and f.instant_haste()==1,"archived rules reset")
 

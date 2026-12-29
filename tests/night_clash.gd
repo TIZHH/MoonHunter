@@ -161,6 +161,7 @@ func _segment():
 			break
 	print("last group ",c.phase," at ",g.elapsed," hp ",g.hp," caught ",c.caught)
 	check(locked and c.phase=="break" and not c.caught and g.hp==8,"last group escaped on foot")
+	check(g.night.recap.event=="clash","real clash recorded")
 	var before=c.charger.hp+c.guard.hp
 	frames(34)
 	check(g.hp==8 and c.hold_warnings(),"room to attack after sidestep")

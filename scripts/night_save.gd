@@ -1,6 +1,6 @@
 extends RefCounted
 
-const VERSION=3
+const VERSION=4
 const FIELDS=["night_version","pair","hunt_seed","kills","hp","elapsed","hand","hero",
 	"card_cd","other_card_cd","mask_cd","dash_cd","stats","mains","links","wind","returns",
 	"ranks","owned","level","xp","loot"]
@@ -11,7 +11,9 @@ static func snapshot(g) -> Dictionary:
 		"night_version":VERSION,"crit_meter":f.crit_meter,"pair":g.pair.duplicate(),"hunt_seed":g.hunt_seed,
 		"kills":g.kills,"hp":g.hp,"elapsed":g.elapsed,"hand":g.hand,"hero":g.hero,
 		"owned":g.growth.owned.duplicate(true),"level":g.night.level,"xp":g.night.xp,
-		"loot":g.night.loot.snapshot()
+		"loot":g.night.loot.snapshot(),
+		"recap":{"lead":g.starting_pair[0],"event":g.night.recap.event,"partial":g.night.recap.partial,
+			"damage":[g.dealt[g.pair[0]],g.dealt[g.pair[1]]]}
 	}
 	for key in ["card_cd","other_card_cd","mask_cd","dash_cd"]:
 		data[key]=maxf(0,g.get(key))
@@ -19,7 +21,7 @@ static func snapshot(g) -> Dictionary:
 		data[key]=f.get(key).duplicate()
 	return data
 
-static func _timer(value,limit) -> bool:
+static func _in_range(value,limit) -> bool:
 	return (value is float or value is int) and is_finite(value) and value>=0 and value<=limit
 
 static func _skills(g,s) -> bool:
@@ -63,24 +65,35 @@ static func _growth(g,s) -> bool:
 		if learned>(limit if s.night_version>=3 else 3): return false
 	return true
 
+static func _recap_valid(g,s) -> bool:
+	var record=s.get("recap")
+	if not record is Dictionary or record.size()!=4: return false
+	if not record.has_all(["lead","damage","event","partial"]): return false
+	if not record.lead is int or record.lead not in s.pair or not record.partial is bool: return false
+	if not g.night.recap.valid(record.event) or not g.RunSave._array(record.damage,2): return false
+	for value in record.damage:
+		if not _in_range(value,1.0e12): return false
+	return true
+
 static func valid(g,s) -> bool:
 	if not s is Dictionary or not s.has_all(FIELDS): return false
 	if not g.RunSave._integer(s.night_version,1,VERSION): return false
 	var legacy=s.night_version==1
-	if s.size()!=FIELDS.size()+int(not legacy): return false
+	if s.size()!=FIELDS.size()+int(not legacy)+int(s.night_version>=4): return false
 	if not legacy and not g.RunSave._integer(s.get("crit_meter"),0,99): return false
 	if not g.RunSave._integer(s.hunt_seed,0,4294967295) or not g.RunSave._integer(s.kills,0,1000000): return false
 	if not g.RunSave._integer(s.hp,1,8) or not g.RunSave._integer(s.hand,0,1): return false
 	var night=g.night
 	# Autosave waits until all pending picks are resolved. It may occur just
 	# after a minute boundary, but never after the last tick of a run.
-	if not _timer(s.elapsed,night.rules.duration) or s.elapsed>=night.rules.duration: return false
+	if not _in_range(s.elapsed,night.rules.duration) or s.elapsed>=night.rules.duration: return false
 	if not s.hero is Vector2 or not s.hero.is_finite() or s.hero!=g.bound(s.hero): return false
-	if not _timer(s.mask_cd,g.MaskPass.rules.switch_seconds) or not _timer(s.dash_cd,g.hunter.dash_cooldown): return false
+	if not _in_range(s.mask_cd,g.MaskPass.rules.switch_seconds) or not _in_range(s.dash_cd,g.hunter.dash_cooldown): return false
 	for key in ["card_cd","other_card_cd"]:
-		if not _timer(s[key],g.hunter.cast_cooldowns[1]): return false
+		if not _in_range(s[key],g.hunter.cast_cooldowns[1]): return false
 	if not g.RunSave._integer(s.level,1,1000) or not g.RunSave._integer(s.xp,0,night.need(s.level)-1): return false
 	if not _skills(g,s) or not _growth(g,s): return false
+	if s.night_version>=4 and not _recap_valid(g,s): return false
 	var count=g.free_build.rules.night_stats.size()
 	if s.night_version<3: count=4 if legacy else 8
 	if not g.RunSave._array(s.stats,count): return false

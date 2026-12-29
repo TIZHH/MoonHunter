@@ -47,6 +47,7 @@ func _assist(g,mask,e,origin,dir,notice,bonus):
 	var color=g.HUES[partner]
 	var target=e if e.hp>0 else g.nearest(e.p,rules.retarget)
 	var point=target.p if target!=null else e.p
+	var before=g.dealt[partner]
 	if notice>0:
 		var tag=("E · " if bonus else "")+g.MASKS[partner]+" · "+rule.name
 		if notice>1: tag+=" ×2"
@@ -67,6 +68,10 @@ func _assist(g,mask,e,origin,dir,notice,bonus):
 			if target!=null: _chain(g,target,rule,false)
 	if target!=null and partner!=g.STAG:
 		g.damage(target,rule.damage*g.power,false,partner)
+	# An empty assist still plays its cue. Credit actual damage, including
+	# lethal hits and lightning that retargets an enemy behind the first.
+	if g.night.active and g.dealt[partner]>before:
+		g.night.recap.record(g,"aid_%d"%partner)
 
 func dash(g,start,finish):
 	if not enabled or not ready or start.is_equal_approx(finish): return false
@@ -83,6 +88,7 @@ func dash(g,start,finish):
 			if first!=null:
 				g.fx("bolt",finish,g.HUES[g.STAG],0.23,1,first.p)
 				_chain(g,first,rule,true)
+				g.night.recap.record(g,"dash_03")
 		"12": _flame_arc(g,finish,start.direction_to(finish),rule)
 		"13","23":
 			# A single field belongs to this pair, never to the active hand.
@@ -129,7 +135,9 @@ func _shatter(g,start,finish,rule):
 		g.damage(e,amount*g.power,false,g.FOX)
 		hits+=1
 		if hits>=rule.limit: break
-	if hits>0: g.impact_time=maxf(g.impact_time,0.035)
+	if hits>0:
+		g.night.recap.record(g,"dash_01")
+		g.impact_time=maxf(g.impact_time,0.035)
 
 func _vortex(g,center,rule):
 	g.fx("pull",center,g.HUES[g.CROW],0.33,rule.radius,center)
@@ -146,6 +154,7 @@ func _vortex(g,center,rule):
 		g.damage(e,rule.damage*g.power,false,g.WOLF)
 		hits+=1
 		if hits>=rule.limit: break
+	if hits>0: g.night.recap.record(g,"dash_02")
 
 func _flame_arc(g,center,dir,rule):
 	var arc=deg_to_rad(rule.degrees)
@@ -160,7 +169,9 @@ func _flame_arc(g,center,dir,rule):
 		g.damage(e,amount*g.power,false,g.FOX)
 		hits+=1
 		if hits>=rule.limit: break
-	if hits>0: g.impact_time=maxf(g.impact_time,0.035)
+	if hits>0:
+		g.night.recap.record(g,"dash_12")
+		g.impact_time=maxf(g.impact_time,0.035)
 
 # Mark the shot spent before removing it. update_shots may be iterating a
 # snapshot when a ranged attack triggers the reserve fox.
@@ -214,6 +225,7 @@ func tick(g,dt):
 	if not enabled or field_left<=0: return
 	var rule=field_rule
 	var guard=g.FOX in g.pair
+	var previous_hits=field_hits
 	pulse_left-=dt
 	if pulse_left<=0:
 		pulse_left=minf(field_left,0.32)
@@ -235,6 +247,8 @@ func tick(g,dt):
 			g.play_fx("parry")
 			field_hits+=1
 	else: _web(g,rule)
+	if previous_hits==0 and field_hits>0:
+		g.night.recap.record(g,"dash_13" if guard else "dash_23")
 	field_left-=dt
 	if field_hits>=rule.limit or field_left<=0:
 		field_left=0

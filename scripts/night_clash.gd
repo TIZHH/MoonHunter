@@ -124,6 +124,7 @@ func cancel(reason="interrupt"):
 
 func _crash(g):
 	_release()
+	g.night.recap.record(g,"clash")
 	guard.pattern=1
 	phase="break"
 	left=rules.stun

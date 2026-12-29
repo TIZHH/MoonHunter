@@ -181,8 +181,7 @@ func start():
 	key(KEY_ENTER)
 	check(g.mode=="free_result","no cycle")
 	key(KEY_R)
-	key(KEY_ENTER)
-	check(n.active and n.level==1 and n.loot.active.is_empty() and f.mains==[-1,-1],"clean retry")
+	check(g.mode=="fight" and n.active and n.level==1 and n.loot.active.is_empty() and f.mains==[-1,-1],"clean one-key retry")
 	g.hp=0
 	frames(1)
 	check(g.mode=="free_result" and not g.win,"defeat")

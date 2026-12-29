@@ -17,6 +17,7 @@ var hammer=preload("res://scripts/night_hammer.gd").new()
 var crossfire=preload("res://scripts/night_crossfire.gd").new()
 var clash=preload("res://scripts/night_clash.gd").new()
 var king=preload("res://scripts/night_king.gd").new()
+var recap=preload("res://scripts/night_recap.gd").new()
 var active=false
 var level=1
 var xp=0
@@ -45,6 +46,7 @@ func weapon(g,mask):
 
 func prepare(g,enabled):
 	active=enabled
+	recap.reset()
 	level=1
 	stat_offers.clear()
 	xp=0
@@ -207,6 +209,10 @@ func finish(g):
 func restore(g,s):
 	g.pair=s.pair.duplicate()
 	g.starting_pair=g.pair.duplicate()
+	# The equipped hand and the opening mask may differ after a Q swap.
+	# Old checkpoints only know the equipped hand, so use it for a retry.
+	var record=s.get("recap",{})
+	if record.get("lead",g.pair[s.hand])==g.pair[1]: g.starting_pair.reverse()
 	g.hunt_seed=s.hunt_seed
 	var f=g.free_build
 	for field in ["stats","mains","links","wind","returns","ranks"]: f.set(field,s[field].duplicate())
@@ -219,6 +225,14 @@ func restore(g,s):
 	f.apply(g)
 	g.start_wave()
 	if s.hand==1: g.exchange_decks()
+	recap.reset()
+	g.dealt.fill(0.0)
+	if record.is_empty():
+		recap.partial=s.elapsed>0
+	else:
+		recap.partial=record.partial
+		recap.event=record.event
+		for i in 2: g.dealt[g.pair[i]]=float(record.damage[i])
 	for field in ["hp","kills","elapsed","hero","card_cd","other_card_cd","mask_cd","dash_cd"]:
 		g.set(field,s[field])
 	g.survived=g.elapsed
