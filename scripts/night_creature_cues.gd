@@ -55,6 +55,23 @@ const SPARK=[
 	".bab...",
 	".bb...."
 ]
+const TOWER_MARK=[
+	"......bbbb...",
+	".b...bwwb..b.",
+	"byb.bwab..byb",
+	"bybbwaabbbbyb",
+	"bybawwaaabbyb",
+	".bybbbawbbyb.",
+	"..bybbabbyb..",
+	"...bbabbbb...",
+	"....bbdbb....",
+	"...bdawadb...",
+	"....bcacb....",
+	"...bdcacdb...",
+	"..bdawwwadb..",
+	".bcccccccccb.",
+	"..bbbbbbbbb.."
+]
 const BELL=[
 	".....bbb.....",
 	"....bawab....",
@@ -79,6 +96,8 @@ var _check:Texture2D
 var _leaf:Texture2D
 var _sweep_leaf:Texture2D
 var _spark:Texture2D
+var _tower_mark:Texture2D
+var _arc_nodes=PackedVector2Array()
 var _feather:Texture2D
 var _fire_guard:Texture2D
 var _gold_feather:Texture2D
@@ -396,6 +415,8 @@ func _heal(g,e,r,left):
 				g.draw_line(corner,foot,g.INK,6)
 				g.draw_line(corner,edge,g.MINT,3)
 				g.draw_line(corner,foot,g.MINT,3)
+		var site=g.tower_cut_site()
+		if site!=null: _tower_site(g,site,axis)
 	# The pulse reaches the patient on the last frame of the heal.
 	var pulse=b.lerp(a,left).round()
 	if distance>50: g.night.forms.chevron(g,pulse,axis,7,g.WHITE)
@@ -405,6 +426,62 @@ func _heal(g,e,r,left):
 	g.draw_line(p-Vector2(0,9),p+Vector2(0,9),g.INK,8)
 	g.draw_line(p-Vector2(8,0),p+Vector2(8,0),g.MINT,4)
 	g.draw_line(p-Vector2(0,8),p+Vector2(0,8),g.MINT,4)
+
+func _tower_site(g,site,axis):
+	# Bracket the actual foot of the tower. Keep the icon off the pulse.
+	var hue=g.HUES[g.STAG]
+	if _tower_mark==null: _tower_mark=g.Pixels.texture(TOWER_MARK,hue)
+	var side=axis.orthogonal()
+	if (site-g.hero).dot(side)<0: side=-side
+	if not g.FIELD.grow(-12).has_point(site+side*40): side=-side
+	var lift=0 if g.subtle else roundi(2*sin(g.elapsed*12))
+	g.sprite(_tower_mark,(site+side*(40+lift)).round(),2)
+	for s in SIDES:
+		g.night.forms.chevron(g,(site+side*s*8).round(),-side*s,6,hue)
+
+func tower_cut(g,f,t):
+	# The arc originates at the crystal, not the ground contact. Keep the
+	# full path readable under low FX without moving sparks or side flashes.
+	var tip=f.p.round()+Vector2.UP*45
+	var axis=Vector2.from_angle(f.a)
+	var alpha=minf(1,(1-t)*2)
+	var hue=Color(f.c,alpha)
+	var light=Color(g.WHITE,alpha)
+	if _arc_nodes.is_empty(): _arc_nodes.resize(8)
+	for side in SIDES:
+		var end=(f.to if side<0 else f.to+axis*f.arc).round()
+		var width=minf(9,tip.distance_to(end)*0.09)
+		var ray=tip.direction_to(end)
+		var normal=ray.orthogonal()*side
+		# A vertical link runs through the tower. Bend the lower fork
+		# around its plinth so the crystal and both antlers stay visible.
+		var bend=clampf((ray.y-0.7)/0.3,0,1)*width*3.6
+		if normal.dot(g.CENTER-tip)>0: bend=-bend
+		_arc_nodes[0]=tip
+		_arc_nodes[7]=end
+		for i in range(1,7):
+			var offset=width*(1 if i%2 else -1)
+			if not g.subtle: offset*=0.76+0.24*sin(i*3.7+t*13)
+			var u=i/7.0
+			_arc_nodes[i]=(tip.lerp(end,u)+normal*(offset+bend*sin(PI*u))).round()
+		if width>1:
+			g.draw_polyline(_arc_nodes,Color(g.INK,alpha),8)
+			g.draw_polyline(_arc_nodes,hue,5)
+			g.draw_polyline(_arc_nodes,light,2)
+		var progress=minf(1,t*2.6)
+		var spark=end
+		if not g.subtle and progress<1:
+			var step=progress*7
+			var index=floori(step)
+			spark=_arc_nodes[index].lerp(_arc_nodes[index+1],step-index)
+		g.diamond(spark,8,hue)
+		g.diamond(spark,4,light)
+		if g.subtle or progress<1: continue
+		for i in 4:
+			var dir=Vector2.from_angle(i*PI*0.5+0.6)
+			var p=(end+dir*(9+22*t)).round()
+			g.draw_line(p,p+dir*7,hue,4)
+			g.draw_rect(Rect2(p-Vector2(2,2),Vector2(4,4)),light)
 
 func heal_cut(g,f,t):
 	# The snapped halves recoil toward the original endpoints, but their

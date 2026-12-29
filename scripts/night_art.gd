@@ -170,8 +170,11 @@ func skill_group(g):
 	var move=g.Book.technique(mask,card)
 	var wall=g.fire_wall(point,axis,card,true) if mask==g.WOLF else null
 	if mask==g.STAG and card!=g.WIND:
-		var tower=g.night.thunder._near_tower(g,point,g.night.thunder.rules.tower.merge)
-		if tower!=null: point=tower.p
+		var site=g.tower_cut_site()
+		if site!=null: point=site
+		else:
+			var tower=g.night.thunder._near_tower(g,point,g.night.thunder.rules.tower.merge)
+			if tower!=null: point=tower.p
 	for e in g.enemies:
 		if e.hp<=0: continue
 		var inside=false
@@ -296,16 +299,24 @@ func heal_hint(g) -> bool:
 	var c=g.night.creatures
 	var cut=c.heal_cut
 	if g.elapsed-cut.cut_at<c.by_id.lantern.notice:
-		g.draw_encounter_label(cut.notice,g.MINT)
+		g.draw_encounter_label(cut.notice,g.HUES[g.STAG] if cut.relayed else g.MINT)
 		return true
 	if not cut.open(g,cut.lamp): return false
-	# Don't direct the hunter into active danger. The green link remains
-	# visible underneath hostile telegraphs for someone already in position.
+	# A tower can be dropped while dodging a charge. Never ask the hunter
+	# to walk into the beam during a hostile warning.
+	var below=minf(cut.lamp.p.y,cut.lamp.patient.p.y)<160
+	var tower=g.tower_cut_site()!=null
 	for e in g.enemies:
-		if e.hp>0 and not is_same(e,cut.lamp) and (e.windup>0 or e.charge>0): return false
+		if e.hp<=0 or is_same(e,cut.lamp) or (e.windup<=0 and e.charge<=0): continue
+		if not tower or e.k!=1: return false
+		g.draw_encounter_label("侧移躲冲锋 · 按 E 放雷塔",g.GOLD,below)
+		return true
+	if tower:
+		g.draw_encounter_label("按 E 放雷塔 · 截断治疗",g.HUES[g.STAG],below)
+		return true
 	var tip="穿过绿线中段 · 截断治疗"
 	if g.card_cd>0: tip+=" · E 冷却 -%.1f 秒"%c.by_id.lantern.refund
-	g.draw_encounter_label(tip,g.MINT,minf(cut.lamp.p.y,cut.lamp.patient.p.y)<160)
+	g.draw_encounter_label(tip,g.MINT,below)
 	return true
 
 func spider_hint(g) -> bool:

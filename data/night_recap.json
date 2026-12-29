@@ -17,6 +17,7 @@
     "storm": {"priority":5,"text":"雷火暴击 · 鸣鹿暴击燃敌，跳电传火"},
     "spider": {"priority":5.5,"text":"引蛛落草 · 借萤草或雷网截停跳蛛"},
     "heal_cut": {"priority":5.75,"text":"截断绿线 · 穿过灯灵的绿线，阻止治疗"},
+    "tower_cut": {"priority":5.8,"text":"雷塔截流 · 鸣鹿截断治疗，向两端放电"},
     "feather_guard": {"priority":5.85,"text":"火墙截弹 · 烬狼用火墙引爆月蛾的弹丸"},
     "wing_return": {"priority":5.9,"text":"双蛾夹射 · 赤狐把弹丸打回月蛾"},
     "shatter": {"priority":6,"text":"换面碎冰 · 霜鸦减速，烬狼首枪击伤周围敌人"},

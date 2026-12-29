@@ -903,6 +903,7 @@ func draw_effect(f):
 		"shell_break": creature_cues.shell_break(self,f,t)
 		"web_catch": creature_cues.web_catch(self,f,t)
 		"heal_cut": creature_cues.heal_cut(self,f,t)
+		"tower_cut": creature_cues.tower_cut(self,f,t)
 		"feather_burst": creature_cues.feather_burst(self,f,t)
 		"sweep_aside": creature_cues.sweep_aside(self,f,t)
 		"sweep_grass": creature_cues.sweep_grass(self,f,t)
@@ -2041,6 +2042,8 @@ func preview_at(next,p,point,color,card,facing=aim):
 					mid("可点燃",patch.x,patch.y-glade.rules.radius-15,16,GOLD,true)
 		STAG:
 			if not free_build.ranks.is_empty():
+				var site=tower_cut_site()
+				if site!=null and card<0: p=site
 				diamond(p,10,color)
 				preview_radius(p,night.thunder.range_of(self),color)
 			else:

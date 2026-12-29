@@ -42,6 +42,42 @@ func _near_tower(g,p,reach):
 			return z
 	return null
 
+# An off-line post within merge distance would refresh in place. Never
+# advertise a remote interception there, even if the cursor is on the beam.
+func _cut_position(g,cut,point,reach):
+	if point.distance_squared_to(g.hero)>reach*reach: return null
+	var post=_near_tower(g,point,rules.tower.merge)
+	var site=post.p if post!=null else g.bound(point)
+	return site if cut.on_link(g,site) else null
+
+func cut_site(g):
+	var cut=g.night.creatures.heal_cut
+	if not cut.open(g,cut.lamp) or cut.on_link(g,g.hero): return null
+	var card=g.next_card()
+	if card==g.THROW:
+		# Only preview the real throw. Its destination is never redirected.
+		var point=g.aimed_point(card,null if g.manual else g.auto_target(g.hero,g.STAG))
+		return _cut_position(g,cut,point,INF)
+	if card>=0 or g.night.creatures.chime.caster!=null or g.grass_conduit(g.hero)>=0: return null
+	var r=g.night.creatures.by_id.lantern
+	if g.manual: return _cut_position(g,cut,g.cursor,r.tower_reach) if cut.on_link(g,g.cursor) else null
+	var lamp=cut.lamp
+	var a=lamp.p
+	var b=lamp.patient.p
+	var center=a.lerp(b,0.5)
+	var site=_cut_position(g,cut,center,r.tower_reach)
+	if site!=null: return site
+	# Try the near end when the middle is beyond reach or a live post would
+	# absorb the placement. A tiny inset avoids precision loss at the corners.
+	var edge=a.direction_to(b)*minf(r.margin+0.1,a.distance_to(center))
+	var first=a+edge
+	var last=b-edge
+	var near=Geometry2D.get_closest_point_to_segment(g.hero,first,last)
+	site=_cut_position(g,cut,near,r.tower_reach)
+	if site!=null: return site
+	site=_cut_position(g,cut,first,r.tower_reach)
+	return site if site!=null else _cut_position(g,cut,last,r.tower_reach)
+
 # Roll direct damage only through staff_hit. All centers share the same
 # secondary budget, and no direct target can take its own splash.
 func strike(g,origin,target,w,mult,element,plus,feed):

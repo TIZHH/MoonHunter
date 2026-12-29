@@ -1994,6 +1994,10 @@ func apply_link(card,point,wired=false,rounds=0):
 			bonus_turn=-1
 			play_fx("pursuit")
 
+func tower_cut_site():
+	if not night.active or current()!=STAG or card_cd>0: return null
+	return night.thunder.cut_site(self)
+
 func cast_card():
 	if card_cd>0: return
 	if not free_build.ranks.is_empty(): night.paths.cast(self,current())
@@ -2042,6 +2046,7 @@ func cast_card():
 		if rounds>0: zones.erase(reserve_bait)
 		reserve_bait=null
 		slot=(slot+1)%deck.size()
+	var tower_site=tower_cut_site() if not has_card else null
 	card_cd = 0.0 if free_card else cooldown()
 	if free_card and banner_until>elapsed: banner_notice="破旗停射    /    再按 E 追击"
 	free_card=false
@@ -2061,7 +2066,7 @@ func cast_card():
 	buff = card if card in [FIRE,ICE] else -1
 	buff_plus = plus
 	buff_end = elapsed + ElementTools.rules.duration*rank_scale(card)
-	var origin = hero
+	var origin = hero if tower_site==null else tower_site
 	var dir = aim
 	var wired=false
 	var destination=hero
@@ -2266,6 +2271,8 @@ func entry(mask,origin,dir,point,mult,card=WIND,element=-1,plus=false,cast_by_pl
 		mult*=night.rules.skill_scale[mask]
 		if mask==STAG:
 			night.thunder.cast(self,origin,mult)
+			if night.active and night.creatures.heal_cut.lamp!=null:
+				night.creatures.heal_cut.cross(self,hero)
 			return
 	match mask:
 		CROW:
