@@ -50,9 +50,10 @@
       "hp":94,"speed":173,"body":12,"cap":1,"approach":[86,140,200],"bend":104,
       "pause":0.45,"stumble":1.28,"hide":0.33,"catch_radius":32,"bonus":4,"scatter":26,"notice":1.1,
       "return_margin":0.25,"return_flash":0.28},
-    {"id":"reaver","name":"回刃兽","start":550,"role":"回旋","action":"投出飞刃后侧移，飞刃停一下再返回","tip":"侧移后看回程红线，赤狐可以弹反",
+    {"id":"reaver","name":"回刃兽","start":550,"role":"回旋","action":"投手沿青箭侧移，飞刃停一下再返回","tip":"侧移引追兵上回程线，赤狐可弹反",
       "hp":53,"speed":70,"body":16,"cap":1,"delay":0.48,"windup":0.84,"reach":435,"hold":290,
       "out_speed":410,"back_speed":460,"pause":0.58,"overshoot":112,"flank":110,
-      "radius":21,"cooldown":4.4,"warning_gap":0.18,"flash":0.32}
+      "radius":21,"cooldown":4.4,"warning_gap":0.18,"flash":0.32,
+      "cut_limit":2,"cut_damage":32,"cut_stagger":0.85,"cut_flash":0.32,"cut_stop":0.035,"cut_notice":0.95}
   ]
 }

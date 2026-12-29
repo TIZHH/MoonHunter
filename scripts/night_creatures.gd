@@ -157,7 +157,7 @@ func prefer(g,p,mask,nearest):
 	return fuse if p.distance_to(fuse.p)<reach else nearest
 
 func defer_choices(g):
-	if reaver.dangerous(): return true
+	if reaver.dangerous() or g.elapsed-reaver.cut_at<by_id.reaver.cut_flash: return true
 	if g.elapsed-shell_at<by_id.beetle.stagger or crack_target(g,fuse)!=null: return true
 	for e in g.enemies:
 		if e.hp>0 and (e.windup>0 or e.charge>0) and e.get("species","") in ["bat","reaver"]: return true

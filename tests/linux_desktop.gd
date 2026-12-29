@@ -77,8 +77,12 @@ func run():
 	click(Vector2(640,90))
 	check(g.mode=="creatures","scaled guide entry")
 	await capture("creatures")
-	click(Vector2(355,535))
-	check(g.creature_index==12,"scaled last creature")
+	var last=g.night.creatures.rows.size()-1
+	for button in g.buttons:
+		if button[1]=="creature_pick" and button[2]==last:
+			click(button[0].get_center())
+			break
+	check(g.creature_index==last,"scaled last creature")
 	key(KEY_RIGHT)
 	check(g.creature_index==0,"wrap to first creature")
 	await capture("runner")

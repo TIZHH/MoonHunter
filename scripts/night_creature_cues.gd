@@ -32,6 +32,18 @@ const BLADES=[[
 ]]
 var _blades=[]
 var _spent_blades=[]
+const CUT_MARK=[
+	".......bb...bb",
+	"......bab..bab",
+	".....bawb.bawb",
+	"....bawabbawab",
+	"...bawabbawab.",
+	"..bawabbawab..",
+	".bawabbawab...",
+	"baabbbaabb....",
+	"bbb..bbb......"
+]
+var _cut_mark:Texture2D
 const WINGS=[Color("ffbc65"),Color("ff92dc")]
 const FEATHER=[
 	"bbbb....",
@@ -138,6 +150,13 @@ func warning(g,e,r):
 		"reaver":
 			_blade_lane(g,e.p,e.lock,r.radius,false)
 			_blade_clock(g,e.lock,r.radius,e.windup/r.windup)
+			# Only show the thrower's direction. The return path depends
+			# on how far it can walk while the blade is in the air.
+			var offset=e.reaver_flank-e.p
+			if offset.length()>=48:
+				var axis=offset.normalized()
+				g.night.forms.chevron(g,e.p+axis*38,axis,7,g.MINT)
+				g.night.forms.chevron(g,e.p+axis*48,axis,7,g.MINT)
 		"bat":
 			if not e.get("bat_hit",false): _swoop(g,e,r)
 		"spider":
@@ -195,6 +214,56 @@ func _blade_frames(g,frames,hue):
 		image.rotate_90(CLOCKWISE)
 		frames[i+2]=ImageTexture.create_from_image(image)
 
+# The marker predicts a cut, never a safe place to stand. Draw it before
+# the lane and the blade so the warning and the parry ring take priority.
+func _cut_marks(g,b):
+	var previous=null
+	for foe in g.night.creatures.reaver.targets(g,b):
+		if _cut_mark==null: _cut_mark=g.Pixels.texture(CUT_MARK,g.MINT)
+		var best=-INF
+		var badge=foe.p
+		for dir in BADGE_DIRS:
+			var point=foe.p+dir*(foe.r+24)
+			if not g.FIELD.has_point(point): continue
+			var path=Geometry2D.get_closest_point_to_segment(point,b.p,b.home)
+			var gap=minf(point.distance_squared_to(path),point.distance_squared_to(g.hero))
+			if previous!=null: gap=minf(gap,point.distance_squared_to(previous))
+			if gap>best:
+				best=gap
+				badge=point
+			if gap>=36*36: break
+		var axis=badge.direction_to(foe.p)
+		g.sprite(_cut_mark,badge,2)
+		g.night.forms.chevron(g,(badge+axis*18).round(),axis,5,g.MINT)
+		previous=badge
+
+func reaver_cut(g,f,t):
+	var along=Vector2.from_angle(f.a)
+	var edge=along.rotated(-0.72)
+	var spread=1-pow(1-t,3)
+	var alpha=minf(1,2.5*(1-t))
+	var hue=Color(f.c,alpha)
+	var white=Color(g.WHITE,alpha)
+	var ink=Color(g.INK,alpha)
+	# Split the two halves of a single slash, then shed square sparks.
+	for side in SIDES:
+		var base=f.p+edge.orthogonal()*(side*spread*11)
+		var start=(base+edge*(side*f.r*t)).round()
+		var end=(base+edge*(side*(f.r+8+spread*16))).round()
+		g.draw_line(start,end,ink,9)
+		g.draw_line(start,end,hue,6)
+		g.draw_line(start,start.lerp(end,0.76),white,3)
+		if g.subtle: continue
+		for i in 3:
+			var chip=base+along*(i*10*spread)+edge*side*(i*6+spread*17)
+			var p=(chip+edge.orthogonal()*side*(8+i*4)*spread).round()
+			g.draw_rect(Rect2(p-Vector2(3,3),Vector2(7,7)),ink)
+			g.draw_rect(Rect2(p-Vector2(1,1),Vector2(4,4)),white if i==1 else hue)
+	if t<0.4:
+		var size=14*(1-2.5*t)
+		g.diamond(f.p,size,hue)
+		g.diamond(f.p,size*0.6,white)
+
 func reaver_blade(g,b):
 	var r=g.night.creatures.by_id.reaver
 	var spent=b.get("spent",false)
@@ -204,6 +273,7 @@ func reaver_blade(g,b):
 	if frames.is_empty(): _blade_frames(g,frames,g.PALE if spent else g.RED)
 	var p=b.p.round()
 	if not spent:
+		if not outbound: _cut_marks(g,b)
 		_blade_lane(g,b.p,target,r.radius,not outbound)
 		if b.stage=="wait": _blade_clock(g,p,r.radius,b.left/r.pause)
 		elif outbound: g.diamond(target,5,g.RED)

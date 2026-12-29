@@ -294,6 +294,20 @@ func chime_hint(g) -> bool:
 		g.draw_encounter_label("留在环心直到铃响",g.GOLD,below)
 	return true
 
+func reaver_hint(g) -> bool:
+	if g.glade.phase in ["flank","track","lock","rush"]: return false
+	var reaver=g.night.creatures.reaver
+	var b=reaver.blade
+	if reaver.dangerous() and b.stage!="out":
+		var tip="让飞刃打追兵" if b.cuts==0 else "借刃开路 × "+str(b.cuts)
+		g.draw_encounter_label("躲开红线 · "+tip,g.GOLD,minf(b.p.y,b.home.y)<160)
+		return true
+	if g.elapsed-reaver.cut_at<g.night.creatures.by_id.reaver.cut_notice:
+		var count=" × "+str(b.cuts) if b!=null and b.cuts>0 else ""
+		g.draw_encounter_label("借刃开路"+count,g.MINT)
+		return true
+	return false
+
 func heal_hint(g) -> bool:
 	if g.glade.phase in ["flank","track","lock","rush"]: return false
 	var c=g.night.creatures
