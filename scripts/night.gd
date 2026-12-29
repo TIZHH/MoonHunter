@@ -146,6 +146,7 @@ func double_order(g) -> int:
 
 func defer_choices(g):
 	if web.defer_choices(g): return true
+	if g.elapsed-hammer.shock_at<thunder.rules.hammer.flash: return true
 	if not fox_return.active.is_empty(): return true
 	if double_order(g)>0: return true
 	if g.grass_wire.active and g.elapsed-g.grass_wire.charge_at<g.grass_wire.rules.charge_flash: return true

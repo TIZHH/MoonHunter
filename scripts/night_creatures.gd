@@ -173,7 +173,7 @@ func defer_choices(g):
 	if fuse!=null and fuse.hp>0 and fuse.windup>0: return true
 	if g.elapsed-shell_at<by_id.beetle.stagger or g.elapsed-maxf(frost_blast_at,tower_blast_at)<by_id.bomb.fuse_flash: return true
 	for e in g.enemies:
-		if e.hp>0 and e.windup>0 and e.has("shell_guard"): return true
+		if e.hp>0 and e.windup>0 and e.has("slam") and (e.has("shell_guard") or g.STAG in g.pair) and g.night.hammer.enabled(g,e): return true
 		if e.hp>0 and (e.windup>0 or e.charge>0) and e.get("species","") in ["bat","reaver"]: return true
 	return heal_cut.defer_choices(g) or wings.busy(g) or sweep.defer_choices(g) or chime.defer_choices(g)
 

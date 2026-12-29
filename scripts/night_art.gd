@@ -541,12 +541,15 @@ func shell_hint(g) -> bool:
 
 # The reserved lane can close before the hammer locks. Only point away
 # from the centre, with enough time and room to clear the actual circle.
+func _vertical_escape(g,offset):
+	return sqrt(maxf(0,g.SLAM_RADIUS**2-offset.x**2))-absf(offset.y)+g.PLAYER_RADIUS
+
 func hammer_exit(g,guard) -> int:
 	var side=guard.get("shell_exit",0)
 	if not guard.has("shell_guard") or side==0 or g.dash>0: return 0
 	var offset=g.hero-guard.slam
 	if offset.y*side<0 or not g.in_slam(guard.slam): return 0
-	var distance=sqrt(maxf(0,g.SLAM_RADIUS**2-offset.x**2))-absf(offset.y)+g.PLAYER_RADIUS
+	var distance=_vertical_escape(g,offset)
 	var end=g.hero+Vector2(0,side*distance)
 	if not g.FIELD.has_point(end): return 0
 	var speed=g.hunter.walk_speed*g.free_build.speed()
@@ -561,6 +564,27 @@ func hammer_exit(g,guard) -> int:
 		var margin=maxf(g.night.director.rules.hammer_shell.clearance,g.PLAYER_RADIUS+approach)
 		if foot.distance_squared_to(e.p)<(e.r+margin)**2: return 0
 	return side
+
+func _tower_hammer_hint(g,guard,inside) -> bool:
+	if not g.night.active: return false
+	var ready=g.night.hammer.tower(g,guard)!=null
+	var side=hammer_exit(g,guard) if inside else 0
+	if not ready:
+		if g.dash>0 or g.night.thunder.hammer_site(g,guard)==null: return false
+		if not inside and g.next_card()!=g.THROW: return false
+		if guard.has("shell_guard") and inside and side==0: return false
+		var speed=g.hunter.walk_speed*g.free_build.speed()
+		if g.night.web.active(g): speed*=g.night.web.rules.hunter
+		var distance=g.SLAM_RADIUS+g.PLAYER_RADIUS-g.hero.distance_to(guard.slam)
+		if side!=0: distance=_vertical_escape(g,g.hero-guard.slam)
+		if guard.windup<g.night.thunder.rules.hammer.react+maxf(0,distance)/speed: return false
+	var cue="留在圈外 · 等雷塔反击" if ready else "留在圈外 · 按 E 远投雷塔"
+	if inside:
+		var escape="快走出红圈"
+		if side!=0: escape="向上出圈" if side<0 else "向下出圈"
+		cue=("雷塔就绪 · " if ready else "按 E 放塔 · ")+escape
+	g.draw_encounter_label(cue,g.RED if inside else g.HUES[g.STAG],guard.slam.y<220)
+	return true
 
 func hammer_hint(g) -> bool:
 	if g.glade.phase in ["flank","track","lock","rush"]: return false
@@ -584,6 +608,7 @@ func hammer_hint(g) -> bool:
 				g.draw_encounter_label("躲开红圈和箭线！射手还会放箭",g.RED)
 			elif inside: g.draw_encounter_label("快走出红圈！重锤会反击射手",g.RED)
 			else: g.draw_encounter_label("留在圈外 · 金箭会反击射手",g.GOLD)
+		elif _tower_hammer_hint(g,guard,inside): return true
 		elif hammer_shell_ready:
 			var cue="快走出红圈 · 重锤能破盾" if inside else "留在圈外 · 等落锤破盾"
 			if inside:
@@ -604,6 +629,9 @@ func hammer_hint(g) -> bool:
 	if g.elapsed-shot.last_return<shot.rules.notice:
 		g.draw_encounter_label("重锤断箭 · 灯灵暂时无法治疗" if shot.stopped_heal else "重锤断箭 · 反击射手",g.MINT)
 		return true
+	if g.elapsed-hammer.shock_at<g.night.thunder.rules.hammer.notice:
+		g.draw_encounter_label("雷塔借锤 · 跳电击中盾甲虫" if hammer.shock_shell!=null else "雷塔借锤 · 反击重甲",g.HUES[g.STAG])
+		return true
 	# The same hammer can push back runners and break a shell. Give the
 	# short attack opening the label; the push arrows still show the exit.
 	var c=g.night.creatures
@@ -615,6 +643,13 @@ func hammer_hint(g) -> bool:
 		for e in g.enemies:
 			if e.k==2 and e.hp>0 and e.has("volley_guard") and hammer.enabled(g,e.volley_guard):
 				g.draw_encounter_label("射手跟着重甲 · 引锤砸箭线，红圈亮起再走",g.GOLD)
+				return true
+		if g.night.active and g.STAG in g.pair:
+			if g.current()==g.STAG and g.card_cd<=0 and g.next_card()<0:
+				g.draw_encounter_label("等红圈亮起 · 按 E 放塔后马上躲开",g.HUES[g.STAG])
+				return true
+			if g.current()!=g.STAG and g.mask_cd<=0 and g.other_card_cd<=0 and g.other_deck.is_empty():
+				g.draw_encounter_label("Q 换鸣鹿 · 红圈亮起再放塔",g.HUES[g.STAG])
 				return true
 		if lesson:
 			for e in g.enemies:

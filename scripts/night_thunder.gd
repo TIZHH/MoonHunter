@@ -42,6 +42,21 @@ func _near_tower(g,p,reach):
 			return z
 	return null
 
+# Predict placement without changing aggro or snapping the cast to the hammer.
+# The same merge can turn a good throw into a refresh outside the circle.
+func hammer_site(g,guard):
+	if not g.night.active or g.current()!=g.STAG or g.card_cd>0 or guard.windup<=0: return null
+	var card=g.next_card()
+	var point=g.hero
+	if card==g.THROW:
+		point=g.aimed_point(card,null if g.manual else g.auto_target(g.hero,g.STAG))
+	elif card<0:
+		var cut=g.tower_cut_site()
+		if cut!=null: point=cut
+	var tower=_near_tower(g,point,rules.tower.merge)
+	if tower!=null: point=tower.p
+	return point if point.distance_squared_to(guard.slam)<=g.SLAM_RADIUS**2 else null
+
 # An off-line post within merge distance would refresh in place. Never
 # advertise a remote interception there, even if the cursor is on the beam.
 func _cut_position(g,cut,point,reach):

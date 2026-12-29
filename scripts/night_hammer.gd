@@ -5,11 +5,28 @@ extends RefCounted
 var landed=-INF
 var scattered=false
 var caught=false
+var shock_at=-INF
+var shock_from=Vector2.ZERO
+var shock_guard=Vector2.ZERO
+var shock_shell=null
+var _guard=null
+var _post=null
+var _shell=null
+
+func _clear_contact():
+	_guard=null
+	_post=null
+	_shell=null
 
 func reset():
 	landed=-INF
 	scattered=false
 	caught=false
+	shock_at=-INF
+	shock_from=Vector2.ZERO
+	shock_guard=Vector2.ZERO
+	shock_shell=null
+	_clear_contact()
 
 func enabled(g,guard):
 	return (g.night.active or guard.get("practice_hammer",false)) and guard.k==3 and guard.get("night_elite",false) and guard.pattern==0 and guard.hp>0
@@ -38,6 +55,22 @@ func can_break(g,guard,e) -> bool:
 	if not g.night.active or not g.night.creatures._armored(g,e): return false
 	if not guard.has("slam") or not enabled(g,guard) or guard.get("practice_hammer",false): return false
 	return e.p.distance_squared_to(guard.slam)<=g.SLAM_RADIUS*g.SLAM_RADIUS
+
+# Zones expire before enemies act. Round a live warning up to the actual
+# 60 Hz impact frame. At impact only the post's remaining life matters.
+func tower(g,guard):
+	if not g.night.active or not guard.has("slam") or not enabled(g,guard): return null
+	if guard.get("practice_hammer",false) or guard.has("tower_returned"): return null
+	var delay=maxf(0,ceilf(guard.windup*60)/60.0)
+	var nearest=null
+	var best=INF
+	for z in g.zones:
+		if z.k!="post" or not z.get("night_tower",false) or z.t<=delay: continue
+		var dist=z.p.distance_squared_to(guard.slam)
+		if dist<=g.SLAM_RADIUS*g.SLAM_RADIUS and dist<best:
+			nearest=z
+			best=dist
+	return nearest
 
 # Prefer a radial push. At a wall or when the hunter just dodged into the
 # path of the push, fan out to the nearest clear side instead.
@@ -70,14 +103,41 @@ func strike(g,guard):
 	landed=g.elapsed
 	caught=g.in_slam(guard.slam) and g.invul<=0
 	scattered=false
+	_clear_contact()
+	_post=tower(g,guard)
+	if _post!=null: _guard=guard
 	for e in g.enemies:
 		if in_blast(g,guard.slam,e):
 			e.push=direction(g,guard,e)*r.push
 			scattered=true
 		elif can_break(g,guard,e):
 			g.night.creatures._break_shell(g,e,"hammer_shell")
+			if _post!=null and (_shell==null or guard.p.distance_squared_to(e.p)<guard.p.distance_squared_to(_shell.p)):
+				_shell=e
 	if not scattered: return
 	g.fx("hammer_wave",guard.slam,g.GOLD,r.life,g.SLAM_RADIUS,Vector2.ZERO,guard.dir.angle())
 	# A simultaneous shell break already played this sound.
 	if g.night.creatures.shell_at!=g.elapsed: g.play_fx("crack")
 	if not g.subtle: g.impact_time=maxf(g.impact_time,r.stop)
+
+# Run after strike_ground so killing the guard cannot cancel a landed hit.
+# Spend the contact before any damage chain. The post keeps its own timer.
+func discharge(g,guard):
+	if not is_same(guard,_guard): return
+	var post=_post
+	var shell=_shell
+	_clear_contact()
+	if guard.hp<=0 or g.elapsed!=landed: return
+	guard.tower_returned=true
+	var r=g.night.thunder.rules.hammer
+	var scale=post.mult*g.power
+	shock_at=g.elapsed
+	shock_from=post.p
+	shock_guard=guard.p
+	shock_shell=null
+	g.damage(guard,r.damage*scale,false,g.STAG)
+	if shell!=null and shell.hp>0:
+		shock_shell=shell.p
+		g.damage(shell,r.jump*scale,false,g.STAG)
+	g.night.recap.record(g,"hammer_tower")
+	g.play_fx("zap")

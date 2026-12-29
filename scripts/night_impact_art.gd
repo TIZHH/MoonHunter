@@ -127,6 +127,7 @@ var _wings:Texture2D
 var _fangs:Texture2D
 var _shell:Texture2D
 var _shield:Texture2D
+var _hammer_bolt:Texture2D
 
 func _label(mult:int):
 	if _labels.has(mult): return _labels[mult]
@@ -352,6 +353,68 @@ func draw_rebound(g,f,t):
 		g.draw_line(chip,edge,Color(ORANGE,alpha),3)
 		g.diamond(chip,4,bright)
 		g.draw_rect(Rect2(chip+side*signum*14*t,Vector2(4,4)),gold)
+
+func draw_hammer_charge(g,e):
+	var tower=g.night.hammer.tower(g,e)
+	if tower==null: return
+	if _hammer_bolt==null: _hammer_bolt=g.Pixels.texture(FLASH,GOLD)
+	var p=tower.p.round()
+	var tip=p-Vector2(0,45)
+	if not g.subtle: tip.y+=roundf(sin(g.elapsed*4.5+p.x)*2.0)
+	# At the north wall the HUD can hide the antlers.
+	if tip.y<82: tip=p+Vector2(32 if p.x<640 else -32,-6)
+	# Keep the red rim from cutting through the lightning glyph.
+	if absf(tip.distance_to(e.slam)-g.SLAM_RADIUS)<20:
+		tip=(e.slam+e.slam.direction_to(tip)*(g.SLAM_RADIUS-22)).round()
+	g.diamond(tip,18,g.INK)
+	g.diamond(tip,16,VOLT)
+	g.diamond(tip,13,Color("44247e"))
+	g.sprite(_hammer_bolt,tip,2)
+	if g.subtle: return
+	var gap=17+roundi(10*e.windup/g.SLAM_WINDUP)
+	for side in [-1,1]:
+		var a=tip+Vector2(side*gap,0)
+		g.night.forms.chevron(g,a,Vector2(-side,0),7,VOLT)
+
+func draw_hammer_shock(g,h):
+	var t=(g.elapsed-h.shock_at)/g.night.thunder.rules.hammer.flash
+	if t<0 or t>=1: return
+	var tip=h.shock_from-Vector2(0,44)
+	var alpha=minf(1.0,(1.0-t)*2.4)
+	g.diamond(tip,11,Color(VOLT,alpha))
+	g.diamond(tip,6,Color(g.WHITE,alpha))
+	_hammer_arc(g,tip,h.shock_guard,t,VOLT,alpha)
+	if h.shock_shell!=null and t>=0.2:
+		_hammer_arc(g,h.shock_guard,h.shock_shell,t-0.2,g.MINT,alpha)
+
+func _hammer_arc(g,a:Vector2,b:Vector2,t,hue,alpha):
+	# Opposite bends keep the return hop distinct even along the same line.
+	var length_px=a.distance_to(b)
+	var side=a.direction_to(b).orthogonal()
+	var steps=clampi(ceili(length_px/21),4,12)
+	var bend=minf(length_px*0.16,18)
+	var travel=minf(1.0,t*5)
+	var last=a.round()
+	for i in range(1,steps+1):
+		var u=minf(travel,float(i)/steps)
+		var offset=sin(PI*u)*bend
+		if not g.subtle: offset*=1.0+0.6*cos(PI*u*steps)
+		var end=(a.lerp(b,u)+side*offset).round()
+		if end!=last:
+			g.draw_line(last,end,Color(g.INK,alpha),8)
+			g.draw_line(last,end,Color(hue,alpha),6)
+			g.draw_line(last,end,Color(g.WHITE,alpha),2)
+		last=end
+		if u>=travel: break
+	g.diamond(last,8,Color(hue,alpha))
+	g.diamond(last,5,Color(g.WHITE,alpha))
+	if t<0.2 or g.subtle: return
+	var burst=minf(1.0,(t-0.2)*2.5)
+	for i in 6:
+		var ray=Vector2.from_angle(i*TAU/6+0.3)
+		var head=(b+ray*(14+26*burst)).round()
+		g.draw_line(head-ray*(11-7*burst),head,Color(hue,alpha),4)
+		g.draw_rect(Rect2(head-Vector2(2,2),Vector2(4,4)),Color(GOLD,alpha))
 
 func draw_hammer_wave(g,f,t):
 	if t<0 or t>=1: return

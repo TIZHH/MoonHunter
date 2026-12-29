@@ -1578,6 +1578,8 @@ func draw_fight():
 	for f in effects:
 		if f.k in ["reaction","critical","chain_label"]: has_reaction=true
 		else: draw_effect(f)
+	if night.active and elapsed-night.hammer.shock_at<night.thunder.rules.hammer.flash:
+		impact_art.draw_hammer_shock(self,night.hammer)
 	if has_reaction:
 		for f in effects:
 			if f.k in ["reaction","chain_label"]: draw_effect(f)
@@ -1913,6 +1915,7 @@ func draw_warning(e):
 		draw_circle(p,r,Color(RED,0.15 if inside else 0.08))
 		# Keep the hammer's full danger boundary above the break preview.
 		if counter and night.active and e.windup>0:
+			impact_art.draw_hammer_charge(self,e)
 			night_art.hammer_shell_ready=creature_cues.hammer_shields(self,e)
 		draw_arc(p,r,0,TAU,48,INK,8)
 		draw_arc(p,r,0,TAU,48,RED,4)
