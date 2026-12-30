@@ -1,25 +1,39 @@
 # 月影猎手
 
-**0.170.0 试玩版 · Godot 4.6.1 · Windows x64 / Linux x86_64**
+**0.171.0 单人狩猎 · Godot 4.6.1 · Windows x64 / Linux x86_64**
 
-[操作说明](试玩说明.txt) · [搭配与成长](面具与循环牌.md) · [数值与构筑](数值与构筑.md) · [逐版更新](迭代记录.md) · [开发交接](项目交接.md) · [后续计划](后续制作计划.md)
+[操作说明](试玩说明.txt) · [猎手与成长](面具与循环牌.md) · [数值与构筑](数值与构筑.md) · [逐版更新](迭代记录.md) · [开发交接](项目交接.md) · [后续计划](后续制作计划.md)
 
 **从源码接手**　使用 `main`。`feature/linux` 已合入，Windows 和 Linux 共用同一个 Godot 工程。用 Godot 4.6.1 标准版导入 [project.godot](project.godot)，按 F5 运行。换电脑或换开发者时，先看[项目交接](项目交接.md)开头的代码和测试索引。
 
-从 0.131.0 到现在，游戏陆续加入了传火和 16 种武器形态、原生 Linux 支持、金星与技能说明、开局试武器、换面碎冰、借重锤开路、十种新敌人和第五分钟包夹。[迭代记录](迭代记录.md)按版本列出改动和对应提交。0.135.1 增加包夹练习和出手提示，包夹时拾取奖励不会打断撤离。
+## 单人狩猎 · 萤火林
+
+选一位猎手，活过 20 分钟。按 1 选巡夜人，按 2 选烬狼，按 Enter 开始。WASD 或方向键移动，E 或右键使用技能。开局或暂停时按 Tab 切换自动和鼠标瞄准。两种模式都会自动开火，自动模式下按住左键可以临时指向鼠标。
+
+| 猎手 | 普攻 | 主动技能 | 建议先试 |
+| --- | --- | --- | --- |
+| 巡夜人 | 猎弩持续单发 | 速射，2 秒内射速翻倍 | 边后退边射击，等怪群聚拢时开速射 |
+| 烬狼 | 双管猎枪，打空后自动装弹 | 震荡轰击，向前打出击退散弹 | 等敌人进浅金弧线，打完两枪退开，装弹时留 E 解围 |
+
+捡蓝晶升级属性，捡金星改装当前武器。按 1、2、3 或鼠标选择。每次蓝晶都有攻击方向的选项。金星前两次先认识武器，随后可抽到穿透等进阶选项。新入口 [solo.tscn](solo.tscn) 没有后备面具、Q 换面、冲刺或循环牌。
+
+存档每分钟保存一次，也可按 Esc 选择“保存并返回”。标题画面按 C 续玩，结算后按 Enter 用同一种子重试。[main.tscn](main.tscn) 保留 0.170 双面具玩法，开发时可单独运行。两种玩法分开保存。
 
 ## 启动试玩版
 
-仓库只提供源码和资源。本地打包后，以下程序与离线包会出现在 `dist/`。首次运行连按两次 Enter 即可出发。
+仓库只提供源码和资源。本地打包后，以下程序与离线包会出现在 `dist/`。首次运行按 Enter 即可出发。
 
 | 平台 | 启动 | 离线包 |
 | --- | --- | --- |
-| Windows x64 | `dist/MoonHunter.exe` | `MoonHunter-0.170.0-Win64.zip` |
-| Linux x86_64 | `./dist/MoonHunter.x86_64` | `MoonHunter-0.170.0-Linux-x86_64.tar.gz` |
+| Windows x64 | `dist/MoonHunter.exe` | `MoonHunter-0.171.0-Win64.zip` |
+| Linux x86_64 | `./dist/MoonHunter.x86_64` | `MoonHunter-0.171.0-Linux-x86_64.tar.gz` |
 
 Linux 玩家完整解压，在解压目录执行 `./MoonHunter.x86_64`。F11 切换全屏。若启动日志显示 `llvmpipe`，表示正在用 CPU 绘图。Wayland 桌面可改用 `./MoonHunter.x86_64 --display-driver wayland`，看 `Using Device` 后面是否出现显卡型号。Hyprland 平铺窗口下原生 Wayland 的 F11 可能无效，可去掉这个参数试用 XWayland。
 
-Linux 存档和设置分别是 `firefly-night.dat` 和 `hunter-v2.cfg`，默认保存在 `~/.local/share/godot/app_userdata/月影猎手/`。设置了 `XDG_DATA_HOME` 时，根目录从 `~/.local/share` 改为该变量指向的目录。
+Linux 单人存档和设置分别是 `solo-hunt.dat` 和 `solo-options.cfg`，默认保存在 `~/.local/share/godot/app_userdata/月影猎手/`。设置了 `XDG_DATA_HOME` 时，根目录从 `~/.local/share` 改为该变量指向的目录。
+
+<details>
+<summary>历史玩法 · 0.170.0 双面具操作与练习，仅适用于 main.tscn</summary>
 
 ## 萤火林 · 守到天亮
 
@@ -125,7 +139,11 @@ WASD 移动，自动普攻。按住左键瞄准，空格冲刺。Q 换面具，E
 
 进度保存在 `user://firefly-night.dat`。0.137.0 写入 V4 格式，并可载入 V1–V3。旧档中途续玩只累计续玩后的伤害和配合，再战沿用读档时的上场面具。沿用 0.127.0 以来的萤火林存档兼容逻辑，0.135.0 已实测可以续玩 0.134.0 的存档副本。续玩保留已选属性、被动、形态和技能，从存档时刻恢复出怪计划。旧地图与 13 波流程的进度请用留存的 0.126.0 试玩包打开。
 
+</details>
+
 ## 开发与验证
+
+本轮优先运行 `tests/solo_build.gd`、`tests/solo_weapon.gd`、`tests/solo_play.gd`。前两组用 Godot 4.6.1 无窗口运行，后一组可加 `--resolution 960x540 --audio-driver Dummy` 验证选角、鼠标、改装、续玩与结算。Windows 先将 APPDATA 指向项目的 `.build` 测试子目录。旧版场景及其测试仍用于共用功能的回归。
 
 ### Linux 验证与导出
 

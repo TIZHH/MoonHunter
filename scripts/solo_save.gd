@@ -1,0 +1,68 @@
+extends RefCounted
+
+const Files=preload("res://scripts/hunt_save.gd")
+const Build=preload("res://scripts/solo_build.gd")
+const PLAYER=["hp","kills","elapsed","hero","card_cd","attack_cd"]
+const TIMERS=["reload_left","rapid_left"]
+const LEVEL=["level","xp","pending","gold"]
+
+static func valid(g,d) -> bool:
+	if not d is Dictionary or d.get("format")!="solo-1": return false
+	if not d.has_all(PLAYER) or not d.has_all(LEVEL) or not d.has_all(TIMERS): return false
+	if not d.get("id") is int or d.id not in [0,1] or not d.get("rng") is int: return false
+	if not d.get("build") is Dictionary or not g.night.loot.valid(d.get("loot")): return false
+	var build=Build.new()
+	if not build.restore(d.id,d.build) or d.build.pending!=-1: return false
+	if not d.hero is Vector2 or not d.hero.is_finite() or g.bound(d.hero)!=d.hero: return false
+	for k in LEVEL+["hp","kills","ammo","count"]:
+		if not d.get(k) is int or d[k]<0 or d[k]>1000000: return false
+	if d.level<1 or d.xp>=g.night.need(d.level) or d.hp<1 or d.hp>g.run_rules.life+build.stat("max_hp"): return false
+	for k in TIMERS+["elapsed","card_cd","attack_cd"]:
+		if not (d[k] is float or d[k] is int) or not is_finite(d[k]) or d[k]<0 or d[k]>g.night.rules.duration: return false
+	if d.elapsed>=g.night.rules.duration: return false
+	if d.id==0: return d.ammo==0 and d.reload_left==0
+	var cap=g.firearm.rules.weapons[1].capacity+build.rank("clip")*g.firearm.rules.mods.clip.extra
+	return d.ammo<=cap and (d.ammo==0)==(d.reload_left>0) and d.rapid_left==0
+
+static func read(g) -> Dictionary:
+	var d=Files.read_payload(g.save_path)
+	return d if valid(g,d) else {}
+
+static func write(g) -> bool:
+	var w=g.firearm
+	var d={"format":"solo-1","id":g.solo_id,"rng":g.solo_rng.state,
+		"build":g.build.snapshot(),"loot":g.night.loot.snapshot(),"ammo":w.ammo,"count":w._count}
+	for k in PLAYER: d[k]=g.get(k)
+	for k in LEVEL: d[k]=g.night.get(k)
+	for k in TIMERS: d[k]=w.get(k)
+	d.card_cd=maxf(0,d.card_cd)
+	d.attack_cd=maxf(0,d.attack_cd)
+	if not valid(g,d) or not Files.write_payload(g.save_path,d): return false
+	g.checkpoint=d
+	return true
+
+static func clear_file(g):
+	g.save_failed=not Files.write_payload(g.save_path,{})
+	if not g.save_failed: g.checkpoint={}
+
+static func resume(g,d):
+	if not valid(g,d): return
+	g.begin_run(d.id,int(d.build.seed))
+	g.build.restore(d.id,d.build)
+	g._refresh_stats()
+	g.firearm.refresh(g)
+	for k in PLAYER: g.set(k,d[k])
+	for k in LEVEL: g.night.set(k,d[k])
+	for k in TIMERS: g.firearm.set(k,d[k])
+	g.firearm.ammo=d.ammo
+	g.firearm._count=d.count
+	g.solo_rng.state=d.rng
+	g.survived=g.elapsed
+	g.growth.night_level=d.level
+	if g.elapsed>0:
+		g.enemies.clear()
+		g.invul=g.night.rules.resume_grace
+		g.night.director.resume(g)
+	g.night.loot.restore(d.loot)
+	g.autosave_at=(floori(g.elapsed/g.night.rules.interval)+1)*g.night.rules.interval
+	g.night.resolve(g)

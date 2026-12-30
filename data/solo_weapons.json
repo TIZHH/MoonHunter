@@ -1,0 +1,39 @@
+{
+  "crit": 0.05,
+  "crit_bonus": 1.5,
+  "capacity": 256,
+  "retry": 0.04,
+  "weapons": [
+    {
+      "name": "猎弩", "skill": "速射",
+      "damage": 10, "count": 1, "interval": 0.5, "reach": 450, "radius": 4,
+      "speed": 600, "spread": 0, "push": 0,
+      "cooldown": 10, "rapid": 2, "rapid_rate": 2
+    },
+    {
+      "name": "双管猎枪", "skill": "震荡轰击",
+      "damage": 5.5, "count": 5, "interval": 0.35, "reach": 260, "radius": 4,
+      "speed": 630, "spread": 42, "push": 12, "capacity": 2, "reload": 1.25,
+      "auto_distance": 138, "cluster": 1.68,
+      "cooldown": 10,
+      "shock": {"count": 10, "spread": 70, "reach": 220, "damage": 4, "push": 90}
+    }
+  ],
+  "mods": {
+    "twin": {"spacing": 11},
+    "heavy": {"damage": 1.8, "interval": 1.3, "radius": 1.65},
+    "bounce": {"reach": 215},
+    "rush": {"seconds": 1},
+    "repeater": {"every": 3, "delay": 0.095},
+    "split": {"reach": 210, "angle": 24, "damage": 0.45, "radius": 0.75},
+    "clip": {"extra": 1},
+    "quick_reload": {"rate": 0.25},
+    "pellets": {"extra": 2, "damage": 0.88},
+    "choke": {"spread": 0.5, "reach": 1.3},
+    "sawed": {"spread": 1.3, "near": 120, "damage": 1.5},
+    "last": {"damage": 1.7},
+    "slug": {"damage": 0.8, "radius": 2, "push": 10},
+    "blast": {"radius": 68, "damage": 6, "flash": 0.22},
+    "shock": {"bonus": 0.5}
+  }
+}

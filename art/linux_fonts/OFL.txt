@@ -2,6 +2,10 @@ Linux UI subsets for MoonHunter
 
 Noto Sans CJK SC Regular and Bold, version 2.004
 © 2014-2021 Adobe (http://www.adobe.com/).
+Additional glyphs in body.otf and bold.otf (U+4E34, U+5DE1, U+8986)
+were converted to CFF from Noto Sans SC (NotoSansSC-VF.ttf, version
+2.04, build 241114210130), at weights 400 and 700 respectively.
+© 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'.
 Noto Serif CJK SC Bold, version 2.003
 © 2017-2024 Adobe (http://www.adobe.com/).
 Noto Sans Symbols 2, version 2.008

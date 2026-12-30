@@ -23,7 +23,7 @@ echo "构建日志保存在 $build"
 project="$build/project"
 mkdir -p "$project/dist" "$project/.build"
 touch "$project/dist/.gdignore"
-cp -R "$root"/{art,data,scripts,tests,project.godot,main.tscn,export_presets.cfg} "$project/"
+cp -R "$root"/{art,data,scripts,tests,project.godot,main.tscn,solo.tscn,export_presets.cfg} "$project/"
 export XDG_CONFIG_HOME="$build/config" XDG_CACHE_HOME="$build/cache" XDG_DATA_HOME="$build/data"
 mkdir -p "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$XDG_DATA_HOME"
 

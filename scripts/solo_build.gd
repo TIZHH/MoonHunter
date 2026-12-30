@@ -1,0 +1,157 @@
+extends RefCounted
+
+# Only ranks are permanent within a hunt. A deal is rebuilt from that track's
+# counter and history, so opening the menu or loading it cannot reroll it.
+static var rules=JSON.parse_string(FileAccess.get_file_as_string("res://data/solo_build.json"))
+var catalog:Dictionary={}
+var ranks:Dictionary={}
+var _hunter:int
+var _seed:int
+var _deals=[0,0]
+var _seen=[{},{}]
+var _pending=-1
+var _offered=[]
+var _rng=RandomNumberGenerator.new()
+
+func _catalog(id:int) -> Dictionary:
+	var result={}
+	for row in rules.stats+rules.weapons[id]:
+		var card=row.duplicate()
+		card.kind="属性" if card.has("step") else ("进化" if card.get("evolution",false) else "专属")
+		card.limit=int(card.limit)
+		if card.has("tips"): card.tip=card.tips[id]
+		result[card.id]=card
+	return result
+
+func reset(id:int,hunt_seed:int):
+	_hunter=id
+	_seed=hunt_seed
+	catalog=_catalog(id)
+	ranks.clear()
+	_deals=[0,0]
+	_seen=[{},{}]
+	_pending=-1
+	_offered.clear()
+
+func rank(id:String) -> int:
+	return ranks.get(id,0)
+
+func stat(key:String) -> float:
+	return rank(key)*catalog[key].get("step",0.0) if catalog.has(key) else 0.0
+
+func _available(card:Dictionary) -> bool:
+	if card.limit>0 and rank(card.id)>=card.limit: return false
+	if card.get("after",0)>_deals[1]: return false
+	return not ranks.has(card.get("excludes",""))
+
+# Prefer fresh options. Once a legal upgrade has been missing for too long,
+# draw the oldest first, breaking ties by weight. Locked rounds don't count.
+func _pick(pool:Array) -> String:
+	var turn=_deals[_pending]
+	var seen=_seen[_pending]
+	var priority=-1
+	var keys=[]
+	var weights=PackedFloat32Array()
+	for key in pool:
+		var row=catalog[key]
+		var gap=turn-seen.get(key,int(row.get("after",0)))
+		var score=0 if seen.get(key,-1)==turn else 1
+		if gap>=rules.pity[_pending]: score=gap+1
+		if score<priority: continue
+		if score>priority:
+			keys.clear()
+			weights.clear()
+			priority=score
+		keys.append(key)
+		weights.append(row.weight)
+	return keys[_rng.rand_weighted(weights)]
+
+func offer(gold:bool) -> Array[Dictionary]:
+	_pending=int(gold)
+	_rng.seed=hash([_seed,_hunter,_pending,_deals[_pending]])
+	var stats=[]
+	var offense=[]
+	var mods=[]
+	for key in catalog:
+		var card=catalog[key]
+		if not _available(card): continue
+		if card.has("step"):
+			stats.append(key)
+			if key in rules.offense: offense.append(key)
+		elif gold:
+			mods.append(key)
+	_offered.clear()
+	var result:Array[Dictionary]=[]
+	for i in 3:
+		# Blue crystals always contain an attack option. Late stars use
+		# stats only for slots the remaining weapon pool cannot fill.
+		var pool=mods if not mods.is_empty() else stats
+		var key=_pick(offense if not gold and i==0 else pool)
+		pool.erase(key)
+		_offered.append(key)
+		result.insert(_rng.randi_range(0,i),catalog[key])
+	return result
+
+func apply(id:String) -> bool:
+	if not catalog.has(id) or not _available(catalog[id]): return false
+	if _pending>=0 and id not in _offered: return false
+	var track=_pending if _pending>=0 else int(not catalog[id].has("step"))
+	_deals[track]+=1
+	for key in _offered: _seen[track][key]=_deals[track]
+	ranks[id]=rank(id)+1
+	_pending=-1
+	_offered.clear()
+	return true
+
+func snapshot() -> Dictionary:
+	return {"hunter":_hunter,"seed":str(_seed),"ranks":ranks.duplicate(),
+		"deals":_deals.duplicate(),"seen":_seen.duplicate(true),"pending":_pending}
+
+func _integer(n,minimum:int,maximum:int) -> bool:
+	return (n is int or n is float) and n>=minimum and n<=maximum and int(n)==n
+
+# Validate into local dictionaries so a bad checkpoint leaves the build intact.
+func restore(id:int,saved:Dictionary) -> bool:
+	if id<0 or id>=rules.weapons.size() or saved.get("hunter")!=id: return false
+	if not saved.get("seed") is String or not saved.seed.is_valid_int(): return false
+	if not saved.get("ranks") is Dictionary or not _integer(saved.get("pending"),-1,1): return false
+	for field in ["deals","seen"]:
+		if not saved.get(field) is Array or saved[field].size()!=2: return false
+	var book=_catalog(id)
+	var deals=[]
+	var seen=[{},{}]
+	for track in 2:
+		if not _integer(saved.deals[track],0,1000000) or not saved.seen[track] is Dictionary: return false
+		deals.append(int(saved.deals[track]))
+		for key in saved.seen[track]:
+			if not book.has(key) or (track==0 and not book[key].has("step")): return false
+			var at=saved.seen[track][key]
+			if not _integer(at,1,deals[track]): return false
+			seen[track][key]=int(at)
+	var learned={}
+	var total=0
+	var mods=0
+	for key in saved.ranks:
+		if not book.has(key): return false
+		var row=book[key]
+		if saved.ranks.has(row.get("excludes","")): return false
+		var n=saved.ranks[key]
+		if not _integer(n,1,row.limit if row.limit>0 else 1000000): return false
+		learned[key]=int(n)
+		total+=int(n)
+		if not row.has("step"): mods+=int(n)
+	if total!=deals[0]+deals[1] or mods>deals[1]: return false
+	for key in learned:
+		var gate=book[key].get("after",0)
+		if gate<=0: continue
+		var earlier=0
+		for other in learned:
+			if not book[other].has("step") and book[other].get("after",0)<gate:
+				earlier+=learned[other]
+		if earlier<gate: return false
+	reset(id,int(saved.seed))
+	ranks=learned
+	_deals=deals
+	_seen=seen
+	if saved.pending>=0: offer(saved.pending==1)
+	return true

@@ -102,6 +102,10 @@ static func _upgrade(data):
 	return data
 
 static func read(g,path) -> Dictionary:
+	var data=read_payload(path)
+	return _upgrade(data) if valid(g,data) else {}
+
+static func read_payload(path):
 	if path.is_empty() or not FileAccess.file_exists(path): return {}
 	var file=FileAccess.open(path,FileAccess.READ)
 	if not file or file.get_length()<8 or file.get_length()>MAX_BYTES: return {}
@@ -110,14 +114,17 @@ static func read(g,path) -> Dictionary:
 	var payload=file.get_buffer(size)
 	file.close()
 	if payload.size()!=size: return {}
-	var data=bytes_to_var(payload)
-	return _upgrade(data) if valid(g,data) else {}
+	return bytes_to_var(payload)
 
 static func write(g,path,data) -> bool:
 	# Only an explicitly empty dictionary clears the checkpoint. A bad
 	# snapshot or partial write must leave the previous file untouched.
 	if path.is_empty() or not data is Dictionary: return false
 	if not data.is_empty() and not valid(g,data): return false
+	return write_payload(path,data)
+
+static func write_payload(path,data:Dictionary) -> bool:
+	if path.is_empty(): return false
 	var payload=var_to_bytes(data)
 	if payload.size()<4 or payload.size()+4>MAX_BYTES: return false
 	var temp=path+".tmp"

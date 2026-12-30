@@ -20,7 +20,7 @@ if (!(Test-Path -LiteralPath 'dist/Godot-Notices.txt')) {
 if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $stage)) { throw 'Export failed' }
 $proc = Start-Process -FilePath $stage -ArgumentList '--quit-after','120','--verbose' -WindowStyle Hidden -PassThru -Wait -RedirectStandardError .build/guiError.txt -RedirectStandardOutput .build/guiOut.txt
 if ($proc.ExitCode -ne 0 -or (Select-String -Path .build/guiError.txt,.build/guiOut.txt -Pattern '(^ERROR|SCRIPT ERROR)')) { throw 'Release startup failed' }
-if (!(Select-String -Path .build/guiOut.txt -SimpleMatch 'res://scripts/game.gdc')) { throw 'Main script not loaded' }
+if (!(Select-String -Path .build/guiOut.txt -SimpleMatch 'res://scripts/solo_game.gdc')) { throw 'Main script not loaded' }
 $hash=(Get-FileHash -LiteralPath $stage).Hash
 if (Get-Process -Name MoonHunter -ErrorAction SilentlyContinue) { throw 'Game is in use' }
 $backup=Join-Path -Path (Resolve-Path -LiteralPath .build).Path -ChildPath "previous-release.exe"

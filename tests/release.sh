@@ -50,7 +50,7 @@ elif [[ -z ${WAYLAND_DISPLAY:-} && -z ${DISPLAY:-} ]]; then
     args+=(--headless)
 fi
 (cd "$build/unpack" && run_checked startup "$package/$exe" "${args[@]}")
-for resource in scripts/game.gdc art/linux_fonts/{body.otf,bold.otf,title.otf,star.ttf}; do
+for resource in scripts/solo_game.gdc art/linux_fonts/{body.otf,bold.otf,title.otf,star.ttf}; do
     if ! grep -Fq "res://$resource" "$build/startup.log"; then
         echo "试玩包没有加载 $resource，详见 $build/startup.log" >&2
         exit 1

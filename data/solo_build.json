@@ -1,0 +1,42 @@
+{
+  "offense": ["damage", "haste", "crit"],
+  "pity": [4, 2],
+  "stats": [
+    {"id":"damage", "name":"攻击", "tip":"伤害 +20%", "step":0.20, "limit":0, "weight":16},
+    {"id":"haste", "name":"攻速", "tips":["射速 +18%","射速和装弹速度 +18%"], "step":0.18, "limit":0, "weight":15},
+    {"id":"crit", "name":"暴击", "tip":"暴击机会 +5%", "step":0.05, "limit":19, "weight":10},
+    {"id":"crit_bonus", "name":"暴击伤害", "tip":"暴击伤害 +25%", "step":0.25, "limit":0, "weight":8},
+    {"id":"max_hp", "name":"生命", "tip":"最大生命 +15，回复 15 点", "step":15, "limit":0, "weight":11},
+    {"id":"armor", "name":"护甲", "tip":"每次受到的伤害 -1", "step":1, "limit":4, "weight":8},
+    {"id":"move", "name":"移速", "tip":"移动速度 +8%", "step":0.08, "limit":6, "weight":10},
+    {"id":"cooldown", "name":"技能急速", "tip":"技能冷却速度 +20%", "step":0.20, "limit":8, "weight":10},
+    {"id":"speed", "name":"弹速", "tip":"弹丸飞行速度 +20%", "step":0.20, "limit":6, "weight":7},
+    {"id":"size", "name":"弹体大小", "tip":"弹丸大小 +25%", "step":0.25, "limit":6, "weight":9},
+    {"id":"reach", "name":"射程", "tip":"攻击距离 +15%", "step":0.15, "limit":6, "weight":8},
+    {"id":"pickup", "name":"拾取", "tip":"拾取范围 +30%", "step":0.30, "limit":7, "weight":7}
+  ],
+  "weapons": [
+    [
+      {"id":"twin", "name":"多重箭", "tip":"每轮多射 1 支箭，扇形散开", "limit":3, "weight":13},
+      {"id":"repeater", "name":"连发", "tip":"每射 3 轮，额外连射 1 轮", "limit":1, "weight":11},
+      {"id":"heavy", "name":"重箭", "tip":"箭矢变大，伤害 +80%，攻击间隔 +30%", "limit":1, "weight":10},
+      {"id":"rush", "name":"速射延长", "tip":"E 速射时间 +1 秒", "limit":3, "weight":8},
+      {"id":"pierce", "name":"穿透箭", "tip":"箭矢可再穿过 1 名敌人", "limit":3, "weight":10, "after":2},
+      {"id":"bounce", "name":"弹射箭", "tip":"命中后向附近敌人多弹射 1 次", "limit":2, "weight":9, "after":3},
+      {"id":"split", "name":"分裂箭", "tip":"首次命中分出 2 支小箭，各造成 45% 伤害", "limit":1, "weight":8, "after":4, "evolution":true}
+    ],
+    [
+      {"id":"clip", "name":"额外弹药", "tip":"可多装 1 发子弹", "limit":3, "weight":12},
+      {"id":"quick_reload", "name":"快速装弹", "tip":"装弹速度 +25%", "limit":3, "weight":11},
+      {"id":"pellets", "name":"密集弹丸", "tip":"每发多 2 枚弹丸，每枚伤害 -12%", "limit":3, "weight":11},
+      {"id":"choke", "name":"收束枪管", "tip":"散射角减半，射程 +30%", "limit":1, "weight":10, "excludes":"sawed"},
+      {"id":"sawed", "name":"短枪管", "tip":"散射角 +30%，近距离伤害 +50%", "limit":1, "weight":10, "excludes":"choke"},
+      {"id":"last", "name":"最后一发", "tip":"每次打空时最后一发伤害 +70%", "limit":1, "weight":9},
+      {"id":"shock", "name":"重击", "tip":"E 震荡轰击伤害 +50%", "limit":3, "weight":8},
+      {"id":"pierce", "name":"穿甲弹", "tip":"弹丸可再穿过 1 名敌人", "limit":2, "weight":9, "after":2},
+      {"id":"double", "name":"双管齐射", "tip":"一次同时打出 2 发子弹", "limit":1, "weight":9, "after":2, "evolution":true},
+      {"id":"slug", "name":"独头弹", "tip":"合为 1 枚重弹，造成整发伤害的 80%", "limit":1, "weight":9, "after":2, "evolution":true},
+      {"id":"blast", "name":"爆裂弹", "tip":"首次命中小范围爆炸，每次开火至多 1 次", "limit":1, "weight":7, "after":4, "evolution":true}
+    ]
+  ]
+}

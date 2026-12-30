@@ -98,12 +98,18 @@ func magnet():
 	for item in active:
 		if item.kind==XP: item.pull=true
 
+func health_limit(_g):
+	return int(rules.health)
+
+func heart_value(_g):
+	return 1
+
 func tick(g,dt):
 	if g.hp<=0 or active.is_empty(): return
 	for i in range(active.size()-1,-1,-1):
 		var item=active[i]
 		var kind=item.kind
-		if kind==HEART and g.hp>=rules.health: continue
+		if kind==HEART and g.hp>=health_limit(g): continue
 		if not item.pull:
 			var reach=rules.attract[kind]*g.free_build.pickup()
 			if item.p.distance_squared_to(g.hero)>reach*reach: continue
@@ -119,9 +125,10 @@ func tick(g,dt):
 				item.value-=1
 				g.night.add_gold(g)
 			HEART:
-				var heal=mini(item.value,int(rules.health)-g.hp)
+				var unit=heart_value(g)
+				var heal=mini(item.value*unit,health_limit(g)-g.hp)
 				g.hp+=heal
-				item.value-=heal
+				item.value-=ceili(float(heal)/unit)
 				g.fx("note",g.hero,g.MINT,0.9,0,Vector2.ZERO,0,0,"生命 +%d"%heal)
 				g.play_fx("lantern")
 		if item.value==0:

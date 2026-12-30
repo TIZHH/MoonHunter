@@ -1,0 +1,141 @@
+extends SceneTree
+
+var g
+var failures=0
+
+func check(ok,what):
+	if not ok:
+		failures+=1
+		print("FAIL ",what)
+
+func key(k):
+	var e=InputEventKey.new()
+	e.keycode=k
+	e.pressed=true
+	g._input(e)
+
+func button(at,index=MOUSE_BUTTON_LEFT):
+	var e=InputEventMouseButton.new()
+	e.button_index=index
+	e.position=at
+	e.pressed=true
+	g._input(e)
+	e.pressed=false
+	g._input(e)
+
+func frame(label):
+	g.queue_redraw()
+	await process_frame
+	if DisplayServer.get_name()=="headless": return
+	await RenderingServer.frame_post_draw
+	if OS.get_environment("SOLO_CAPTURE")=="1":
+		root.get_texture().get_image().save_png("res://.build/solo-"+label+".png")
+
+func _initialize():
+	call_deferred("run")
+
+func run():
+	g=load("res://solo.tscn").instantiate()
+	root.add_child(g)
+	g.set_process(false)
+	g.save_path="user://solo-play-test.dat"
+	await frame("title")
+	button(Vector2(478,507))
+	check(g.aim_mouse,"mouse selection")
+	key(KEY_TAB)
+	key(KEY_ENTER)
+	check(g.mode=="fight" and g.solo_id==0 and not g.aim_mouse,"automatic ranger")
+	check(g.max_life==100 and g.hp==100 and not g.bond.enabled and g.glade.active,"solo spawn")
+	check(not g.checkpoint.is_empty() and not g.save_failed,"initial checkpoint")
+	var start=g.hero
+	key(KEY_Q)
+	key(KEY_SPACE)
+	g.step(1.0/60)
+	check(g.hero==start and g.dash<=0 and g.hand==0 and g.combo==1 and g.firearm.bullets.size()==1,"only normal fire")
+	check(g.aim.dot(g.hero.direction_to(g.nearest(g.hero).p))>0.99,"nearest target")
+	key(KEY_E)
+	for i in 32: g.step(1.0/60)
+	check(g.firearm.rapid_left>0 and g.combo>=3 and g.card_cd>9,"rapid auto shots")
+	await frame("ranger")
+	key(KEY_ESCAPE)
+	key(KEY_TAB)
+	check(g.mode=="pause" and g.aim_mouse,"change aim on pause")
+	await frame("pause")
+	key(KEY_ESCAPE)
+	g.manual=g.manual_input()
+	g.cursor=g.hero+Vector2.LEFT*200
+	g.step(1.0/60)
+	check(g.aim==Vector2.LEFT,"mouse override")
+	g.night.add_xp(g,g.night.need())
+	g.night.resolve(g)
+	check(g.mode=="improve" and g.options.size()==3,"blue pickup")
+	await frame("level")
+	key(KEY_1)
+	check(g.build.ranks.size()==1 and g.mode=="fight","keyboard stat")
+	g.night.add_gold(g)
+	g.night.resolve(g)
+	await frame("mod")
+	var first=g.options[0].id
+	button(Vector2(250,358))
+	check(g.build.rank(first)==1 and g.night.gold==0,"weapon pickup")
+	g.hurt("test")
+	var hp=g.hp
+	g.night.loot._place(g.night.loot.HEART,g.hero)
+	g.night.loot.tick(g,0.1)
+	check(hp<g.max_life and g.hp==g.max_life,"life scale")
+	g.save_boundary()
+	var checkpoint=g.SoloSave.read(g)
+	check(not checkpoint.is_empty() and checkpoint.build.ranks==g.build.ranks,"persist earned upgrades")
+	g.begin_run(1,234)
+	g.aim_mouse=false
+	g.step(1.0/60)
+	await frame("distance")
+	check(g.firearm.ammo==2,"wolf holds fire at long range")
+	g.aim_mouse=true
+	g.manual=true
+	g.cursor=g.hero+Vector2.RIGHT*215
+	for i in 24: g.step(1.0/60)
+	check(g.firearm.ammo==0 and g.firearm.reload_left>0,"two shells")
+	var reload=g.firearm.reload_left
+	button(g.hero+Vector2.UP*170,MOUSE_BUTTON_RIGHT)
+	check(g.firearm.reload_left==reload and g.firearm.bullets.back().skill and g.aim==Vector2.UP,"mouse shock during reload")
+	for i in 8: g.step(1.0/60)
+	await frame("wolf")
+	g._action("pause")
+	g._action("leave")
+	check(g.mode=="title" and not g.save_failed,"save and leave")
+	g.checkpoint=g.SoloSave.read(g)
+	if not g.checkpoint.is_empty():
+		var expected=g.build.offer(true)
+		key(KEY_C)
+		check(g.solo_id==1 and g.mode=="fight" and g.firearm.ammo==0 and g.firearm.reload_left>0 and g.card_cd>0,"checkpoint resume")
+		check(g.build.offer(true)==expected,"same offers after restore")
+	else: check(false,"file checkpoint")
+	g.begin_run(1,234)
+	g.subtle=true
+	g.hp=0
+	g.step(1.0/60)
+	check(g.mode=="free_result" and not g.win,"defeat")
+	await frame("result")
+	key(KEY_ENTER)
+	check(g.hp==100 and g.firearm.ammo==2 and g.card_cd==0 and g.firearm.bullets.is_empty(),"fresh retry")
+	g.walking=Vector2.UP
+	for i in 18: g.step(1.0/60)
+	check(is_equal_approx(start.y-g.hero.y,69),"walk at 230 without dash")
+	g.walking=Vector2.ZERO
+	g.night.king.enter_hunt(g)
+	for i in 12: g.step(1.0/60)
+	check(g.night.king.active,"boss warning")
+	await frame("king")
+	g.begin_run(1,234)
+	g.elapsed=g.night.rules.duration-0.01
+	g.night.director.resume(g)
+	g.step(1.0/60)
+	check(g.win and g.mode=="free_result","survive")
+	g.save_boundary()
+	check(g.SoloSave.read(g).is_empty(),"clear checkpoint")
+	for ch in g.channels: ch.stop()
+	g.queue_free()
+	await process_frame
+	print("solo play failures: ",failures)
+	quit(int(failures>0))

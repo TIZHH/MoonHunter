@@ -1,0 +1,6 @@
+{
+  "hunters": ["巡夜人", "烬狼"],
+  "life": 100, "move": 230, "hurt": 12, "heal": 12,
+  "enemy_open": 0.34, "enemy_final": 0.85,
+  "elite_push": 0.18
+}
