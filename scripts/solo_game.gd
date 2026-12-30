@@ -12,6 +12,7 @@ class SoloNight extends "res://scripts/night.gd":
 		if g.mode!="fight" or (pending<=0 and gold<=0): return
 		if g.elapsed<g.next_pick or defer_choices(g): return
 		g.options=g.build.offer(gold>0)
+		g.ui.choice.prepare(g)
 		focus=0
 		g.mode="improve"
 		g.manual=false
@@ -22,6 +23,18 @@ class SoloGrass extends "res://scripts/grass_fire.gd":
 	func can_prime(_g,_i): return false
 
 class SoloLoot extends "res://scripts/night_loot.gd":
+	var early_stars
+	func begin(g):
+		early_stars=g.build.rules.wolf if g.solo_id==1 else null
+		super.begin(g)
+
+	func _roll(waited:int,table) -> bool:
+		# Leave the shared validation ceiling intact for 0.172 saves which
+		# have already accumulated more misses than the new early pity cap.
+		if early_stars!=null and is_same(table,rules.gold) and totals[GOLD]<early_stars.evolve_at:
+			table=early_stars.gold
+		return super._roll(waited,table)
+
 	func health_limit(g): return g.max_life
 	func heart_value(g): return int(g.run_rules.heal)
 
@@ -49,6 +62,8 @@ var solo_rng=RandomNumberGenerator.new()
 var firearm=preload("res://scripts/solo_weapon.gd").new()
 var build=preload("res://scripts/solo_build.gd").new()
 var solo_art=preload("res://scripts/solo_art.gd").new()
+var wolf_sound=preload("res://scripts/solo_sound.gd").new()
+var feedback=preload("res://scripts/solo_feedback.gd").new()
 var ui=preload("res://scripts/solo_ui.gd").new()
 var options=[]
 var crit_sound_at=0.0
@@ -78,6 +93,7 @@ func _ready():
 		solo_id=int(config.get_value("options","wolf",false)==true)
 	if DisplayServer.get_name()!="headless":
 		make_audio()
+		wolf_sound.make(self)
 		sound_hook=emit_sound
 
 func save_config():
@@ -116,6 +132,9 @@ func begin_run(id:int,run_seed:int=-1):
 	crit_sound_at=0
 	next_pick=0.0
 	autosave_at=night.rules.interval
+	feedback.reset()
+	wolf_sound.reset()
+	ui.choice.clear()
 	solo_art.reset()
 	firearm.reset(self)
 	_refresh_stats()
@@ -154,16 +173,22 @@ func stat_value(key,extra=0) -> String:
 
 func pick(i):
 	if mode!="improve" or i<0 or i>=options.size(): return
-	if not build.apply(options[i].id): return
+	var card=options[i]
+	if not build.apply(card.id): return
 	var cap=max_life
 	var cooldown=firearm.profile.cooldown
 	_refresh_stats()
 	hp+=max_life-cap
 	firearm.refresh(self)
 	if card_cd>0: card_cd*=firearm.profile.cooldown/cooldown
-	if night.gold>0: night.gold-=1
+	if night.gold>0:
+		night.gold-=1
+		if solo_id==1 and not card.has("step"):
+			if card.id in build.rules.wolf.forms: card_cd=0.0
+			feedback.upgrade(self,card)
 	else: night.pending-=1
 	play_fx("ready")
+	ui.choice.clear()
 	options.clear()
 	next_pick=elapsed+run_rules.pick_gap
 	mode="fight"
@@ -187,6 +212,8 @@ func update_shots(dt):
 
 func step(dt):
 	solo_art.tick(self,dt)
+	feedback.tick(dt)
+	var before=hp
 	var pulse=floori(elapsed/run_rules.regen_interval)
 	super.step(dt)
 	if hp>0 and hp<max_life and mode!="free_result" and floori(elapsed/run_rules.regen_interval)>pulse:
@@ -194,6 +221,7 @@ func step(dt):
 		if heal>0:
 			hp+=heal
 			fx("note",hero,MINT,0.72,0,Vector2.ZERO,0,0,"+%d"%heal)
+	if hp>before: solo_art.recover(self)
 
 func solo_hit(foe,amount,crit,dir,push,source):
 	var at=foe.p
@@ -203,26 +231,32 @@ func solo_hit(foe,amount,crit,dir,push,source):
 	if foe.hp<=foe.maxhp*run_rules.execute_below: bonus+=build.stat("execute")
 	amount*=1.0+bonus
 	if source=="shot": push+=build.stat("knockback")
+	var before=foe.hp
 	damage(foe,amount,source!="blast",current(),at-dir*40)
+	var dealt_now=before-foe.hp
+	if dealt_now<=0: return
 	if push>0 and foe.hp>0 and foe.k!=BOSS and not foe.has("king") and not foe.has("panther"):
 		if foe.get("night_elite",false): push*=run_rules.elite_push
 		if push>foe.push.length(): foe.push=dir*push
 	solo_art.impact(self,at,crit,dir)
-	if crit and elapsed>=crit_sound_at:
+	feedback.hit(self,foe,dealt_now,crit,source)
+	if solo_id==1:
+		wolf_sound.impact(self,crit,source,foe.hp<=0)
+	elif crit and elapsed>=crit_sound_at:
 		crit_sound_at=elapsed+0.08
 		play_fx("critical")
 
+func solo_blast(at,radius):
+	solo_art.blast(self,at,radius)
+	wolf_sound.blast(self)
+
 func solo_fire(kind,dir):
 	solo_art.shoot(self,kind,dir)
-	match kind:
-		"shot":
-			play_fx("arrow" if solo_id==0 else "gun")
-			if solo_id==1: shaken=maxf(shaken,0.046)
-		"skill":
-			play_fx("boom")
-			shaken=maxf(shaken,0.13)
-		"loaded": play_fx("click")
-		"rapid": play_fx("raise")
+	if solo_id==1:
+		wolf_sound.fire(self,kind,dir)
+		if kind in ["shot","skill"]: feedback.kick(self,kind,dir)
+	elif kind=="shot": play_fx("arrow")
+	elif kind=="rapid": play_fx("raise")
 
 func hurt(source,towards=Vector2.ZERO):
 	if invul>0: return
@@ -242,7 +276,10 @@ func hurt(source,towards=Vector2.ZERO):
 	shaken=0.18
 	fx("note",hero,RED,0.54,0,Vector2.ZERO,0,0,"-%d"%loss)
 	burst(hero,RED,14)
-	play_fx("hurt")
+	if build.rank("armor")>0:
+		solo_art.armor(self)
+		play_fx("parry")
+	else: play_fx("hurt")
 
 func save_boundary():
 	if save_path.is_empty(): return
@@ -254,6 +291,7 @@ func save_boundary():
 
 func _process(dt):
 	if mode!="pause": clock_time+=dt
+	if mode=="improve": ui.choice.advance(dt)
 	if mode=="fight":
 		walking=Input.get_vector("ui_left","ui_right","ui_up","ui_down")
 		var move_keys=Vector2(int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W)))

@@ -5,6 +5,12 @@
     "生存": ["max_hp", "armor", "pickup", "regen", "guard", "dodge"]
   },
   "pity": [5, 2],
+  "wolf": {
+    "visible": ["bore", "pellets", "choke", "sawed"],
+    "forms": ["storm", "slug", "blast"],
+    "evolve_at": 3, "mix_at": 6,
+    "gold": {"start": 22, "weight": 0.12, "step": 0.055, "pity": 32}
+  },
   "stats": [
     {"id":"damage", "name":"攻击", "tip":"伤害 +20%", "step":0.20, "limit":0, "weight":16},
     {"id":"haste", "name":"攻速", "tips":["射速 +18%","射速和装弹速度 +18%"], "step":0.18, "limit":0, "weight":15},
@@ -44,9 +50,11 @@
       {"id":"last", "name":"最后一发", "tip":"每次打空时最后一发伤害 +70%", "limit":1, "weight":9},
       {"id":"shock", "name":"重击", "tip":"E 震荡轰击伤害 +50%", "limit":3, "weight":8},
       {"id":"pierce", "name":"穿甲弹", "tip":"弹丸可再穿过 1 名敌人", "limit":2, "weight":9, "after":2},
-      {"id":"double", "name":"双管齐射", "tip":"一次同时打出 2 发子弹", "limit":1, "weight":9, "after":2, "evolution":true},
-      {"id":"slug", "name":"独头弹", "tip":"合为 1 枚重弹，造成整发伤害的 80%", "limit":1, "weight":9, "after":2, "evolution":true},
-      {"id":"blast", "name":"爆裂弹", "tip":"首次命中小范围爆炸，每次开火至多 1 次", "limit":1, "weight":7, "after":4, "evolution":true}
+      {"id":"bore", "name":"大口径", "tip":"弹体 +50%，伤害 +25%  击退 +12", "limit":1, "weight":11},
+      {"id":"double", "name":"双管齐射", "tip":"一次同时打出 2 发子弹，最后只剩 1 发时单发", "limit":1, "weight":9, "after":2},
+      {"id":"storm", "name":"散弹风暴", "tip":"射速翻倍，装弹上限 +2", "trade":"弹丸 +2   单枚伤害 -38%", "skill":"E  扇面加宽至 105 度", "limit":1, "weight":9, "after":2, "evolution":true},
+      {"id":"slug", "name":"独头重炮", "tip":"合为重弹，额外穿透 3 次", "trade":"射程 +70%   间隔 +50%", "skill":"E  中心追加一枚重弹", "limit":1, "weight":9, "after":2, "evolution":true},
+      {"id":"blast", "name":"爆破猎手", "tip":"每次开火首次命中爆炸", "trade":"向四周射出 6 枚破片", "skill":"E  引发更大爆炸", "limit":1, "weight":9, "after":2, "evolution":true}
     ]
   ]
 }

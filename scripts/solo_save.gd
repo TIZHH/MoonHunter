@@ -23,7 +23,7 @@ static func valid(g,d) -> bool:
 	var wait=d.get("pick_wait",0.0)
 	if not (wait is int or wait is float) or not is_finite(wait) or wait<0 or wait>g.run_rules.pick_gap+0.001: return false
 	if d.id==0: return d.ammo==0 and d.reload_left==0
-	var cap=g.firearm.rules.weapons[1].capacity+build.rank("clip")*g.firearm.rules.mods.clip.extra
+	var cap=g.firearm.magazine_size(build)
 	return d.ammo<=cap and (d.ammo==0)==(d.reload_left>0) and d.rapid_left==0
 
 static func read(g) -> Dictionary:

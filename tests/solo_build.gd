@@ -67,6 +67,33 @@ func _weapon(hunter:int):
 	else:
 		_check(b.rank("choke")+b.rank("sawed")==1 and b.rank("blast")==1,"one barrel, late blast")
 
+func _wolf():
+	var w=Build.rules.wolf
+	for seed_id in 6:
+		var b=Build.new()
+		b.reset(1,seed_id+173)
+		var forms=0
+		for turn in range(1,19):
+			var ids=_ids(b.offer(true))
+			var picks=ids.filter(func(id): return id in w.forms)
+			if turn<3:
+				_check(picks.is_empty() and ids.any(func(id): return id in w.visible),"visible first mods")
+			elif turn==3:
+				_check(picks.size()==3,"all three evolutions")
+			elif turn<6:
+				_check(picks.is_empty(),"practice the first form")
+			else:
+				_check(picks.size()<=1,"keep alternatives to hybrids")
+			var chosen=ids[0] if picks.is_empty() else picks[0]
+			if chosen in w.forms: forms+=1
+			_check(b.apply(chosen),"accept wolf offer")
+			if forms==3: break
+		_check(forms==3,"all three forms can coexist")
+	var legacy=Build.new()
+	legacy.reset(1,172)
+	for k in ["clip","choke","pierce","quick_reload"]: legacy.apply(k)
+	_check(_ids(legacy.offer(true)).all(func(key): return key in w.forms),"old wolf gets catch-up choice")
+
 func _limits():
 	var b=Build.new()
 	b.reset(1,472)
@@ -85,6 +112,7 @@ func _initialize():
 	_stats()
 	_weapon(0)
 	_weapon(1)
+	_wolf()
 	_limits()
 	print("solo build failures: ",failures)
 	quit(int(failures>0))

@@ -49,6 +49,33 @@ func _available(card:Dictionary) -> bool:
 	if card.get("after",0)>_deals[1]: return false
 	return not ranks.has(card.get("excludes",""))
 
+func wolf_evolution_pending() -> bool:
+	return _hunter==1 and not rules.wolf.forms.any(func(id): return rank(id)>0)
+
+func _wolf_draft(mods:Array):
+	var w=rules.wolf
+	var turn=_deals[1]+1
+	if turn>=w.evolve_at and wolf_evolution_pending():
+		# A returning hunter with an older loadout gets the same catch-up
+		# choice. Other stars still use the seeded weighted pool below.
+		_offered.assign(w.forms)
+		return
+	if turn<w.evolve_at:
+		var visible=mods.filter(func(id): return id in w.visible)
+		if not visible.is_empty():
+			var key=_pick(visible)
+			_offered.append(key)
+			mods.erase(key)
+	elif turn<w.mix_at:
+		for key in w.forms: mods.erase(key)
+	else:
+		# Never replace all the ordinary choices by alternate forms.
+		var forms=mods.filter(func(id): return id in w.forms)
+		if forms.size()>1:
+			var keep=_pick(forms)
+			for key in forms:
+				if key!=keep: mods.erase(key)
+
 # Prefer fresh options. Once a legal upgrade has been missing for too long,
 # draw the oldest first, breaking ties by weight. Locked rounds don't count.
 func _pick(pool:Array) -> String:
@@ -85,6 +112,7 @@ func offer(gold:bool) -> Array[Dictionary]:
 			mods.append(key)
 	_offered.clear()
 	var result:Array[Dictionary]=[]
+	if gold and _hunter==1: _wolf_draft(mods)
 	# A blue draft always offers three different roles until a role is
 	# exhausted. Keep the remaining candidates for gold or capped pools.
 	if not gold:

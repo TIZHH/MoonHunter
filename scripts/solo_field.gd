@@ -68,8 +68,10 @@ func draw(g):
 	if web_live: g.creature_cues.web_floor(g,n.web)
 	if g.glade.active: g.glade_art.floor_art(g)
 	if n.king.active: g.king_art.ground(g)
-	if g.shaken>0 and g.shake_on:
-		g.draw_set_transform(Vector2(3*sin(g.elapsed*187),3*cos(g.elapsed*129)).round())
+	if g.shake_on:
+		var offset=g.feedback.offset()
+		if g.shaken>0: offset+=Vector2(3*sin(g.elapsed*187),3*cos(g.elapsed*129))
+		g.draw_set_transform(offset.round())
 	g.night_art.loot(g)
 	if g.manual and not g.subtle: _sight(g)
 	elif g.solo_id==1 and not g.subtle and g.firearm.ammo==g.firearm.capacity:
@@ -92,6 +94,7 @@ func draw(g):
 	for f in g.effects:
 		if f.k!="chain_label": g.draw_effect(f)
 	g.solo_art.draw_shots(g)
+	g.feedback.draw_hits(g)
 	_warnings(g,healer)
 	g.solo_art.draw_player(g)
 	if web_live and n.web.contains(g.hero): g.creature_cues.web_feet(g,g.hero,g.PLAYER_RADIUS,true)

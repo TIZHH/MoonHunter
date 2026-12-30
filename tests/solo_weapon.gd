@@ -2,7 +2,6 @@ extends SceneTree
 
 # Exact weapon tests without scene load, input devices or profile writes.
 const DT=1.0/60
-const FLAME=Color.ORANGE
 var gun=preload("res://scripts/solo_weapon.gd").new()
 var solo_rng=RandomNumberGenerator.new()
 var solo_id=0
@@ -14,6 +13,7 @@ var attack_fired=false
 var enemies=[]
 var events=[]
 var hits=[]
+var bursts=[]
 var errors=0
 
 class TestBuild:
@@ -34,8 +34,7 @@ func solo_hit(e,amount,critical,dir,push,source):
 	hits.append([e.p,amount,critical,dir,push,source])
 
 func solo_fire(kind,_dir): events.append(kind)
-func fx(_kind,_p,_color,_time,_radius): pass
-func play_fx(_id): pass
+func solo_blast(at,radius): bursts.append([at,radius])
 
 func nearest(p,limit,skip=[]):
 	var best=null
@@ -63,6 +62,7 @@ func setup(id,ranks={}):
 	enemies.clear()
 	events.clear()
 	hits.clear()
+	bursts.clear()
 	gun.reset(self)
 
 func cadence(frames):
@@ -123,19 +123,19 @@ func shotgun():
 	check(is_equal_approx(gun.reload_left,fraction),"reload fraction preserved")
 	var wait=gun.reload_left
 	hits.clear()
-	check(gun.cast(self) and gun.bullets.size()==10 and gun.reload_left==wait and gun.ammo==0,"shock cone independent of slug, ammo and reload")
+	check(gun.cast(self) and gun.bullets.size()==11 and gun.reload_left==wait and gun.ammo==0,"shock cone and cannon core without interrupting reload")
 	advance(0.05)
-	check(hits.size()==10 and hits.all(func(h): return h[1]==6 and h[4]==90 and h[5]=="skill"),"shock damage and knockback")
+	check(hits.size()==11 and hits[0][1]==24 and hits.slice(1).all(func(h): return h[1]==6 and h[4]==90 and h[5]=="skill"),"shock damage and knockback")
 	advance(1)
 	check(gun.ammo==3 and gun.reload_left==0,"upgraded magazine fills")
 	setup(1,{"pellets":1,"choke":1,"slug":1,"double":1,"last":1,"blast":1})
 	var victim=target(75)
 	target(75,50)
 	attack_cd=gun.shoot(self,false)
-	var slug=5.5*7*0.88*0.8
-	check(gun.bullets.size()==2 and gun.ammo==0 and gun.reach(self)==338,"two concentrated shells")
+	var slug=5.5*7*0.88*1.15
+	check(gun.bullets.size()==2 and gun.ammo==0 and is_equal_approx(gun.reach(self),338*1.7),"two concentrated shells")
 	gun.tick(self,0.25)
-	check(is_equal_approx(victim.hp,1000-2.7*slug-6) and enemies.back().hp==994,"last applies once and one blast per trigger")
+	check(is_equal_approx(victim.hp,1000-2.7*slug-8) and enemies.back().hp==992 and bursts.size()==1,"last applies once and one blast per trigger")
 	setup(1,{"sawed":1})
 	victim=target(26)
 	gun.shoot(self,false)
@@ -160,7 +160,7 @@ func extended_magazine():
 	setup(1,{"clip":1,"double":1,"last":1,"slug":1})
 	target(26)
 	var slug=gun.profile.damage
-	check(cadence(22)==[0,21] and hits.size()==3 and gun.ammo==0,"odd clip fires pair then single")
+	check(cadence(33)==[0,32] and hits.size()==3 and gun.ammo==0,"odd clip fires pair then single")
 	check(hits[0][1]==slug and hits[1][1]==slug and is_equal_approx(hits[2][1],slug*1.7),"last-shell bonus once")
 
 	setup(1,{"clip":3,"double":1,"quick_reload":3})
@@ -207,6 +207,77 @@ func auto_magazine():
 	gun.shoot(self,false)
 	check(not attack_fired and gun.ammo==2 and gun.reload_left==0,"hold shells outside real reach")
 
+func wolf_forms():
+	setup(1,{"storm":1})
+	check(gun.capacity==4 and gun.profile.count==7 and gun.profile.storm,"storm drum and density")
+	check(cadence(33)==[0,11,21,32] and gun.reload_left>0,"four-round storm keeps half-frame cadence")
+	var reload=gun.reload_left
+	check(gun.cast(self) and gun.ammo==0 and reload==gun.reload_left,"storm E during reload")
+	var fan=gun.bullets.filter(func(b):return b.skill)
+	check(fan.size()==16 and is_equal_approx(rad_to_deg(fan.front().dir.angle_to(fan.back().dir)),105),"wide storm rescue cone")
+	check(fan.all(func(b):return b.storm and b.damage==3 and not b.cannon),"storm rescue per-pellet budget")
+
+	setup(1,{"slug":1})
+	for x in [438,370,240,155,65]: target(x)
+	attack_cd=gun.shoot(self,false)
+	check(attack_cd>0.52 and gun.bullets.size()==1 and gun.bullets[0].cannon,"cannon trades rate for one heavy round")
+	advance(0.6)
+	check(hits.map(func(h):return int(h[0].x))==[65,155,240,370],"cannon passes through three enemies then stops")
+	check(hits.all(func(h):return is_equal_approx(h[1],5.5*5*1.15) and h[4]==36),"concentrated damage and push")
+	hits.clear()
+	enemies.clear()
+	target(400)
+	gun.cast(self)
+	advance(0.6)
+	check(hits.size()==1 and hits[0][1]==16 and hits[0][5]=="skill","cannon rescue core reaches past fan")
+
+	setup(1,{"bore":1})
+	attack_cd=gun.shoot(self,true)
+	check(gun.bullets.all(func(b):return b.r==6 and b.damage==6.875 and b.push==24),"large bore size, damage and impulse")
+
+func blast_ring():
+	setup(1,{"blast":1})
+	var victim=target(45)
+	attack_cd=gun.shoot(self,false)
+	check(gun._reserved_shards==6,"ring reserved at trigger")
+	advance(0.1)
+	check(bursts==[[victim.p,72.0]] and is_equal_approx(victim.hp,1000-5*5.5-8),"one five-pellet explosion")
+	check(gun.bullets.size()==6 and gun.bullets.all(func(b):return b.shard and not b.explosive and not b.split and b.pierce==0),"six nonrecursive physical shards")
+	var overlap=target(50)
+	advance(0.4)
+	check(victim.hp==964.5 and overlap.hp==996,"no shrapnel on epicentre, max one extra hit on nearby enemy")
+	check(hits.back()[5]=="shard" and bursts.size()==1 and gun._reserved_shards==0,"shrapnel source without extra fuse")
+	check(gun.bullets.is_empty() and gun._blast_pool.size()==1 and gun._blast_pool[0].claimed.is_empty(),"release victim references")
+	enemies.clear()
+	attack_cd=gun.shoot(self,true)
+	advance(0.6)
+	check(gun._reserved_shards==0 and gun._blast_pool.size()==1 and bursts.size()==1,"miss returns reserved slots")
+
+func hybrid():
+	setup(1,{"storm":1,"slug":1,"blast":1,"double":1,"bore":1,"clip":3,"pellets":1})
+	check(gun.magazine_size(build)==7 and gun.ammo==7,"storm and extended magazine stack")
+	# Fill every slot except two shells, the E lance and cone, and both fuses.
+	var filler=int(gun.rules.capacity)-2-6-17-6
+	for i in filler: gun._launch(Vector2(-1000,0),aim,gun.profile,1,false)
+	attack_cd=gun.shoot(self,true)
+	check(gun.ammo==5 and gun.barrels==2 and gun._reserved_shards==6,"paired barrels share one ring")
+	var b=gun.bullets.back()
+	check(b.storm and b.cannon and b.explosive and b.r==13.5 and b.push==48,"stacked projectile signature")
+	check(gun.cast(self) and gun._reserved_shards==12 and gun.bullets.size()==filler+19,"reserve complete rescue and two rings at capacity")
+	target(55)
+	build.stats.damage=1.0
+	gun.refresh(self)
+	advance(0.1)
+	check(bursts.size()==2 and bursts[0][1]==72 and bursts[1][1]==96,"one rifle fuse, one independent E fuse")
+	var fragments=gun.bullets.filter(func(v):return v.shard)
+	check(fragments.size()==12 and fragments.all(func(v):return v.damage==4 and not v.cannon and not v.storm),"both rings keep launch stats")
+	check(gun.bullets.size()<=gun.rules.capacity and gun._reserved_shards==0,"hard pool limit")
+	setup(0)
+	check(gun._blast_pool.all(func(f):return f.claimed.is_empty() and f.refs==0) and gun._reserved_shards==0,"reset releases live fuses")
+	gun.shoot(self,true)
+	b=gun.bullets.back()
+	check(not b.explosive and not b.cannon and not b.shard and not b.storm and b.blast==null,"no stale wolf properties on bow")
+
 func arrows():
 	setup(0,{"pierce":1,"bounce":1,"split":1})
 	target(170)
@@ -237,6 +308,9 @@ func _initialize():
 	shotgun()
 	extended_magazine()
 	auto_magazine()
+	wolf_forms()
+	blast_ring()
+	hybrid()
 	arrows()
 	print("solo weapon failures: ",errors)
 	quit(int(errors>0))

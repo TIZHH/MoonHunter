@@ -1,6 +1,6 @@
 # 月影猎手
 
-**0.172.0 单人狩猎 · Godot 4.6.1 · Windows x64 / Linux x86_64**
+**0.173.0 单人狩猎 · Godot 4.6.1 · Windows x64 / Linux x86_64**
 
 [操作说明](试玩说明.txt) · [猎手与成长](面具与循环牌.md) · [数值与构筑](数值与构筑.md) · [逐版更新](迭代记录.md) · [开发交接](项目交接.md) · [后续计划](后续制作计划.md)
 
@@ -15,7 +15,9 @@
 | 巡夜人 | 猎弩持续单发 | 速射，2 秒内射速翻倍 | 边后退边射击，等怪群聚拢时开速射 |
 | 烬狼 | 双管猎枪，打空后自动装弹 | 震荡轰击，向前打出击退散弹 | 第一枪等敌人进入浅金弧线，余弹可打满射程，留 E 在装弹时解围 |
 
-捡蓝晶升级属性，捡金星改装当前武器。按 1、2、3 或鼠标选择。蓝晶从进攻、专精、生存各抽一项，显示升级前后数值。第一轮需要 16 颗，每轮增加 8 颗，奖励面板间隔至少 10 秒战斗时间。暂停后按 I 看全部 18 项属性。开局注意射手锁线，绕到盾甲虫身后可避开减伤。金星前两次先认识武器，随后可抽到穿透等进阶选项。新入口 [solo.tscn](solo.tscn) 没有后备面具、Q 换面、冲刺或循环牌。
+捡蓝晶升级属性，捡金星改装当前武器。按 1、2、3 或鼠标选择。蓝晶从进攻、专精、生存各抽一项，显示升级前后数值。第一轮需要 16 颗，每轮增加 8 颗，奖励面板间隔至少 10 秒战斗时间。暂停后按 I 看全部 18 项属性。开局注意射手锁线，绕到盾甲虫身后可避开减伤。烬狼前两颗金星至少各有一项改变枪管或弹道的改装。第三颗金星必出三种进化，卡面用本局改装实时试射。选完 E 立即就绪，第六颗起有机会混搭。低特效模式显示静止弹道。新入口 [solo.tscn](solo.tscn) 没有后备面具、Q 换面、冲刺或循环牌。
+
+**烬狼的三种打法**　想近身扫开两侧，选散弹风暴。想拉开距离打一整列，选独头重炮。想借前排敌人炸到身边的怪，选爆破猎手。暂停页会列出已获得的形态和改装。
 
 存档每分钟保存一次，也可按 Esc 选择“保存并返回”。标题画面按 C 续玩，结算后按 Enter 用同一种子重试。[main.tscn](main.tscn) 保留 0.170 双面具玩法，开发时可单独运行。两种玩法分开保存。
 
@@ -25,8 +27,8 @@
 
 | 平台 | 启动 | 离线包 |
 | --- | --- | --- |
-| Windows x64 | `dist/MoonHunter.exe` | `MoonHunter-0.172.0-Win64.zip` |
-| Linux x86_64 | `./dist/MoonHunter.x86_64` | `MoonHunter-0.172.0-Linux-x86_64.tar.gz` |
+| Windows x64 | `dist/MoonHunter.exe` | `MoonHunter-0.173.0-Win64.zip` |
+| Linux x86_64 | `./dist/MoonHunter.x86_64` | `MoonHunter-0.173.0-Linux-x86_64.tar.gz` |
 
 Linux 玩家完整解压，在解压目录执行 `./MoonHunter.x86_64`。F11 切换全屏。若启动日志显示 `llvmpipe`，表示正在用 CPU 绘图。Wayland 桌面可改用 `./MoonHunter.x86_64 --display-driver wayland`，看 `Using Device` 后面是否出现显卡型号。Hyprland 平铺窗口下原生 Wayland 的 F11 可能无效，可去掉这个参数试用 XWayland。
 
@@ -143,7 +145,7 @@ WASD 移动，自动普攻。按住左键瞄准，空格冲刺。Q 换面具，E
 
 ## 开发与验证
 
-本轮优先运行 `tests/solo_build.gd`、`tests/solo_weapon.gd`、`tests/solo_play.gd`、`tests/solo_enemies.gd`。前两组用 Godot 4.6.1 无窗口运行，后两组可加 `--resolution 960x540 --audio-driver Dummy` 验证选角、鼠标、改装、续玩与结算。Windows 先将 APPDATA 指向项目的 `.build` 测试子目录。旧版场景及其测试仍用于共用功能的回归。
+本轮优先运行 `tests/solo_build.gd`、`tests/solo_weapon.gd`、`tests/solo_sound.gd`、`tests/solo_forms.gd`、`tests/solo_play.gd`、`tests/solo_enemies.gd`。前三组用 Godot 4.6.1 无窗口运行，后三组可加 `--resolution 960x540 --audio-driver Dummy` 验证选角、鼠标、改装、续玩与结算。Windows 先将 APPDATA 指向项目的 `.build` 测试子目录。旧版场景及其测试仍用于共用功能的回归。
 
 ### Linux 验证与导出
 

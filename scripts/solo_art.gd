@@ -252,14 +252,54 @@ const XB=[
 	"..........#y#"
 ]
 const GUN=[
-	".........##.....##",
-	"......###yiihhhhh#",
-	"...###gyygkkkuuuc#",
-	"##lyorllgydddddcd#",
-	"#lg#gyagybnnnbbbn#",
-	"#g#.#y##agglggl###",
-	"##..#a###ooall#",
+	".........##....###",
+	"......###yiiihhiy#",
+	"...###gywgduuuuul#",
+	"##gyprllgy######n#",
+	"#ll#gyagyiihhhhdg#",
+	"#a#.#y##aldggllbl#",
+	"##..#l###ooall###",
 	"....##...#####"
+]
+const STORM=[
+	"......###......##",
+	"......#iq#######q##",
+	"....###ee#iqiqi#hi##",
+	"...#iiwwiqqeqeqeqqq#",
+	"####ehqeydbdbdb#ccn#",
+	"#db#bcnciqqqqqqqiqq#",
+	"#c#.#q##leebebb#een#",
+	"##..#d##bbdddb#####",
+	"....##.#diqqhd#",
+	".......#he##qe#",
+	"........#eee##",
+	".........###"
+]
+const CANNON=[
+	".......####......####",
+	"......#lgwy#.....#yyg#",
+	"....##gyygl#######igk#",
+	"...#iwggiwiihhyhiywgl#",
+	"###glglyglccddlbbbgkn#",
+	"#llooggokn########gln#",
+	"#ao##gylggyygwgllgigl#",
+	"##.#gf##auukkaggg#yll#",
+	"...#a#..#####.##.#lgk#",
+	"...##............####"
+]
+const DEMOLITION=[
+	".............#####",
+	".......##...#ywwgg#",
+	".....##rr####iggll##",
+	"...##gyyipywr#wpdgg#",
+	"###gwgoolgygv#rpbkk#",
+	"#lpglolgywgrv#vmnnn#",
+	"#a##yl#groorg#vubdd#",
+	"##.#g#grpygpp#rpgll#",
+	"...#a#pyg#glr#ploo##",
+	"...###rpgygpv#vmvn#",
+	"......#vroov#.####",
+	".......#####"
 ]
 const MUZZLE=[
 	".....p",
@@ -272,21 +312,64 @@ const MUZZLE=[
 	".....gr....p",
 	".....p"
 ]
+const ICICLE=[
+	"....e",
+	".....qe..e",
+	"..e...qqqhhe....e",
+	"...hqiiiiqqqqqhe",
+	"qqiiiiiiiiiiiihqqq",
+	"...hqiiiiqqqqqhe",
+	"..e...qqqhhe....e",
+	".....qe..e",
+	"....e"
+]
+const FIREBALL=[
+	"...pp..g.",
+	"..pyyggggp",
+	".pyywwyyygg",
+	"pgywwwwwyyg",
+	"rgywwwwyyygr",
+	"rpgyywygyggp",
+	".vggyyyggrp",
+	"..rrggggpr",
+	"..vrppprv",
+	"....vrr"
+]
+const VAPOUR=[
+	".....cuu",
+	"..cuuuuub",
+	".cddukkck",
+	"cdddkcbbck",
+	"cdkcbbbcb",
+	".ckbbnnbb",
+	".kbbnnbb",
+	"...bbbb"
+]
 
 const DIRECTIONS=32
 const LIMIT=80
 const WARM=Color("ff9d47")
 const COLD=Color("9fe8ff")
+const FIRE=Color("ff7035")
+const GOLDEN=Color("ffe56e")
+const AQUA=Color("6bfff2")
 var _portraits=[]
 var _bodies=[]
 var _weapons=[]
 var _flashes=[]
+var _guns={}
+var _flame
+var _smoke
 var _live=[]
 var _pool=[]
 var _recoil=0.0
 var _fired=Vector2.RIGHT
 var _blast=false
 var _snap=0.0
+var _barrels=1
+var _force=1.0
+var _recovery=0.18
+var _hot=0.0
 
 func _stamp(img,rows,x,y,coat=false):
 	var red={"b":"m","c":"v","d":"r","i":"y","q":"p","h":"p"}
@@ -315,10 +398,17 @@ func draw_portrait(g,id,center:Vector2,scale_px:int):
 	if _portraits.is_empty(): _portraits=[_portrait(0),_portrait(1)]
 	g.sprite(_portraits[id],center,scale_px)
 
-func _orient(rows,height):
-	var base=Image.create(18,height,false,Image.FORMAT_RGBA8)
+func _texture(rows):
+	var width=0
+	for row in rows: width=maxi(width,row.length())
+	var base=Image.create(width,rows.size(),false,Image.FORMAT_RGBA8)
 	_stamp(base,rows,0,0)
-	var center=Vector2(8.5,(height-1)*0.5)
+	return ImageTexture.create_from_image(base)
+
+func _orient(rows,height,width=18):
+	var base=Image.create(width,height,false,Image.FORMAT_RGBA8)
+	_stamp(base,rows,0,0)
+	var center=Vector2(width-1,height-1)*0.5
 	var frames=[]
 	for i in DIRECTIONS:
 		var axis=Vector2.from_angle(TAU*i/DIRECTIONS)
@@ -329,7 +419,7 @@ func _orient(rows,height):
 			for x in 26:
 				var delta=Vector2(x-12.5,y-12.5)
 				var cell=Vector2i((center+Vector2(axis.dot(delta),normal.dot(delta))).round())
-				if cell.x>=0 and cell.x<18 and cell.y>=0 and cell.y<height:
+				if cell.x>=0 and cell.x<width and cell.y>=0 and cell.y<height:
 					img.set_pixel(x,y,base.get_pixelv(cell))
 		frames.append(ImageTexture.create_from_image(img))
 	return frames
@@ -344,11 +434,53 @@ func _prepare():
 			_stamp(img,legs,0,18)
 			frames.append(ImageTexture.create_from_image(img))
 		_bodies.append(frames)
-	_weapons=[_orient(XB,16),_orient(GUN,8)]
-	_flashes=_orient(MUZZLE,9)
+	_weapons=_orient(XB,16)
+	_flashes=[_orient(MUZZLE,9),_orient(ICICLE,9)]
+	_flame=_texture(FIREBALL)
+	_smoke=_texture(VAPOUR)
 
 func _angle(dir):
 	return posmod(roundi(dir.angle()*DIRECTIONS/TAU),DIRECTIONS)
+
+func _tint(w):
+	if w.cannon: return GOLDEN
+	if w.demolition: return FIRE
+	if w.storm: return AQUA
+	return WARM
+
+# The preview and combat use the same gun. Combine a main silhouette with
+# coloured receiver bands and a thicker collar for large-calibre builds.
+func _gun(g,w,center,angle,px,tint):
+	var model=2 if w.cannon else (3 if w.demolition else (1 if w.storm else 0))
+	if not _guns.has(model):
+		var rows=[GUN,STORM,CANNON,DEMOLITION][model]
+		var width=0
+		for row in rows: width=maxi(width,row.length())
+		_guns[model]=[_orient(rows,rows.size(),width),width]
+	var parts=_guns[model]
+	g.sprite(parts[0][angle],center,px,tint)
+	var axis=Vector2.from_angle(TAU*angle/DIRECTIONS)
+	var n=axis.orthogonal()
+	if axis.x< -0.001: n=-n
+	if w.storm and model!=1:
+		for j in 3:
+			var port=(center+axis*(j*2-4)*px+n*2*px).round()
+			g.draw_rect(Rect2(port,Vector2.ONE*px),AQUA*tint)
+	if w.demolition and model!=3:
+		var band=center+axis*px*4
+		g.draw_line((band+n*2*px).round(),(band-n*2*px).round(),PAL.p*tint,px*2)
+		g.draw_rect(Rect2((band+n*px).round(),Vector2.ONE*px),PAL.y*tint)
+	var end=center+axis*px*(parts[1]-1)*0.5
+	if w.bore>0:
+		var rim=n*px*(3.5+minf(1.5,w.bore*0.5))
+		g.draw_line((end-rim).round(),(end+rim).round(),PAL["#"]*tint,px*4)
+		g.draw_line((end-rim).round(),(end+rim).round(),PAL.u*tint,px*2)
+		g.draw_line(end.round(),(end+rim).round(),PAL.w*tint,px)
+		end+=axis*px
+	return end
+
+func preview_gun(g,w,center:Vector2):
+	_gun(g,w,center,0,3,Color.WHITE)
 
 func reset():
 	_pool.append_array(_live)
@@ -357,10 +489,14 @@ func reset():
 	_fired=Vector2.RIGHT
 	_blast=false
 	_snap=0.0
+	_barrels=1
+	_recovery=0.18
+	_force=1.0
+	_hot=0.0
 
 func _emit(kind,p,dir,life):
 	if _live.size()>=LIMIT:
-		if kind!="critical": return
+		if kind not in ["critical","burst","shock"]: return null
 		_pool.append(_live.pop_front())
 	var f=_pool.pop_back() if not _pool.is_empty() else {}
 	f.kind=kind
@@ -368,7 +504,21 @@ func _emit(kind,p,dir,life):
 	f.dir=dir
 	f.life=life
 	f.age=0.0
+	f.strength=1.0
+	f.span=0.0
+	f.hue=WARM
 	_live.append(f)
+	return f
+
+func blast(g,at:Vector2,radius:float):
+	var f=_emit("burst",at,Vector2.ZERO,0.18 if g.subtle else 0.39)
+	f.strength=radius
+
+func armor(g):
+	_emit("plate",g.hero,g.hit_dir,0.21)
+
+func recover(g):
+	_emit("restore",g.hero,Vector2.UP,0.46)
 
 func shoot(g,kind:String,dir:Vector2):
 	match kind:
@@ -376,11 +526,21 @@ func shoot(g,kind:String,dir:Vector2):
 			_recoil=1.0
 			_fired=dir.normalized() if dir!=Vector2.ZERO else Vector2.RIGHT
 			_blast=kind=="skill"
-			if not g.subtle and g.solo_id==1:
-				_emit("smoke",g.hero+_fired*38,_fired,0.27)
-				if _blast:
-					var w=g.firearm.profile
-					_emit("shock",g.hero,_fired,w.shock.reach/w.speed)
+			if g.solo_id!=1: return
+			var w=g.firearm.profile
+			_barrels=2 if _blast else g.firearm.barrels
+			_hot=clampf(g.build.stat("damage")+0.22*w.bore,0.0,1.25)
+			_force=1.0+_hot*0.26+(0.45 if w.cannon else 0.0)+(0.28 if _barrels>1 else 0.0)
+			_recovery=clampf(w.interval*0.59,0.10,0.25)
+			if _blast: _recovery=0.25
+			if g.subtle: return
+			var f=_emit("smoke",g.hero+_fired*38,_fired,0.26)
+			if f!=null: f.hue=_tint(w)
+			if _blast:
+				f=_emit("shock",g.hero,_fired,w.shock.reach/w.speed)
+				f.hue=_tint(w)
+				f.strength=w.shock.reach
+				f.span=deg_to_rad(w.shock.spread)
 		"rapid": _emit("rapid",g.hero,Vector2.ZERO,0.38)
 		"reload":
 			if g.subtle: return
@@ -389,15 +549,28 @@ func shoot(g,kind:String,dir:Vector2):
 			var count=g.firearm.capacity
 			for i in count:
 				var lane=float(i)/maxi(1,count-1)
-				_emit("brass",origin,Vector2(facing*(51+lane*45),-96-lane*39),0.65)
+				var arc=Vector2(facing*(46+lane*76),-92-lane*28-(i%2)*32)
+				_emit("brass",origin,arc,0.68)
 		"loaded": _snap=0.18
 
 func impact(g,p,crit,dir):
-	if crit: _emit("critical",p,dir,0.27)
-	elif not g.subtle: _emit("spark",p,dir,0.14)
+	if g.subtle and not crit: return
+	# A tight cluster hitting one body draws one strong strike. Never spawn
+	# dozens of overlapping starbursts at a point or bury enemy warnings.
+	var kind="critical" if crit else "spark"
+	for j in range(_live.size()-1,-1,-1):
+		var previous=_live[j]
+		if previous.age>0.04: break
+		if previous.kind==kind and previous.p.distance_squared_to(p)<81:
+			previous.strength=minf(1.65,previous.strength+0.16)
+			return
+	var f=_emit(kind,p,dir,0.27 if crit else 0.14)
+	if f!=null:
+		f.hue=COLD if g.solo_id==0 else _tint(g.firearm.profile)
+		if g.solo_id==1 and g.firearm.profile.cannon: f.strength=1.55
 
 func tick(g,dt):
-	_recoil=maxf(0.0,_recoil-dt/(0.18 if g.solo_id==1 else 0.12))
+	_recoil=maxf(0.0,_recoil-dt/(_recovery if g.solo_id==1 else 0.12))
 	_snap=maxf(0.0,_snap-dt)
 	for i in range(_live.size()-1,-1,-1):
 		var f=_live[i]
@@ -409,9 +582,15 @@ func tick(g,dt):
 func _scarf(g,p,face,tint):
 	var away=-g.look if g.moving else Vector2(-face,0)
 	var n=away.orthogonal()
+	var pace=g.build.rank("move") if g.moving and not g.subtle else 0
+	if pace>0:
+		for i in mini(5,pace+2):
+			var age=fposmod(g.stride_distance/48.0+i*0.29,1.0)
+			var dust=p+Vector2(0,17)+away*(10+age*24)+n*(i%2*10-5)
+			g.draw_rect(Rect2(dust.round(),Vector2.ONE*4),Color(PAL.h,0.56*(1-age)))
 	for i in 12:
 		var wave=sin(g.elapsed*10-i*0.56)
-		var at=(p+Vector2(0,4)+away*(6+i*2.25)+n*(wave*(1+i*0.32))).round()
+		var at=(p+Vector2(0,4)+away*(6+i*(2.25+pace*0.12))+n*(wave*(1+i*0.32))).round()
 		g.draw_rect(Rect2(at,Vector2(5,7 if i<9 else 4)),PAL.v*tint)
 		g.draw_rect(Rect2(at,Vector2(4,4 if i<9 else 2)),(PAL.p if i<6 else PAL.r)*tint)
 
@@ -425,17 +604,43 @@ func _ammo(g):
 				g.diamond(p+Vector2(i*8,0),4,COLD)
 		return
 	var left=p.x-count*5+1
+	var w=gun.profile
 	for i in count:
 		var shell=Rect2(left+i*10,p.y-4,8,12)
 		g.draw_rect(shell,PAL["#"])
 		g.draw_rect(shell.grow(-2),PAL.y if i<gun.ammo else PAL.b)
 		if i<gun.ammo:
-			g.draw_rect(Rect2(shell.position+Vector2(2,3),Vector2(4,4)),PAL.p if _snap<=0 else PAL.i)
+			var cap=_tint(w) if w.storm or w.cannon or w.demolition else PAL.p
+			g.draw_rect(Rect2(shell.position+Vector2(2,3),Vector2(4,4)),cap if _snap<=0 else PAL.i)
+			if i==0 and w.last: g.diamond(shell.position+Vector2(4,5),4,PAL.i)
 	if gun.reload_left>0:
 		var progress=clampf(1.0-gun.reload_left/gun.reload_time,0,1)
 		var width=maxi(38,count*10-2)
 		g.draw_rect(Rect2(p.x-width*0.5,p.y+9,width,6),PAL["#"])
 		g.draw_rect(Rect2(p.x-width*0.5+2,p.y+11,ceilf((width-4)*progress),2),PAL.y)
+
+func _flash(g,w,muzzle,axis):
+	var n=axis.orthogonal()
+	var jet=_flashes[1 if w.storm and not w.cannon else 0]
+	var size=1 if g.subtle else (3 if _blast or _force>=1.4 else 2)
+	var light=Color(_tint(w),_recoil)
+	var length=(21+_hot*12+(13 if w.cannon else 0))*_recoil
+	for i in _barrels:
+		var side=0 if _barrels==1 else 2*i-1
+		var p=muzzle+n*side*4
+		var dir=axis.rotated(side*0.19)
+		if not g.subtle:
+			g.draw_line(p,p+dir*length,light,4)
+			if _hot>0 or w.cannon:
+				g.draw_line(p+dir*length,p+dir*(length+6+_hot*6),light,2)
+		var col=Color(1,1,1,_recoil)
+		g.sprite(jet[_angle(dir)],(p+dir*size*6).round(),size,col)
+	if g.subtle: return
+	for side in [-1,1]:
+		var start=muzzle+n*side*5
+		var vent=n*side-axis*(0.76 if w.cannon else -0.5)
+		g.draw_line(start.round(),(start+vent*_force*9*_recoil).round(),light,3)
+		g.draw_rect(Rect2((start+vent*14*_force).round(),Vector2(3,3)),light)
 
 func draw_player(g):
 	_prepare()
@@ -453,6 +658,7 @@ func draw_player(g):
 		p.x+=roundf(g.look.x*2)
 	elif not g.subtle: p.y+=roundf(sin(g.elapsed*4.1))
 	var kick=_recoil*_recoil
+	if id==1: kick*=_force if not g.subtle else 0.46
 	if not g.subtle: p-=dir*kick*(3 if id==1 else 1)
 	var body=_bodies[id][1+frame%2 if running else 0]
 	_scarf(g,p,facing,tint)
@@ -464,79 +670,168 @@ func draw_player(g):
 		dir=dir.slerp(Vector2(facing,0.85).normalized(),tilt)
 	var up=dir.y< -0.48
 	if not up: g.sprite(body,p,2,tint,facing==-1)
-	var amount=(8 if id==1 else 4)*kick
+	var amount=minf(12,(8 if id==1 else 4)*kick)
 	var center=(hand+dir*(18-amount-tilt*4)).round()
 	g.draw_line(hand,center,PAL.b*tint,6)
 	var rotated=dir.rotated(-facing*kick*0.18)
 	var angle=_angle(rotated)
-	g.sprite(_weapons[id][angle],center,2,tint)
-	g.draw_rect(Rect2(center+Vector2(-5,3),Vector2(6,5)),PAL.l*tint)
 	var muzzle=center+rotated*17
-	if _recoil>0.32:
-		if id==1:
-			var size=3 if _blast else 2
-			if g.subtle: size=1
-			g.sprite(_flashes[angle],muzzle+rotated*size*6,size,Color(1,1,1,_recoil))
-		else: g.diamond(muzzle,6*_recoil,PAL.i)
+	if id==0:
+		g.sprite(_weapons[angle],center,2,tint)
+	else:
+		var w=g.firearm.profile
+		muzzle=_gun(g,w,center,angle,2,tint)
+		if _snap>0 and not g.subtle:
+			g.diamond((center+rotated*6).round(),5,Color(PAL.i,_snap/0.18))
+	g.draw_rect(Rect2(center+Vector2(-5,3),Vector2(6,5)),PAL.l*tint)
+	if id==1 and _recoil>0.44: _flash(g,g.firearm.profile,muzzle,rotated)
+	elif id==0 and _recoil>0.32: g.diamond(muzzle,6*_recoil,PAL.i)
 	if up: g.sprite(body,p,2,tint,facing==-1)
 	_ammo(g)
+
+func _burst(g,p,radius,t):
+	# Shock front marks the real damage footprint. Leave most of its interior
+	# transparent and let the physical shards provide the radial flight.
+	var reach=radius*(1.0-pow(1.0-t,5))
+	if g.subtle:
+		g.draw_arc(p,reach,0,TAU,26,Color(PAL.g,0.8*(1-t)),2)
+		return
+	for i in 10:
+		var a=TAU*i/10.0+0.1
+		var ray=Vector2.from_angle(a)
+		g.draw_arc(p,reach,a,a+0.42,5,Color(PAL.g,0.87*(1-t)),3)
+		var ember=p+ray*reach
+		g.draw_rect(Rect2(ember.round(),Vector2(4,4)),Color(PAL.y,1-t))
+		if i%2==1: continue
+		var at=(p+ray*(6+t*radius*0.44)+Vector2.UP*t*t*20).round()
+		if t>0.24:
+			g.sprite(_smoke,at,3,Color(1,1,1,0.52*(1-t)),i%4==0)
+		if t<0.69:
+			g.sprite(_flame,at,2 if t<0.44 else 1,Color(1,1,1,1-t*1.44),i%4==0)
+	if t<0.3:
+		g.diamond(p,24*(1-t*3),Color(PAL.w,1-t*3))
 
 func _particle(g,f):
 	var t=f.age/f.life
 	var p:Vector2=f.p
 	match f.kind:
+		"burst":
+			_burst(g,p,f.strength,t)
+		"restore":
+			for i in (1 if g.subtle else 4):
+				var point=p+Vector2([-16,18,-22,13][i],5.0+i*3-t*37)
+				var alpha=sin(PI*t)
+				g.draw_rect(Rect2((point-Vector2(5,2)).round(),Vector2(10,4)),Color(PAL.q,alpha))
+				g.draw_rect(Rect2((point-Vector2(2,5)).round(),Vector2(4,10)),Color(PAL.q,alpha))
+		"plate":
+			var facing=f.dir.angle()
+			g.draw_arc(p,22+t*6,facing-0.84,facing+0.84,9,Color(PAL.i,1-t),4)
+			if not g.subtle:
+				for i in 5:
+					var axis=Vector2.from_angle(facing+(i-2)*0.45)
+					var q=p+axis*(24+t*(28+i%2*14))
+					g.draw_line(q-axis*8,q,Color(COLD,1-t),3)
 		"rapid":
 			g.draw_arc(p,15+t*40,0,TAU,24,Color(COLD,1-t),3)
 		"shock":
 			# Broken wave following the actual pellet front. The gaps stay
 			# open so charge warnings and hostile projectiles remain visible.
-			var span=deg_to_rad(g.firearm.profile.shock.spread)
-			var radius=t*g.firearm.profile.shock.reach
+			var span=f.span
+			var radius=t*f.strength
 			if radius<34: return
 			for i in 7:
 				var a=f.dir.angle()+span*(i/7.0-0.5)
-				g.draw_arc(p,radius,a,a+span*0.11,4,Color(PAL.y,0.85*(1-t)),4)
+				g.draw_arc(p,radius,a,a+span*0.11,4,Color(f.hue,0.85*(1-t)),4)
 				g.draw_arc(p,radius-7,a,a+span*0.06,3,Color(PAL.w,0.6*(1-t)),2)
 		"brass":
 			var dt=f.age
 			p+=f.dir*dt+Vector2.DOWN*dt*dt*300
 			p.y=minf(p.y,f.p.y+15)
 			var axis=Vector2.from_angle(f.dir.x*0.02+minf(0.38,dt)*17)
-			g.draw_line(p-axis*3,p+axis*3,Color(PAL.y,minf(1,(1-t)*4)),4)
-			g.draw_rect(Rect2(p.round(),Vector2(3,3)),Color(PAL.r,1-t))
+			var alpha=minf(1,(1-t)*4)
+			g.draw_line(p-axis*5,p+axis*5,Color(PAL["#"],alpha),6)
+			g.draw_line(p-axis*4,p+axis*4,Color(PAL.y,alpha),4)
+			g.draw_line(p-axis*4,p+axis,Color(PAL.r,alpha),4)
 		"smoke":
 			for j in 3:
 				var point=(p+f.dir*(5+j*6)*t+Vector2.UP*(j+1)*t*11).round()
-				g.draw_rect(Rect2(point,Vector2.ONE*(4+int(t*4))),Color(PAL.h,0.31*(1-t)))
+				g.draw_rect(Rect2(point,Vector2.ONE*(4+int(t*4))),Color(f.hue,0.31*(1-t)))
 		"spark","critical":
 			var crit=f.kind=="critical"
-			var hue=PAL.y if crit else (COLD if g.solo_id==0 else WARM)
+			var hue=PAL.y if crit else f.hue
+			var scale_fx=1.0 if g.subtle else f.strength
 			if crit:
 				g.diamond(p,14*(1-t),Color(PAL.p,1-t))
 				g.diamond(p,10*(1-t),Color(PAL.i,1-t))
+				if not g.subtle:
+					var slash=Vector2(0.72,-0.7)*scale_fx*(1-t)*27
+					g.draw_line(p-slash,p+slash,Color(PAL.w,1-t),4)
 			var rays=8 if crit and not g.subtle else 4
-			var len_px=(29 if rays==8 else 13)*(1.0-pow(1-t,3))
+			var len_px=(29 if rays==8 else 13)*(1.0-pow(1-t,3))*scale_fx
 			for j in rays:
 				var ray=Vector2.from_angle(f.dir.angle()+j*TAU/rays)
 				var point=(p+ray*(len_px+2)).round()
-				g.draw_line(point-ray*(8 if crit else 5)*(1-t),point,Color(hue,1-t),4 if crit else 2)
+				g.draw_line(point-ray*(8 if crit else 5)*scale_fx*(1-t),point,Color(hue,1-t),4 if crit else 2)
 				if crit: g.draw_rect(Rect2(point,Vector2(3,3)),Color(PAL.i,1-t))
 
+func _round(g,b,p,dir,r):
+	var flight=b.p.distance_to(b.origin)
+	var hue=AQUA if b.storm else WARM
+	if b.skill: hue=PAL.y
+	if b.explosive: hue=FIRE
+	var speed=clampf(b.speed/630.0,0.65,2.4)
+	var trail=minf(flight,12*speed)
+	if b.shard:
+		g.draw_line(p-dir*trail,p,Color(FIRE,0.86),3)
+		g.diamond(p,r+1,PAL.y)
+		return
+	if b.cannon:
+		# Bright solid core and parallel rails are unique to the heavy slug.
+		var tail=minf(flight,clampf(39*speed,33,86))
+		var edge=AQUA if b.storm else (FIRE if b.explosive else PAL.g)
+		if not g.subtle:
+			var n=dir.orthogonal()
+			g.draw_line(p-dir*tail,p,Color(edge,0.4),r*1.4)
+			for side in [-1,1]:
+				var rail=p+n*r*0.91*side-dir*tail*0.12
+				g.draw_line(rail,rail-dir*tail*0.44,Color(edge,0.85),3)
+				g.diamond((rail-dir*tail*0.59).round(),3,GOLDEN)
+		g.draw_line(p-dir*tail*0.69,p,GOLDEN,r)
+		g.draw_line(p-dir*tail*0.4,p,PAL.i,maxf(2,r*0.46))
+		g.diamond(p,r+2,FIRE if b.explosive else PAL.g)
+		g.diamond(p,r,GOLDEN)
+		g.diamond((p+dir*3).round(),r*0.63,PAL.i)
+		return
+	if b.storm:
+		# A bright narrow dart stays legible when a full fan is in flight.
+		g.draw_line(p-dir*trail*1.3,p,Color(AQUA,0.56),maxf(2,r*0.88))
+		g.draw_line(p-dir*trail*0.59,p,PAL.i,2)
+	else:
+		g.draw_line(p-dir*trail,p,Color(hue,0.78),maxf(2,r*0.85))
+	if b.explosive and not g.subtle:
+		g.diamond(p,r+2,PAL.v)
+		g.draw_rect(Rect2((p-dir*trail).round(),Vector2(3,3)),PAL.g)
+	g.diamond(p,r+1,hue)
+	g.diamond(p,maxf(1,r-1),PAL.w if b.explosive else PAL.i)
+
 func draw_shots(g):
+	_prepare()
 	for bullet in g.firearm.bullets:
 		var dir:Vector2=bullet.dir
 		var r=clampf(bullet.r,2,12)
-		var p:Vector2=(bullet.p+dir.orthogonal()*(bullet.barrel*r)).round()
-		var hue=COLD if g.solo_id==0 else WARM
-		if bullet.skill: hue=PAL.y
-		elif bullet.get("explosive",false): hue=PAL.p
-		elif bullet.get("bounce",0)>0: hue=PAL.q
+		# Keep size upgrades visible for the largest heavy shells while
+		# preventing the two barrel markers from hiding adjacent warnings.
+		if bullet.r>12 and g.solo_id==1: r+=minf(8,(bullet.r-12)*0.36)
+		var p:Vector2=(bullet.p+dir.orthogonal()*(bullet.barrel*minf(r,12))).round()
+		if g.solo_id==1:
+			_round(g,bullet,p,dir,r)
+			continue
+		var hue=PAL.q if bullet.get("bounce",0)>0 else COLD
 		var length_px=16 if g.solo_id==0 else 7
 		if bullet.heavy: length_px+=6
 		g.draw_line(p-dir*length_px,p,Color(hue,0.78),maxf(2,r*0.85))
-		if g.solo_id==0:
-			g.draw_line(p-dir*13,p,PAL.i,2)
-			g.diamond((p-dir*13).round(),3,hue)
+		g.draw_line(p-dir*13,p,PAL.i,2)
+		g.diamond((p-dir*13).round(),3,hue)
 		g.diamond(p,r+1,hue)
 		g.diamond(p,maxf(1,r-1),PAL.i)
 	for f in _live: _particle(g,f)

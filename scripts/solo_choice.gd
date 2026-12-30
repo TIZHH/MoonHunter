@@ -1,5 +1,34 @@
 extends RefCounted
 
+const Preview=preload("res://scripts/solo_preview.gd")
+const COLORS=preload("res://scripts/solo_feedback.gd").TINT
+var previews={}
+
+func clear():
+	previews.clear()
+
+func prepare(g):
+	clear()
+	if g.solo_id!=1: return
+	for card in g.options:
+		if card.id in COLORS or card.id in g.build.rules.wolf.visible or card.id in ["double","pierce"]:
+			var demo=Preview.new()
+			if demo.setup(g,card): previews[card.id]=demo
+
+func advance(dt):
+	for key in previews: previews[key].advance(dt)
+
+func _heavy_tip(g,card,original):
+	if not g.firearm.profile.cannon: return original
+	match card.id:
+		"choke": return "重弹射程 +30%"
+		"sawed": return "重弹近距离伤害 +50%"
+		"storm","pellets":
+			if previews.has(card.id):
+				var value=previews[card.id].firearm.profile.damage
+				return "重弹伤害  %.1f  →  %.1f"%[g.firearm.profile.damage,value]
+	return original
+
 # Each icon is stamped once at native pixel size, then rendered with the
 # project's nearest-neighbour filter. Dots are transparent, # is inner ink.
 const INK=Color("071022")
@@ -17,6 +46,16 @@ const TONES={
 }
 
 const ICONS={
+	"bore":[
+		".......ww.......",".....wwyyww.....","....wyyyyyyw....","...wyyyyooyow...",
+		"...yyyooolloy...","...yooolllloy...","...##########...","...wiittttbbd...",
+		"...wiittttbbd...","...wiittttbbd...","...wiittttbbd...","...ittiittbbd...",
+		"...bbbbbbbddd...","..wwyyyyyyyool..","..yyyyooooooll..","...llllllllll..."],
+	"storm":[
+		"..........it....",".........itt..it","......bbitb..itt","....bbttb..bbtb.",
+		"...btbb..bbtb...","..bb...btbb...it","......bb...bbitt","....bbbbttttttb.",
+		"..bbbttttbbbb...","......bb...bbitt","..bb...btbb...it","...btbb..bbtb...",
+		"....bbttb..bbtb.","......bbitb..itt",".........itt..it","..........it...."],
 	"damage":[
 		".............iii","............iitt","...........iitbt","..........iitbb.",
 		".........iitbb..","...y....iitbb...","...wo..iitbb....","...oyoiitbb.....",
@@ -222,7 +261,7 @@ func _flare(g,x,y,c):
 	g.draw_rect(Rect2(x-1,y-6,2,12),c)
 	g.draw_rect(Rect2(x-2,y-2,4,4),c)
 
-func _frame(g,x,r,hue,lit):
+func _frame(g,x,r,hue,lit,live):
 	var face=Color("142442") if lit else Color("101d38")
 	var rim=hue if lit else Color("40547a")
 	_plate(g,Rect2(r.position+Vector2(0,8),r.size),INK)
@@ -232,6 +271,11 @@ func _frame(g,x,r,hue,lit):
 	for i in 8:
 		var band=Rect2(x-166,194+i*20,332,20)
 		g.draw_rect(band,face.lerp(hue,(8-i)*(0.021 if lit else 0.011)))
+	if lit:
+		g.diamond(Vector2(x,188),10,hue)
+		g.diamond(Vector2(x,188),5,g.WHITE)
+		g.draw_rect(Rect2(x-161,532,322,5),hue.darkened(0.32))
+	if live: return
 	for side in [-1,1]:
 		g.draw_line(Vector2(x+side*78,287),Vector2(x+side*135,287),Color(hue,0.32),2)
 		g.diamond(Vector2(x+side*78,287),4,hue)
@@ -242,10 +286,6 @@ func _frame(g,x,r,hue,lit):
 	g.diamond(center,67,face.lerp(hue,0.38))
 	g.diamond(center,64,face)
 	g.diamond(center,58,face.lerp(hue,0.09))
-	if lit:
-		g.diamond(Vector2(x,188),10,hue)
-		g.diamond(Vector2(x,188),5,g.WHITE)
-		g.draw_rect(Rect2(x-161,532,322,5),hue.darkened(0.32))
 
 func _benefit(g,x,card,hue):
 	var bar=Rect2(x-146,452,292,60)
@@ -268,12 +308,13 @@ func _weapon(g,x,card,hue):
 		for side in [-1,1]:
 			g.draw_line(Vector2(x+side*12,412),Vector2(x+side*48,412),g.BLUE,2)
 		g.diamond(Vector2(x,412),5,hue)
-	var split=card.tip.find("，")
+	var tip=_heavy_tip(g,card,card.tip)
+	var split=tip.find("，")
 	if split<0:
-		g.mid(card.tip,x,474,19,g.WHITE)
+		g.mid(tip,x,474,19,g.WHITE)
 	else:
-		g.mid(card.tip.left(split),x,459,19,g.WHITE)
-		g.mid(card.tip.substr(split+1),x,491,19,g.WHITE)
+		g.mid(tip.left(split),x,459,19,g.WHITE)
+		g.mid(tip.substr(split+1),x,491,19,g.WHITE)
 
 func _card(g,i):
 	var card=g.options[i]
@@ -282,12 +323,23 @@ func _card(g,i):
 	g.click_area(r,"pick",i)
 	var lit=g.night.focus==i
 	var category=card.get("group",card.kind)
-	var hue=TONES.get(category,g.GOLD)
-	_frame(g,x,r,hue,lit)
+	var live=previews.has(card.id)
+	var hue=COLORS.get(card.id,TONES.get(category,g.GOLD))
+	_frame(g,x,r,hue,lit,live)
 	_plate(g,Rect2(x-150,207,36,36),hue if lit else INK)
 	g.mid(str(i+1),x-132,232,20,INK if lit else g.PALE,true)
 	g.mid(category,x+125,233,18,hue,true)
-	g.sprite(_stamp(card.id),Vector2(x,287),5)
+	if live:
+		previews[card.id].draw(g,x,hue)
+	else:
+		g.sprite(_stamp(card.id),Vector2(x,287),5)
+	if live and card.id in COLORS:
+		g.mid(card.name,x,388,30,hue,true)
+		g.mid(card.tip,x,427,19,g.WHITE)
+		g.mid(_heavy_tip(g,card,card.trade),x,458,18,g.PALE)
+		_plate(g,Rect2(x-146,476,292,40),INK)
+		g.mid(card.skill,x,503,18,hue,true)
+		return
 	g.mid(card.name,x,388,30,g.WHITE,true)
 	if card.has("step"):
 		g.mid(card.tip,x,426,18,g.PALE)
@@ -299,11 +351,16 @@ func draw(g):
 	var gold=g.night.gold>0
 	var color=g.GOLD if gold else TONES["专精"]
 	var title="改装"+g.firearm.profile.name if gold else "等级提升"
+	var evolution=gold and g.solo_id==1 and g.options.all(func(c): return c.id in COLORS)
+	if evolution: title="猎枪进化"
 	var edge=title.length()*19+38
 	for side in [-1,1]:
 		var start=Vector2(640+side*edge,117)
 		g.draw_line(start,start+Vector2(side*115,0),Color(color,0.6),2)
 		g.sprite(g.night_art.stamps[int(gold)],start,3)
 	g.mid(title,640,131,38,g.WHITE,true)
+	if evolution: g.mid("选择后 E 立即就绪",640,165,18,g.PALE)
+	elif gold and g.solo_id==1 and g.build.wolf_evolution_pending():
+		g.mid("第 %d 颗金星可进化"%g.build.rules.wolf.evolve_at,640,165,18,g.PALE)
 	for i in g.options.size(): _card(g,i)
 	g.mid("按 1 / 2 / 3 或点击选择",640,613,19,g.PALE)

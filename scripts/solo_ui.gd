@@ -49,9 +49,16 @@ func _settings(g):
 		g.draw_rect(Rect2(r.position+Vector2(114 if on else 94,18),Vector2(15,14)),g.MINT if on else g.PALE)
 	g.button(Rect2(484,536,312,56),"返回   Esc","back",0,true)
 
+func _weapon_name(g):
+	var forms=[]
+	if g.solo_id==1:
+		for id in g.build.rules.wolf.forms:
+			if g.build.rank(id)>0: forms.append(g.build.catalog[id].name)
+	return g.firearm.profile.name if forms.is_empty() else " + ".join(forms)
+
 func _stats(g):
 	g.box(Rect2(108,72,1064,578))
-	g.mid(g.run_rules.hunters[g.solo_id]+"   /   "+g.firearm.profile.name,640,134,30,g.WHITE,true)
+	g.mid(g.run_rules.hunters[g.solo_id]+"   /   "+_weapon_name(g),640,134,30,g.WHITE,true)
 	g.ornament(640,162,156)
 	var column=0
 	for group in g.build.rules.groups:
@@ -129,7 +136,8 @@ func _hud(g):
 		_bar(g,Rect2(490,661,300,14),n.king.foe.hp/n.king.foe.maxhp,g.GOLD)
 		g.mid("月角王",640,652,16,g.WHITE,true)
 	if g.save_failed: g.mid("保存失败",640,135,18,g.RED,true)
-	if g.elapsed<9 and n.level==1 and not n.king.active:
+	if g.feedback.notice>0 and not n.king.active: g.feedback.draw_notice(g)
+	elif g.elapsed<9 and n.level==1 and not n.king.active:
 		g.draw_rect(Rect2(362,659,556,40),DARK)
 		g.mid("WASD  移动      E / 右键  "+w.skill+"      蓝晶升级   金星改装",640,686,17,g.WHITE)
 	elif n.pending+n.gold>0: g.mid("稍后选择强化",640,701,18,g.GOLD,true)
@@ -137,13 +145,14 @@ func _hud(g):
 func _recap(g):
 	var gun=g.firearm.profile
 	g.solo_art.draw_portrait(g,g.solo_id,Vector2(395,280),4)
-	g.mid(g.run_rules.hunters[g.solo_id]+"    "+gun.name,395,432,24,g.WHITE,true)
+	g.mid(g.run_rules.hunters[g.solo_id]+"    "+_weapon_name(g),395,432,24,g.WHITE,true)
 	var rate="%.1f × %d    /    %.2f 秒"%[gun.damage,gun.count,gun.interval]
 	if g.solo_id==1: rate+="    装弹 %.2f 秒"%gun.reload
 	g.mid(rate,395,472,18,CYAN,true)
 	g.mid("等级 %d     击杀 %d     %s"%[g.night.level,g.kills,g.night_art._clock(g.elapsed)],395,515,18,g.PALE)
 	var mods=[]
 	for k in g.build.ranks:
+		if g.solo_id==1 and k in g.build.rules.wolf.forms: continue
 		var c=g.build.catalog[k]
 		if not c.has("step"): mods.append(c.name+(" ×%d"%g.build.rank(k) if g.build.rank(k)>1 else ""))
 	if mods.is_empty(): mods.append("拾取金星改装武器")

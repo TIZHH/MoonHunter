@@ -6,9 +6,12 @@ static var rules=JSON.parse_string(FileAccess.get_file_as_string("res://data/sol
 
 var bullets:Array=[]
 var _pool:Array=[]
+var _blast_pool:Array=[]
+var _reserved_shards=0
 var profile:Dictionary={}
 var ammo:int=0
 var capacity:int=0
+var barrels:int=0
 var reload_left:float=0.0
 var reload_time:float=0.0
 var rapid_left:float=0.0
@@ -21,6 +24,8 @@ func reset(g):
 	bullets.clear()
 	ammo=0
 	capacity=0
+	barrels=0
+	_reserved_shards=0
 	reload_left=0
 	reload_time=0
 	rapid_left=0
@@ -29,6 +34,10 @@ func reset(g):
 	_repeat_dir=Vector2.ZERO
 	profile={}
 	refresh(g)
+
+func magazine_size(build) -> int:
+	var m=rules.mods
+	return int(rules.weapons[1].capacity+m.clip.extra*build.rank("clip")+m.storm.capacity*build.rank("storm"))
 
 # Keep the values of shots already in flight. Any change of build makes a new
 # profile, and the remaining fraction of the current reload stays unchanged.
@@ -52,6 +61,10 @@ func refresh(g):
 	w.split=false
 	w.close=false
 	w.blast=0.0
+	w.storm=false
+	w.cannon=false
+	w.demolition=false
+	w.bore=0
 	w.count=int(w.count)
 	if g.solo_id==0:
 		w.count+=build.rank("twin")
@@ -66,11 +79,16 @@ func refresh(g):
 			w.radius*=m.heavy.radius
 			w.interval*=m.heavy.interval
 	else:
-		w.capacity=int(w.capacity+m.clip.extra*build.rank("clip"))
+		w.capacity=magazine_size(build)
+		w.storm=build.rank("storm")>0
+		w.cannon=build.rank("slug")>0
+		w.demolition=build.rank("blast")>0
+		w.bore=build.rank("bore")
 		w.reload/=haste*(1.0+m.quick_reload.rate*build.rank("quick_reload"))
 		w.double_shot=build.rank("double")>0
 		w.last=build.rank("last")>0
-		w.shock.damage*=power*(1.0+m.shock.bonus*build.rank("shock"))
+		var skill_power=power*(1.0+m.shock.bonus*build.rank("shock"))
+		w.shock.damage*=skill_power
 		w.shock.reach*=1.0+build.stat("reach")
 		w.shock.radius=w.radius
 		var extra=build.rank("pellets")
@@ -82,14 +100,41 @@ func refresh(g):
 		elif build.rank("sawed")>0:
 			w.spread*=m.sawed.spread
 			w.close=true
-		if build.rank("slug")>0:
+		# Keep the full pellet budget when concentrating a storm into a slug.
+		# Shot spread becomes a cone only on E for a cannon.
+		if w.storm:
+			w.count+=int(m.storm.pellets)
+			w.interval*=m.storm.interval
+			w.damage*=m.storm.damage
+			w.shock.count+=int(m.storm.shock.extra)
+			w.shock.spread*=m.storm.shock.spread
+			w.shock.damage*=m.storm.shock.damage
+		if w.cannon:
 			w.heavy=true
 			w.damage*=w.count*m.slug.damage
 			w.count=1
 			w.spread=0
 			w.radius*=m.slug.radius
 			w.push=m.slug.push
-		if build.rank("blast")>0: w.blast=m.blast.damage*power
+			w.reach*=m.slug.reach
+			w.speed*=m.slug.speed
+			w.interval*=m.slug.interval
+			w.pierce+=int(m.slug.pierce)
+		if w.bore>0:
+			w.damage*=pow(m.bore.damage,w.bore)
+			w.radius*=pow(m.bore.radius,w.bore)
+			w.push+=m.bore.push*w.bore
+		w.shard_slots=0
+		if w.demolition:
+			w.blast=m.blast.damage*power
+			w.shock.blast=m.blast.shock.damage*skill_power
+			w.shards=m.blast.shards.duplicate()
+			w.shards.speed*=1.0+build.stat("speed")
+			w.shards.reach*=1.0+build.stat("reach")
+			w.shards.radius*=1.0+build.stat("size")
+			w.shards.damage*=power
+			w.shard_slots=int(w.shards.count)
+		w.skill_slots=int(w.shock.count)+int(w.cannon)+w.shard_slots
 		if reload_left>0:
 			g.attack_cd*=w.reload/reload_time
 			reload_left=g.attack_cd
@@ -108,11 +153,31 @@ func refresh(g):
 func reach(_g) -> float:
 	return profile.reach
 
-# Each pellet owns an independent identity list, including shots whose
-# paths coincide on the second barrel. Reused entries retain no enemy refs.
+# Both barrels share a single fuse. Reserve the entire shard ring until
+# first contact, or until the last pellet misses. Reuse the fuse only
+# after every pellet and shard referencing it has been recycled.
+func _fuse(skill):
+	if not profile.demolition: return null
+	var f={"claimed":[]} if _blast_pool.is_empty() else _blast_pool.pop_back()
+	f.damage=profile.shock.blast if skill else profile.blast
+	f.radius=rules.mods.blast.shock.radius if skill else rules.mods.blast.radius
+	f.shards=profile.shards
+	f.spent=false
+	f.refs=0
+	_reserved_shards+=profile.shard_slots
+	return f
+
 func _recycle(b):
 	b.seen.clear()
-	b.blast=null
+	if b.blast!=null:
+		var f=b.blast
+		f.refs-=1
+		if f.refs==0:
+			if not f.spent: _reserved_shards-=int(f.shards.count)
+			f.claimed.clear()
+			f.shards=null
+			_blast_pool.append(f)
+		b.blast=null
 	_pool.append(b)
 
 func _launch(origin,dir,w,amount,skill,blast=null,barrel=0):
@@ -129,6 +194,9 @@ func _launch(origin,dir,w,amount,skill,blast=null,barrel=0):
 	b.crit=profile.crit
 	b.crit_bonus=profile.crit_bonus
 	b.heavy=not skill and profile.heavy
+	b.storm=profile.storm
+	b.cannon=not skill and profile.cannon
+	b.shard=false
 	b.skill=skill
 	b.barrel=barrel
 	b.pierce=0 if skill else profile.pierce
@@ -136,9 +204,11 @@ func _launch(origin,dir,w,amount,skill,blast=null,barrel=0):
 	b.split=not skill and profile.split
 	b.close=not skill and profile.close
 	b.blast=blast
+	if blast!=null: blast.refs+=1
 	b.explosive=blast!=null
 	b.fragment=false
 	bullets.append(b)
+	return b
 
 func _arrows(g,axis):
 	# Always retain a centre arrow. An even-sized spread centred between
@@ -161,8 +231,8 @@ func _fan(g,axis,w,amount,skill,blast=null,barrel=0):
 		_launch(g.hero,dir,w,amount,skill,blast,barrel)
 
 func _shotgun(g,axis,cost) -> float:
-	# One explosion budget per trigger, even when both barrels are fired.
-	var blast={"damage":profile.blast} if profile.blast>0 else null
+	var blast=_fuse(false)
+	barrels=cost
 	for i in cost:
 		ammo-=1
 		var last=rules.mods.last.damage if profile.last and ammo==0 else 1.0
@@ -199,7 +269,8 @@ func shoot(g,controlled) -> float:
 		cost=mini(ammo,2 if profile.double_shot else 1)
 		# Reserve room for a rescue blast even in a very fast build. Never
 		# spend a shell for a partial volley at the projectile pool ceiling.
-		if bullets.size()+cost*profile.count+profile.shock.count>rules.capacity: return rules.retry
+		var slots=cost*profile.count+profile.shard_slots+profile.skill_slots
+		if bullets.size()+_reserved_shards+slots>rules.capacity: return rules.retry
 	var axis=Vector2.RIGHT if g.aim==Vector2.ZERO else g.aim.normalized()
 	g.attack_fired=true
 	_count+=1
@@ -215,7 +286,7 @@ func shoot(g,controlled) -> float:
 
 func cast(g) -> bool:
 	if g.card_cd>EPS: return false
-	if g.solo_id==1 and bullets.size()+profile.shock.count>rules.capacity: return false
+	if g.solo_id==1 and bullets.size()+_reserved_shards+profile.skill_slots>rules.capacity: return false
 	g.card_cd=profile.cooldown
 	var axis=Vector2.RIGHT if g.aim==Vector2.ZERO else g.aim.normalized()
 	if g.solo_id==0:
@@ -224,63 +295,87 @@ func cast(g) -> bool:
 		g.solo_fire("rapid",axis)
 	else:
 		# The shock cone has its own ammunition. It cannot break or reset a reload.
-		_fan(g,axis,profile.shock,profile.shock.damage,true)
+		var blast=_fuse(true)
+		if profile.cannon:
+			var core=_launch(g.hero,axis,profile,profile.shock.damage*rules.mods.slug.core,true,blast)
+			core.cannon=true
+			core.heavy=true
+			core.push=profile.shock.push
+			core.pierce=profile.pierce
+		_fan(g,axis,profile.shock,profile.shock.damage,true,blast)
 		g.solo_fire("skill",axis)
 	return true
 
 func _seen(b,foe) -> bool:
-	for other in b.seen:
+	for other in (b.blast.claimed if b.shard else b.seen):
 		if is_same(other,foe): return true
 	return false
 
 func _blast(g,b,at):
-	var r=rules.mods.blast
-	var damage=b.blast.damage
-	b.blast.damage=0.0
-	g.fx("ring",at,g.FLAME,r.flash,r.radius)
-	g.play_fx("boom")
+	var f=b.blast
+	f.spent=true
+	f.claimed.append(b.seen.back())
+	var s=f.shards
+	_reserved_shards-=int(s.count)
+	g.solo_blast(at,f.radius)
 	for e in g.enemies:
-		if e.hp>0 and at.distance_squared_to(e.p)<=(e.r+r.radius)**2:
-			g.solo_hit(e,damage,false,at.direction_to(e.p),0,"blast")
+		if e.hp>0 and at.distance_squared_to(e.p)<=(e.r+f.radius)**2:
+			var away=at.direction_to(e.p) if e.p!=at else b.dir
+			g.solo_hit(e,f.damage,false,away,rules.mods.blast.push,"blast")
+	for i in int(s.count):
+		var dir=b.dir.rotated(TAU*i/s.count)
+		_child(at,b,dir,s.reach,s.radius,s.speed,s.damage,true)
+
+func _child(at,b,dir,length,radius,speed,amount,shard):
+	var child={"seen":[]} if _pool.is_empty() else _pool.pop_back()
+	child.blast=null
+	if shard:
+		child.blast=b.blast
+		child.blast.refs+=1
+	else: child.seen.assign(b.seen)
+	child.origin=at
+	child.p=at
+	child.dir=dir
+	child.left=length
+	child.r=radius
+	child.speed=speed
+	child.damage=amount
+	child.push=0
+	child.crit=b.crit
+	child.crit_bonus=b.crit_bonus
+	child.heavy=false
+	child.storm=false
+	child.cannon=false
+	child.shard=shard
+	child.skill=false
+	child.barrel=0
+	child.pierce=0
+	child.bounce=0
+	child.split=false
+	child.close=false
+	child.explosive=false
+	child.fragment=not shard
+	bullets.append(child)
 
 func _fragment(at,b):
 	var r=rules.mods.split
 	b.split=false
 	for side in [-1,1]:
 		if bullets.size()>=rules.capacity: return
-		var child={"seen":[]} if _pool.is_empty() else _pool.pop_back()
-		child.seen.assign(b.seen)
-		child.origin=at
-		child.p=at
-		child.dir=b.dir.rotated(deg_to_rad(r.angle*side))
-		child.left=r.reach
-		child.r=b.r*r.radius
-		child.speed=b.speed
-		child.damage=b.damage*r.damage
-		child.push=0
-		child.crit=b.crit
-		child.crit_bonus=b.crit_bonus
-		child.heavy=false
-		child.skill=false
-		child.barrel=0
-		child.pierce=0
-		child.bounce=0
-		child.split=false
-		child.close=false
-		child.blast=null
-		child.explosive=false
-		child.fragment=true
-		bullets.append(child)
+		var dir=b.dir.rotated(deg_to_rad(r.angle*side))
+		_child(at,b,dir,r.reach,b.r*r.radius,b.speed,b.damage*r.damage,false)
 
 func _contact(g,b,foe) -> bool:
 	var at=foe.p
 	b.seen.append(foe)
+	if b.shard: b.blast.claimed.append(foe)
 	var crit=g.solo_rng.randf()<b.crit
 	var amount=b.damage*(b.crit_bonus if crit else 1.0)
 	if b.close and at.distance_squared_to(b.origin)<=rules.mods.sawed.near**2:
 		amount*=rules.mods.sawed.damage
-	g.solo_hit(foe,amount,crit,b.dir,b.push,"skill" if b.skill else "shot")
-	if b.explosive and b.blast.damage>0: _blast(g,b,at)
+	var source="shard" if b.shard else ("skill" if b.skill else "shot")
+	g.solo_hit(foe,amount,crit,b.dir,b.push,source)
+	if b.explosive and not b.blast.spent: _blast(g,b,at)
 	if b.split: _fragment(at,b)
 	if b.pierce>0:
 		b.pierce-=1
