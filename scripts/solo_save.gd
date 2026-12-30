@@ -20,6 +20,7 @@ static func valid(g,d) -> bool:
 	for k in TIMERS+["elapsed","card_cd","attack_cd"]:
 		if not (d[k] is float or d[k] is int) or not is_finite(d[k]) or d[k]<0 or d[k]>g.night.rules.duration: return false
 	if d.elapsed>=g.night.rules.duration: return false
+	if d.has("opening") and not g.night.director.opening.valid(g,d.elapsed,d.opening): return false
 	var wait=d.get("pick_wait",0.0)
 	if not (wait is int or wait is float) or not is_finite(wait) or wait<0 or wait>g.run_rules.pick_gap+0.001: return false
 	if d.id==0: return d.ammo==0 and d.reload_left==0
@@ -37,6 +38,7 @@ static func write(g) -> bool:
 	for k in PLAYER: d[k]=g.get(k)
 	for k in LEVEL: d[k]=g.night.get(k)
 	for k in TIMERS: d[k]=w.get(k)
+	if g.night.director.opening.active: d.opening=g.night.director.opening.snapshot(g)
 	d.card_cd=maxf(0,d.card_cd)
 	d.attack_cd=maxf(0,d.attack_cd)
 	d.pick_wait=maxf(0,g.next_pick-g.elapsed)
@@ -67,6 +69,7 @@ static func resume(g,d):
 		g.enemies.clear()
 		g.invul=g.night.rules.resume_grace
 		g.night.director.resume(g)
+		if g.night.director.opening.active: g.night.director.opening.restore(g,d.get("opening",{}))
 	g.night.loot.restore(d.loot)
 	g.autosave_at=(floori(g.elapsed/g.night.rules.interval)+1)*g.night.rules.interval
 	g.night.resolve(g)

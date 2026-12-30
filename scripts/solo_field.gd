@@ -48,6 +48,7 @@ const IRON=[
 	"..bbb.....bbb.."
 ]
 
+var opening_art=preload("res://scripts/solo_foe_art.gd").new()
 var prepared=false
 
 func _prepare(g):
@@ -88,7 +89,12 @@ func draw(g):
 	for e in g.enemies:
 		if e.hp<=0: continue
 		if e.has("fire_origin"): g.creature_cues.fire_charge(g,e)
-		g.draw_monster(e)
+		if opening_art.handles(e):
+			opening_art.monster(g,e)
+		else:
+			g.draw_monster(e)
+			if e.k==3 and e.weak>0 and not e.has("king") and not e.has("species"):
+				opening_art.broken(g,e)
 		if web_live and n.web.catches(g,e): g.creature_cues.web_feet(g,e.p,e.r,false)
 		if e.windup>0 and e.has("patient"): healer=e
 	for f in g.effects:
@@ -120,6 +126,9 @@ func _warnings(g,healer):
 	var guard=null
 	for e in g.enemies:
 		if e.hp<=0: continue
+		if opening_art.handles(e):
+			opening_art.warning(g,e)
+			continue
 		if e.get("shell_until",0)>g.elapsed: g.creature_cues.open_shell(g,e)
 		if e.get("snared_until",0)>g.elapsed: g.creature_cues.snared(g,e)
 		if e.has("duo_order"): g.creature_cues.double_charge(g,e)

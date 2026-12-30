@@ -1,0 +1,21 @@
+{
+  "growth": 300,
+  "pup": {
+    "health": [6, 16], "speed": 137, "radius": 9,
+    "contact": "影兽"
+  },
+  "rage": {
+    "health": [22, 51], "speed": 128, "radius": 14,
+    "delay": 0.38, "reach": 176, "overshoot": 59, "windup": 0.72,
+    "sprint": 565, "recovery": 0.86, "cooldown": 1.95,
+    "impact": "狂暴冲刺"
+  },
+  "ward": {
+    "health": [45, 100], "speed": 115, "radius": 18,
+    "delay": 0.4, "reach": 216, "overshoot": 44, "windup": 1.05,
+    "sprint": 480, "recovery": 0.95, "cooldown": 2.15,
+    "impact": "鸣甲冲撞",
+    "plates": 4, "merge": 0.065, "factor": 0.42, "heavy": 24,
+    "break_time": 1.7, "crack_flash": 0.15
+  }
+}

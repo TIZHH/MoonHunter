@@ -140,6 +140,7 @@ func _hud(g):
 		_bar(g,Rect2(490,661,300,14),n.king.foe.hp/n.king.foe.maxhp,g.GOLD)
 		g.mid("月角王",640,652,16,g.WHITE,true)
 	if g.save_failed: g.mid("保存失败",640,135,18,g.RED,true)
+	if not n.king.active and n.director.opening.draw(g): return
 	if g.feedback.notice>0 and not n.king.active: g.feedback.draw_notice(g)
 	elif g.elapsed<9 and n.level==1 and not n.king.active:
 		g.draw_rect(Rect2(362,659,556,40),DARK)

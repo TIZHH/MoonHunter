@@ -1,0 +1,10 @@
+{
+  "hp": 560,
+  "body": 29,
+  "leave_at": 295,
+  "shield": {"degrees": 65, "front": 0.45, "back": 1.45, "turn": 1.36},
+  "march": {"time": 1.85, "speed": 91, "contact_grace": 0.38},
+  "pursuit": {"fraction": 0.5, "time": 1.22, "speed": 131},
+  "hammer": {"warning": 0.88, "leap": 0.28, "radius": 100, "flash": 0.26, "impact": 0.044, "runner_damage": 35, "runner_push": 92},
+  "open": {"time": 2.05, "damage": 1.65}
+}

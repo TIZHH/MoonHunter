@@ -10,7 +10,7 @@ class SoloNight extends "res://scripts/night.gd":
 
 	func resolve(g):
 		if g.mode!="fight" or (pending<=0 and gold<=0): return
-		if g.elapsed<g.next_pick or defer_choices(g): return
+		if g.elapsed<g.next_pick or defer_choices(g) or director.opening.busy(g): return
 		g.options=g.build.offer(gold>0)
 		g.ui.choice.prepare(g)
 		focus=0
@@ -65,6 +65,8 @@ var solo_art=preload("res://scripts/solo_art.gd").new()
 var weapon_sound=preload("res://scripts/solo_sound.gd").new()
 var feedback=preload("res://scripts/solo_feedback.gd").new()
 var ui=preload("res://scripts/solo_ui.gd").new()
+var swarm=preload("res://scripts/solo_swarm.gd").new()
+var captain=preload("res://scripts/solo_captain.gd").new()
 var options=[]
 var autosave_at=0.0
 
@@ -221,6 +223,28 @@ func step(dt):
 			fx("note",hero,MINT,0.72,0,Vector2.ZERO,0,0,"+%d"%heal)
 	if hp>before: solo_art.recover(self)
 
+func update_enemy(e,dt,lure):
+	match e.get("open_role",""):
+		"captain": captain.tick(self,e,dt)
+		"pup","ward","rage": swarm.tick(self,e,dt)
+		_:
+			var before=e.p
+			var charging=e.k==1 and e.charge>0 and night.director.opening.active
+			super.update_enemy(e,dt,lure)
+			if charging and e.hp>0: night.director.opening.ram(self,e,before)
+
+func damage(e,amount,direct=true,owner=-1,origin=null):
+	if e.hp<=0 or amount<=0: return
+	match e.get("open_role",""):
+		"captain": amount=captain.absorb(self,e,amount,direct,origin)
+		"ward": amount=swarm.absorb(self,e,amount,direct,origin)
+		_:
+			if direct and e.get("species","")=="beetle" and night.director.opening.active:
+				var incoming=e.p.direction_to(hero if origin==null else origin)
+				if incoming.dot(e.dir)<-cos(night.creatures.by_id.beetle.angle):
+					amount*=night.director.roster.rear_bonus
+	super.damage(e,amount,direct,owner,origin)
+
 func solo_hit(foe,amount,crit,dir,push,source):
 	var at=foe.p
 	var bonus=0.0
@@ -256,7 +280,9 @@ func hurt(source,towards=Vector2.ZERO):
 		fx("note",hero,MINT,0.64,0,Vector2.ZERO,0,0,"闪避")
 		play_fx("swap")
 		return
-	var loss=maxi(1,int(run_rules.hurt-build.stat("armor")))
+	var base=run_rules.hurt
+	if night.director.opening.active: base=run_rules.opening_hits.get(source,base)
+	var loss=maxi(1,int(base-build.stat("armor")))
 	hit_dir=towards.normalized()
 	hit_left=0.72
 	hp=maxi(0,hp-loss)

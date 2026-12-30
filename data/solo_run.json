@@ -5,5 +5,10 @@
   "xp_first": 16, "xp_growth": 8, "pick_gap": 10,
   "execute_below": 0.35, "regen_interval": 10,
   "enemy_open": 0.34, "enemy_final": 0.85,
-  "elite_push": 0.18
+  "elite_push": 0.18,
+  "opening_hits": {
+    "影兽": 6, "触碰敌人": 8, "敌方弹幕": 10,
+    "冲锋": 14, "狂暴冲刺": 14, "鸣甲冲撞": 14, "影豹 · 飞扑": 14,
+    "暮翼蝠": 14, "跳蛛": 14, "重甲落锤": 18, "首领重锤": 22
+  }
 }
