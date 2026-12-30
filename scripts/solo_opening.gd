@@ -58,7 +58,6 @@ func draw(g):
 	if not active: return false
 	if boss!=null and boss.hp>0:
 		return trials.draw_boss(g,boss)
-	if g.feedback.notice>0: return false
 	return trials.draw(g)
 
 func ram(g,e,before):

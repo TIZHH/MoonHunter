@@ -140,35 +140,58 @@ func _hud(g):
 		_bar(g,Rect2(490,661,300,14),n.king.foe.hp/n.king.foe.maxhp,g.GOLD)
 		g.mid("月角王",640,652,16,g.WHITE,true)
 	if g.save_failed: g.mid("保存失败",640,135,18,g.RED,true)
-	if not n.king.active and n.director.opening.draw(g): return
-	if g.feedback.notice>0 and not n.king.active: g.feedback.draw_notice(g)
-	elif g.elapsed<9 and n.level==1 and not n.king.active:
+	var objective=n.king.active or n.director.opening.draw(g)
+	if g.feedback.notice>0:
+		if objective: g.feedback.draw_notice(g,191,true)
+		else: g.feedback.draw_notice(g)
+	elif objective: return
+	elif g.elapsed<9 and n.level==1:
 		g.draw_rect(Rect2(362,659,556,40),DARK)
 		g.mid("WASD  移动      E / 右键  "+w.skill+"      蓝晶升级   金星改装",640,686,17,g.WHITE)
 	elif n.pending+n.gold>0: g.mid("稍后选择强化",640,701,18,g.GOLD,true)
 
 func _recap(g):
 	var gun=g.firearm.profile
-	g.solo_art.draw_portrait(g,g.solo_id,Vector2(395,280),4)
-	g.mid(g.run_rules.hunters[g.solo_id]+"    "+_weapon_name(g),395,432,24,g.WHITE,true)
+	g.solo_art.draw_portrait(g,g.solo_id,Vector2(395,197),3)
+	g.mid(g.run_rules.hunters[g.solo_id]+"    "+gun.name,395,319,24,g.WHITE,true)
 	var rate="%.1f × %d    /    %.2f 秒"%[gun.damage,gun.count,gun.interval]
 	if g.solo_id==1: rate+="    装弹 %.2f 秒"%gun.reload
 	else:
-		var bolts=gun.count*(2 if gun.dual else 1)*(3 if gun.volley else 1)
+		var bolts=gun.arrow_slots*(3 if gun.volley else 1)
 		rate="主箭 %.1f    每轮 %d 支    间隔 %.2f 秒"%[gun.damage,bolts,gun.interval]
-	g.mid(rate,395,472,18,CYAN,true)
-	g.mid("等级 %d     击杀 %d     %s"%[g.night.level,g.kills,g.night_art._clock(g.elapsed)],395,515,18,g.PALE)
+	g.mid(rate,395,351,18,CYAN,true)
+	g.mid("等级 %d     击杀 %d     %s"%[g.night.level,g.kills,g.night_art._clock(g.elapsed)],395,381,17,g.PALE)
+	var forms=[]
 	var mods=[]
 	for k in g.build.ranks:
-		if k in g.build.path_rules().forms: continue
-		var c=g.build.catalog[k]
-		if not c.has("step"): mods.append(c.name+(" ×%d"%g.build.rank(k) if g.build.rank(k)>1 else ""))
-	if mods.is_empty(): mods.append("拾取金星改装武器")
+		var card=g.build.catalog[k]
+		match g.build.tier(card):
+			"form": forms.append(card)
+			"mod": mods.append(card.name+(" ×%d"%g.build.rank(k) if g.build.rank(k)>1 else ""))
+	_recap_band(g,"form",417)
+	if forms.is_empty():
+		var at=int(g.build.path_rules().evolve_at)
+		var tip="第 %d 颗金星选择武器形态"%at if g.build.gold_turn()<at else "下一颗金星选择武器形态"
+		g.mid(tip,395,455,17,g.PALE)
+	else:
+		for i in forms.size():
+			var card=forms[i]
+			var x=395+148*(i-(forms.size()-1)*0.5)
+			var width=g.heavy.get_string_size(card.name,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x
+			g.sprite(choice._stamp(card.id),Vector2(x-width/2-7,450),2)
+			g.mid(card.name,x+17,456,18,g.WHITE,true)
+		if g.solo_id==0: g.mid(forms[0].skill,395,483,16,choice.COLORS[forms[0].id])
+	_recap_band(g,"mod",510)
+	if mods.is_empty(): g.mid("拾取金星改装武器",395,553,17,g.PALE)
 	for row in ceili(mods.size()/3.0):
-		g.mid("   ".join(mods.slice(row*3,row*3+3)),395,556+row*24,16,g.GOLD)
-	if g.solo_id==0 and not g.build.evolution_pending():
-		for id in g.build.path_rules().forms:
-			if g.build.rank(id)>0: g.mid(g.build.catalog[id].skill,395,651,18,choice.COLORS[id],true)
+		g.mid("     ".join(mods.slice(row*3,row*3+3)),395,550+row*27,17,g.WHITE)
+
+func _recap_band(g,tier,y):
+	var hue=choice.Feedback.TIER_COLORS[tier]
+	for side in [-1,1]:
+		g.draw_line(Vector2(395+side*60,y),Vector2(395+side*199,y),Color(hue,0.4),2)
+	choice.Feedback.badge(g,tier,Vector2(361,y),hue)
+	g.mid(choice.Feedback.TIER_NAMES[tier],410,y+6,18,hue,true)
 
 func _pause(g):
 	g.box(Rect2(130,46,1020,628))

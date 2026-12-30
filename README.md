@@ -1,6 +1,6 @@
 # 月影猎手
 
-**0.175.0 单人狩猎 · Godot 4.6.1 · Windows x64 / Linux x86_64**
+**0.175.1 单人狩猎 · Godot 4.6.1 · Windows x64 / Linux x86_64**
 
 [操作说明](试玩说明.txt) · [猎手与成长](面具与循环牌.md) · [数值与构筑](数值与构筑.md) · [逐版更新](迭代记录.md) · [开发交接](项目交接.md) · [后续计划](后续制作计划.md)
 
@@ -17,6 +17,8 @@
 
 捡蓝晶升级属性，捡金星改装当前武器。按 1、2、3 或鼠标选择。蓝晶从进攻、专精、生存各抽一项，显示升级前后数值。第一轮需要 16 颗，每轮增加 8 颗，奖励面板间隔至少 10 秒战斗时间。暂停后按 I 看全部 18 项属性。两位猎手的前两颗金星各有至少一项能改变弹道或枪管的改装。第三颗金星必出三种进化，卡面用本局改装实时试射。选完 E 立即就绪。低特效模式显示静止弹道。新入口 [solo.tscn](solo.tscn) 没有后备面具、Q 换面、冲刺或循环牌。
 
+**看卡面选强化**　蓝晶标记代表属性提升，卡底显示数值变化。绿色双箭头代表小强化，例如多重箭从 1 支变成 3 支。金色皇冠和双层框代表大强化，改变武器形态与 E。前两颗金星选小强化，第三颗必选大强化。烬狼第六颗金星起可能同时看到两类卡。白色角标表示当前选中，按 Esc 可分组回看。
+
 **前五分钟**　先横移躲箭，再试着把追兵引进重甲的落锤圈。看画面下方的进度，清群、连击拆甲和集火重甲各有时限。达成时场上蓝晶会飞向你。超时仍能继续，敌人也会留下。倒计时 15:40 时铁甲首领入场，绕盾、引锤、趁它收锤时贴近反击。详细时刻见[敌人和波次](数值与构筑.md#前五分钟)。
 
 **巡夜人的三种弩**　每局选一种主弩，后续用八项改装继续构筑。想专注走位，选追猎连弩，保持自动瞄准。想清成群的怪，选星跃弩。想用走位改变箭路，选回月弩，射出后侧移再按 E。
@@ -27,12 +29,12 @@
 
 ## 启动试玩版
 
-仓库提供源码和资源。首次运行按 Enter 即可出发。本次在 Windows 导出和验证，Linux 栏列出对应平台构建时的路径。
+仓库提供源码和资源。首次运行按 Enter 即可出发。本次在 Windows 导出和验证。旧程序运行期间另外导出 0.175.1，`dist/MoonHunter.exe` 仍为 0.175.0。请退出旧版后再启动新版，两者使用同一个单人存档。Linux 栏列出对应平台构建时的路径。
 
 | 平台 | 启动 | 离线包 |
 | --- | --- | --- |
-| Windows x64 | `dist/MoonHunter.exe` | `MoonHunter-0.175.0-Win64.zip` |
-| Linux x86_64 | `./dist/MoonHunter.x86_64` | `MoonHunter-0.175.0-Linux-x86_64.tar.gz` |
+| Windows x64 | `dist/MoonHunter-0.175.1-Win64/MoonHunter.exe` | `MoonHunter-0.175.1-Win64.zip` |
+| Linux x86_64 | `./dist/MoonHunter.x86_64` | `MoonHunter-0.175.1-Linux-x86_64.tar.gz` |
 
 Linux 玩家完整解压，在解压目录执行 `./MoonHunter.x86_64`。F11 切换全屏。若启动日志显示 `llvmpipe`，表示正在用 CPU 绘图。Wayland 桌面可改用 `./MoonHunter.x86_64 --display-driver wayland`，看 `Using Device` 后面是否出现显卡型号。Hyprland 平铺窗口下原生 Wayland 的 F11 可能无效，可去掉这个参数试用 XWayland。
 
@@ -149,7 +151,7 @@ WASD 移动，自动普攻。按住左键瞄准，空格冲刺。Q 换面具，E
 
 ## 开发与验证
 
-用 Godot 4.6.1 加 `--headless -s tests/solo_swarm.gd` 或 `--headless -s tests/solo_captain.gd` 检查冲撞、拆甲和首领阶段。加 `--resolution 960x540 --audio-driver Dummy -s tests/solo_enemies.gd` 检查完整排程、窗口表现与读档。设置环境变量 `SOLO_CAPTURE=1` 时截图写入 `.build`。猎手回归见 `tests/solo_build.gd`、`solo_weapon.gd`、`solo_sound.gd`、`solo_crossbows.gd`、`solo_forms.gd`、`solo_play.gd`。Windows 先将 APPDATA 指向项目的 `.build` 测试子目录。旧版场景及其测试仍用于共用功能的回归。
+用 Godot 4.6.1 加 `--resolution 960x540 --audio-driver Dummy -s tests/solo_tiers.gd` 检查强化分类、数值预览、混合抽取与战斗提示。加 `--headless -s tests/solo_swarm.gd` 或 `--headless -s tests/solo_captain.gd` 检查冲撞、拆甲和首领阶段。加 `--resolution 960x540 --audio-driver Dummy -s tests/solo_enemies.gd` 检查完整排程、窗口表现与读档。设置环境变量 `SOLO_CAPTURE=1` 时截图写入 `.build`。猎手回归见 `tests/solo_build.gd`、`solo_weapon.gd`、`solo_sound.gd`、`solo_crossbows.gd`、`solo_forms.gd`、`solo_play.gd`。Windows 先将 APPDATA 指向项目的 `.build` 测试子目录。旧版场景及其测试仍用于共用功能的回归。
 
 ### Linux 验证与导出
 

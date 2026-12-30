@@ -14,11 +14,20 @@ var _pending=-1
 var _offered=[]
 var _rng=RandomNumberGenerator.new()
 
+# A star can also offer attributes or a mixture of forms and mods.
+# Classify each effect independently of the pickup and the hunter.
+static func tier(card:Dictionary) -> String:
+	if card.has("step"): return "stat"
+	return "form" if card.get("evolution",false) else "mod"
+
+func gold_turn() -> int:
+	return _deals[1]+1
+
 func _catalog(id:int) -> Dictionary:
 	var result={}
 	for row in rules.stats+rules.weapons[id]:
 		var card=row.duplicate()
-		card.kind="属性" if card.has("step") else ("进化" if card.get("evolution",false) else "专属")
+		card.kind={"stat":"属性","form":"进化","mod":"专属"}[tier(card)]
 		if card.has("step"):
 			for group in rules.groups:
 				if card.id in rules.groups[group]:
@@ -63,7 +72,7 @@ func _available(card:Dictionary) -> bool:
 
 func _weapon_draft(mods:Array):
 	var w=path_rules()
-	var turn=_deals[1]+1
+	var turn=gold_turn()
 	if turn>=w.evolve_at and evolution_pending():
 		# A returning hunter with an older loadout gets the same catch-up
 		# choice. Other stars still use the seeded weighted pool below.

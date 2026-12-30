@@ -7,14 +7,17 @@ const LIFE=0.46
 const MERGE=0.065
 const TINT={"storm":Color("71eeff"),"slug":Color("ffdb72"),"blast":Color("ff955b"),
 	"volley":Color("ffce54"),"star":Color("63dfff"),"moon":Color("dbcaff")}
+const TIER_NAMES={"stat":"属性提升","mod":"小强化","form":"大强化"}
+const TIER_COLORS={"stat":Color("7cdcff"),"mod":Color("65edbf"),"form":Color("ffca63")}
 var _live=[]
 var _pool=[]
 var _kick=Vector2.ZERO
 var _recoil=0.0
 var notice=0.0
+var tier=""
 var _message=""
+var _detail=""
 var _icon=""
-var _hue=Color.WHITE
 
 func _free(i):
 	var entry=_live[i]
@@ -27,10 +30,12 @@ func reset():
 	_kick=Vector2.ZERO
 	_recoil=0.0
 	notice=0.0
+	tier=""
 
 func tick(dt):
 	_recoil=maxf(0,_recoil-dt)
 	notice=maxf(0,notice-dt)
+	if notice==0: tier=""
 	for i in range(_live.size()-1,-1,-1):
 		var entry=_live[i]
 		entry.age+=dt
@@ -96,22 +101,61 @@ func draw_hits(g):
 		g.draw_string(g.heavy,at,text,HORIZONTAL_ALIGNMENT_CENTER,88,size,Color(g.GOLD if entry.crit else g.WHITE,fade))
 
 func upgrade(g,card):
+	tier=g.build.tier(card)
 	_icon=card.id
-	_hue=TINT.get(card.id,g.GOLD)
-	var evolved=TINT.has(card.id)
-	notice=2.1 if evolved else 1.25
 	_message=card.name
-	if evolved:
-		_message+="    "+card.skill
-		if not g.subtle: g.fx("ring",g.hero,_hue,0.32,61)
-	elif card.limit>1:
-		_message+="  ×"+str(g.build.rank(card.id))
+	_detail=""
+	match tier:
+		"stat":
+			notice=1.25
+			_detail="→  "+g.stat_value(card.id)
+		"mod":
+			notice=1.5
+			if card.limit>1: _message+="   %d / %d"%[g.build.rank(card.id),card.limit]
+		"form":
+			notice=2.1
+			_detail=card.skill
+			if not g.subtle: g.fx("ring",g.hero,TIER_COLORS.form,0.32,61)
 
-func draw_notice(g):
+# 22×18 pixel silhouettes also distinguish the tiers without relying on hue.
+static func badge(g,key,p,tint):
+	match key:
+		"stat":
+			for i in range(-4,5):
+				var half=9-absi(i)*2
+				g.draw_rect(Rect2(p.x-half,p.y-1+i*2,half*2,2),tint)
+		"mod":
+			for row in [-4,4]:
+				for i in range(-3,4):
+					g.draw_rect(Rect2(p.x-2+i*3,p.y+row-5+absi(i)*2,4,4),tint)
+		"form":
+			g.draw_rect(Rect2(p.x-9,p.y-1,18,6),tint)
+			g.draw_rect(Rect2(p.x-9,p.y+7,18,2),tint)
+			g.draw_rect(Rect2(p.x-2,p.y-9,4,8),tint)
+			g.draw_rect(Rect2(p.x-4,p.y-5,8,6),tint)
+			for side in [-1,1]:
+				g.draw_rect(Rect2(p.x-2+side*9,p.y-7,4,8),tint)
+				g.draw_rect(Rect2(p.x-2+side*7,p.y-3,4,4),tint)
+
+func draw_notice(g,center=640,compact=false):
+	if tier=="": return
+	# Keep the short variant in the left gutter during a timed objective.
 	var fade=minf(1.0,notice*4.0)
-	var w=ceilf(g.heavy.get_string_size(_message,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x)
-	var left=640-w*0.5-24
-	g.draw_rect(Rect2(left-22,650,w+92,48),Color(g.INK,0.90*fade))
-	g.draw_rect(Rect2(left-22,650,4,48),Color(_hue,fade))
-	g.sprite(g.ui.choice._stamp(_icon),Vector2(left+10,674),2,Color(1,1,1,fade))
-	g.label(_message,left+31,681,19,Color(_hue,fade),true)
+	var hue=Color(TIER_COLORS[tier],fade)
+	var detail="" if compact else _detail
+	var title_w=ceilf(g.heavy.get_string_size(_message,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x)
+	var extra=0.0 if detail=="" else 16+ceilf(g.heavy.get_string_size(detail,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x)
+	var width=344 if compact else maxf(324,212+title_w+extra)
+	var left=roundf(center-width*0.5)
+	g.draw_rect(Rect2(left,650,width,48),Color(g.INK,0.94*fade))
+	g.draw_rect(Rect2(left,650,4,48),hue)
+	g.draw_rect(Rect2(left+4,650,133,48),Color(hue,0.12*fade))
+	if tier=="form":
+		g.draw_rect(Rect2(left,650,width,2),hue)
+		g.draw_rect(Rect2(left,696,width,2),hue)
+		g.draw_rect(Rect2(left+width-4,650,4,48),hue)
+	badge(g,tier,Vector2(left+28,674),hue)
+	g.label(TIER_NAMES[tier],left+49,680,17,hue,true)
+	g.sprite(g.ui.choice._stamp(_icon),Vector2(left+164,674),2,Color(1,1,1,fade))
+	g.label(_message,left+191,681,19,Color(g.WHITE,fade),true)
+	if detail!="": g.label(detail,left+207+title_w,680,17,hue,true)

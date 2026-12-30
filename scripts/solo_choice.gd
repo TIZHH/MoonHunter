@@ -1,19 +1,34 @@
 extends RefCounted
 
 const Preview=preload("res://scripts/solo_preview.gd")
-const COLORS=preload("res://scripts/solo_feedback.gd").TINT
+const Feedback=preload("res://scripts/solo_feedback.gd")
+const ModValue=preload("res://scripts/solo_mod_value.gd")
+const Build=preload("res://scripts/solo_build.gd")
+const COLORS=Feedback.TINT
 var previews={}
+var changes={}
+
+func offer_kind(options) -> String:
+	var first=Build.tier(options[0])
+	for card in options:
+		if Build.tier(card)!=first: return "mixed"
+	return first
 
 func clear():
 	previews.clear()
+	changes.clear()
 
 func prepare(g):
 	clear()
 	for card in g.options:
-		if card.has("step"): continue
-		if g.solo_id==0 or card.id in COLORS or card.id in g.build.rules.wolf.visible or card.id in ["double","pierce"]:
+		var tier=Build.tier(card)
+		if tier=="stat": continue
+		if g.solo_id==0 or tier=="form" or card.id in g.build.rules.wolf.visible or card.id in ["double","pierce"]:
 			var demo=Preview.new()
 			if demo.setup(g,card): previews[card.id]=demo
+		if tier=="mod":
+			var after=previews[card.id].firearm.profile if previews.has(card.id) else null
+			changes[card.id]=ModValue.describe(g,card,after)
 
 func advance(dt):
 	for key in previews: previews[key].advance(dt)
@@ -28,6 +43,7 @@ func _mod_tip(g,card,original):
 			"repeater":
 				if w.volley: return "每轮三连射，多射 1 次"
 			"moon":
+				if not previews.has(card.id): return original
 				var after=previews[card.id].firearm.profile
 				if after.return_damage>1:
 					return "去程 %.1f   回程 %.1f"%[after.damage,after.damage*after.return_damage]
@@ -38,7 +54,8 @@ func _mod_tip(g,card,original):
 	match card.id:
 		"choke": return "重弹射程 +30%"
 		"sawed": return "重弹近距离伤害 +50%"
-		"storm","pellets":
+		"pellets": return "额外弹丸合入重弹"
+		"storm":
 			if previews.has(card.id):
 				var value=previews[card.id].firearm.profile.damage
 				return "重弹伤害  %.1f  →  %.1f"%[g.firearm.profile.damage,value]
@@ -55,10 +72,7 @@ const PAL={
 	"a":Color("774748"),"m":Color("76ffcf"),"g":Color("21b894"),
 	"e":Color("15736f"),"j":Color("ac85ff"),"k":Color("6150af")
 }
-const TONES={
-	"进攻":Color("ff8979"), "专精":Color("7cdcff"), "生存":Color("6ef2bd"),
-	"专属":Color("ffd17a"), "进化":Color("cf9cff")
-}
+const GROUPS={"进攻":Color("ff9c8c"),"专精":Color("7cdcff"),"生存":Color("7ce3bf")}
 
 const ICONS={
 	"volley":[
@@ -306,31 +320,92 @@ func _flare(g,x,y,c):
 	g.draw_rect(Rect2(x-1,y-6,2,12),c)
 	g.draw_rect(Rect2(x-2,y-2,4,4),c)
 
-func _frame(g,x,r,hue,lit,live):
-	var face=Color("142442") if lit else Color("101d38")
-	var rim=hue if lit else Color("40547a")
+func _frame(g,r,tier,lit):
+	var hue=Feedback.TIER_COLORS[tier]
+	var gold=tier=="form"
+	var x=r.get_center().x
+	var y=r.position.y
+	var bottom=r.end.y
+	var face={"stat":Color("101e39"),"mod":Color("0c2534"),"form":Color("251d36")}[tier]
+	if lit: face=face.lightened(0.045)
 	_plate(g,Rect2(r.position+Vector2(0,8),r.size),INK)
-	_plate(g,r,rim)
+	_plate(g,r,hue if gold or lit else hue.darkened(0.43))
 	_plate(g,r.grow(-3),face)
-	# A tinted night sky behind the icon. Keep the text area plain.
-	for i in 8:
-		var band=Rect2(x-166,194+i*20,332,20)
-		g.draw_rect(band,face.lerp(hue,(8-i)*(0.021 if lit else 0.011)))
+	# The silhouette and badge stay the same whether the card has focus or
+	# not. White brackets always denote the current keyboard choice.
+	if gold:
+		_plate(g,r.grow(-8),Color("a26b40"))
+		_plate(g,r.grow(-10),face)
+		for side in [-1,1]:
+			for edge in [y+9,bottom-9]:
+				g.diamond(Vector2(x+side*162,edge),7,hue)
+				g.diamond(Vector2(x+side*162,edge),3,INK)
+			for j in 3:
+				var v=Vector2(x+side*(81+j*16),y+15-j*4)
+				g.draw_rect(Rect2(v.x-6,v.y-2,12,4),hue)
+				g.diamond(v+Vector2(side*5,-2),3,hue)
+	elif tier=="mod":
+		for side in [-1,1]:
+			for j in 3:
+				var mark=Vector2(x+side*164,280+j*11)
+				g.draw_rect(Rect2(mark.x-4,mark.y,8,5),hue.darkened(0.18*j))
 	if lit:
-		g.diamond(Vector2(x,188),10,hue)
-		g.diamond(Vector2(x,188),5,g.WHITE)
-		g.draw_rect(Rect2(x-161,532,322,5),hue.darkened(0.32))
-	if live: return
+		for side in [-1,1]:
+			for edge in [y,bottom]:
+				var p=Vector2(x+side*172,edge)
+				g.draw_line(p,p-Vector2(side*28,0),g.WHITE,4)
+				g.draw_line(p,p+Vector2(0,22 if edge==y else -22),g.WHITE,4)
+		for j in 3:
+			g.draw_rect(Rect2(x-4-j*4,bottom+18-j*4,8+j*8,4),g.WHITE)
+
+func _badge(g,x,card,tier,i,lit):
+	var hue=Feedback.TIER_COLORS[tier]
+	var label=Feedback.TIER_NAMES[tier]
+	var y=201 if tier=="form" else 211
+	var keycap=g.WHITE if lit else INK
+	_plate(g,Rect2(x-150,y-17,34,34),keycap)
+	g.mid(str(i+1),x-133,y+7,20,INK if lit else g.PALE,true)
+	if tier=="stat":
+		Feedback.badge(g,tier,Vector2(x-43,y),hue)
+		g.mid(label,x+13,y+6,17,hue,true)
+		g.mid(card.group,x+121,y+6,17,GROUPS[card.group],true)
+		return
+	if tier=="form":
+		for side in [-1,1]:
+			for j in 3:
+				var p=Vector2(x+side*(73+j*8),y-8+j*4)
+				g.draw_rect(Rect2(p.x-4,p.y-4,8,22-j*4),hue.darkened(0.25))
+		_plate(g,Rect2(x-68,y-20,136,40),hue)
+		Feedback.badge(g,tier,Vector2(x-39,y),INK)
+		g.mid(label,x+15,y+8,22,INK,true)
+	else:
+		Feedback.badge(g,tier,Vector2(x-37,y),hue)
+		g.mid(label,x+14,y+7,20,hue,true)
+		if card.limit>1:
+			g.mid("%d / %d"%[g.build.rank(card.id)+1,card.limit],x+119,y+6,16,g.PALE,true)
+
+func _art(g,x,card,tier,hue):
+	if previews.has(card.id):
+		# Leave the whole shooting lane clear, including the returning bow.
+		var panel=Rect2(x-151,237,302,106)
+		_plate(g,panel,Color("080f23aa"))
+		for j in 4:
+			g.draw_rect(Rect2(x-145,241+24*j,290,24),Color(hue,0.012*(j+1)))
+		previews[card.id].draw(g,x,hue)
+		return
 	for side in [-1,1]:
-		g.draw_line(Vector2(x+side*78,287),Vector2(x+side*135,287),Color(hue,0.32),2)
-		g.diamond(Vector2(x+side*78,287),4,hue)
-		g.diamond(Vector2(x+side*96,259),2,hue)
-		g.diamond(Vector2(x+side*126,313),2,hue)
-		_flare(g,x+side*62,287+side*34,hue)
-	var center=Vector2(x,287)
-	g.diamond(center,67,face.lerp(hue,0.38))
-	g.diamond(center,64,face)
-	g.diamond(center,58,face.lerp(hue,0.09))
+		g.draw_line(Vector2(x+side*76,291),Vector2(x+side*129,291),Color(hue,0.32),2)
+		g.diamond(Vector2(x+side*78,291),4,hue)
+		_flare(g,x+side*62,291+side*34,hue)
+	var p=Vector2(x,291)
+	if tier=="stat":
+		g.diamond(p,61,Color(hue,0.43))
+		g.diamond(p,58,INK)
+		g.diamond(p,53,INK.lerp(hue,0.16))
+	else:
+		_plate(g,Rect2(x-53,238,106,106),Color(hue,0.3))
+		_plate(g,Rect2(x-50,241,100,100),INK)
+	g.sprite(_stamp(card.id),p,5)
 
 func _benefit(g,x,card,hue):
 	var bar=Rect2(x-146,452,292,60)
@@ -343,69 +418,81 @@ func _benefit(g,x,card,hue):
 		g.draw_rect(Rect2(x+2+i*4,488-i*4,4,4),hue)
 
 func _weapon(g,x,card,hue):
-	var rank=g.build.rank(card.id)
-	if card.limit>1:
-		for i in card.limit:
-			var p=Vector2(x+24*i-12*(card.limit-1),412)
-			g.diamond(p,7,hue if i<=rank else g.BLUE)
-			if i>=rank: g.diamond(p,4,g.WHITE if i==rank else INK)
-	else:
-		for side in [-1,1]:
-			g.draw_line(Vector2(x+side*12,412),Vector2(x+side*48,412),g.BLUE,2)
-		g.diamond(Vector2(x,412),5,hue)
 	var tip=_mod_tip(g,card,card.tip)
 	var split=tip.find("，")
 	if split<0:
-		g.mid(tip,x,474,19,g.WHITE)
+		g.mid(tip,x,441,19,g.WHITE)
 	else:
-		g.mid(tip.left(split),x,459,19,g.WHITE)
-		g.mid(tip.substr(split+1),x,491,19,g.WHITE)
+		g.mid(tip.left(split),x,427,19,g.WHITE)
+		g.mid(tip.substr(split+1),x,456,19,g.PALE)
+	_plate(g,Rect2(x-148,478,296,50),INK)
+	var change=changes.get(card.id,"")
+	g.mid(change,x,510,18,hue,true)
 
 func _card(g,i):
 	var card=g.options[i]
 	var x=260+380*i
-	var r=Rect2(x-172,188,344,352)
+	var tier=Build.tier(card)
+	var r=Rect2(x-172,178,344,374)
+	if tier=="form": r=Rect2(x-172,160,344,410)
 	g.click_area(r,"pick",i)
 	var lit=g.night.focus==i
-	var category=card.get("group",card.kind)
-	var live=previews.has(card.id)
-	var hue=COLORS.get(card.id,TONES.get(category,g.GOLD))
-	_frame(g,x,r,hue,lit,live)
-	_plate(g,Rect2(x-150,207,36,36),hue if lit else INK)
-	g.mid(str(i+1),x-132,232,20,INK if lit else g.PALE,true)
-	g.mid(category,x+125,233,18,hue,true)
-	if live:
-		previews[card.id].draw(g,x,hue)
+	var hue=Feedback.TIER_COLORS[tier]
+	var accent=COLORS.get(card.id,hue)
+	_frame(g,r,tier,lit)
+	_badge(g,x,card,tier,i,lit)
+	_art(g,x,card,tier,accent)
+	if previews.has(card.id):
+		var width=g.heavy.get_string_size(card.name,HORIZONTAL_ALIGNMENT_LEFT,-1,29).x
+		g.sprite(_stamp(card.id),Vector2(x-width/2-6,377),2)
+		g.mid(card.name,x+24,388,29,accent if tier=="form" else g.WHITE,true)
 	else:
-		g.sprite(_stamp(card.id),Vector2(x,287),5)
-	if live and card.id in COLORS:
-		g.mid(card.name,x,388,30,hue,true)
-		g.mid(card.tip,x,427,19,g.WHITE)
-		g.mid(_mod_tip(g,card,card.trade),x,458,18,g.PALE)
-		_plate(g,Rect2(x-146,476,292,40),INK)
-		g.mid(card.skill,x,503,18,hue,true)
-		return
-	g.mid(card.name,x,388,30,g.WHITE,true)
-	if card.has("step"):
-		g.mid(card.tip,x,426,18,g.PALE)
-		_benefit(g,x,card,hue)
-	else:
-		_weapon(g,x,card,hue)
+		g.mid(card.name,x,388,29,g.WHITE,true)
+	match tier:
+		"form":
+			g.mid(card.tip,x,429,20,g.WHITE)
+			g.mid(_mod_tip(g,card,card.trade),x,460,18,g.PALE)
+			_plate(g,Rect2(x-147,483,294,52),INK)
+			g.mid(card.skill,x,516,18,accent,true)
+		"mod": _weapon(g,x,card,hue)
+		"stat":
+			g.mid(card.tip,x,426,18,g.PALE)
+			_benefit(g,x,card,hue)
+
+func _header(g):
+	var kind=offer_kind(g.options)
+	var hunter=g.run_rules.hunters[g.solo_id]
+	var title=""
+	var sub=""
+	var tint=g.GOLD
+	if kind!="mixed": tint=Feedback.TIER_COLORS[kind]
+	match kind:
+		"stat":
+			title="属性提升"
+			sub="等级  %d"%g.night.level if g.night.gold==0 else "武器改装已满   选择一项属性"
+		"mod":
+			title=hunter+" · 小强化"
+			if g.build.evolution_pending():
+				var at=int(g.build.path_rules().evolve_at)
+				sub="第 %d 颗金星     第 %d 颗选大强化"%[g.build.gold_turn(),at]
+			else:
+				sub="改装"+g.ui._weapon_name(g)
+		"form":
+			title=hunter+" · 大强化"
+			sub=("选择猎弩形态" if g.solo_id==0 else "选择猎枪形态")+"     E 立即就绪"
+		"mixed":
+			title=hunter+" · 选择强化"
+			var has_form=g.options.any(func(c): return Build.tier(c)=="form")
+			sub="选大强化可叠加形态并立即重置 E" if has_form else "选择武器改装或属性提升"
+	var edge=g.heavy.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,37).x*0.5+36
+	for side in [-1,1]:
+		var start=Vector2(640+side*edge,84)
+		g.draw_line(start,start+Vector2(side*96,0),Color(tint,0.56),2)
+		g.sprite(g.night_art.stamps[int(g.night.gold>0)],start,3)
+	g.mid(title,640,97,37,tint,true)
+	g.mid(sub,640,135,18,g.PALE)
 
 func draw(g):
-	var gold=g.night.gold>0
-	var color=g.GOLD if gold else TONES["专精"]
-	var title="改装"+g.firearm.profile.name if gold else "等级提升"
-	var evolution=gold and g.options.all(func(c): return c.id in COLORS)
-	if evolution: title="猎弩进化" if g.solo_id==0 else "猎枪进化"
-	var edge=title.length()*19+38
-	for side in [-1,1]:
-		var start=Vector2(640+side*edge,117)
-		g.draw_line(start,start+Vector2(side*115,0),Color(color,0.6),2)
-		g.sprite(g.night_art.stamps[int(gold)],start,3)
-	g.mid(title,640,131,38,g.WHITE,true)
-	if evolution: g.mid("选择后 E 立即就绪",640,165,18,g.PALE)
-	elif gold and g.build.evolution_pending():
-		g.mid("第 %d 颗金星可进化"%g.build.path_rules().evolve_at,640,165,18,g.PALE)
+	_header(g)
 	for i in g.options.size(): _card(g,i)
-	g.mid("按 1 / 2 / 3 或点击选择",640,613,19,g.PALE)
+	g.mid("按 1 / 2 / 3 或点击选择",640,642,19,g.PALE)

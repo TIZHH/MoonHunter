@@ -183,10 +183,9 @@ func pick(i):
 	if card_cd>0: card_cd*=firearm.profile.cooldown/cooldown
 	if night.gold>0:
 		night.gold-=1
-		if not card.has("step"):
-			if card.id in build.path_rules().forms: card_cd=0.0
-			feedback.upgrade(self,card)
+		if build.tier(card)=="form": card_cd=0.0
 	else: night.pending-=1
+	feedback.upgrade(self,card)
 	play_fx("ready")
 	ui.choice.clear()
 	options.clear()
