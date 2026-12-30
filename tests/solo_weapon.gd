@@ -78,6 +78,11 @@ func cadence(frames):
 		gun.tick(self,DT)
 	return rounds
 
+func advance(dt):
+	# Like combat.step, update the shared cooldown before the weapon tick.
+	attack_cd-=dt
+	gun.tick(self,dt)
+
 func timing():
 	setup(0)
 	check(cadence(91)==[0,30,60,90],"crossbow half-second interval")
@@ -110,7 +115,7 @@ func shotgun():
 	gun.tick(self,0.03)
 	check(hits.size()==5 and enemies.front().hp==972.5,"five distinct close pellets")
 	attack_cd=gun.shoot(self,false)
-	gun.tick(self,0.24)
+	advance(0.24)
 	var fraction=gun.reload_left/gun.reload_time
 	build.ranks={"clip":1,"quick_reload":1,"slug":1,"shock":1}
 	gun.refresh(self)
@@ -119,9 +124,9 @@ func shotgun():
 	var wait=gun.reload_left
 	hits.clear()
 	check(gun.cast(self) and gun.bullets.size()==10 and gun.reload_left==wait and gun.ammo==0,"shock cone independent of slug, ammo and reload")
-	gun.tick(self,0.05)
+	advance(0.05)
 	check(hits.size()==10 and hits.all(func(h): return h[1]==6 and h[4]==90 and h[5]=="skill"),"shock damage and knockback")
-	gun.tick(self,1)
+	advance(1)
 	check(gun.ammo==3 and gun.reload_left==0,"upgraded magazine fills")
 	setup(1,{"pellets":1,"choke":1,"slug":1,"double":1,"last":1,"blast":1})
 	var victim=target(75)
@@ -136,6 +141,71 @@ func shotgun():
 	gun.shoot(self,false)
 	gun.tick(self,0.1)
 	check(victim.hp==958.75,"close shotgun bonus")
+
+func extended_magazine():
+	setup(1)
+	cadence(1)
+	build.ranks.clip=1
+	gun.refresh(self)
+	gun.refresh(self)
+	check(gun.capacity==3 and gun.ammo==2,"mid-clip expansion adds exactly one new shell")
+	check(cadence(42)==[20,41] and gun.ammo==0,"three-shell cadence")
+	check(is_equal_approx(gun.reload_left,attack_cd),"reload and shot clocks start together")
+	build.ranks.clip=2
+	gun.refresh(self)
+	check(gun.capacity==4 and gun.ammo==0,"second expansion waits for active reload")
+	check(cadence(74).is_empty() and gun.ammo==0 and gun.reload_left>0,"no premature full clip")
+	check(cadence(1)==[0] and gun.ammo==3 and events.count("loaded")==1,"no missed shot after refill")
+
+	setup(1,{"clip":1,"double":1,"last":1,"slug":1})
+	target(26)
+	var slug=gun.profile.damage
+	check(cadence(22)==[0,21] and hits.size()==3 and gun.ammo==0,"odd clip fires pair then single")
+	check(hits[0][1]==slug and hits[1][1]==slug and is_equal_approx(hits[2][1],slug*1.7),"last-shell bonus once")
+
+	setup(1,{"clip":3,"double":1,"quick_reload":3})
+	build.stats.haste=0.54
+	gun.refresh(self)
+	attack_cd=DT
+	check(cadence(1)==[0] and gun.bullets[0].barrel==-1 and gun.bullets[5].barrel==1,"double draws both barrels")
+	check(cadence(69)==[13,27,55,68] and gun.ammo==1,"five rounds with double shot and haste")
+	var art=preload("res://scripts/solo_art.gd").new()
+	art.shoot({"hero":hero,"firearm":gun,"subtle":false},"reload",aim)
+	check(art._live.size()==gun.capacity,"ejected brass matches extended clip")
+
+	# With only one pellet slot left, the whole salvo must wait.
+	for i in int(gun.rules.capacity)-gun.bullets.size()-1:
+		gun._launch(hero,aim,gun.profile,1,false)
+	gun.shoot(self,true)
+	check(not attack_fired and gun.ammo==1 and gun.reload_left==0,"full projectile pool cannot eat the last shell")
+	check(not gun.cast(self) and card_cd==0,"no skill cooldown on a blocked rescue blast")
+	advance(1)
+	attack_cd=gun.shoot(self,true)
+	check(attack_fired and gun.bullets.size()==5 and gun.bullets.all(func(b): return b.barrel==0),"recycled pellets show one barrel for odd shell")
+
+func auto_magazine():
+	setup(1,{"clip":1})
+	var foe=target(132)
+	var second=target(210)
+	attack_cd=gun.shoot(self,false)
+	check(attack_fired and gun.ammo==2,"opener keeps two shells")
+	foe.p.x=155
+	advance(0.35)
+	attack_cd=gun.shoot(self,false)
+	check(attack_fired and gun.ammo==1 and gun.reload_left==0,"follow up after knockback")
+	foe.hp=0
+	advance(0.35)
+	attack_cd=gun.shoot(self,false)
+	check(attack_fired and gun.ammo==0 and gun.reload_left>0,"finish clip against next target")
+	advance(1.25)
+	gun.shoot(self,false)
+	check(not attack_fired and gun.ammo==3,"fresh clip waits for close target")
+	second.p.x=92
+	attack_cd=gun.shoot(self,false)
+	advance(0.35)
+	second.p.x=280
+	gun.shoot(self,false)
+	check(not attack_fired and gun.ammo==2 and gun.reload_left==0,"hold shells outside real reach")
 
 func arrows():
 	setup(0,{"pierce":1,"bounce":1,"split":1})
@@ -165,6 +235,8 @@ func arrows():
 func _initialize():
 	timing()
 	shotgun()
+	extended_magazine()
+	auto_magazine()
 	arrows()
 	print("solo weapon failures: ",errors)
 	quit(int(errors>0))

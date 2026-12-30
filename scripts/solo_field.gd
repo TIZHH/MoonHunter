@@ -1,8 +1,67 @@
 extends RefCounted
 
+const CHARGER=[
+	"....ss....s........",
+	"....srs..sas....sw.",
+	".ss.srrssaass..sw..",
+	".srrsraayysps.swm..",
+	"..sraaayayaasswm...",
+	".saspaaayaprswrs...",
+	"sapspprraaswwsays..",
+	"ssppsssppssrsppsss.",
+	".spcsspsppppssmwm..",
+	".scs.spsssss..ww...",
+	".ss..ss..spss......",
+	"..........sss......"
+]
+
+const ARCHER=[
+	".......ss.........",
+	"......saas...y....",
+	".....saaccs..my...",
+	"...ssacbbcas.sm...",
+	"..sacbbbbbas.swm..",
+	".sacbsyrwybs..sy..",
+	".sacbpsrrsbsmmsy..",
+	"..scbccbcbbssmywyw",
+	"..saccaaacss..sy..",
+	".saccbssbcbs.swm..",
+	".sabsacscbas.sm...",
+	"ssbsaassscas.my...",
+	"s.sass...sas.y....",
+	"..ss......ss......"
+]
+
+const IRON=[
+	".....bbbbb.....",
+	".bb.bdaaadb.bb.",
+	".bdbaccccccbdb.",
+	"bdaacbcacbcaadb",
+	"badbcbbbbbcbdab",
+	"bdcbbrywyrbbcdb",
+	"bccdbcccccbdccb",
+	"bbcabbbcbbbacbb",
+	".bdbdacbcadbdb.",
+	".bcbccdadccbcb.",
+	".bbbcbbdbbcbbb.",
+	"..bdcb...bcdb..",
+	"..bbb.....bbb.."
+]
+
+var prepared=false
+
+func _prepare(g):
+	# The shared renderer still handles windups, frozen poses and health bars.
+	# These three silhouettes belong only to this solo scene's texture array.
+	g.mobs[1]=g.Pixels.texture(CHARGER,Color("ff7732"))
+	g.mobs[2]=g.Pixels.texture(ARCHER,Color("46d5af"))
+	g.mobs[3]=g.Pixels.texture(IRON,Color("8fb7da"))
+	prepared=true
+
 # Keep the encounter artwork and telegraphs separate from the player's
 # loadout. The HUD is drawn by the caller, outside the shake transform.
 func draw(g):
+	if not prepared: _prepare(g)
 	var n=g.night
 	var web_live=n.web.active(g)
 	g.draw_texture_rect(g.FOREST,g.SCREEN,false)
@@ -13,7 +72,7 @@ func draw(g):
 		g.draw_set_transform(Vector2(3*sin(g.elapsed*187),3*cos(g.elapsed*129)).round())
 	g.night_art.loot(g)
 	if g.manual and not g.subtle: _sight(g)
-	elif g.solo_id==1 and not g.subtle and g.firearm.ammo>0:
+	elif g.solo_id==1 and not g.subtle and g.firearm.ammo==g.firearm.capacity:
 		var w=g.firearm.profile
 		if w.spread>0 and g.nearest(g.hero,w.reach)!=null:
 			var half=deg_to_rad(w.spread)*0.5

@@ -20,6 +20,8 @@ static func valid(g,d) -> bool:
 	for k in TIMERS+["elapsed","card_cd","attack_cd"]:
 		if not (d[k] is float or d[k] is int) or not is_finite(d[k]) or d[k]<0 or d[k]>g.night.rules.duration: return false
 	if d.elapsed>=g.night.rules.duration: return false
+	var wait=d.get("pick_wait",0.0)
+	if not (wait is int or wait is float) or not is_finite(wait) or wait<0 or wait>g.run_rules.pick_gap+0.001: return false
 	if d.id==0: return d.ammo==0 and d.reload_left==0
 	var cap=g.firearm.rules.weapons[1].capacity+build.rank("clip")*g.firearm.rules.mods.clip.extra
 	return d.ammo<=cap and (d.ammo==0)==(d.reload_left>0) and d.rapid_left==0
@@ -37,6 +39,7 @@ static func write(g) -> bool:
 	for k in TIMERS: d[k]=w.get(k)
 	d.card_cd=maxf(0,d.card_cd)
 	d.attack_cd=maxf(0,d.attack_cd)
+	d.pick_wait=maxf(0,g.next_pick-g.elapsed)
 	if not valid(g,d) or not Files.write_payload(g.save_path,d): return false
 	g.checkpoint=d
 	return true
@@ -58,6 +61,7 @@ static func resume(g,d):
 	g.firearm._count=d.count
 	g.solo_rng.state=d.rng
 	g.survived=g.elapsed
+	g.next_pick=g.elapsed+d.get("pick_wait",0.0)
 	g.growth.night_level=d.level
 	if g.elapsed>0:
 		g.enemies.clear()

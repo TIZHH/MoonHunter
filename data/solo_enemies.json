@@ -1,0 +1,24 @@
+{
+  "opening": [
+    {"slot": 2, "role": "beetle"},
+    {"slot": 3, "role": "archer", "delay": 1.65}
+  ],
+  "reinforcements": [
+    {"minute": 0, "batch": 4, "role": "armor"},
+    {"minute": 0, "batch": 11, "role": "archer"},
+    {"minute": 0, "batch": 14, "role": "beetle"},
+    {"minute": 0, "batch": 19, "role": "archer"},
+    {"minute": 1, "batch": 1, "role": "archer"},
+    {"minute": 1, "batch": 7, "role": "armor"},
+    {"minute": 1, "batch": 10, "role": "archer"},
+    {"minute": 1, "batch": 19, "role": "archer"},
+    {"minute": 1, "batch": 22, "role": "armor"}
+  ],
+  "health": {
+    "charger": 1.55, "archer": 1.50, "armor": 1.55,
+    "beetle": 1.35, "bat": 1.25, "spider": 1.18, "lantern": 1.40,
+    "moth": 1.15, "bomb": 1.10, "mantis": 1.30, "oracle": 1.35, "reaver": 1.20
+  },
+  "trim": [[1,1,0], [1,0], [1,0,0], [1,0,0]],
+  "crowd": 36
+}

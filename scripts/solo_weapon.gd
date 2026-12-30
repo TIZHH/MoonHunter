@@ -91,8 +91,8 @@ func refresh(g):
 			w.push=m.slug.push
 		if build.rank("blast")>0: w.blast=m.blast.damage*power
 		if reload_left>0:
-			reload_left*=w.reload/reload_time
 			g.attack_cd*=w.reload/reload_time
+			reload_left=g.attack_cd
 		else:
 			ammo=clampi(ammo+w.capacity-capacity,0,w.capacity)
 		capacity=w.capacity
@@ -115,7 +115,7 @@ func _recycle(b):
 	b.blast=null
 	_pool.append(b)
 
-func _launch(origin,dir,w,amount,skill,blast=null):
+func _launch(origin,dir,w,amount,skill,blast=null,barrel=0):
 	if bullets.size()>=rules.capacity: return
 	var b={"seen":[]} if _pool.is_empty() else _pool.pop_back()
 	b.p=origin
@@ -130,6 +130,7 @@ func _launch(origin,dir,w,amount,skill,blast=null):
 	b.crit_bonus=profile.crit_bonus
 	b.heavy=not skill and profile.heavy
 	b.skill=skill
+	b.barrel=barrel
 	b.pierce=0 if skill else profile.pierce
 	b.bounce=0 if skill else profile.bounce
 	b.split=not skill and profile.split
@@ -148,7 +149,7 @@ func _arrows(g,axis):
 		_launch(g.hero,axis.rotated(deg_to_rad(lane*rules.mods.twin.spacing)),profile,profile.damage,false)
 	g.solo_fire("shot",axis)
 
-func _fan(g,axis,w,amount,skill,blast=null):
+func _fan(g,axis,w,amount,skill,blast=null,barrel=0):
 	var count=int(w.count)
 	var half=deg_to_rad(w.spread)/2
 	for i in count:
@@ -157,32 +158,54 @@ func _fan(g,axis,w,amount,skill,blast=null):
 		var lane=2.0*i/maxi(1,count-1)-1.0
 		if not skill: lane=signf(lane)*pow(absf(lane),w.cluster)
 		var dir=axis.rotated(lane*half)
-		_launch(g.hero,dir,w,amount,skill,blast)
+		_launch(g.hero,dir,w,amount,skill,blast,barrel)
 
-func _shotgun(g,axis) -> float:
+func _shotgun(g,axis,cost) -> float:
 	# One explosion budget per trigger, even when both barrels are fired.
 	var blast={"damage":profile.blast} if profile.blast>0 else null
-	var cost=mini(ammo,2 if profile.double_shot else 1)
 	for i in cost:
 		ammo-=1
 		var last=rules.mods.last.damage if profile.last and ammo==0 else 1.0
-		_fan(g,axis,profile,profile.damage*last,false,blast)
+		# Only the drawing is offset. Both barrels still use the same aim.
+		_fan(g,axis,profile,profile.damage*last,false,blast,2*i-1 if cost==2 else 0)
 	g.solo_fire("shot",axis)
 	if ammo>0: return profile.interval
 	reload_left=reload_time
 	g.solo_fire("reload",axis)
 	return reload_time
 
+func _sync_reload(g):
+	# Combat drains attack_cd before shoot() and ticks bullets afterwards.
+	# A second countdown in tick() refilled the clip a frame too early.
+	if reload_left<=0: return
+	reload_left=maxf(0,g.attack_cd)
+	if reload_left==0:
+		ammo=capacity
+		g.solo_fire("loaded",g.aim)
+
+func auto_reach() -> float:
+	# Only the opening shot waits for an effective spread. Once fired, keep
+	# tracking enemies pushed outside that arc until the magazine is empty.
+	if ammo>0 and ammo<capacity: return profile.reach
+	return profile.trigger_reach
+
 func shoot(g,controlled) -> float:
 	g.attack_fired=false
+	_sync_reload(g)
 	if reload_left>0: return reload_left
-	if not controlled and g.nearest(g.hero,profile.trigger_reach+EPS)==null: return rules.retry
+	if not controlled and g.nearest(g.hero,auto_reach()+EPS)==null: return rules.retry
+	var cost=0
+	if g.solo_id==1:
+		cost=mini(ammo,2 if profile.double_shot else 1)
+		# Reserve room for a rescue blast even in a very fast build. Never
+		# spend a shell for a partial volley at the projectile pool ceiling.
+		if bullets.size()+cost*profile.count+profile.shock.count>rules.capacity: return rules.retry
 	var axis=Vector2.RIGHT if g.aim==Vector2.ZERO else g.aim.normalized()
 	g.attack_fired=true
 	_count+=1
 	# combat.step carries sub-frame overshoot. Avoid rounding a 21-tick
 	# interval up to 22 ticks when a subtraction leaves a tiny residue.
-	if g.solo_id==1: return maxf(0,_shotgun(g,axis)-EPS)
+	if g.solo_id==1: return maxf(0,_shotgun(g,axis,cost)-EPS)
 	_arrows(g,axis)
 	var gap=profile.interval/(profile.rapid_rate if rapid_left>0 else 1.0)
 	if profile.repeater and _count%int(rules.mods.repeater.every)==0:
@@ -192,6 +215,7 @@ func shoot(g,controlled) -> float:
 
 func cast(g) -> bool:
 	if g.card_cd>EPS: return false
+	if g.solo_id==1 and bullets.size()+profile.shock.count>rules.capacity: return false
 	g.card_cd=profile.cooldown
 	var axis=Vector2.RIGHT if g.aim==Vector2.ZERO else g.aim.normalized()
 	if g.solo_id==0:
@@ -238,6 +262,7 @@ func _fragment(at,b):
 		child.crit_bonus=b.crit_bonus
 		child.heavy=false
 		child.skill=false
+		child.barrel=0
 		child.pierce=0
 		child.bounce=0
 		child.split=false
@@ -301,14 +326,7 @@ func tick(g,dt):
 		if rapid_left<=EPS:
 			rapid_left=0
 			if g.attack_cd>dt: g.attack_cd=dt+(g.attack_cd-dt)*profile.rapid_rate
-	if reload_left>0:
-		# Respect the fractional cooldown carried by combat.step on the firing frame.
-		if g.attack_cd>0: reload_left=minf(reload_left,g.attack_cd)
-		reload_left-=dt
-		if reload_left<=EPS:
-			reload_left=0
-			ammo=capacity
-			g.solo_fire("loaded",g.aim)
+	_sync_reload(g)
 	if _repeat_left>0:
 		_repeat_left-=dt
 		if _repeat_left<=EPS:

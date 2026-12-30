@@ -3,8 +3,14 @@ extends "res://scripts/game.gd"
 # Keep the forest encounter simulation and replace the two-mask player layer.
 # The old scene still owns its menus, rules, replay tests and save file.
 class SoloNight extends "res://scripts/night.gd":
+	var curve
+
+	func need(at=-1) -> int:
+		return int(curve.xp_first+curve.xp_growth*((level if at<0 else at)-1))
+
 	func resolve(g):
-		if g.mode!="fight" or (pending<=0 and gold<=0) or defer_choices(g): return
+		if g.mode!="fight" or (pending<=0 and gold<=0): return
+		if g.elapsed<g.next_pick or defer_choices(g): return
 		g.options=g.build.offer(gold>0)
 		focus=0
 		g.mode="improve"
@@ -19,7 +25,7 @@ class SoloLoot extends "res://scripts/night_loot.gd":
 	func health_limit(g): return g.max_life
 	func heart_value(g): return int(g.run_rules.heal)
 
-class SoloDirector extends "res://scripts/night_director.gd":
+class SoloDirector extends "res://scripts/solo_enemies.gd":
 	func health_scale(g) -> float:
 		var t=clampf(g.elapsed/g.night.rules.duration,0,1)
 		return super.health_scale(g)*lerpf(g.run_rules.enemy_open,g.run_rules.enemy_final,t)
@@ -35,6 +41,9 @@ const SETTINGS="user://solo-options.cfg"
 static var run_rules=JSON.parse_string(FileAccess.get_file_as_string("res://data/solo_run.json"))
 var solo_id=0
 var aim_mouse=false
+var speed_index=1
+var settings_from="title"
+var next_pick=0.0
 var max_life=100
 var solo_rng=RandomNumberGenerator.new()
 var firearm=preload("res://scripts/solo_weapon.gd").new()
@@ -47,6 +56,7 @@ var autosave_at=0.0
 
 func _ready():
 	night=SoloNight.new()
+	night.curve=run_rules
 	grass=SoloGrass.new()
 	grass_fire=grass.left
 	night.loot=SoloLoot.new()
@@ -60,6 +70,8 @@ func _ready():
 		checkpoint=SoloSave.read(self)
 		config.load(SETTINGS)
 		aim_mouse=config.get_value("options","mouse",false)==true
+		var speed=config.get_value("options","speed",1.0)
+		if speed in run_rules.speeds: speed_index=run_rules.speeds.find(speed)
 		sound_on=config.get_value("options","sound",true)==true
 		shake_on=config.get_value("options","shake",true)==true
 		subtle=config.get_value("options","subtle",false)==true
@@ -71,6 +83,7 @@ func _ready():
 func save_config():
 	if save_path!="user://solo-hunt.dat": return
 	config.set_value("options","mouse",aim_mouse)
+	config.set_value("options","speed",run_rules.speeds[speed_index])
 	config.set_value("options","sound",sound_on)
 	config.set_value("options","shake",shake_on)
 	config.set_value("options","subtle",subtle)
@@ -101,6 +114,7 @@ func begin_run(id:int,run_seed:int=-1):
 	options.clear()
 	buttons.clear()
 	crit_sound_at=0
+	next_pick=0.0
 	autosave_at=night.rules.interval
 	solo_art.reset()
 	firearm.reset(self)
@@ -111,8 +125,32 @@ func begin_run(id:int,run_seed:int=-1):
 
 func _refresh_stats():
 	max_life=int(run_rules.life+build.stat("max_hp"))
+	hunter.hurt_invulnerability=Book.balance.hunter.hurt_invulnerability+build.stat("guard")
 	free_build.walk=1.0+build.stat("move")
 	free_build.magnet_scale=1.0+build.stat("pickup")
+
+func stat_value(key,extra=0) -> String:
+	# Show the actual unbuffed weapon, including installed barrel and bolt mods.
+	var w=firearm.profile
+	var current_bonus=build.stat(key)
+	var bonus=current_bonus+extra*build.catalog[key].step
+	var scale=(1.0+bonus)/(1.0+current_bonus)
+	match key:
+		"damage": return "%.1f"%(w.damage*scale)
+		"haste": return "%d%%"%roundi(100*(1+bonus))
+		"crit": return "%d%%"%roundi(100*(firearm.rules.crit+bonus))
+		"crit_bonus": return "%d%%"%roundi(100*(firearm.rules.crit_bonus+bonus))
+		"max_hp": return str(int(run_rules.life+bonus))
+		"move": return str(roundi(run_rules.move*(1+bonus)))
+		"cooldown": return "%.2fs"%(w.cooldown/scale)
+		"speed": return str(roundi(w.speed*scale))
+		"size": return "%.1f"%(w.radius*scale)
+		"reach": return str(roundi(w.reach*scale))
+		"pickup": return str(roundi(night.loot.rules.attract[0]*(1+bonus)))
+		"knockback": return str(int(w.push+bonus))
+		"guard": return "%.2fs"%(Book.balance.hunter.hurt_invulnerability+bonus)
+		"armor","regen": return str(int(bonus))
+	return "%d%%"%roundi(100*bonus)
 
 func pick(i):
 	if mode!="improve" or i<0 or i>=options.size(): return
@@ -127,8 +165,8 @@ func pick(i):
 	else: night.pending-=1
 	play_fx("ready")
 	options.clear()
+	next_pick=elapsed+run_rules.pick_gap
 	mode="fight"
-	night.resolve(self)
 	buttons.clear()
 
 func manual_input():
@@ -149,10 +187,22 @@ func update_shots(dt):
 
 func step(dt):
 	solo_art.tick(self,dt)
+	var pulse=floori(elapsed/run_rules.regen_interval)
 	super.step(dt)
+	if hp>0 and hp<max_life and mode!="free_result" and floori(elapsed/run_rules.regen_interval)>pulse:
+		var heal=mini(max_life-hp,int(build.stat("regen")))
+		if heal>0:
+			hp+=heal
+			fx("note",hero,MINT,0.72,0,Vector2.ZERO,0,0,"+%d"%heal)
 
 func solo_hit(foe,amount,crit,dir,push,source):
 	var at=foe.p
+	var bonus=0.0
+	if foe.get("night_elite",false) or foe.has("panther") or foe.has("king") or foe.k==BOSS:
+		bonus+=build.stat("elite")
+	if foe.hp<=foe.maxhp*run_rules.execute_below: bonus+=build.stat("execute")
+	amount*=1.0+bonus
+	if source=="shot": push+=build.stat("knockback")
 	damage(foe,amount,source!="blast",current(),at-dir*40)
 	if push>0 and foe.hp>0 and foe.k!=BOSS and not foe.has("king") and not foe.has("panther"):
 		if foe.get("night_elite",false): push*=run_rules.elite_push
@@ -176,6 +226,11 @@ func solo_fire(kind,dir):
 
 func hurt(source,towards=Vector2.ZERO):
 	if invul>0: return
+	if build.rank("dodge")>0 and solo_rng.randf()<build.stat("dodge"):
+		invul=hunter.hurt_invulnerability
+		fx("note",hero,MINT,0.64,0,Vector2.ZERO,0,0,"闪避")
+		play_fx("swap")
+		return
 	var loss=maxi(1,int(run_rules.hurt-build.stat("armor")))
 	hit_dir=towards.normalized()
 	hit_left=0.72
@@ -205,15 +260,18 @@ func _process(dt):
 		if not move_keys.is_zero_approx(): walking=move_keys
 		cursor=get_local_mouse_position()
 		manual=manual_input()
-		if impact_time>0: impact_time-=dt
-		else: accumulator+=minf(dt,0.1)
+		# Scale combat only. Keep all collision and reload steps at 60 Hz.
+		var budget=minf(dt,0.1)*run_rules.speeds[speed_index]
+		var stop=minf(maxf(impact_time,0),budget)
+		impact_time-=stop
+		accumulator+=budget-stop
 		while accumulator>=1.0/60 and mode=="fight" and impact_time<=0:
 			step(1.0/60)
 			accumulator-=1.0/60
 		if mode=="free_result":
 			save_boundary()
 			buttons.clear()
-		elif mode=="fight" and elapsed>=autosave_at and not night.pending and not night.gold:
+		elif mode=="fight" and elapsed>=autosave_at:
 			save_boundary()
 			if save_failed: autosave_at=elapsed+night.rules.interval
 	queue_redraw()
@@ -228,6 +286,12 @@ func _action(action,v=0):
 	match action:
 		"hero": solo_id=v
 		"aim": aim_mouse=bool(v)
+		"speed": speed_index=clampi(v,0,run_rules.speeds.size()-1)
+		"settings":
+			settings_from=mode
+			mode="solo_settings"
+		"back": mode=settings_from
+		"stats": mode="solo_stats"
 		"start":
 			if not checkpoint.is_empty(): mode="replace"
 			else: _action("new")
@@ -252,7 +316,7 @@ func _action(action,v=0):
 		"shake": shake_on=not shake_on
 		"subtle": subtle=not subtle
 		"fullscreen": activate("fullscreen")
-	if action in ["hero","aim","sound","shake","subtle","new","restore"]: save_config()
+	if action in ["hero","aim","speed","sound","shake","subtle","new","restore"]: save_config()
 	buttons.clear()
 	queue_redraw()
 
@@ -260,6 +324,9 @@ func _input(event):
 	if event is InputEventMouse:
 		hover=event.position
 		cursor=hover
+		if mode=="improve" and event is InputEventMouseMotion:
+			for b in buttons:
+				if b[1]=="pick" and b[0].has_point(hover): night.focus=b[2]
 	if event is InputEventMouseButton:
 		if event.button_index==MOUSE_BUTTON_LEFT and not event.pressed: menu_press=false
 		if not event.pressed: return
@@ -280,8 +347,9 @@ func _input(event):
 		"title":
 			if key in [KEY_LEFT,KEY_RIGHT,KEY_A,KEY_D]: _action("hero",1-solo_id)
 			if key in [KEY_1,KEY_2]: _action("hero",key-KEY_1)
-			if key==KEY_TAB: _action("aim",int(not aim_mouse))
-			if confirm: _action("start")
+			if key==KEY_TAB: _action("settings")
+			if key==KEY_N: _action("start")
+			if confirm: _action("start" if checkpoint.is_empty() else "restore")
 			if key==KEY_C: _action("restore")
 		"replace":
 			if key==KEY_ESCAPE: _action("home")
@@ -290,8 +358,16 @@ func _input(event):
 			if key==KEY_E: _trigger()
 			if key==KEY_ESCAPE: _action("pause")
 		"pause":
-			if key==KEY_TAB: _action("aim",int(not aim_mouse))
+			if key==KEY_TAB: _action("settings")
+			if key==KEY_I: _action("stats")
 			if key==KEY_ESCAPE or confirm: _action("play")
+		"solo_settings":
+			if key==KEY_TAB: _action("aim",int(not aim_mouse))
+			if key in [KEY_LEFT,KEY_A]: _action("speed",speed_index-1)
+			if key in [KEY_RIGHT,KEY_D]: _action("speed",speed_index+1)
+			if key==KEY_ESCAPE or confirm: _action("back")
+		"solo_stats":
+			if key in [KEY_ESCAPE,KEY_I] or confirm: _action("pause")
 		"improve":
 			if key in [KEY_LEFT,KEY_A]: night.focus=posmod(night.focus-1,3)
 			if key in [KEY_RIGHT,KEY_D]: night.focus=(night.focus+1)%3

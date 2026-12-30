@@ -1,6 +1,9 @@
 {
   "hunters": ["巡夜人", "烬狼"],
   "life": 100, "move": 230, "hurt": 12, "heal": 12,
+  "speeds": [0.75, 1.0, 1.25, 1.5, 2.0],
+  "xp_first": 16, "xp_growth": 8, "pick_gap": 10,
+  "execute_below": 0.35, "regen_interval": 10,
   "enemy_open": 0.34, "enemy_final": 0.85,
   "elite_push": 0.18
 }

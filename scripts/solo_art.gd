@@ -386,8 +386,10 @@ func shoot(g,kind:String,dir:Vector2):
 			if g.subtle: return
 			var facing=-1 if dir.x>=0 else 1
 			var origin=g.hero+Vector2(0,5)+dir*14
-			for i in 2:
-				_emit("brass",origin,Vector2(facing*(51+i*45),-96-i*39),0.65)
+			var count=g.firearm.capacity
+			for i in count:
+				var lane=float(i)/maxi(1,count-1)
+				_emit("brass",origin,Vector2(facing*(51+lane*45),-96-lane*39),0.65)
 		"loaded": _snap=0.18
 
 func impact(g,p,crit,dir):
@@ -422,7 +424,7 @@ func _ammo(g):
 			for i in [-1,0,1]:
 				g.diamond(p+Vector2(i*8,0),4,COLD)
 		return
-	var left=p.x-count*5
+	var left=p.x-count*5+1
 	for i in count:
 		var shell=Rect2(left+i*10,p.y-4,8,12)
 		g.draw_rect(shell,PAL["#"])
@@ -431,8 +433,9 @@ func _ammo(g):
 			g.draw_rect(Rect2(shell.position+Vector2(2,3),Vector2(4,4)),PAL.p if _snap<=0 else PAL.i)
 	if gun.reload_left>0:
 		var progress=clampf(1.0-gun.reload_left/gun.reload_time,0,1)
-		g.draw_rect(Rect2(p.x-19,p.y+9,38,6),PAL["#"])
-		g.draw_rect(Rect2(p.x-17,p.y+11,ceilf(34*progress),2),PAL.y)
+		var width=maxi(38,count*10-2)
+		g.draw_rect(Rect2(p.x-width*0.5,p.y+9,width,6),PAL["#"])
+		g.draw_rect(Rect2(p.x-width*0.5+2,p.y+11,ceilf((width-4)*progress),2),PAL.y)
 
 func draw_player(g):
 	_prepare()
@@ -521,9 +524,9 @@ func _particle(g,f):
 
 func draw_shots(g):
 	for bullet in g.firearm.bullets:
-		var p:Vector2=bullet.p.round()
 		var dir:Vector2=bullet.dir
 		var r=clampf(bullet.r,2,12)
+		var p:Vector2=(bullet.p+dir.orthogonal()*(bullet.barrel*r)).round()
 		var hue=COLD if g.solo_id==0 else WARM
 		if bullet.skill: hue=PAL.y
 		elif bullet.get("explosive",false): hue=PAL.p

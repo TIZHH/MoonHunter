@@ -21,9 +21,10 @@ func _stats():
 	b.reset(0,738)
 	var seen={}
 	var previous=[]
-	for i in 7:
+	for i in 10:
 		var ids=_ids(b.offer(false))
-		_check(ids.any(func(key): return key in Build.rules.offense),"offense guarantee")
+		for group in Build.rules.groups:
+			_check(ids.any(func(key): return key in Build.rules.groups[group]),"distinct stat roles")
 		_check(ids.any(func(key): return key not in previous),"rotate choices")
 		for key in ids:
 			_check(b.catalog[key].kind=="属性","blue pool")
@@ -33,6 +34,9 @@ func _stats():
 		_check(b.apply(ids[0]),"spend blue crystal")
 		previous=ids
 	_check(seen.size()==Build.rules.stats.size(),"no stat starved")
+	for key in Build.rules.groups["专精"]:
+		while b.apply(key): pass
+	_check(_ids(b.offer(false)).size()==3,"replace exhausted role")
 
 func _weapon(hunter:int):
 	var b=Build.new()

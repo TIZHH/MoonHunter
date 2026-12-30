@@ -18,6 +18,11 @@ func _catalog(id:int) -> Dictionary:
 	for row in rules.stats+rules.weapons[id]:
 		var card=row.duplicate()
 		card.kind="属性" if card.has("step") else ("进化" if card.get("evolution",false) else "专属")
+		if card.has("step"):
+			for group in rules.groups:
+				if card.id in rules.groups[group]:
+					card.group=group
+					break
 		card.limit=int(card.limit)
 		if card.has("tips"): card.tip=card.tips[id]
 		result[card.id]=card
@@ -70,26 +75,34 @@ func offer(gold:bool) -> Array[Dictionary]:
 	_pending=int(gold)
 	_rng.seed=hash([_seed,_hunter,_pending,_deals[_pending]])
 	var stats=[]
-	var offense=[]
 	var mods=[]
 	for key in catalog:
 		var card=catalog[key]
 		if not _available(card): continue
 		if card.has("step"):
 			stats.append(key)
-			if key in rules.offense: offense.append(key)
 		elif gold:
 			mods.append(key)
 	_offered.clear()
 	var result:Array[Dictionary]=[]
-	for i in 3:
-		# Blue crystals always contain an attack option. Late stars use
-		# stats only for slots the remaining weapon pool cannot fill.
+	# A blue draft always offers three different roles until a role is
+	# exhausted. Keep the remaining candidates for gold or capped pools.
+	if not gold:
+		for group in rules.groups:
+			var pool=[]
+			for key in rules.groups[group]:
+				if key in stats: pool.append(key)
+			if not pool.is_empty():
+				var choice=_pick(pool)
+				stats.erase(choice)
+				_offered.append(choice)
+	while _offered.size()<3:
 		var pool=mods if not mods.is_empty() else stats
-		var key=_pick(offense if not gold and i==0 else pool)
+		var key=_pick(pool)
 		pool.erase(key)
 		_offered.append(key)
-		result.insert(_rng.randi_range(0,i),catalog[key])
+	for key in _offered:
+		result.insert(_rng.randi_range(0,result.size()),catalog[key])
 	return result
 
 func apply(id:String) -> bool:

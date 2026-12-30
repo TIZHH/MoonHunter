@@ -40,9 +40,18 @@ func run():
 	g.set_process(false)
 	g.save_path="user://solo-play-test.dat"
 	await frame("title")
-	button(Vector2(478,507))
+	check(g.buttons.all(func(b): return b[1]!="aim" and b[1]!="speed"),"clean title")
+	button(Vector2(571,602))
+	check(g.mode=="solo_settings","title opens settings")
+	await frame("settings")
+	button(Vector2(846,238))
 	check(g.aim_mouse,"mouse selection")
 	key(KEY_TAB)
+	await frame("settings-mouse")
+	button(Vector2(919,336))
+	check(g.run_rules.speeds[g.speed_index]==2.0,"double speed")
+	key(KEY_ESCAPE)
+	check(g.mode=="title","return from settings")
 	key(KEY_ENTER)
 	check(g.mode=="fight" and g.solo_id==0 and not g.aim_mouse,"automatic ranger")
 	check(g.max_life==100 and g.hp==100 and not g.bond.enabled and g.glade.active,"solo spawn")
@@ -58,10 +67,22 @@ func run():
 	check(g.firearm.rapid_left>0 and g.combo>=3 and g.card_cd>9,"rapid auto shots")
 	await frame("ranger")
 	key(KEY_ESCAPE)
-	key(KEY_TAB)
-	check(g.mode=="pause" and g.aim_mouse,"change aim on pause")
 	await frame("pause")
+	key(KEY_I)
+	await frame("stats")
+	check(g.mode=="solo_stats","inspect all stats")
 	key(KEY_ESCAPE)
+	key(KEY_TAB)
+	check(g.mode=="solo_settings" and g.settings_from=="pause","settings while paused")
+	var frozen=g.elapsed
+	g._process(0.1)
+	check(g.elapsed==frozen,"settings freeze")
+	key(KEY_TAB)
+	key(KEY_ESCAPE)
+	check(g.mode=="pause" and g.aim_mouse,"change aim on pause")
+	key(KEY_ESCAPE)
+	g._process(0.05)
+	check(is_equal_approx(g.elapsed-frozen,0.1),"speed scales combat time")
 	g.manual=g.manual_input()
 	g.cursor=g.hero+Vector2.LEFT*200
 	g.step(1.0/60)
@@ -70,9 +91,18 @@ func run():
 	g.night.resolve(g)
 	check(g.mode=="improve" and g.options.size()==3,"blue pickup")
 	await frame("level")
-	key(KEY_1)
+	var motion=InputEventMouseMotion.new()
+	motion.position=Vector2(1020,350)
+	g._input(motion)
+	check(g.night.focus==2,"mouse hover matches keyboard")
+	key(KEY_LEFT)
+	check(g.night.focus==1,"keyboard focus overrides mouse")
+	key(KEY_2 if g.options[0].id=="dodge" else KEY_1)
 	check(g.build.ranks.size()==1 and g.mode=="fight","keyboard stat")
 	g.night.add_gold(g)
+	g.night.resolve(g)
+	check(g.mode=="fight" and g.night.gold==1,"separate back-to-back picks")
+	g.elapsed=g.next_pick
 	g.night.resolve(g)
 	await frame("mod")
 	var first=g.options[0].id
@@ -94,8 +124,12 @@ func run():
 	g.aim_mouse=true
 	g.manual=true
 	g.cursor=g.hero+Vector2.RIGHT*215
+	g.build.apply("clip")
+	g.firearm.refresh(g)
 	for i in 24: g.step(1.0/60)
-	check(g.firearm.ammo==0 and g.firearm.reload_left>0,"two shells")
+	check(g.firearm.ammo==1 and g.firearm.reload_left==0,"third shell ready")
+	for i in 21: g.step(1.0/60)
+	check(g.firearm.ammo==0 and g.firearm.reload_left>0,"three shells")
 	var reload=g.firearm.reload_left
 	button(g.hero+Vector2.UP*170,MOUSE_BUTTON_RIGHT)
 	check(g.firearm.reload_left==reload and g.firearm.bullets.back().skill and g.aim==Vector2.UP,"mouse shock during reload")
@@ -104,13 +138,20 @@ func run():
 	g._action("pause")
 	g._action("leave")
 	check(g.mode=="title" and not g.save_failed,"save and leave")
+	await frame("continue")
 	g.checkpoint=g.SoloSave.read(g)
 	if not g.checkpoint.is_empty():
 		var expected=g.build.offer(true)
-		key(KEY_C)
-		check(g.solo_id==1 and g.mode=="fight" and g.firearm.ammo==0 and g.firearm.reload_left>0 and g.card_cd>0,"checkpoint resume")
+		key(KEY_ENTER)
+		check(g.solo_id==1 and g.mode=="fight" and g.firearm.capacity==3 and g.firearm.ammo==0 and g.firearm.reload_left>0 and g.card_cd>0,"checkpoint resume")
 		check(g.build.offer(true)==expected,"same offers after restore")
+		g.manual=false
+		g.enemies.clear()
+		for i in 78: g.step(1.0/60)
+		check(g.firearm.ammo==3 and g.firearm.reload_left==0,"full expanded clip after resume")
 	else: check(false,"file checkpoint")
+	check_auto_fire()
+	check_progression()
 	g.begin_run(1,234)
 	g.subtle=true
 	g.hp=0
@@ -139,3 +180,69 @@ func run():
 	await process_frame
 	print("solo play failures: ",failures)
 	quit(int(failures>0))
+
+func check_auto_fire():
+	g.begin_run(1,172)
+	g.aim_mouse=false
+	g.enemies.clear()
+	g.next_spawn=999
+	g.build.apply("clip")
+	g.firearm.refresh(g)
+	var close=g.spawn(0,g.hero+Vector2.RIGHT*130)
+	close.speed=0
+	close.hp=200
+	close.maxhp=200
+	g.step(1.0/60)
+	check(g.firearm.ammo==2,"first close auto shot")
+	close.p=g.hero+Vector2.RIGHT*155
+	for i in 21: g.step(1.0/60)
+	check(g.firearm.ammo==1 and g.firearm.reload_left==0,"do not stop outside opening arc")
+	g.save_boundary()
+	var d=g.SoloSave.read(g)
+	check(not d.is_empty() and d.ammo==1 and d.reload_left==0,"save last round")
+	g.SoloSave.resume(g,d)
+	g.next_spawn=999
+	var far=g.spawn(0,g.hero+Vector2.LEFT*220)
+	far.speed=0
+	for i in 21: g.step(1.0/60)
+	check(g.firearm.ammo==0 and g.firearm.reload_left>0 and g.aim.x<0,"retarget at full range after resume")
+
+func check_progression():
+	g.begin_run(0,88)
+	g.night.add_xp(g,60)
+	check(g.night.level==3 and g.night.pending==2 and g.night.xp==20,"slower blue curve")
+	g.night.resolve(g)
+	g.pick(0)
+	g.save_boundary()
+	var saved=g.SoloSave.read(g)
+	check(not saved.is_empty() and saved.pending==1 and saved.pick_wait>0,"persist queued upgrade")
+	g.SoloSave.resume(g,saved)
+	check(g.mode=="fight" and g.next_pick>0,"do not reopen immediately")
+	g.elapsed=g.next_pick
+	g.night.resolve(g)
+	check(g.mode=="improve","queued upgrade retained")
+	g.begin_run(0,88)
+	for key_id in ["elite","execute","regen","knockback","guard","dodge"]:
+		var expected=g.stat_value(key_id,1)
+		g.build.apply(key_id)
+		g._refresh_stats()
+		check(g.stat_value(key_id)==expected,"preview "+key_id)
+	var e=g.enemies[0]
+	e.night_elite=true
+	e.hp=33
+	e.maxhp=100
+	g.solo_hit(e,10,false,Vector2.RIGHT,0,"shot")
+	check(is_equal_approx(e.hp,15.5) and e.push.x>0,"elite, execute and knockback")
+	g.hp=90
+	g.elapsed=9.99
+	g.step(1.0/60)
+	check(g.hp==92,"ten-second recovery")
+	g.solo_rng.seed=13
+	for i in 500:
+		var state=g.solo_rng.state
+		if g.solo_rng.randf()<g.build.stat("dodge"):
+			g.solo_rng.state=state
+			break
+	g.invul=0
+	g.hurt("test")
+	check(g.hp==92 and g.invul>g.Book.balance.hunter.hurt_invulnerability,"dodge protection")

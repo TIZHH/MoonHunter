@@ -1,6 +1,7 @@
 extends RefCounted
 
 var field=preload("res://scripts/solo_field.gd").new()
+var choice=preload("res://scripts/solo_choice.gd").new()
 const CYAN=Color("7bddff")
 const AMBER=Color("ffb067")
 const DARK=Color("0c1632e8")
@@ -15,14 +16,58 @@ func _bar(g,r,ratio,color):
 		g.draw_rect(fill,color)
 		g.draw_rect(Rect2(fill.position,Vector2(fill.size.x,2)),color.lightened(0.3))
 
-func _aim(g,x,y,width):
-	for i in 2:
-		var r=Rect2(x+i*(width+10),y,width,46)
-		var hot=g.click_area(r,"aim",i)
-		var on=int(g.aim_mouse)==i
-		g.box(r,Color("213d62") if on else g.PANEL,g.WHITE if hot else (CYAN if on else g.BLUE))
-		g.mid("自动瞄准" if i==0 else "鼠标瞄准",r.get_center().x,y+30,19,CYAN if on else g.PALE,on)
-		if on: g.diamond(r.position+Vector2(25,23),5,CYAN)
+func _tabs(g,action,labels,value,y):
+	var width=(456.0+8)/labels.size()-8
+	for i in labels.size():
+		var r=Rect2(497+i*(width+8),y,width,48)
+		var hot=g.click_area(r,action,i)
+		var on=value==i
+		g.draw_rect(r,Color("1c4160") if on else Color("162641"))
+		if hot: g.draw_rect(r,g.PALE,false,2)
+		if on: g.draw_rect(Rect2(r.position.x,r.end.y-3,width,3),CYAN)
+		g.mid(labels[i],r.get_center().x,y+31,19,CYAN if on else g.PALE,on)
+
+func _settings(g):
+	g.box(Rect2(252,77,776,566))
+	g.mid("设置",640,145,33,g.WHITE,true)
+	g.ornament(640,172,124)
+	g.label("瞄准方式",326,235,21,g.WHITE,true)
+	_tabs(g,"aim",["自动瞄准","鼠标瞄准"],int(g.aim_mouse),204)
+	g.mid("朝鼠标方向持续开火" if g.aim_mouse else "按住左键可临时使用鼠标",725,282,16,g.PALE)
+	g.label("游戏速度",326,344,21,g.WHITE,true)
+	var labels=[]
+	for rate in g.run_rules.speeds: labels.append(String.num(rate,2)+"×")
+	_tabs(g,"speed",labels,g.speed_index,313)
+	g.draw_line(Vector2(323,397),Vector2(955,397),g.BLUE,1)
+	for i in 4:
+		var on=[g.sound_on,g.shake_on,g.subtle,DisplayServer.window_get_mode()==DisplayServer.WINDOW_MODE_FULLSCREEN][i]
+		var r=Rect2(324+i*161,430,149,50)
+		var hot=g.click_area(r,["sound","shake","subtle","fullscreen"][i])
+		g.draw_rect(r,Color("223452") if hot else Color("15233e"))
+		g.label(["声音","震动","低特效","全屏"][i],r.position.x+16,r.position.y+32,18,g.WHITE)
+		g.draw_rect(Rect2(r.position+Vector2(91,15),Vector2(41,20)),Color("276568") if on else g.BLUE)
+		g.draw_rect(Rect2(r.position+Vector2(114 if on else 94,18),Vector2(15,14)),g.MINT if on else g.PALE)
+	g.button(Rect2(484,536,312,56),"返回   Esc","back",0,true)
+
+func _stats(g):
+	g.box(Rect2(108,72,1064,578))
+	g.mid(g.run_rules.hunters[g.solo_id]+"   /   "+g.firearm.profile.name,640,134,30,g.WHITE,true)
+	g.ornament(640,162,156)
+	var column=0
+	for group in g.build.rules.groups:
+		var x=154+column*334
+		var color=[AMBER,CYAN,g.MINT][column]
+		g.label(group,x,213,21,color,true)
+		var y=261
+		for k in g.build.rules.groups[group]:
+			g.draw_line(Vector2(x,y-31),Vector2(x+289,y-31),Color("223354"))
+			g.label(g.build.catalog[k].name,x,y,18,g.PALE)
+			var value=g.stat_value(k)
+			if k=="regen": value+=" / 10s"
+			g.draw_string(g.heavy,Vector2(x+128,y),value,HORIZONTAL_ALIGNMENT_RIGHT,154,19,color if g.build.rank(k) else g.WHITE)
+			y+=46
+		column+=1
+	g.button(Rect2(484,551,312,56),"返回   Esc","pause",0,true)
 
 func _title(g):
 	g.menu_back()
@@ -30,40 +75,35 @@ func _title(g):
 	face.base_font=g.brush
 	face.variation_embolden=0.8
 	for i in 4:
-		var pos=Vector2(164+i*92,105+[0,4,-2,2][i])
+		var pos=Vector2(164+i*92,112+[0,4,-2,2][i])
 		var s="月影猎手"[i]
 		g.draw_string_outline(face,pos+Vector2(2,4),s,0,-1,96,8,g.INK)
 		g.draw_string(face,pos,s,0,-1,96,g.WHITE if i<2 else g.RED)
-	g.mid("M  O  O  N      H  U  N  T  E  R",350,140,15,g.PALE,true)
+	g.mid("M  O  O  N      H  U  N  T  E  R",350,147,15,g.PALE,true)
 	for i in 2:
 		var x=198+304*i
 		var active=g.solo_id==i
 		var accent=CYAN if i==0 else AMBER
-		var r=Rect2(x-144,166,288,302)
+		var r=Rect2(x-144,183,288,315)
 		var hot=g.click_area(r,"hero",i)
 		g.box(r,Color("132546") if active else g.PANEL,accent if active else (g.WHITE if hot else g.BLUE))
-		g.draw_rect(Rect2(x-136,174,272,148),Color("203a60") if i==0 else Color("392239"))
+		g.draw_rect(Rect2(x-136,191,272,205),Color("203a60") if i==0 else Color("392239"))
 		for j in 14:
-			var off=Vector2((j*73)%246-123,184+(j*31)%114)
+			var off=Vector2((j*73)%246-123,202+(j*31)%168)
 			g.diamond(Vector2(x,0)+off,2,Color(accent,0.5))
-		g.solo_art.draw_portrait(g,i,Vector2(x,246),3)
+		g.solo_art.draw_portrait(g,i,Vector2(x,292),4)
 		if active:
-			g.draw_rect(Rect2(x-144,166,288,4),accent)
-			g.diamond(Vector2(x,166),9,accent)
-		g.mid(g.run_rules.hunters[i],x,357,28,g.WHITE,true)
-		g.mid("猎弩   /   远程连射" if not i else "双管猎枪   /   近身散射",x,389,18,accent,true)
-		g.mid("E  速射" if not i else "E  震荡轰击",x,426,19,g.WHITE,true)
-		g.mid("2 秒内射速翻倍" if not i else "击退近敌，装弹时也能用",x,451,16,g.PALE)
-	_aim(g,54,485,291)
-	var auto_tip="自动瞄准最近的敌人，按住左键可改用鼠标"
-	if g.solo_id==1: auto_tip="敌人靠近再开火，按住左键可提前射击"
-	g.mid(auto_tip if not g.aim_mouse else "朝鼠标方向自动射击，无需按住左键",350,559,17,g.WHITE)
+			g.draw_rect(Rect2(x-144,183,288,4),accent)
+			g.diamond(Vector2(x,183),9,accent)
+		g.mid(g.run_rules.hunters[i],x,437,28,g.WHITE,true)
+		g.mid("猎弩   /   远程连射" if not i else "双管猎枪   /   近身散射",x,474,18,accent,true)
 	var saved=not g.checkpoint.is_empty()
-	g.button(Rect2(54,578,288 if saved else 592,60),"开始狩猎   Enter","start",0,true)
+	g.mid("E   速射     2 秒内射速翻倍" if g.solo_id==0 else "E   震荡轰击     装弹时也能击退近敌",350,541,18,g.WHITE)
+	g.button(Rect2(54,570,192 if saved else 441,60),"新一局   N" if saved else "开始狩猎   Enter","start",0,not saved)
 	if saved:
 		var d=g.checkpoint
-		g.button(Rect2(358,578,288,60),"继续  %s  %s"%[g.run_rules.hunters[d.id],g.night_art._clock(d.elapsed)],"restore")
-	g.mid("WASD  移动      E / 右键  技能      Esc  暂停",350,675,18,g.PALE)
+		g.button(Rect2(260,570,235,60),"继续  %s  %s"%[g.run_rules.hunters[d.id],g.night_art._clock(d.elapsed)],"restore",0,true)
+	g.button(Rect2(509,570,137,60),"设置","settings")
 	g.label("v"+str(ProjectSettings.get_setting("application/config/version")),1170,698,16,g.PALE)
 
 func _hud(g):
@@ -89,37 +129,10 @@ func _hud(g):
 		_bar(g,Rect2(490,661,300,14),n.king.foe.hp/n.king.foe.maxhp,g.GOLD)
 		g.mid("月角王",640,652,16,g.WHITE,true)
 	if g.save_failed: g.mid("保存失败",640,135,18,g.RED,true)
-	if g.elapsed<9 and n.level==1:
+	if g.elapsed<9 and n.level==1 and not n.king.active:
 		g.draw_rect(Rect2(362,659,556,40),DARK)
 		g.mid("WASD  移动      E / 右键  "+w.skill+"      蓝晶升级   金星改装",640,686,17,g.WHITE)
-	elif n.pending+n.gold>0: g.mid("稍后选择强化",640,692,18,g.GOLD,true)
-
-func _pick(g):
-	var gold=g.night.gold>0
-	var accent=g.GOLD if gold else CYAN
-	g.mid(("改装  "+g.firearm.profile.name) if gold else "等级提升",640,156,38,accent,true)
-	g.ornament(640,185,152)
-	for i in g.options.size():
-		var card=g.options[i]
-		var x=260+380*i
-		var r=Rect2(x-174,230,348,275)
-		var hot=g.click_area(r,"pick",i)
-		var lit=g.night.focus==i or hot
-		var color=AMBER if card.kind=="进化" else (CYAN if card.kind=="属性" else g.GOLD)
-		g.box(r,Color("1a3051") if lit else g.PANEL,color if lit else g.BLUE)
-		g.diamond(Vector2(x,268),22,color)
-		g.mid(str(i+1),x,275,19,g.INK,true)
-		g.mid(card.kind,x,318,17,color,true)
-		g.mid(card.name,x,364,30,g.WHITE,true)
-		var tip=card.tip
-		var split=tip.find("，")
-		if split<0: g.mid(tip,x,419,18,g.WHITE)
-		else:
-			g.mid(tip.left(split),x,403,18,g.WHITE)
-			g.mid(tip.substr(split+1),x,431,18,g.WHITE)
-		var rank=g.build.rank(card.id)
-		if rank: g.mid("等级 %d  →  %d"%[rank,rank+1],x,477,16,color)
-	g.mid("按 1 / 2 / 3 或点击选择",640,567,19,g.PALE)
+	elif n.pending+n.gold>0: g.mid("稍后选择强化",640,701,18,g.GOLD,true)
 
 func _recap(g):
 	var gun=g.firearm.profile
@@ -141,14 +154,12 @@ func _pause(g):
 	g.box(Rect2(130,46,1020,628))
 	_recap(g)
 	g.mid("暂停",888,140,33,g.WHITE,true)
-	_aim(g,704,183,179)
-	g.mid("鼠标方向自动射击" if g.aim_mouse else "按住左键可临时用鼠标瞄准",888,266,17,g.PALE)
-	for i in 3:
-		var on=[g.sound_on,g.shake_on,g.subtle][i]
-		g.button(Rect2(704+i*126,302,116,47),["声音","震动","低特效"][i]+(" 开" if on else " 关"),["sound","shake","subtle"][i])
-	g.button(Rect2(704,375,368,50),"切换全屏    F11","fullscreen")
-	g.button(Rect2(704,455,368,57),"继续    Esc","play",0,true)
-	g.button(Rect2(704,533,368,53),"保存并返回","leave")
+	g.ornament(888,172,125)
+	g.button(Rect2(704,226,368,57),"继续   Esc","play",0,true)
+	g.button(Rect2(704,307,368,57),"角色属性   I","stats")
+	g.button(Rect2(704,388,368,57),"设置   Tab","settings")
+	g.button(Rect2(704,469,368,57),"保存并返回","leave")
+	g.mid("WASD  移动     E / 右键  技能",888,574,17,g.PALE)
 	if g.save_failed: g.mid("保存失败",888,623,18,g.RED,true)
 
 func _result(g):
@@ -161,6 +172,13 @@ func _result(g):
 	g.button(Rect2(727,461,328,58),"选择猎手   Esc","home")
 
 func draw(g):
+	if g.mode=="solo_settings":
+		if g.settings_from=="title": g.menu_back()
+		else:
+			field.draw(g)
+			g.draw_rect(g.SCREEN,SHADE)
+		_settings(g)
+		return
 	if g.mode in ["title","replace"]:
 		_title(g)
 		if g.mode=="replace":
@@ -178,5 +196,6 @@ func draw(g):
 	g.draw_rect(g.SCREEN,SHADE)
 	match g.mode:
 		"pause": _pause(g)
-		"improve": _pick(g)
+		"solo_stats": _stats(g)
+		"improve": choice.draw(g)
 		"free_result": _result(g)
