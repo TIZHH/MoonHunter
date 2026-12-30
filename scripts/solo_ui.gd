@@ -7,14 +7,8 @@ const AMBER=Color("ffb067")
 const DARK=Color("0c1632e8")
 const SHADE=Color("040a1dcc")
 
-func _bar(g,r,ratio,color):
-	g.draw_rect(r,g.INK)
-	var fill=r.grow(-2)
-	g.draw_rect(fill,Color("24365a"))
-	fill.size.x=roundf(fill.size.x*clampf(ratio,0,1))
-	if fill.size.x>0:
-		g.draw_rect(fill,color)
-		g.draw_rect(Rect2(fill.position,Vector2(fill.size.x,2)),color.lightened(0.3))
+var status=preload("res://scripts/solo_status.gd").new()
+var elite_hud=preload("res://scripts/solo_elite_hud.gd").new()
 
 func _tabs(g,action,labels,value,y):
 	var width=(456.0+8)/labels.size()-8
@@ -55,26 +49,6 @@ func _weapon_name(g):
 		if g.build.rank(id)>0: forms.append(g.build.catalog[id].name)
 	return g.firearm.profile.name if forms.is_empty() else " + ".join(forms)
 
-func _stats(g):
-	g.box(Rect2(108,72,1064,578))
-	g.mid(g.run_rules.hunters[g.solo_id]+"   /   "+_weapon_name(g),640,134,30,g.WHITE,true)
-	g.ornament(640,162,156)
-	var column=0
-	for group in g.build.rules.groups:
-		var x=154+column*334
-		var color=[AMBER,CYAN,g.MINT][column]
-		g.label(group,x,213,21,color,true)
-		var y=261
-		for k in g.build.rules.groups[group]:
-			g.draw_line(Vector2(x,y-31),Vector2(x+289,y-31),Color("223354"))
-			g.label(g.build.catalog[k].name,x,y,18,g.PALE)
-			var value=g.stat_value(k)
-			if k=="regen": value+=" / 10s"
-			g.draw_string(g.heavy,Vector2(x+128,y),value,HORIZONTAL_ALIGNMENT_RIGHT,154,19,color if g.build.rank(k) else g.WHITE)
-			y+=46
-		column+=1
-	g.button(Rect2(484,551,312,56),"返回   Esc","pause",0,true)
-
 func _title(g):
 	g.menu_back()
 	var face=FontVariation.new()
@@ -114,41 +88,18 @@ func _title(g):
 
 func _hud(g):
 	var n=g.night
-	var gun=g.firearm
-	var w=gun.profile
-	var t=n.rules.duration-g.elapsed
-	g.draw_rect(Rect2(0,0,1280,63),Color("070e21ec"))
-	g.label(g.run_rules.hunters[g.solo_id],22,28,18,g.WHITE,true)
-	g.label("%d / %d"%[g.hp,g.max_life],122,28,18,g.WHITE,true)
-	_bar(g,Rect2(20,36,218,15),float(g.hp)/g.max_life,g.RED)
-	g.label("等级  %d"%n.level,268,28,18,CYAN,true)
-	g.label("%d / %d"%[n.xp,n.need()],370,28,18,g.PALE)
-	_bar(g,Rect2(266,36,206,15),float(n.xp)/n.need(),CYAN)
-	g.mid(g.night_art._clock(t),640,43,32,g.GOLD if t<=60 else g.WHITE,true)
-	g.label("击杀  %d"%g.kills,766,40,19,g.WHITE,true)
-	var skill=w.skill
-	if g.solo_id==0:
-		if w.volley: skill="连续射击"
-		elif w.star: skill="星跃速射"
-		elif w.moon: skill="召回速射"
-	g.label("E   "+skill,942,28,18,g.WHITE,true)
-	var ready=g.card_cd<=0
-	g.label("就绪" if ready else "%.1fs"%g.card_cd,1090,28,18,g.MINT if ready else g.PALE,true)
-	_bar(g,Rect2(940,36,205,15),1.0-g.card_cd/w.cooldown,g.MINT)
-	g.button(Rect2(1177,10,82,43),"II","pause")
-	if n.king.active and n.king.foe!=null:
-		_bar(g,Rect2(490,661,300,14),n.king.foe.hp/n.king.foe.maxhp,g.GOLD)
-		g.mid("月角王",640,652,16,g.WHITE,true)
+	status.hud(g)
+	status.strip(g)
 	if g.save_failed: g.mid("保存失败",640,135,18,g.RED,true)
-	var objective=n.king.active or n.director.opening.draw(g)
+	var objective=elite_hud.draw(g) or n.director.opening.draw(g)
 	if g.feedback.notice>0:
-		if objective: g.feedback.draw_notice(g,191,true)
+		if objective: g.feedback.draw_notice(g,1090,true)
 		else: g.feedback.draw_notice(g)
 	elif objective: return
 	elif g.elapsed<9 and n.level==1:
-		g.draw_rect(Rect2(362,659,556,40),DARK)
-		g.mid("WASD  移动      E / 右键  "+w.skill+"      蓝晶升级   金星改装",640,686,17,g.WHITE)
-	elif n.pending+n.gold>0: g.mid("稍后选择强化",640,701,18,g.GOLD,true)
+		g.draw_rect(Rect2(384,651,512,42),DARK)
+		g.mid("WASD  移动      E / 右键  "+g.firearm.profile.skill+"      I  属性",640,679,17,g.WHITE)
+	elif n.pending+n.gold>0: g.mid("稍后选择强化",640,681,18,g.GOLD,true)
 
 func _recap(g):
 	var gun=g.firearm.profile
@@ -239,6 +190,6 @@ func draw(g):
 	g.draw_rect(g.SCREEN,SHADE)
 	match g.mode:
 		"pause": _pause(g)
-		"solo_stats": _stats(g)
+		"solo_stats": status.stats(g)
 		"improve": choice.draw(g)
 		"free_result": _result(g)

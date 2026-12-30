@@ -139,14 +139,14 @@ static func badge(g,key,p,tint):
 
 func draw_notice(g,center=640,compact=false):
 	if tier=="": return
-	# Keep the short variant in the left gutter during a timed objective.
+	# Keep the short variant in the right gutter during a timed objective.
 	var fade=minf(1.0,notice*4.0)
 	var hue=Color(TIER_COLORS[tier],fade)
 	var detail="" if compact else _detail
 	var title_w=ceilf(g.heavy.get_string_size(_message,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x)
 	var extra=0.0 if detail=="" else 16+ceilf(g.heavy.get_string_size(detail,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x)
 	var width=344 if compact else maxf(324,212+title_w+extra)
-	var left=roundf(center-width*0.5)
+	var left=maxf(382,roundf(center-width*0.5))
 	g.draw_rect(Rect2(left,650,width,48),Color(g.INK,0.94*fade))
 	g.draw_rect(Rect2(left,650,4,48),hue)
 	g.draw_rect(Rect2(left+4,650,133,48),Color(hue,0.12*fade))

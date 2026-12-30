@@ -1,0 +1,15 @@
+{
+  "inset": 32, "distance": [262, 318], "lane": 108, "spacing": 50,
+  "contact_grace": 0.55, "pack_lead": 0.65, "warning_lead": 1.4,
+  "reserve": 8,
+  "bands": [
+    {"at": 0,    "delay": 0.62, "fill": 2, "cap": 16, "extra": [0]},
+    {"at": 60,   "delay": 0.58, "fill": 2, "cap": 20, "extra": [0]},
+    {"at": 120,  "delay": 0.55, "fill": 3, "cap": 24, "extra": [0]},
+    {"at": 300,  "delay": 0.60, "fill": 3, "cap": 26, "extra": [1, 1, 2, 1]},
+    {"at": 480,  "delay": 0.58, "fill": 3, "cap": 29, "extra": [2, 1, 2, 1]},
+    {"at": 720,  "delay": 0.55, "fill": 3, "cap": 32, "extra": [2, 2, 1, 2]},
+    {"at": 960,  "delay": 0.55, "fill": 3, "cap": 34, "extra": [2, 2, 2, 2]},
+    {"at": 1080, "delay": 0.55, "fill": 3, "cap": 36, "extra": [2, 2, 3, 2]}
+  ]
+}

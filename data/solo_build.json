@@ -9,13 +9,13 @@
     "visible": ["twin", "heavy", "split", "dual"],
     "forms": ["volley", "star", "moon"],
     "evolve_at": 3,
-    "gold": {"start": 22, "weight": 0.12, "step": 0.055, "pity": 32}
+    "gold": {"start": 36, "weight": 0.08, "step": 0.035, "pity": 50}
   },
   "wolf": {
     "visible": ["bore", "pellets", "choke", "sawed"],
     "forms": ["storm", "slug", "blast"],
     "evolve_at": 3, "mix_at": 6,
-    "gold": {"start": 22, "weight": 0.12, "step": 0.055, "pity": 32}
+    "gold": {"start": 36, "weight": 0.08, "step": 0.035, "pity": 50}
   },
   "stats": [
     {"id":"damage", "name":"攻击", "tip":"伤害 +20%", "step":0.20, "limit":0, "weight":16},

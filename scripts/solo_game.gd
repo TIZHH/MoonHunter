@@ -23,10 +23,28 @@ class SoloGrass extends "res://scripts/grass_fire.gd":
 	func can_prime(_g,_i): return false
 
 class SoloLoot extends "res://scripts/night_loot.gd":
+	var curve
 	var early_stars
 	func begin(g):
 		early_stars=g.build.path_rules()
 		super.begin(g)
+
+	func _gold_table(count:int):
+		# This is also used to validate a checkpoint before begin().
+		if count==0: return curve.first_star
+		if count>=curve.late_from: return curve.late_star
+		return rules.gold
+
+	func drop(g,e):
+		# Final pairs/trios award a star on their first kill. The others
+		# still drop XP and can trigger the ordinary pity roll.
+		var group=e.get("star_group")
+		if group!=null and group.paid:
+			super.drop(g,{"p":e.p})
+			return
+		super.drop(g,e)
+		if group!=null: group.paid=true
+		if e.get("night_elite",false) and totals[GOLD]>=curve.late_from: gold_wait=0
 
 	func _roll(waited:int,table) -> bool:
 		# Leave the shared validation ceiling intact for 0.172 saves which
@@ -56,6 +74,7 @@ var solo_id=0
 var aim_mouse=false
 var speed_index=1
 var settings_from="title"
+var stats_from="pause"
 var next_pick=0.0
 var max_life=100
 var solo_rng=RandomNumberGenerator.new()
@@ -76,6 +95,7 @@ func _ready():
 	grass=SoloGrass.new()
 	grass_fire=grass.left
 	night.loot=SoloLoot.new()
+	night.loot.curve=run_rules
 	night.director=SoloDirector.new()
 	free_build=SoloStats.new()
 	hunter=hunter.duplicate()
@@ -135,6 +155,8 @@ func begin_run(id:int,run_seed:int=-1):
 	feedback.reset()
 	weapon_sound.reset()
 	ui.choice.clear()
+	ui.status.reset()
+	stats_from="pause"
 	solo_art.reset()
 	firearm.reset(self)
 	_refresh_stats()
@@ -345,7 +367,10 @@ func _action(action,v=0):
 			settings_from=mode
 			mode="solo_settings"
 		"back": mode=settings_from
-		"stats": mode="solo_stats"
+		"stats":
+			stats_from=mode
+			mode="solo_stats"
+			manual=false
 		"start":
 			if not checkpoint.is_empty(): mode="replace"
 			else: _action("new")
@@ -356,7 +381,7 @@ func _action(action,v=0):
 			if not checkpoint.is_empty(): SoloSave.resume(self,checkpoint)
 		"pick": pick(v)
 		"pause":
-			mode="pause"
+			mode=stats_from if mode=="solo_stats" else "pause"
 			manual=false
 		"play": mode="fight"
 		"home": mode="title"
@@ -389,6 +414,7 @@ func _input(event):
 		for b in buttons:
 			if b[0].has_point(hover):
 				menu_press=true
+				if mode=="fight" and b[1]=="stats": ui.status.select_strip(self)
 				_action(b[1],b[2])
 				return
 		return
@@ -410,6 +436,7 @@ func _input(event):
 			if confirm: _action("new")
 		"fight":
 			if key==KEY_E: _trigger()
+			if key==KEY_I: _action("stats")
 			if key==KEY_ESCAPE: _action("pause")
 		"pause":
 			if key==KEY_TAB: _action("settings")
@@ -422,6 +449,10 @@ func _input(event):
 			if key==KEY_ESCAPE or confirm: _action("back")
 		"solo_stats":
 			if key in [KEY_ESCAPE,KEY_I] or confirm: _action("pause")
+			elif key in [KEY_LEFT,KEY_A]: ui.status.navigate(-1,0,hover)
+			elif key in [KEY_RIGHT,KEY_D]: ui.status.navigate(1,0,hover)
+			elif key in [KEY_UP,KEY_W]: ui.status.navigate(0,-1,hover)
+			elif key in [KEY_DOWN,KEY_S]: ui.status.navigate(0,1,hover)
 		"improve":
 			if key in [KEY_LEFT,KEY_A]: night.focus=posmod(night.focus-1,3)
 			if key in [KEY_RIGHT,KEY_D]: night.focus=(night.focus+1)%3

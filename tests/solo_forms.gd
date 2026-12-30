@@ -35,7 +35,9 @@ func run():
 		g.begin_run(hunter,173)
 		var loot=g.night.loot
 		for i in 80: loot.drop(g,{"p":g.hero})
-		check(loot.totals[loot.GOLD]==3,"both hunters reach evolution by 80 kills")
+		check(loot.totals[loot.GOLD]==2,"two early mods at 80 regular kills")
+		for i in 44: loot.drop(g,{"p":g.hero})
+		check(loot.totals[loot.GOLD]==3,"both hunters reach evolution by 124 regular kills")
 	for ch in g.channels: ch.stop()
 	g.queue_free()
 	await process_frame

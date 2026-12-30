@@ -7,9 +7,9 @@
   "crowd": 36,
   "caps": [18, 24, 29, 34, 32],
   "opening_hp": {
-    "runner": [16, 29], "archer": [24, 42], "charger": [30, 54],
-    "beetle": [32, 48], "bat": [16, 26], "armor": [58, 90],
-    "spider": [32, 42], "lantern": [24, 38], "mouse": [32, 48]
+    "runner": [16, 36], "archer": [26, 60], "charger": [34, 70],
+    "beetle": [34, 56], "bat": [17, 29], "armor": [64, 110],
+    "spider": [34, 47], "lantern": [26, 42], "mouse": [32, 54]
   },
   "rear_bonus": 1.5, "ram_weak": 2.5, "ram_stun": 0.8,
   "spacing": 46, "distance": 280, "press": 222, "far": 389, "speed_gain": 0.48, "contact_grace": 0.6,
@@ -29,7 +29,7 @@
     {"at": 62, "units": {"beetle": 1, "runner": 3}, "tip": "绕到盾甲虫背后打"},
     {"at": 66, "units": {"bat": 1, "runner": 3}, "tip": "亮爪后横移"},
     {"at": 70, "units": {"runner": 3}},
-    {"at": 74, "units": {"guard": 1, "runner": 2}, "check": "focus", "seconds": 15, "hp": 168},
+    {"at": 74, "units": {"guard": 1, "runner": 2}, "check": "focus", "seconds": 15, "hp": 186},
     {"at": 79, "units": {"runner": 4}},
     {"at": 84, "units": {"runner": 4}},
     {"at": 89, "units": {"runner": 3}},
@@ -55,7 +55,7 @@
     {"at": 173, "units": {"mouse": 1, "runner": 3}, "tip": "拦住逐晶鼠   多收蓝晶"},
     {"at": 177, "units": {"panther": 1, "runner": 3}},
     {"at": 181, "units": {"runner": 5}},
-    {"at": 185, "units": {"guard": 1, "runner": 3}, "check": "focus", "seconds": 15, "hp": 342},
+    {"at": 185, "units": {"guard": 1, "runner": 3}, "check": "focus", "seconds": 15, "hp": 405},
     {"at": 190, "units": {"rage": 1, "runner": 5}},
     {"at": 195, "units": {"runner": 4}},
     {"at": 200, "units": {"runner": 4}},

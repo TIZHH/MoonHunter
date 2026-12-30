@@ -64,7 +64,7 @@ func reload_phase(e):
 func _initialize():
 	var e=spawn(3,hero+Vector2.RIGHT*470)
 	captain.setup(self,e)
-	check(e.night_elite and e.open_role=="captain" and e.maxhp==560,"elite with one stat line")
+	check(e.night_elite and e.open_role=="captain" and e.maxhp==700,"elite with one stat line")
 	check(captain.absorb(self,e,100,true,hero)==45,"frontal shield")
 	check(captain.absorb(self,e,100,true,e.p+Vector2.RIGHT*30)==145,"back or returning arrow")
 	check(captain.absorb(self,e,100,true,e.p+Vector2.UP*30)==100,"flank")
@@ -82,6 +82,7 @@ func _initialize():
 	e=reload_phase(e)
 	check(e.cap_target==locked and e.windup>0,"move after lock")
 	var runner=spawn(0,locked)
+	runner.hp=JSON.parse_string(FileAccess.get_file_as_string("res://data/solo_enemies.json")).opening_hp.runner[1]
 	var brute=spawn(0,locked+Vector2.LEFT*80)
 	brute.hp=48
 	var out=spawn(0,locked+Vector2.RIGHT*130)

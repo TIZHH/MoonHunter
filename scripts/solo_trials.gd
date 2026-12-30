@@ -87,19 +87,6 @@ func draw(g):
 			color=Color("ffc494")
 	return _panel(g,"%s       %ds"%[label,ceili(deadline-g.elapsed)],color,float(value)/goal)
 
-func draw_boss(g,e):
-	var action="绕背攻击"
-	var color=g.GOLD
-	match e.cap_state:
-		"warn","leap":
-			action="躲开红圈"
-			color=Color("ff889a")
-		"open":
-			action="反击  %.1fs"%e.cap_left
-			color=g.MINT
-	var text="铁甲首领    %d%%      %s      %ds 后撤退"%[ceili(e.hp*100.0/e.maxhp),action,ceili(g.captain.rules.leave_at-g.elapsed)]
-	return _panel(g,text,color,e.hp/e.maxhp)
-
 # Save the test targets, never arbitrary combat dictionaries. When resumed
 # a charging enemy must show a fresh warning before it can hurt the player.
 func snapshot(g):

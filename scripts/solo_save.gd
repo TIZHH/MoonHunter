@@ -20,6 +20,7 @@ static func valid(g,d) -> bool:
 	for k in TIMERS+["elapsed","card_cd","attack_cd"]:
 		if not (d[k] is float or d[k] is int) or not is_finite(d[k]) or d[k]<0 or d[k]>g.night.rules.duration: return false
 	if d.elapsed>=g.night.rules.duration: return false
+	if d.has("pressure") and not g.night.director.pressure.valid(d.pressure): return false
 	if d.has("opening") and not g.night.director.opening.valid(g,d.elapsed,d.opening): return false
 	var wait=d.get("pick_wait",0.0)
 	if not (wait is int or wait is float) or not is_finite(wait) or wait<0 or wait>g.run_rules.pick_gap+0.001: return false
@@ -42,6 +43,7 @@ static func write(g) -> bool:
 	d.card_cd=maxf(0,d.card_cd)
 	d.attack_cd=maxf(0,d.attack_cd)
 	d.pick_wait=maxf(0,g.next_pick-g.elapsed)
+	d.pressure=g.night.director.pressure.snapshot()
 	if not valid(g,d) or not Files.write_payload(g.save_path,d): return false
 	g.checkpoint=d
 	return true
@@ -68,8 +70,8 @@ static func resume(g,d):
 	if g.elapsed>0:
 		g.enemies.clear()
 		g.invul=g.night.rules.resume_grace
-		g.night.director.resume(g)
-		if g.night.director.opening.active: g.night.director.opening.restore(g,d.get("opening",{}))
+		g.night.director.restore_clock(g,d.get("opening",{}))
+	if d.has("pressure"): g.night.director.pressure.restore(d.pressure)
 	g.night.loot.restore(d.loot)
 	g.autosave_at=(floori(g.elapsed/g.night.rules.interval)+1)*g.night.rules.interval
 	g.night.resolve(g)

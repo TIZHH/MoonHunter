@@ -214,7 +214,9 @@ func check_auto_fire():
 func check_progression():
 	g.begin_run(0,88)
 	g.night.add_xp(g,60)
-	check(g.night.level==3 and g.night.pending==2 and g.night.xp==20,"slower blue curve")
+	check(g.night.level==2 and g.night.pending==1 and g.night.xp==34,"one blue choice at 60 crystals")
+	g.night.add_xp(g,10)
+	check(g.night.level==3 and g.night.pending==2 and g.night.xp==0,"second choice at 70")
 	g.night.resolve(g)
 	g.pick(0)
 	g.save_boundary()
