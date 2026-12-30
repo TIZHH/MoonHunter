@@ -5,7 +5,8 @@ extends RefCounted
 const LIMIT=14
 const LIFE=0.46
 const MERGE=0.065
-const TINT={"storm":Color("71eeff"),"slug":Color("ffdb72"),"blast":Color("ff955b")}
+const TINT={"storm":Color("71eeff"),"slug":Color("ffdb72"),"blast":Color("ff955b"),
+	"volley":Color("ffce54"),"star":Color("63dfff"),"moon":Color("dbcaff")}
 var _live=[]
 var _pool=[]
 var _kick=Vector2.ZERO
@@ -56,7 +57,7 @@ func offset() -> Vector2:
 
 func hit(g,foe,amount,crit,source):
 	if g.subtle and not crit: return
-	if g.solo_id==0 and not crit: return
+	if g.solo_id==0 and not crit and not g.firearm.profile.heavy: return
 	var entry=null
 	for active in _live:
 		if is_same(active.foe,foe):
@@ -77,7 +78,7 @@ func hit(g,foe,amount,crit,source):
 		_live.append(entry)
 	entry.hits+=1
 	entry.crit=entry.crit or crit
-	entry.heavy=entry.heavy or (source=="shot" and g.firearm.profile.cannon)
+	entry.heavy=entry.heavy or (source=="shot" and g.firearm.profile.heavy)
 	entry.total+=amount
 
 func draw_hits(g):

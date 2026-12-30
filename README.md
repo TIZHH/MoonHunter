@@ -1,6 +1,6 @@
 # 月影猎手
 
-**0.173.0 单人狩猎 · Godot 4.6.1 · Windows x64 / Linux x86_64**
+**0.174.0 单人狩猎 · Godot 4.6.1 · Windows x64 / Linux x86_64**
 
 [操作说明](试玩说明.txt) · [猎手与成长](面具与循环牌.md) · [数值与构筑](数值与构筑.md) · [逐版更新](迭代记录.md) · [开发交接](项目交接.md) · [后续计划](后续制作计划.md)
 
@@ -15,20 +15,22 @@
 | 巡夜人 | 猎弩持续单发 | 速射，2 秒内射速翻倍 | 边后退边射击，等怪群聚拢时开速射 |
 | 烬狼 | 双管猎枪，打空后自动装弹 | 震荡轰击，向前打出击退散弹 | 第一枪等敌人进入浅金弧线，余弹可打满射程，留 E 在装弹时解围 |
 
-捡蓝晶升级属性，捡金星改装当前武器。按 1、2、3 或鼠标选择。蓝晶从进攻、专精、生存各抽一项，显示升级前后数值。第一轮需要 16 颗，每轮增加 8 颗，奖励面板间隔至少 10 秒战斗时间。暂停后按 I 看全部 18 项属性。开局注意射手锁线，绕到盾甲虫身后可避开减伤。烬狼前两颗金星至少各有一项改变枪管或弹道的改装。第三颗金星必出三种进化，卡面用本局改装实时试射。选完 E 立即就绪，第六颗起有机会混搭。低特效模式显示静止弹道。新入口 [solo.tscn](solo.tscn) 没有后备面具、Q 换面、冲刺或循环牌。
+捡蓝晶升级属性，捡金星改装当前武器。按 1、2、3 或鼠标选择。蓝晶从进攻、专精、生存各抽一项，显示升级前后数值。第一轮需要 16 颗，每轮增加 8 颗，奖励面板间隔至少 10 秒战斗时间。暂停后按 I 看全部 18 项属性。开局注意射手锁线，绕到盾甲虫身后可避开减伤。两位猎手的前两颗金星各有至少一项能改变弹道或枪管的改装。第三颗金星必出三种进化，卡面用本局改装实时试射。选完 E 立即就绪。低特效模式显示静止弹道。新入口 [solo.tscn](solo.tscn) 没有后备面具、Q 换面、冲刺或循环牌。
 
-**烬狼的三种打法**　想近身扫开两侧，选散弹风暴。想拉开距离打一整列，选独头重炮。想借前排敌人炸到身边的怪，选爆破猎手。暂停页会列出已获得的形态和改装。
+**巡夜人的三种弩**　每局选一种主弩，后续用八项改装继续构筑。想专注走位，选追猎连弩，保持自动瞄准。想清成群的怪，选星跃弩。想用走位改变箭路，选回月弩，射出后侧移再按 E。
+
+**烬狼的三种打法**　想近身扫开两侧，选散弹风暴。想拉开距离打一整列，选独头重炮。想借前排敌人炸到身边的怪，选爆破猎手。烬狼从第六颗金星起有机会混搭。暂停页会列出已获得的形态和改装。
 
 存档每分钟保存一次，也可按 Esc 选择“保存并返回”。标题画面按 C 续玩，结算后按 Enter 用同一种子重试。[main.tscn](main.tscn) 保留 0.170 双面具玩法，开发时可单独运行。两种玩法分开保存。
 
 ## 启动试玩版
 
-仓库只提供源码和资源。本地打包后，以下程序与离线包会出现在 `dist/`。首次运行按 Enter 即可出发。
+仓库提供源码和资源。首次运行按 Enter 即可出发。本次 0.174.0 的 Windows 试玩程序独立放在 `dist/MoonHunter-0.174.0-Win64/MoonHunter.exe`，原有的 `dist/MoonHunter.exe` 保留上一版。常规导出路径如下。
 
 | 平台 | 启动 | 离线包 |
 | --- | --- | --- |
-| Windows x64 | `dist/MoonHunter.exe` | `MoonHunter-0.173.0-Win64.zip` |
-| Linux x86_64 | `./dist/MoonHunter.x86_64` | `MoonHunter-0.173.0-Linux-x86_64.tar.gz` |
+| Windows x64 | `dist/MoonHunter.exe` | `MoonHunter-0.174.0-Win64.zip` |
+| Linux x86_64 | `./dist/MoonHunter.x86_64` | `MoonHunter-0.174.0-Linux-x86_64.tar.gz` |
 
 Linux 玩家完整解压，在解压目录执行 `./MoonHunter.x86_64`。F11 切换全屏。若启动日志显示 `llvmpipe`，表示正在用 CPU 绘图。Wayland 桌面可改用 `./MoonHunter.x86_64 --display-driver wayland`，看 `Using Device` 后面是否出现显卡型号。Hyprland 平铺窗口下原生 Wayland 的 F11 可能无效，可去掉这个参数试用 XWayland。
 
@@ -145,7 +147,7 @@ WASD 移动，自动普攻。按住左键瞄准，空格冲刺。Q 换面具，E
 
 ## 开发与验证
 
-本轮优先运行 `tests/solo_build.gd`、`tests/solo_weapon.gd`、`tests/solo_sound.gd`、`tests/solo_forms.gd`、`tests/solo_play.gd`、`tests/solo_enemies.gd`。前三组用 Godot 4.6.1 无窗口运行，后三组可加 `--resolution 960x540 --audio-driver Dummy` 验证选角、鼠标、改装、续玩与结算。Windows 先将 APPDATA 指向项目的 `.build` 测试子目录。旧版场景及其测试仍用于共用功能的回归。
+本轮优先运行 `tests/solo_build.gd`、`tests/solo_weapon.gd`、`tests/solo_sound.gd`、`tests/solo_crossbows.gd`、`tests/solo_forms.gd`、`tests/solo_play.gd`、`tests/solo_enemies.gd`。前三组用 Godot 4.6.1 无窗口运行，后四组可加 `--resolution 960x540 --audio-driver Dummy` 验证选角、鼠标、改装、续玩与结算。Windows 先将 APPDATA 指向项目的 `.build` 测试子目录。旧版场景及其测试仍用于共用功能的回归。
 
 ### Linux 验证与导出
 

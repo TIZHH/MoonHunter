@@ -67,6 +67,44 @@ func _weapon(hunter:int):
 	else:
 		_check(b.rank("choke")+b.rank("sawed")==1 and b.rank("blast")==1,"one barrel, late blast")
 
+func _ranger():
+	var w=Build.rules.ranger
+	for form in w.forms:
+		var b=Build.new()
+		b.reset(0,hash(form))
+		for turn in 2:
+			var ids=_ids(b.offer(true))
+			_check(ids.any(func(id): return id in w.visible),"first two stars change arrow behaviour")
+			_check(ids.all(func(id): return id not in w.forms and id not in ["rush","bounce","dual"]),"early bow mods")
+			b.apply(ids[0])
+		var forms=_ids(b.offer(true))
+		_check(forms.all(func(id): return id in w.forms),"third star offers all bows")
+		_check(b.apply(form) and not b.evolution_pending(),"evolution acquired")
+		for other in w.forms:
+			_check(not b.apply(other),"one crossbow per run")
+		for turn in 16:
+			var ids=_ids(b.offer(true))
+			_check(ids.all(func(id): return id not in w.forms and id!="rush"),"no reroll into another bow")
+			if form!="star": _check("bounce" not in ids,"bounce ranks only on star")
+			b.apply(ids[0])
+		_check(b.rank("bounce")== (2 if form=="star" else 0),"exhaust evolution-specific ranks")
+	var old=Build.new()
+	old.reset(0,173)
+	var legacy=old.snapshot()
+	legacy.ranks={"rush":1,"twin":1,"heavy":1,"bounce":1,"split":1}
+	legacy.deals=[0,5]
+	legacy.seen=[{},{"rush":1,"bounce":4}]
+	_check(old.restore(0,legacy) and old.rank("rush")==1,"keep legacy upgrades")
+	_check(_ids(old.offer(true)).all(func(key): return key in w.forms),"old ranger gets a catch-up choice")
+	legacy.ranks.merge({"star":1,"moon":1})
+	legacy.deals[1]+=2
+	_check(not old.restore(0,legacy),"reject two evolutions")
+	var critical=Build.new()
+	critical.reset(0,176)
+	critical.apply("headshot")
+	for i in 17: _check(critical.apply("crit"),"raise crit chance")
+	_check(not critical.apply("crit"),"no wasted pick after 100%")
+
 func _wolf():
 	var w=Build.rules.wolf
 	for seed_id in 6:
@@ -112,6 +150,7 @@ func _initialize():
 	_stats()
 	_weapon(0)
 	_weapon(1)
+	_ranger()
 	_wolf()
 	_limits()
 	print("solo build failures: ",failures)

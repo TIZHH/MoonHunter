@@ -35,7 +35,7 @@ func run():
 		g.begin_run(hunter,173)
 		var loot=g.night.loot
 		for i in 80: loot.drop(g,{"p":g.hero})
-		check(loot.totals[loot.GOLD]==3 if hunter else loot.totals[loot.GOLD]<3,"wolf-only early gold")
+		check(loot.totals[loot.GOLD]==3,"both hunters reach evolution by 80 kills")
 	for ch in g.channels: ch.stop()
 	g.queue_free()
 	await process_frame
@@ -104,7 +104,7 @@ func hybrid():
 		var ids=g.options.map(func(card): return card.id)
 		if "storm" in ids:
 			var card=g.options[ids.find("storm")]
-			var tip=g.ui.choice._heavy_tip(g,card,card.trade)
+			var tip=g.ui.choice._mod_tip(g,card,card.trade)
 			check(tip.contains("→"),"storm previews combined slug damage")
 			await frame("mixed-star")
 			break

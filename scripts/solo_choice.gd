@@ -9,16 +9,31 @@ func clear():
 
 func prepare(g):
 	clear()
-	if g.solo_id!=1: return
 	for card in g.options:
-		if card.id in COLORS or card.id in g.build.rules.wolf.visible or card.id in ["double","pierce"]:
+		if card.has("step"): continue
+		if g.solo_id==0 or card.id in COLORS or card.id in g.build.rules.wolf.visible or card.id in ["double","pierce"]:
 			var demo=Preview.new()
 			if demo.setup(g,card): previews[card.id]=demo
 
 func advance(dt):
 	for key in previews: previews[key].advance(dt)
 
-func _heavy_tip(g,card,original):
+func _mod_tip(g,card,original):
+	if g.solo_id==0:
+		var w=g.firearm.profile
+		match card.id:
+			"pierce":
+				if w.moon: return "箭矢已经穿透，回程伤害提高 20%"
+				if w.star: return "弹射时留下直行箭，向前再打 %d 名敌人"%(g.build.rank("pierce")+1)
+			"repeater":
+				if w.volley: return "每轮三连射，多射 1 次"
+			"moon":
+				var after=previews[card.id].firearm.profile
+				if after.return_damage>1:
+					return "去程 %.1f   回程 %.1f"%[after.damage,after.damage*after.return_damage]
+			"star":
+				if g.build.rank("pierce")>0: return "穿甲箭继续直线飞行"
+		return original
 	if not g.firearm.profile.cannon: return original
 	match card.id:
 		"choke": return "重弹射程 +30%"
@@ -46,6 +61,36 @@ const TONES={
 }
 
 const ICONS={
+	"volley":[
+		".....y..........",".....wy.........","....owy...y.....","....owyyo.wy....",
+		"...oowwyo.wwy...","..oywyyyo..wwy..",".oywyyyo..oywwy.","oywyyyo..oyyywwy",
+		"oywyyyo..oyyywwy",".oywyyyo..oywwy.","..oywyyyo..wwy..","...oowwyo.wwy...",
+		"....owyyo.wy....","....owy...y.....",".....wy.........",".....y.........."],
+	"star":[
+		".......i........","......tit.......","......tit.....i.","..t..btiib...tit",
+		".....btiib....t.","...bbtiiitbb....",".bttiiwwiiittb..","iiiwwwwwwwiiiii.",
+		".bttiiwwiiittb..","...bbtiiitbb....",".....btiib...t..","..i..btiib......",
+		".tit..tit.......","..i...tit.......",".......i........","................"],
+	"moon":[
+		".......iii......",".....iiij.......","...iiwjj.....i..","..iiwjj.....iji.",
+		"..iwjj.......i..",".iwwjk..........",".iwwjk..........",".iwwjj..........",
+		".iwwwjk.......i.","..iwwwjj.....ij.","..iiwwwijjjjiij.","...iiwwwwwwwij..",
+		"....iiwwwwwij...","......iijjj.....","................","................"],
+	"dual":[
+		"........i....i..","...i...it...it..","...ti.iyb..iyb..","....tiyb..iyb...",
+		"....sytt.iyb....","...syb.tttb..i..","..syb..ibt..it..",".syb..it..tiyb..",
+		"syb...ti.iyyb...","bb.....tiyyb....",".......sytt.....","......syb.tt....",
+		".....syb...tb...","....syb.........","...syb..........","...bb..........."],
+	"feather":[
+		".............iii","...........iiitb",".........iiiitb.","........iiittb..",
+		"......iiiiitb..t",".....iiittb..ttb","....iiitb..ttbb.","...iiitb.tttbb..",
+		"...iitbtttbb....","..iitbttbbb.....","..itbttbb.......","..ybttb.........",
+		".yobb...........","yo..............","o...............","................"],
+	"headshot":[
+		".......y........",".....o.w.o......","...rr..w..rr....","..rp...y...pr...",
+		"..r....o....r...",".o....rrr....o..",".....rywyr......","ywwyorywyroywwy.",
+		".....rywyr......",".o....rrr....o..","..r....o....r...","..rp...y...pr...",
+		"...rr..w..rr....",".....o.w.o......",".......y........","................"],
 	"bore":[
 		".......ww.......",".....wwyyww.....","....wyyyyyyw....","...wyyyyooyow...",
 		"...yyyooolloy...","...yooolllloy...","...##########...","...wiittttbbd...",
@@ -308,7 +353,7 @@ func _weapon(g,x,card,hue):
 		for side in [-1,1]:
 			g.draw_line(Vector2(x+side*12,412),Vector2(x+side*48,412),g.BLUE,2)
 		g.diamond(Vector2(x,412),5,hue)
-	var tip=_heavy_tip(g,card,card.tip)
+	var tip=_mod_tip(g,card,card.tip)
 	var split=tip.find("，")
 	if split<0:
 		g.mid(tip,x,474,19,g.WHITE)
@@ -336,7 +381,7 @@ func _card(g,i):
 	if live and card.id in COLORS:
 		g.mid(card.name,x,388,30,hue,true)
 		g.mid(card.tip,x,427,19,g.WHITE)
-		g.mid(_heavy_tip(g,card,card.trade),x,458,18,g.PALE)
+		g.mid(_mod_tip(g,card,card.trade),x,458,18,g.PALE)
 		_plate(g,Rect2(x-146,476,292,40),INK)
 		g.mid(card.skill,x,503,18,hue,true)
 		return
@@ -351,8 +396,8 @@ func draw(g):
 	var gold=g.night.gold>0
 	var color=g.GOLD if gold else TONES["专精"]
 	var title="改装"+g.firearm.profile.name if gold else "等级提升"
-	var evolution=gold and g.solo_id==1 and g.options.all(func(c): return c.id in COLORS)
-	if evolution: title="猎枪进化"
+	var evolution=gold and g.options.all(func(c): return c.id in COLORS)
+	if evolution: title="猎弩进化" if g.solo_id==0 else "猎枪进化"
 	var edge=title.length()*19+38
 	for side in [-1,1]:
 		var start=Vector2(640+side*edge,117)
@@ -360,7 +405,7 @@ func draw(g):
 		g.sprite(g.night_art.stamps[int(gold)],start,3)
 	g.mid(title,640,131,38,g.WHITE,true)
 	if evolution: g.mid("选择后 E 立即就绪",640,165,18,g.PALE)
-	elif gold and g.solo_id==1 and g.build.wolf_evolution_pending():
-		g.mid("第 %d 颗金星可进化"%g.build.rules.wolf.evolve_at,640,165,18,g.PALE)
+	elif gold and g.build.evolution_pending():
+		g.mid("第 %d 颗金星可进化"%g.build.path_rules().evolve_at,640,165,18,g.PALE)
 	for i in g.options.size(): _card(g,i)
 	g.mid("按 1 / 2 / 3 或点击选择",640,613,19,g.PALE)

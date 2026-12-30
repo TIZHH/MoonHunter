@@ -17,6 +17,7 @@ func make(g):
 # pressure: initial Hz, final Hz, time constant in ms
 # band: low and high cutoff in Hz
 # metal: principal resonance in Hz
+# string: bowstring frequency in Hz and sustain per vibration
 func _mix(mix:PackedFloat32Array,layer,rng:RandomNumberGenerator):
 	var rate=float(rules.rate)
 	var start=roundi(layer[1]*0.001*rate)
@@ -33,6 +34,17 @@ func _mix(mix:PackedFloat32Array,layer,rng:RandomNumberGenerator):
 	var sweep=0.001*layer[6] if layer.size()>6 else 0.0
 	var phase=0.0
 	var kind=layer[0]
+	# Karplus-Strong. A finite pluck excites a short loop. Averaging
+	# adjacent samples damps the high string noise first.
+	var string=PackedFloat32Array()
+	if kind=="string":
+		string.resize(maxi(2,roundi(rate/v-0.5)))
+		var mean=0.0
+		for n in string.size():
+			string[n]=rng.randf_range(-1,1)
+			mean+=string[n]
+		for n in string.size(): string[n]-=mean/string.size()
+	var last=0.0
 	for i in length:
 		var t=i/rate
 		var fade=1.0-float(i)/length
@@ -51,6 +63,11 @@ func _mix(mix:PackedFloat32Array,layer,rng:RandomNumberGenerator):
 			"metal":
 				phase=TAU*v*t
 				sample=sin(phase)+0.55*sin(phase*1.73)+0.31*sin(phase*2.43)
+			"string":
+				var n=i%string.size()
+				sample=string[n]
+				string[n]=(last+sample)*0.5*w
+				last=sample
 		mix[start+i]+=sample*envelope
 
 func _render(id,patch) -> AudioStreamWAV:
@@ -91,8 +108,34 @@ func _report(g) -> String:
 	if w.interval<=rules.rapid_interval: return "wolf_storm"
 	return "wolf_gun"
 
+func _bow_fire(g,kind):
+	match kind:
+		"shot":
+			var w=g.firearm.profile
+			# Preserve three mechanical clicks at 2x. Slightly longer
+			# spacing keeps the other bowstrings from masking warnings.
+			if not _ready_for(g,"bow_volley" if w.volley else "bow_shot"): return
+			if w.volley: g.play_fx("bow_volley")
+			elif w.star: g.play_fx("bow_star")
+			elif w.moon: g.play_fx("bow_moon")
+			else: g.play_fx("bow_string")
+			# Keep the form audible with late upgrades. One extra voice
+			# at most, even for two crossbows firing a fan of giant arrows.
+			if (w.dual or w.heavy or w.feather) and _ready_for(g,"bow_accent"):
+				if w.heavy: g.play_fx("bow_heavy")
+				elif w.dual: g.play_fx("bow_dual")
+				else: g.play_fx("bow_feather")
+		"rapid": g.play_fx("bow_rapid")
+		"ricochet":
+			if _ready_for(g,"bow_turn"): g.play_fx("bow_ricochet")
+		"return":
+			if _ready_for(g,"bow_turn"): g.play_fx("bow_return")
+
 func fire(g,kind,_dir):
-	if g.solo_id!=1 or not g.sound_on: return
+	if not g.sound_on: return
+	if g.solo_id==0:
+		_bow_fire(g,kind)
+		return
 	match kind:
 		"shot":
 			if not _ready_for(g,"shot"): return
@@ -106,14 +149,17 @@ func fire(g,kind,_dir):
 			if _ready_for(g,"mechanism"): g.play_fx("wolf_close")
 
 func impact(g,crit,source,dead):
-	if g.solo_id!=1 or not g.sound_on: return
+	if not g.sound_on: return
 	if source=="blast" or source=="shard": return
 	if crit:
 		if _ready_for(g,"critical"):
-			g.play_fx("wolf_critical")
+			if g.solo_id==0:
+				g.play_fx("bow_headshot" if g.firearm.profile.headshot else "bow_critical")
+			else: g.play_fx("wolf_critical")
 			_next.impact=_next.critical
 	elif _ready_for(g,"impact"):
-		g.play_fx("wolf_break" if dead else "wolf_hit")
+		if g.solo_id==0: g.play_fx("bow_break" if dead else "bow_hit")
+		else: g.play_fx("wolf_break" if dead else "wolf_hit")
 
 func blast(g):
 	if g.solo_id==1 and g.sound_on and _ready_for(g,"blast"):

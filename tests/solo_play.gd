@@ -110,8 +110,12 @@ func run():
 	check(g.build.rank(first)==1 and g.night.gold==0,"weapon pickup")
 	g.hurt("test")
 	var hp=g.hp
+	# A real heart always accompanies a kill and its XP drop. Early shots
+	# can miss on some seeds, so don't rely on a previous kill here.
+	g.night.loot.drop(g,{"p":g.hero})
 	g.night.loot._place(g.night.loot.HEART,g.hero)
 	g.night.loot.tick(g,0.1)
+	check(g.night.loot.valid(g.night.loot.snapshot()),"valid heart fixture")
 	check(hp<g.max_life and g.hp==g.max_life,"life scale")
 	g.save_boundary()
 	var checkpoint=g.SoloSave.read(g)

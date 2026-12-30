@@ -355,7 +355,7 @@ const GOLDEN=Color("ffe56e")
 const AQUA=Color("6bfff2")
 var _portraits=[]
 var _bodies=[]
-var _weapons=[]
+var _bows=preload("res://scripts/solo_bow_art.gd").new()
 var _flashes=[]
 var _guns={}
 var _flame
@@ -434,7 +434,6 @@ func _prepare():
 			_stamp(img,legs,0,18)
 			frames.append(ImageTexture.create_from_image(img))
 		_bodies.append(frames)
-	_weapons=_orient(XB,16)
 	_flashes=[_orient(MUZZLE,9),_orient(ICICLE,9)]
 	_flame=_texture(FIREBALL)
 	_smoke=_texture(VAPOUR)
@@ -482,6 +481,12 @@ func _gun(g,w,center,angle,px,tint):
 func preview_gun(g,w,center:Vector2):
 	_gun(g,w,center,0,3,Color.WHITE)
 
+func preview_bow(g,w,center:Vector2):
+	_bows.preview(self,g,w,center)
+
+func preview_arrow(g,b,p:Vector2,trail:float):
+	_bows.arrow(g,b,p,clampf(b.r*0.76,2,6),trail,true)
+
 func reset():
 	_pool.append_array(_live)
 	_live.clear()
@@ -496,7 +501,7 @@ func reset():
 
 func _emit(kind,p,dir,life):
 	if _live.size()>=LIMIT:
-		if kind not in ["critical","burst","shock"]: return null
+		if kind not in ["critical","headshot","burst","shock","rapid"]: return null
 		_pool.append(_live.pop_front())
 	var f=_pool.pop_back() if not _pool.is_empty() else {}
 	f.kind=kind
@@ -541,7 +546,15 @@ func shoot(g,kind:String,dir:Vector2):
 				f.hue=_tint(w)
 				f.strength=w.shock.reach
 				f.span=deg_to_rad(w.shock.spread)
-		"rapid": _emit("rapid",g.hero,Vector2.ZERO,0.38)
+		"rapid":
+			var w=g.firearm.profile
+			var f=_emit("rapid",g.hero,Vector2.ZERO,0.38)
+			f.hue=_bows.hue(w)
+			f.strength=-1.0 if w.moon else 1.0
+		"ricochet","return":
+			# For turns the event carries a contact point, not an aim vector.
+			if g.subtle: return
+			_emit(kind,dir,Vector2.ZERO,0.18)
 		"reload":
 			if g.subtle: return
 			var facing=-1 if dir.x>=0 else 1
@@ -558,6 +571,7 @@ func impact(g,p,crit,dir):
 	# A tight cluster hitting one body draws one strong strike. Never spawn
 	# dozens of overlapping starbursts at a point or bury enemy warnings.
 	var kind="critical" if crit else "spark"
+	if crit and g.solo_id==0 and g.firearm.profile.headshot: kind="headshot"
 	for j in range(_live.size()-1,-1,-1):
 		var previous=_live[j]
 		if previous.age>0.04: break
@@ -566,7 +580,7 @@ func impact(g,p,crit,dir):
 			return
 	var f=_emit(kind,p,dir,0.27 if crit else 0.14)
 	if f!=null:
-		f.hue=COLD if g.solo_id==0 else _tint(g.firearm.profile)
+		f.hue=_bows.hue(g.firearm.profile) if g.solo_id==0 else _tint(g.firearm.profile)
 		if g.solo_id==1 and g.firearm.profile.cannon: f.strength=1.55
 
 func tick(g,dt):
@@ -600,8 +614,11 @@ func _ammo(g):
 	var p=(g.hero+Vector2(0,36 if g.hero.y<111 else -34)).round()
 	if g.solo_id==0:
 		if gun.rapid_left>0:
+			var color=_bows.hue(gun.profile)
 			for i in [-1,0,1]:
-				g.diamond(p+Vector2(i*8,0),4,COLD)
+				var point=p+Vector2(i*9,0)
+				g.diamond(point,5,PAL["#"])
+				g.diamond(point,4,color if gun.rapid_left*3>gun.profile.rapid*(i+1) else PAL.c)
 		return
 	var left=p.x-count*5+1
 	var w=gun.profile
@@ -677,7 +694,7 @@ func draw_player(g):
 	var angle=_angle(rotated)
 	var muzzle=center+rotated*17
 	if id==0:
-		g.sprite(_weapons[angle],center,2,tint)
+		_bows.bow(self,g,g.firearm.profile,center,angle,tint,_recoil)
 	else:
 		var w=g.firearm.profile
 		muzzle=_gun(g,w,center,angle,2,tint)
@@ -685,7 +702,6 @@ func draw_player(g):
 			g.diamond((center+rotated*6).round(),5,Color(PAL.i,_snap/0.18))
 	g.draw_rect(Rect2(center+Vector2(-5,3),Vector2(6,5)),PAL.l*tint)
 	if id==1 and _recoil>0.44: _flash(g,g.firearm.profile,muzzle,rotated)
-	elif id==0 and _recoil>0.32: g.diamond(muzzle,6*_recoil,PAL.i)
 	if up: g.sprite(body,p,2,tint,facing==-1)
 	_ammo(g)
 
@@ -732,7 +748,30 @@ func _particle(g,f):
 					var q=p+axis*(24+t*(28+i%2*14))
 					g.draw_line(q-axis*8,q,Color(COLD,1-t),3)
 		"rapid":
-			g.draw_arc(p,15+t*40,0,TAU,24,Color(COLD,1-t),3)
+			var size=15+40*(1-t if f.strength<0 else t)
+			g.draw_arc(p,size,0,TAU,24,Color(f.hue,1-t),3)
+			if not g.subtle:
+				for i in 6:
+					var angle=t*f.strength+TAU*i/6
+					g.diamond((p+Vector2.from_angle(angle)*size).round(),5,Color(PAL.i,1-t))
+		"ricochet","headshot":
+			var heavy=f.kind=="headshot"
+			var tint=PAL.y if heavy else _bows.AZURE
+			var radius=(24 if heavy else 14)*(1-t)
+			if g.subtle: radius*=0.55
+			for axis in [Vector2.RIGHT,Vector2.DOWN]:
+				var ray=axis*radius
+				g.draw_line(p-ray,p+ray,Color(tint,1-t),4)
+				g.draw_line(p-ray*0.72,p+ray*0.72,Color(PAL.i,1-t),2)
+			g.diamond(p,radius*0.45,Color(PAL.w,1-t))
+			if heavy and not g.subtle:
+				for j in 4:
+					var a=(0.5+j)*PI/2
+					g.draw_arc(p,11+t*12,a-0.33,a+0.33,4,Color(tint,1-t),3)
+		"return":
+			var radius=6+12*t
+			var angle=PI*t
+			g.draw_arc(p,radius,angle,angle+PI*1.4,10,Color(_bows.SILVER,1-t),3)
 		"shock":
 			# Broken wave following the actual pellet front. The gaps stay
 			# open so charge warnings and hostile projectiles remain visible.
@@ -822,16 +861,9 @@ func draw_shots(g):
 		# Keep size upgrades visible for the largest heavy shells while
 		# preventing the two barrel markers from hiding adjacent warnings.
 		if bullet.r>12 and g.solo_id==1: r+=minf(8,(bullet.r-12)*0.36)
-		var p:Vector2=(bullet.p+dir.orthogonal()*(bullet.barrel*minf(r,12))).round()
 		if g.solo_id==1:
+			var p:Vector2=(bullet.p+dir.orthogonal()*(bullet.barrel*minf(r,12))).round()
 			_round(g,bullet,p,dir,r)
 			continue
-		var hue=PAL.q if bullet.get("bounce",0)>0 else COLD
-		var length_px=16 if g.solo_id==0 else 7
-		if bullet.heavy: length_px+=6
-		g.draw_line(p-dir*length_px,p,Color(hue,0.78),maxf(2,r*0.85))
-		g.draw_line(p-dir*13,p,PAL.i,2)
-		g.diamond((p-dir*13).round(),3,hue)
-		g.diamond(p,r+1,hue)
-		g.diamond(p,maxf(1,r-1),PAL.i)
+		_bows.arrow(g,bullet,bullet.p.round(),r,bullet.p.distance_to(bullet.pivot))
 	for f in _live: _particle(g,f)

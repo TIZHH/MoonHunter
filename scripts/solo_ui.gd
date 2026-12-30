@@ -51,9 +51,8 @@ func _settings(g):
 
 func _weapon_name(g):
 	var forms=[]
-	if g.solo_id==1:
-		for id in g.build.rules.wolf.forms:
-			if g.build.rank(id)>0: forms.append(g.build.catalog[id].name)
+	for id in g.build.path_rules().forms:
+		if g.build.rank(id)>0: forms.append(g.build.catalog[id].name)
 	return g.firearm.profile.name if forms.is_empty() else " + ".join(forms)
 
 func _stats(g):
@@ -127,7 +126,12 @@ func _hud(g):
 	_bar(g,Rect2(266,36,206,15),float(n.xp)/n.need(),CYAN)
 	g.mid(g.night_art._clock(t),640,43,32,g.GOLD if t<=60 else g.WHITE,true)
 	g.label("击杀  %d"%g.kills,766,40,19,g.WHITE,true)
-	g.label("E   "+w.skill,942,28,18,g.WHITE,true)
+	var skill=w.skill
+	if g.solo_id==0:
+		if w.volley: skill="连续射击"
+		elif w.star: skill="星跃速射"
+		elif w.moon: skill="召回速射"
+	g.label("E   "+skill,942,28,18,g.WHITE,true)
 	var ready=g.card_cd<=0
 	g.label("就绪" if ready else "%.1fs"%g.card_cd,1090,28,18,g.MINT if ready else g.PALE,true)
 	_bar(g,Rect2(940,36,205,15),1.0-g.card_cd/w.cooldown,g.MINT)
@@ -148,16 +152,22 @@ func _recap(g):
 	g.mid(g.run_rules.hunters[g.solo_id]+"    "+_weapon_name(g),395,432,24,g.WHITE,true)
 	var rate="%.1f × %d    /    %.2f 秒"%[gun.damage,gun.count,gun.interval]
 	if g.solo_id==1: rate+="    装弹 %.2f 秒"%gun.reload
+	else:
+		var bolts=gun.count*(2 if gun.dual else 1)*(3 if gun.volley else 1)
+		rate="主箭 %.1f    每轮 %d 支    间隔 %.2f 秒"%[gun.damage,bolts,gun.interval]
 	g.mid(rate,395,472,18,CYAN,true)
 	g.mid("等级 %d     击杀 %d     %s"%[g.night.level,g.kills,g.night_art._clock(g.elapsed)],395,515,18,g.PALE)
 	var mods=[]
 	for k in g.build.ranks:
-		if g.solo_id==1 and k in g.build.rules.wolf.forms: continue
+		if k in g.build.path_rules().forms: continue
 		var c=g.build.catalog[k]
 		if not c.has("step"): mods.append(c.name+(" ×%d"%g.build.rank(k) if g.build.rank(k)>1 else ""))
 	if mods.is_empty(): mods.append("拾取金星改装武器")
 	for row in ceili(mods.size()/3.0):
 		g.mid("   ".join(mods.slice(row*3,row*3+3)),395,556+row*24,16,g.GOLD)
+	if g.solo_id==0 and not g.build.evolution_pending():
+		for id in g.build.path_rules().forms:
+			if g.build.rank(id)>0: g.mid(g.build.catalog[id].skill,395,651,18,choice.COLORS[id],true)
 
 func _pause(g):
 	g.box(Rect2(130,46,1020,628))

@@ -17,7 +17,7 @@ var reload_time:float=0.0
 var rapid_left:float=0.0
 var _count=0
 var _repeat_left=0.0
-var _repeat_dir=Vector2.ZERO
+var _repeat_manual=false
 
 func reset(g):
 	for b in bullets: _recycle(b)
@@ -31,13 +31,54 @@ func reset(g):
 	rapid_left=0
 	_count=0
 	_repeat_left=0
-	_repeat_dir=Vector2.ZERO
+	_repeat_manual=false
 	profile={}
 	refresh(g)
 
 func magazine_size(build) -> int:
 	var m=rules.mods
 	return int(rules.weapons[1].capacity+m.clip.extra*build.rank("clip")+m.storm.capacity*build.rank("storm"))
+
+func _crossbow(build,w,m):
+	w.count+=2*build.rank("twin")
+	w.spread=m.twin.spacing*(w.count-1)
+	w.bounce=build.rank("bounce")
+	w.rapid+=m.rush.seconds*build.rank("rush")
+	w.split=build.rank("split")>0
+	w.repeater=build.rank("repeater")>0
+	w.heavy=build.rank("heavy")>0
+	w.dual=build.rank("dual")>0
+	w.headshot=build.rank("headshot")>0
+	w.feather=build.rank("feather")>0
+	w.volley=build.rank("volley")>0
+	w.star=build.rank("star")>0
+	w.moon=build.rank("moon")>0
+	w.arrow_slots=w.count*(2 if w.dual else 1)
+	if w.heavy:
+		w.damage*=m.heavy.damage
+		w.radius*=m.heavy.radius
+		w.interval*=m.heavy.interval
+	if w.headshot:
+		w.crit=minf(1.0,w.crit+m.headshot.crit)
+		w.crit_bonus+=m.headshot.crit_bonus
+	if w.feather:
+		w.speed*=1.0+m.feather.speed*build.rank("feather")
+		w.reach*=1.0+m.feather.reach*build.rank("feather")
+	if w.volley:
+		# The saved trigger count is also the burst phase. A new evolution
+		# starts on the first bolt, regardless of the previous bow's rhythm.
+		if not profile.is_empty() and not profile.volley: _count=0
+		w.damage*=m.volley.damage
+		w.interval*=m.volley.interval
+		w.rapid_rate*=m.volley.rounds
+	if w.star:
+		w.bounce+=int(m.star.jumps)
+	if w.moon:
+		w.damage*=m.moon.damage
+		# An old save may already have bought bounces. Convert those along
+		# with pierce rather than steering the return away from the player.
+		w.return_damage+=m.moon.pierce_bonus*(w.pierce+w.bounce)
+		w.bounce=0
 
 # Keep the values of shots already in flight. Any change of build makes a new
 # profile, and the remaining fraction of the current reload stays unchanged.
@@ -65,19 +106,16 @@ func refresh(g):
 	w.cannon=false
 	w.demolition=false
 	w.bore=0
+	w.dual=false
+	w.headshot=false
+	w.feather=false
+	w.volley=false
+	w.star=false
+	w.moon=false
+	w.return_damage=1.0
 	w.count=int(w.count)
 	if g.solo_id==0:
-		w.count+=build.rank("twin")
-		w.spread=m.twin.spacing*(w.count-1)
-		w.bounce=build.rank("bounce")
-		w.rapid+=m.rush.seconds*build.rank("rush")
-		w.split=build.rank("split")>0
-		w.repeater=build.rank("repeater")>0
-		w.heavy=build.rank("heavy")>0
-		if w.heavy:
-			w.damage*=m.heavy.damage
-			w.radius*=m.heavy.radius
-			w.interval*=m.heavy.interval
+		_crossbow(build,w,m)
 	else:
 		w.capacity=magazine_size(build)
 		w.storm=build.rank("storm")>0
@@ -180,11 +218,27 @@ func _recycle(b):
 		b.blast=null
 	_pool.append(b)
 
+# The projectile pool is shared across hunters and previews. Every launch,
+# including secondary arrows and shrapnel, overwrites all trajectory flags.
+func _flight_flags(b,source):
+	b.pivot=b.origin
+	b.prev_pivot=b.origin
+	b.volley=source.volley
+	b.star=source.star
+	b.moon=source.moon
+	b.feather=source.feather
+	b.headshot=source.headshot
+	b.return_damage=source.return_damage
+	b.returning=false
+	b.fork=false
+
 func _launch(origin,dir,w,amount,skill,blast=null,barrel=0):
 	if bullets.size()>=rules.capacity: return
 	var b={"seen":[]} if _pool.is_empty() else _pool.pop_back()
 	b.p=origin
 	b.origin=origin
+	_flight_flags(b,profile)
+	b.fork=b.star and rapid_left>0
 	b.dir=dir
 	b.left=w.reach
 	b.r=w.radius
@@ -211,13 +265,33 @@ func _launch(origin,dir,w,amount,skill,blast=null,barrel=0):
 	return b
 
 func _arrows(g,axis):
-	# Always retain a centre arrow. An even-sized spread centred between
-	# two bolts would miss small targets at maximum auto-aim distance.
-	var side=1 if _count%2 else -1
-	for i in profile.count:
-		var lane=ceili(i*0.5)*side*(1 if i%2 else -1)
-		_launch(g.hero,axis.rotated(deg_to_rad(lane*rules.mods.twin.spacing)),profile,profile.damage,false)
+	# Keep both centre bolts parallel, close enough to hit small targets.
+	var m=rules.mods
+	for i in (2 if profile.dual else 1):
+		var origin=g.hero+axis.orthogonal()*m.dual.offset*i
+		var amount=profile.damage*(m.dual.damage if i else 1.0)
+		_launch(origin,axis,profile,amount,false,null,i)
+		for pair in int(profile.count/2.0):
+			for side in [-1,1]:
+				var dir=axis.rotated(deg_to_rad((1+pair)*side*m.twin.spacing))
+				_launch(origin,dir,profile,amount*m.twin.side_damage,false,null,i)
 	g.solo_fire("shot",axis)
+
+func _bow_gap() -> float:
+	if rapid_left>0: return profile.interval/profile.rapid_rate
+	if not profile.volley: return profile.interval
+	var size=int(rules.mods.volley.rounds)
+	var short=profile.interval/profile.rapid_rate
+	return profile.interval-(size-1)*short if _count%size==0 else short
+
+func _repeat(g):
+	if bullets.size()+profile.arrow_slots>rules.capacity: return
+	var axis=g.aim
+	if not _repeat_manual:
+		var foe=g.nearest(g.hero,profile.reach+EPS)
+		if foe==null: return
+		axis=g.hero.direction_to(foe.p)
+	_arrows(g,Vector2.RIGHT if axis.is_zero_approx() else axis.normalized())
 
 func _fan(g,axis,w,amount,skill,blast=null,barrel=0):
 	var count=int(w.count)
@@ -263,7 +337,8 @@ func shoot(g,controlled) -> float:
 	g.attack_fired=false
 	_sync_reload(g)
 	if reload_left>0: return reload_left
-	if not controlled and g.nearest(g.hero,auto_reach()+EPS)==null: return rules.retry
+	var target=null if controlled else g.nearest(g.hero,auto_reach()+EPS)
+	if not controlled and target==null: return rules.retry
 	var cost=0
 	if g.solo_id==1:
 		cost=mini(ammo,2 if profile.double_shot else 1)
@@ -271,17 +346,21 @@ func shoot(g,controlled) -> float:
 		# spend a shell for a partial volley at the projectile pool ceiling.
 		var slots=cost*profile.count+profile.shard_slots+profile.skill_slots
 		if bullets.size()+_reserved_shards+slots>rules.capacity: return rules.retry
+	elif bullets.size()+profile.arrow_slots>rules.capacity:
+		return rules.retry
 	var axis=Vector2.RIGHT if g.aim==Vector2.ZERO else g.aim.normalized()
+	if target!=null and profile.volley and target.p!=g.hero:
+		axis=g.hero.direction_to(target.p)
 	g.attack_fired=true
 	_count+=1
 	# combat.step carries sub-frame overshoot. Avoid rounding a 21-tick
 	# interval up to 22 ticks when a subtraction leaves a tiny residue.
 	if g.solo_id==1: return maxf(0,_shotgun(g,axis,cost)-EPS)
 	_arrows(g,axis)
-	var gap=profile.interval/(profile.rapid_rate if rapid_left>0 else 1.0)
+	var gap=_bow_gap()
 	if profile.repeater and _count%int(rules.mods.repeater.every)==0:
-		_repeat_dir=axis
-		_repeat_left=minf(rules.mods.repeater.delay,gap)
+		_repeat_manual=controlled
+		_repeat_left=minf(rules.mods.repeater.delay,gap*0.5)
 	return maxf(0,gap-EPS)
 
 func cast(g) -> bool:
@@ -290,7 +369,12 @@ func cast(g) -> bool:
 	g.card_cd=profile.cooldown
 	var axis=Vector2.RIGHT if g.aim==Vector2.ZERO else g.aim.normalized()
 	if g.solo_id==0:
-		if rapid_left<=0 and g.attack_cd>0: g.attack_cd/=profile.rapid_rate
+		if profile.moon:
+			for b in bullets:
+				if not b.returning: _recall(g,b)
+		if rapid_left<=0 and g.attack_cd>0:
+			if profile.volley: g.attack_cd=minf(g.attack_cd,profile.interval/profile.rapid_rate)
+			else: g.attack_cd/=profile.rapid_rate
 		rapid_left=profile.rapid
 		g.solo_fire("rapid",axis)
 	else:
@@ -335,6 +419,8 @@ func _child(at,b,dir,length,radius,speed,amount,shard):
 	else: child.seen.assign(b.seen)
 	child.origin=at
 	child.p=at
+	_flight_flags(child,b)
+	if b.returning: child.moon=false
 	child.dir=dir
 	child.left=length
 	child.r=radius
@@ -348,7 +434,7 @@ func _child(at,b,dir,length,radius,speed,amount,shard):
 	child.cannon=false
 	child.shard=shard
 	child.skill=false
-	child.barrel=0
+	child.barrel=b.barrel if not shard else 0
 	child.pierce=0
 	child.bounce=0
 	child.split=false
@@ -356,14 +442,49 @@ func _child(at,b,dir,length,radius,speed,amount,shard):
 	child.explosive=false
 	child.fragment=not shard
 	bullets.append(child)
+	return child
+
+# Optional effects may not use the last space needed to fire one complete
+# primary salvo. Both fragments spawn or neither does.
+func _room(extra) -> bool:
+	return bullets.size()+extra+profile.arrow_slots<=rules.capacity
 
 func _fragment(at,b):
 	var r=rules.mods.split
 	b.split=false
+	if not _room(2): return
 	for side in [-1,1]:
-		if bullets.size()>=rules.capacity: return
 		var dir=b.dir.rotated(deg_to_rad(r.angle*side))
 		_child(at,b,dir,r.reach,b.r*r.radius,b.speed,b.damage*r.damage,false)
+
+func _fork(g,at,b):
+	b.fork=false
+	if not _room(2): return
+	var m=rules.mods
+	# Steer the two sparks to different neighbours where possible, then
+	# let each find one more host. The parent retains its own bounce budget.
+	var first=null
+	for side in [-1,1]:
+		if first!=null: b.seen.append(first)
+		var other=g.nearest(at,m.bounce.reach,b.seen)
+		if first!=null: b.seen.pop_back()
+		if side<0: first=other
+		var dir=b.dir.rotated(deg_to_rad(m.split.angle*side))
+		if other!=null and at!=other.p: dir=at.direction_to(other.p)
+		var child=_child(at,b,dir,m.bounce.reach,b.r*m.split.radius,b.speed,b.damage*m.star.fork_damage,false)
+		child.bounce=int(m.star.fork_jumps)
+
+func _recall(g,b):
+	b.moon=true
+	b.returning=true
+	b.prev_pivot=b.pivot
+	b.pivot=b.p
+	b.seen.clear()
+	b.damage*=b.return_damage
+	b.speed*=rules.mods.moon.return_speed
+	b.left=b.p.distance_to(g.hero)*rules.mods.moon.return_limit
+	b.dir=b.p.direction_to(g.hero)
+	g.solo_fire("return",b.p)
 
 func _contact(g,b,foe) -> bool:
 	var at=foe.p
@@ -376,7 +497,16 @@ func _contact(g,b,foe) -> bool:
 	var source="shard" if b.shard else ("skill" if b.skill else "shot")
 	g.solo_hit(foe,amount,crit,b.dir,b.push,source)
 	if b.explosive and not b.blast.spent: _blast(g,b,at)
+	if b.fork: _fork(g,at,b)
 	if b.split: _fragment(at,b)
+	if b.moon: return true
+	if b.star and b.pierce>0 and not b.fragment:
+		# Let the original arrow bounce immediately. One straight remnant
+		# inherits the unused flight distance and all piercing ranks.
+		if b.left>EPS and _room(1):
+			var line=_child(b.p,b,b.dir,b.left,b.r,b.speed,b.damage,false)
+			line.pierce=b.pierce-1
+		b.pierce=0
 	if b.pierce>0:
 		b.pierce-=1
 		return true
@@ -384,13 +514,32 @@ func _contact(g,b,foe) -> bool:
 		var next=g.nearest(at,rules.mods.bounce.reach,b.seen)
 		if next!=null:
 			b.p=at
+			b.prev_pivot=b.pivot
+			b.pivot=at
 			if at!=next.p: b.dir=at.direction_to(next.p)
 			b.left=rules.mods.bounce.reach
+			if b.star and not b.fragment and b.seen.size()==1:
+				b.damage*=rules.mods.star.jump_damage
 			b.bounce-=1
+			g.solo_fire("ricochet",at)
 			return true
 	return false
 
 func _advance(g,b,dt) -> bool:
+	if not b.moon: return _fly(g,b,dt)
+	if not b.returning:
+		var outward=minf(dt,b.left/b.speed)
+		if _fly(g,b,outward): return true
+		_recall(g,b)
+		dt-=outward
+	# Follow the hunter's moving position without crossing through it.
+	# The separate distance budget bounds even an unreachable return.
+	var distance=b.p.distance_to(g.hero)
+	if distance<=EPS: return false
+	b.dir=b.p.direction_to(g.hero)
+	return _fly(g,b,minf(dt,distance/b.speed)) and distance>b.speed*dt+EPS
+
+func _fly(g,b,dt) -> bool:
 	# Re-evaluate the remaining segment after every contact. Enemy order
 	# does not determine who blocks a shot, even at high projectile speeds.
 	var travel=b.speed*dt
@@ -420,13 +569,15 @@ func tick(g,dt):
 		rapid_left=maxf(0,rapid_left-dt)
 		if rapid_left<=EPS:
 			rapid_left=0
-			if g.attack_cd>dt: g.attack_cd=dt+(g.attack_cd-dt)*profile.rapid_rate
+			if g.attack_cd>dt:
+				var scale=_bow_gap()*profile.rapid_rate/profile.interval
+				g.attack_cd=dt+(g.attack_cd-dt)*scale
 	_sync_reload(g)
 	if _repeat_left>0:
 		_repeat_left-=dt
 		if _repeat_left<=EPS:
 			_repeat_left=0
-			_arrows(g,_repeat_dir)
+			_repeat(g)
 	# Leave newly split bolts at the impact point until the next physics frame.
 	var count=bullets.size()
 	var live=0

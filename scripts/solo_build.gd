@@ -3,6 +3,7 @@ extends RefCounted
 # Only ranks are permanent within a hunt. A deal is rebuilt from that track's
 # counter and history, so opening the menu or loading it cannot reroll it.
 static var rules=JSON.parse_string(FileAccess.get_file_as_string("res://data/solo_build.json"))
+const Weapon=preload("res://scripts/solo_weapon.gd")
 var catalog:Dictionary={}
 var ranks:Dictionary={}
 var _hunter:int
@@ -44,18 +45,26 @@ func rank(id:String) -> int:
 func stat(key:String) -> float:
 	return rank(key)*catalog[key].get("step",0.0) if catalog.has(key) else 0.0
 
+func path_rules():
+	return rules.ranger if _hunter==0 else rules.wolf
+
+func evolution_pending() -> bool:
+	return not path_rules().forms.any(func(id): return rank(id)>0)
+
 func _available(card:Dictionary) -> bool:
+	if card.get("legacy",false): return false
+	if card.has("requires") and rank(card.requires)==0: return false
+	if card.id=="crit" and rank("headshot")>0:
+		if Weapon.rules.crit+Weapon.rules.mods.headshot.crit+stat("crit")>=1.0: return false
+	if _hunter==0 and card.id in rules.ranger.forms and not evolution_pending(): return false
 	if card.limit>0 and rank(card.id)>=card.limit: return false
 	if card.get("after",0)>_deals[1]: return false
 	return not ranks.has(card.get("excludes",""))
 
-func wolf_evolution_pending() -> bool:
-	return _hunter==1 and not rules.wolf.forms.any(func(id): return rank(id)>0)
-
-func _wolf_draft(mods:Array):
-	var w=rules.wolf
+func _weapon_draft(mods:Array):
+	var w=path_rules()
 	var turn=_deals[1]+1
-	if turn>=w.evolve_at and wolf_evolution_pending():
+	if turn>=w.evolve_at and evolution_pending():
 		# A returning hunter with an older loadout gets the same catch-up
 		# choice. Other stars still use the seeded weighted pool below.
 		_offered.assign(w.forms)
@@ -66,6 +75,8 @@ func _wolf_draft(mods:Array):
 			var key=_pick(visible)
 			_offered.append(key)
 			mods.erase(key)
+	elif not w.has("mix_at"):
+		return
 	elif turn<w.mix_at:
 		for key in w.forms: mods.erase(key)
 	else:
@@ -112,7 +123,7 @@ func offer(gold:bool) -> Array[Dictionary]:
 			mods.append(key)
 	_offered.clear()
 	var result:Array[Dictionary]=[]
-	if gold and _hunter==1: _wolf_draft(mods)
+	if gold: _weapon_draft(mods)
 	# A blue draft always offers three different roles until a role is
 	# exhausted. Keep the remaining candidates for gold or capped pools.
 	if not gold:
@@ -182,6 +193,9 @@ func restore(id:int,saved:Dictionary) -> bool:
 		total+=int(n)
 		if not row.has("step"): mods+=int(n)
 	if total!=deals[0]+deals[1] or mods>deals[1]: return false
+	# The old bow could roll bounce and rush independently. Keep those
+	# ranks, but never accept a save with two different new crossbows.
+	if id==0 and rules.ranger.forms.filter(func(key): return learned.has(key)).size()>1: return false
 	for key in learned:
 		var gate=book[key].get("after",0)
 		if gate<=0: continue

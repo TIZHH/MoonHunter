@@ -25,7 +25,7 @@ class SoloGrass extends "res://scripts/grass_fire.gd":
 class SoloLoot extends "res://scripts/night_loot.gd":
 	var early_stars
 	func begin(g):
-		early_stars=g.build.rules.wolf if g.solo_id==1 else null
+		early_stars=g.build.path_rules()
 		super.begin(g)
 
 	func _roll(waited:int,table) -> bool:
@@ -62,11 +62,10 @@ var solo_rng=RandomNumberGenerator.new()
 var firearm=preload("res://scripts/solo_weapon.gd").new()
 var build=preload("res://scripts/solo_build.gd").new()
 var solo_art=preload("res://scripts/solo_art.gd").new()
-var wolf_sound=preload("res://scripts/solo_sound.gd").new()
+var weapon_sound=preload("res://scripts/solo_sound.gd").new()
 var feedback=preload("res://scripts/solo_feedback.gd").new()
 var ui=preload("res://scripts/solo_ui.gd").new()
 var options=[]
-var crit_sound_at=0.0
 var autosave_at=0.0
 
 func _ready():
@@ -93,7 +92,7 @@ func _ready():
 		solo_id=int(config.get_value("options","wolf",false)==true)
 	if DisplayServer.get_name()!="headless":
 		make_audio()
-		wolf_sound.make(self)
+		weapon_sound.make(self)
 		sound_hook=emit_sound
 
 func save_config():
@@ -129,11 +128,10 @@ func begin_run(id:int,run_seed:int=-1):
 	look=aim
 	options.clear()
 	buttons.clear()
-	crit_sound_at=0
 	next_pick=0.0
 	autosave_at=night.rules.interval
 	feedback.reset()
-	wolf_sound.reset()
+	weapon_sound.reset()
 	ui.choice.clear()
 	solo_art.reset()
 	firearm.reset(self)
@@ -157,8 +155,8 @@ func stat_value(key,extra=0) -> String:
 	match key:
 		"damage": return "%.1f"%(w.damage*scale)
 		"haste": return "%d%%"%roundi(100*(1+bonus))
-		"crit": return "%d%%"%roundi(100*(firearm.rules.crit+bonus))
-		"crit_bonus": return "%d%%"%roundi(100*(firearm.rules.crit_bonus+bonus))
+		"crit": return "%d%%"%roundi(100*minf(1,w.crit+bonus-current_bonus))
+		"crit_bonus": return "%d%%"%roundi(100*(w.crit_bonus+bonus-current_bonus))
 		"max_hp": return str(int(run_rules.life+bonus))
 		"move": return str(roundi(run_rules.move*(1+bonus)))
 		"cooldown": return "%.2fs"%(w.cooldown/scale)
@@ -183,8 +181,8 @@ func pick(i):
 	if card_cd>0: card_cd*=firearm.profile.cooldown/cooldown
 	if night.gold>0:
 		night.gold-=1
-		if solo_id==1 and not card.has("step"):
-			if card.id in build.rules.wolf.forms: card_cd=0.0
+		if not card.has("step"):
+			if card.id in build.path_rules().forms: card_cd=0.0
 			feedback.upgrade(self,card)
 	else: night.pending-=1
 	play_fx("ready")
@@ -240,23 +238,16 @@ func solo_hit(foe,amount,crit,dir,push,source):
 		if push>foe.push.length(): foe.push=dir*push
 	solo_art.impact(self,at,crit,dir)
 	feedback.hit(self,foe,dealt_now,crit,source)
-	if solo_id==1:
-		wolf_sound.impact(self,crit,source,foe.hp<=0)
-	elif crit and elapsed>=crit_sound_at:
-		crit_sound_at=elapsed+0.08
-		play_fx("critical")
+	weapon_sound.impact(self,crit,source,foe.hp<=0)
 
 func solo_blast(at,radius):
 	solo_art.blast(self,at,radius)
-	wolf_sound.blast(self)
+	weapon_sound.blast(self)
 
 func solo_fire(kind,dir):
 	solo_art.shoot(self,kind,dir)
-	if solo_id==1:
-		wolf_sound.fire(self,kind,dir)
-		if kind in ["shot","skill"]: feedback.kick(self,kind,dir)
-	elif kind=="shot": play_fx("arrow")
-	elif kind=="rapid": play_fx("raise")
+	weapon_sound.fire(self,kind,dir)
+	if solo_id==1 and kind in ["shot","skill"]: feedback.kick(self,kind,dir)
 
 func hurt(source,towards=Vector2.ZERO):
 	if invul>0: return
