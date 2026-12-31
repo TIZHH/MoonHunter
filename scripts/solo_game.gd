@@ -10,7 +10,7 @@ class SoloNight extends "res://scripts/night.gd":
 
 	func resolve(g):
 		if g.mode!="fight" or (pending<=0 and gold<=0): return
-		if g.elapsed<g.next_pick or defer_choices(g) or director.opening.busy(g): return
+		if g.elapsed<g.next_pick or defer_choices(g) or director.opening.busy(g) or director.raids.busy(): return
 		g.options=g.build.offer(gold>0)
 		g.ui.choice.prepare(g)
 		focus=0
@@ -245,6 +245,10 @@ func step(dt):
 	if hp>before: solo_art.recover(self)
 
 func update_enemy(e,dt,lure):
+	if e.get("raid_manual",false):
+		var raid=night.director.raids
+		raid.act.move(self,raid,e,dt)
+		return
 	match e.get("open_role",""):
 		"captain": captain.tick(self,e,dt)
 		"pup","ward","rage": swarm.tick(self,e,dt)
@@ -256,6 +260,9 @@ func update_enemy(e,dt,lure):
 
 func damage(e,amount,direct=true,owner=-1,origin=null):
 	if e.hp<=0 or amount<=0: return
+	if e.has("raid_index"):
+		var raid=night.director.raids
+		amount=raid.act.absorb(self,raid,e,amount,direct,origin)
 	match e.get("open_role",""):
 		"captain": amount=captain.absorb(self,e,amount,direct,origin)
 		"ward": amount=swarm.absorb(self,e,amount,direct,origin)
@@ -265,6 +272,7 @@ func damage(e,amount,direct=true,owner=-1,origin=null):
 				if incoming.dot(e.dir)<-cos(night.creatures.by_id.beetle.angle):
 					amount*=night.director.roster.rear_bonus
 	super.damage(e,amount,direct,owner,origin)
+	if e.hp<=0 and e.has("star_group"): night.director.raids.break_group(self,e)
 
 func solo_hit(foe,amount,crit,dir,push,source):
 	var at=foe.p

@@ -8,6 +8,7 @@ const DARK=Color("0c1632e8")
 const SHADE=Color("040a1dcc")
 
 var status=preload("res://scripts/solo_status.gd").new()
+var raid_hud=preload("res://scripts/solo_raid_hud.gd").new()
 var elite_hud=preload("res://scripts/solo_elite_hud.gd").new()
 
 func _tabs(g,action,labels,value,y):
@@ -91,7 +92,10 @@ func _hud(g):
 	status.hud(g)
 	status.strip(g)
 	if g.save_failed: g.mid("保存失败",640,135,18,g.RED,true)
-	var objective=elite_hud.draw(g) or n.director.opening.draw(g)
+	var elite=elite_hud.draw(g)
+	var raid=raid_hud.draw(g,elite)
+	if raid and elite: return
+	var objective=elite or raid or n.director.opening.draw(g)
 	if g.feedback.notice>0:
 		if objective: g.feedback.draw_notice(g,1090,true)
 		else: g.feedback.draw_notice(g)

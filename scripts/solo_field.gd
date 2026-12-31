@@ -97,6 +97,7 @@ func draw(g):
 				opening_art.broken(g,e)
 		if web_live and n.web.catches(g,e): g.creature_cues.web_feet(g,e.p,e.r,false)
 		if e.windup>0 and e.has("patient"): healer=e
+	if n.director.raids.act!=null: n.director.raids.act.draw(g,n.director.raids)
 	for f in g.effects:
 		if f.k!="chain_label": g.draw_effect(f)
 	g.solo_art.draw_shots(g)

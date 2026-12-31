@@ -198,6 +198,7 @@ func _elite(g,e):
 			3: _cue(g,"躲开红圈",DANGER,e.windup/g.SLAM_WINDUP)
 	elif e.weak>0:
 		_cue(g,"破甲  %.1fs"%(ceilf(e.weak*10)*0.1),g.MINT)
+	elif e.has("star_group") and not e.star_group.paid and not e.has("clash_pair"): _cue(g,"击杀一只破甲",g.GOLD)
 	elif e.has("clash_pair"): _cue(g,"引冲锋撞重甲",g.GOLD)
 	elif e.k==3 and e.pattern==0 and e.has("slam"): _cue(g,"引追兵入圈",g.GOLD)
 	else: _cue(g,"集中攻击",g.GOLD)

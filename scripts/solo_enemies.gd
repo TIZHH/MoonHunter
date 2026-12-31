@@ -2,6 +2,7 @@ extends "res://scripts/night_director.gd"
 
 static var roster=JSON.parse_string(FileAccess.get_file_as_string("res://data/solo_enemies.json"))
 var opening=preload("res://scripts/solo_opening.gd").new(roster)
+var raids=preload("res://scripts/solo_raids.gd").new()
 var pressure=preload("res://scripts/solo_pressure.gd").new()
 const ROLES=["runner","charger","archer","armor"]
 
@@ -35,6 +36,7 @@ func resume(g):
 	super.resume(g)
 	opening.reset(g)
 	pressure.reset(g)
+	raids.reset(g)
 
 func restore_clock(g,saved):
 	resume(g)
@@ -55,6 +57,10 @@ func reinforce(g,role,p):
 	e.speed*=_speed(g)
 	_toughen(g,e)
 	return e
+
+func _panther(g):
+	# Don't begin a second aiming line across a marked formation.
+	if not raids.busy(): super._panther(g)
 
 func _elite(g):
 	var first=g.enemies.size()
@@ -78,7 +84,8 @@ func tick(g,dt):
 		next_elite=_next_elite(g,g.elapsed-EPS)
 		next_panther=_next_panther(g,g.elapsed-EPS)
 	super.tick(g,dt)
-	pressure.tick(g,dt)
+	raids.tick(g,dt)
+	if not raids.reserves(g): pressure.tick(g,dt)
 
 func pincer_active(g) -> bool:
 	return not opening.active and super.pincer_active(g)
@@ -87,6 +94,7 @@ func pack(g,reaver_from_left=false):
 	if opening.active:
 		opening.pack(g)
 		return
+	if raids.replace_pack(g): return
 	var first=g.enemies.size()
 	super.pack(g,reaver_from_left)
 	var spare=first>=roster.crowd
@@ -100,4 +108,4 @@ func pack(g,reaver_from_left=false):
 			if e.has("fox_lane") or e.has("shell_pair"): continue
 			g.enemies.remove_at(i)
 			spare=false
-	pressure.after_pack(g,first)
+	if not raids.reserves(g): pressure.after_pack(g,first)

@@ -1,0 +1,31 @@
+{
+  "cover": {"brace": 3.1, "reach": 168, "front": 0.62, "factor": 0.32, "stagger": 0.65},
+  "link": {"channel": 2.65, "remaining": 0.76, "factor": 0.38, "opening": 2.8},
+  "fuse": {"brace": 2.55, "arm_after": 0.53, "approach": 102},
+  "archer_delay": 0.8, "volley_gap": 0.72,
+  "inset": 34, "shifts": [0, 64, -64, 128, -128],
+  "events": [
+    {"at":328,"span":6.5,"kind":"cover","title":"盾后弓手","tip":"绕开金盾 击杀射手","marks":1,
+      "units":[["archer",348,0,1.25],["beetle",238,0,1.15],["runner",266,85,1.0]]},
+    {"at":349,"span":10,"kind":"link","title":"断疗","tip":"穿过绿线 或先击杀灯灵","marks":1,
+      "units":[["armor",224,-102,1.9],["lantern",248,112,2.1],["runner",344,-96,1.0],["runner",348,-36,1.0]]},
+    {"at":388,"span":6.5,"kind":"cover","title":"交替射击","tip":"侧移击杀两名射手","marks":2,
+      "units":[["archer",344,-56,1.05],["archer",344,56,1.05],["beetle",226,0,1.3]]},
+    {"at":409,"span":10,"kind":"link","title":"引箭断疗","tip":"引箭穿过绿线 再打重甲","marks":1,
+      "units":[["armor",234,107,2.1],["lantern",244,-114,2.25],["archer",419,0,1.1],["runner",320,157,1.0]]},
+    {"at":448,"span":6.5,"kind":"fuse","title":"引爆破盾","tip":"亮圈击杀火囊兽 或打掉金盾","marks":1,
+      "units":[["beetle",236,0,2.05],["bomb",320,52,0.95],["runner",356,-70,1.0],["runner",365,6,1.0]]},
+    {"at":470,"span":9,"kind":"cover","title":"盾后夹射","tip":"侧移到两条射线中间 打后排","marks":2,
+      "units":[["moth",357,-54,1.45],["archer",357,54,1.2],["beetle",243,0,1.6],["charger",332,160,0.9]]},
+    {"at":508,"span":6.5,"kind":"fuse","title":"双重金盾","tip":"亮圈击杀火囊兽 一次破双盾","marks":2,
+      "units":[["beetle",236,62,1.65],["beetle",236,-62,1.65],["bomb",316,0,1.1],["archer",398,0,0.95]]},
+    {"at":569,"span":5.5,"kind":"link","title":"重甲护灯","tip":"从侧面切断绿线 追打重甲","marks":1,
+      "units":[["armor",210,-84,1.6],["lantern",336,97,1.9],["beetle",225,133,1.05],["runner",296,-125,1.0]]},
+    {"at":590,"span":9,"kind":"cover","title":"两翼夹射","tip":"绕侧分开打 或穿透双盾","marks":2,
+      "units":[["archer",356,-102,1.25],["moth",356,102,1.5],["beetle",250,-102,1.2],["beetle",250,102,1.2],["charger",408,0,0.9]]},
+    {"at":649,"span":9.5,"kind":"fuse","title":"破盾突围","tip":"炸开双盾 侧移躲横扫","marks":2,
+      "units":[["beetle",248,-70,2.0],["beetle",248,70,2.0],["bomb",333,0,1.18],["mantis",275,-150,1.0],["runner",347,140,1.0]]},
+    {"at":709,"span":9.5,"kind":"cover","title":"破阵","tip":"借火囊破盾 追击后排","marks":2,
+      "units":[["archer",357,65,1.45],["moth",357,-65,1.7],["beetle",233,66,1.65],["beetle",233,-66,1.65],["bomb",311,0,1.0],["charger",348,160,1.0]]}
+  ]
+}

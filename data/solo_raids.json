@@ -1,0 +1,12 @@
+{
+  "preview": 1.6, "result": 1.7, "breath": 1.15,
+  "cooldown_refund": 2.0, "contact_grace": 0.55,
+  "safe_distance": 120, "relocate": 140,
+  "max_units": 30, "reserve": 4,
+  "stages": [
+    {"name": "拆阵", "stride": 2, "bound": 20, "fill": 2},
+    {"name": "突围", "stride": 3, "bound": 25, "fill": 2},
+    {"name": "反猎", "stride": 2, "bound": 28, "fill": 3}
+  ],
+  "final": {"lead": 1.5, "breath": 3.5, "expose": 3.0, "shock": 0.70}
+}

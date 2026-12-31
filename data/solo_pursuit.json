@@ -1,0 +1,46 @@
+{
+  "track": 1.06, "lock": 0.86, "reach": 638, "speed": 750, "spacing": 3.10,
+  "hold": 0.68, "sweep_hold": 2.06, "armor_hold": 2.82, "bow_wait": 2.75, "bow_step": 0.65,
+  "sweep_cap": 4, "armor_hit": 0.56, "bow_hit": 0.80, "recoil": 0.28,
+  "rest": 1.20, "sweep_rest": 1.85, "break_rest": 2.50,
+  "flash": 0.40, "stop": 0.045, "inset": 32,
+  "patterns": {
+    "sweep": [
+      ["charger", 436, 0, 1.62],
+      ["runner", 208, 0, 1], ["runner", 264, 12, 1],
+      ["runner", 320, -12, 1], ["runner", 376, 0, 1]
+    ],
+    "armor": [
+      ["charger", 404, 0, 1.54], ["armor", -226, 0, 1.32],
+      ["runner", 268, 58, 1], ["runner", 316, -58, 1]
+    ],
+    "bow": [
+      ["charger", 414, 0, 1.42],
+      ["archer", 254, 0, 1], ["archer", 284, 148, 1],
+      ["runner", 223, 72, 1], ["runner", 340, -85, 1]
+    ],
+    "cross": [
+      ["charger", 334, 174, 1.54], ["charger", -356, 166, 1.42],
+      ["runner", 242, 118, 1], ["runner", 276, -106, 1],
+      ["runner", 243, 0, 1]
+    ],
+    "escort": [
+      ["charger", 416, 0, 1.52], ["armor", -224, 0, 1.22],
+      ["archer", 300, 106, 1], ["runner", 234, 0, 1], ["runner", 310, -40, 1]
+    ],
+    "clash": [
+      ["charger", 394, 0, 1.52], ["charger", -336, 168, 1.40],
+      ["armor", -218, 0, 1.24], ["runner", 255, 45, 1], ["runner", 316, -50, 1]
+    ]
+  },
+  "events": [
+    {"at": 969, "span": 10, "title": "冲阵", "kind": "sweep", "tip": "金线穿过追兵  变红再横移"},
+    {"at": 1009, "span": 10, "title": "撞甲", "kind": "armor", "tip": "让金线穿过重甲"},
+    {"at": 1029, "span": 11, "title": "破弓", "kind": "bow", "tip": "引冲锋撞射手  再追击"},
+    {"at": 1069, "span": 11, "title": "双骑", "kind": "cross", "tip": "两次冲锋  等红线再走"},
+    {"at": 1088, "span": 7, "title": "冲阵", "kind": "sweep", "tip": "引冲锋扫开追兵"},
+    {"at": 1110, "span": 10, "title": "护卫", "kind": "escort", "tip": "引冲锋撞重甲  再打射手"},
+    {"at": 1148, "span": 8, "title": "双骑", "kind": "cross", "tip": "两次冲锋  留 E 反击"},
+    {"at": 1170, "span": 11, "title": "破阵", "kind": "clash", "tip": "双骑撞甲  红线锁定再走"}
+  ]
+}
