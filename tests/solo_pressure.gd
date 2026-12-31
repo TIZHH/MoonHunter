@@ -74,6 +74,69 @@ func reinforce():
 	advance(54)
 	check(g.enemies.size()==2 and g.enemies[0].p.x<g.hero.x,"flip rank near corner")
 
+func sparse_waves():
+	seek(80)
+	var remnant=d.reinforce(g,"runner",g.CENTER+Vector2(0,180))
+	var state=g.encounter_rng.state
+	remnant.windup=1.5
+	advance(36)
+	check(g.enemies.size()==1,"respect a live warning even when sparse")
+	remnant.windup=0.0
+	advance(1)
+	check(g.enemies.size()==5 and g.next_spawn==84,"do not wait for the final straggler")
+	var side=signf(g.enemies.back().p.x-g.hero.x)
+	g.save_boundary()
+	var saved=g.checkpoint.duplicate(true)
+	check(saved.pressure.follow_at>g.elapsed,"second approach scheduled")
+	var old=saved.duplicate(true)
+	old.pressure.erase("follow_at")
+	check(g.SoloSave.valid(g,old),"0.177.0 pressure snapshot")
+	var bad=saved.duplicate(true)
+	bad.pressure.follow_at=85.0
+	check(not g.SoloSave.valid(g,bad),"no follow-up past the next pack")
+	advance(100)
+	check(g.enemies.size()==5,"no follow-up against an uncleared pack")
+	g.enemies.clear()
+	advance(1)
+	var sites=g.enemies.map(func(e): return e.p)
+	check(sites.size()==3 and (sites[0].x-g.hero.x)*side<0,"staggered approach from the other side")
+	check(state==g.encounter_rng.state,"reinforcements keep encounter rolls intact")
+	g.SoloSave.resume(g,saved)
+	advance(95)
+	check(g.enemies.is_empty(),"resume waits out the stagger")
+	advance(6)
+	check(sites==g.enemies.map(func(e): return e.p),"resume keeps follow-up sites")
+	for e in g.enemies: g.damage(e,1000)
+	check(g.kills==3 and g.night.loot.totals[0]==1,"follow-up kills share one drop")
+	g.save_boundary()
+	g.SoloSave.resume(g,g.checkpoint)
+	advance(60)
+	check(g.enemies.is_empty() and g.next_spawn==84,"no third approach on reload")
+	g.SoloSave.resume(g,old)
+	advance(105)
+	check(g.enemies.is_empty(),"old filled gap stays filled")
+
+func flanks():
+	for at in [g.CENTER,g.FIELD.position,g.FIELD.end]:
+		seek(192)
+		g.hero=at
+		advance(32)
+		var foes=g.enemies
+		check(foes.size()==7,"two short ranks fit at "+str(at))
+		if at==g.CENTER:
+			check(foes.any(func(e): return e.p.x<at.x) and foes.any(func(e): return e.p.x>at.x),"split sides")
+			await frame("flanks1771")
+		for i in foes.size():
+			var e=foes[i]
+			check(absf(e.p.x-at.x)>=262 and e.p==g.bound(e.p),"leave vertical exits, no wall spawn")
+			for j in i: check(e.p.distance_to(foes[j].p)>=44,"folded ranks keep spacing")
+		for e in foes: g.damage(e,1000)
+		check(g.kills==7 and g.night.loot.totals[0]==2 and g.night.loot.gold_wait==2,"one drop budget across both sides")
+	seek(192)
+	for i in 5: g.spawn(0,g.CENTER)
+	advance(52)
+	check(g.enemies.size()==5,"hold the next wave above the sparse threshold")
+
 func stages():
 	var previous=0.0
 	for at in [0,60,180,299,300,600,900,1199]:
@@ -94,6 +157,14 @@ func stages():
 	g.elapsed=g.next_spawn
 	d.pack(g)
 	check(not g.enemies.any(func(e):return e.has("reinforcement")),"no top-up at crowd cap")
+	seek(300)
+	var cap=int(d.roster.crowd.stop)
+	for i in cap: g.spawn(0,g.CENTER)
+	var survivors=g.enemies.duplicate()
+	g.elapsed=g.next_spawn
+	d.pack(g)
+	check(g.next_spawn>g.elapsed and g.enemies.slice(0,cap)==survivors,"skip new runners, not survivors or the clock")
+	for e in g.enemies.slice(cap): check(d._role(e)!="runner","leave room for named targets")
 	seek(300)
 	g.elapsed=g.next_spawn
 	d.pack(g)
@@ -184,6 +255,8 @@ func run():
 	g.sound_on=false
 	d=g.night.director
 	reinforce()
+	sparse_waves()
+	await flanks()
 	stages()
 	economy()
 	await interface()

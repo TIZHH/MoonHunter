@@ -36,6 +36,11 @@ class SoloLoot extends "res://scripts/night_loot.gd":
 		return rules.gold
 
 	func drop(g,e):
+		# Only the first kills in a bonus rank advance drop counters. All
+		# its pursuers still count as kills, whichever side dies first.
+		if e.has("rank_drops") and not e.get("night_elite",false):
+			if e.rank_drops.left<=0: return
+			e.rank_drops.left-=1
 		# Final pairs/trios award a star on their first kill. The others
 		# still drop XP and can trigger the ordinary pity roll.
 		var group=e.get("star_group")

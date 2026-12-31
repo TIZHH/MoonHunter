@@ -97,15 +97,16 @@ func pack(g,reaver_from_left=false):
 	if raids.replace_pack(g): return
 	var first=g.enemies.size()
 	super.pack(g,reaver_from_left)
-	var spare=first>=roster.crowd
-	# Thin only ordinary runners, at most one per pack. Preserve choreographed
-	# ranks, healing targets, paired charges and every named creature.
+	# When a slow clear would crowd out the next formation, skip fresh
+	# runners only. Never remove an existing enemy or a marked target.
+	var thin=first>=roster.crowd.thin
+	var stop=first>=roster.crowd.stop
 	for i in range(g.enemies.size()-1,first-1,-1):
 		var e=g.enemies[i]
 		_toughen(g,e)
-		if spare and g.enemies.size()>first+1 and e.k==0 and not e.has("species"):
+		if (stop or (thin and g.enemies.size()>first+1)) and e.k==0 and not e.has("species"):
 			if e.has("rank_until") or e.has("lantern_patient") or e.has("arrow_patient") or e.has("web_intro"): continue
 			if e.has("fox_lane") or e.has("shell_pair"): continue
 			g.enemies.remove_at(i)
-			spare=false
+			thin=false
 	if not raids.reserves(g): pressure.after_pack(g,first)

@@ -4,7 +4,7 @@
     "beetle": 1.35, "bat": 1.25, "spider": 1.18, "lantern": 1.40,
     "moth": 1.15, "bomb": 1.10, "mantis": 1.30, "oracle": 1.35, "reaver": 1.20
   },
-  "crowd": 36,
+  "crowd": {"thin": 24, "stop": 36},
   "caps": [18, 24, 29, 34, 32],
   "opening_hp": {
     "runner": [16, 36], "archer": [26, 60], "charger": [34, 70],

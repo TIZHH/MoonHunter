@@ -7,25 +7,30 @@ const LESSONS=["web_intro","hammer_shell","moth_pair","bomb_intro","shell_pair",
 var _rng=RandomNumberGenerator.new()
 var _wait=0.0
 var _filled=0.0
+var _follow_at=0.0
 
 func reset(_g):
 	_wait=0.0
 	_filled=0.0
+	_follow_at=0.0
 
 func snapshot():
-	return {"wait":_wait,"filled":_filled}
+	return {"wait":_wait,"filled":_filled,"follow_at":_follow_at}
 
 func valid(data) -> bool:
 	if not data is Dictionary: return false
 	for key in ["wait","filled"]:
 		var value=data.get(key)
 		if not (value is float or value is int) or not is_finite(value) or value<0: return false
-	return data.wait<=rules.bands[0].delay and data.filled<=1000000
+	var follow=data.get("follow_at",0.0)
+	if not (follow is float or follow is int) or not is_finite(follow): return false
+	return data.wait<=rules.bands[0].delay and data.filled<=1000000 and follow>=0 and follow<=data.filled
 
 func restore(data):
 	if not valid(data): return
 	_wait=data.wait
 	_filled=data.filled
+	_follow_at=data.get("follow_at",0.0)
 
 func _band(elapsed):
 	for i in range(rules.bands.size()-1,-1,-1):
@@ -54,7 +59,7 @@ func _warning(g):
 	if minf(d.next_panther,d.next_elite)-g.elapsed<=rules.warning_lead: return true
 	if g.glade.phase in ["flank","track","lock","rush"]: return true
 	if d.opening.active:
-		if d.opening.trials.mode!="": return true
+		if d.opening.trials.mode!="" or d.opening.busy(g): return true
 		if d.opening.index>=d.opening.rules.events.size(): return false
 		var row=d.opening.rules.events[d.opening.index]
 		if row.has("check") or row.has("tip") or row.units.has("captain"):
@@ -67,42 +72,68 @@ func _warning(g):
 			if (e.get("night_elite",false) or e.has("species")) and (e.windup>0 or e.charge>0): return true
 	return false
 
-func _add(g,count,cap,fill):
+func _add(g,count,cap,fill,follow=false):
 	var d=g.night.director
 	var limit=mini(cap,g.MOB_LIMIT-int(d.rules.reserved)-int(rules.reserve))
 	count=mini(count,limit-g.enemies.size())
 	if count<=0: return
 	var state=g.encounter_rng.state
 	_rng.seed=g.hunt_seed*1000003+roundi(g.next_spawn*1000)*2+int(fill)
-	# One short rank per side choice, never a circle. Flip the whole rank
-	# when backed against a wall and leave both vertical exits open.
+	# Split large groups across the two flanks. At a wall the outer rank
+	# folds behind the first, leaving the vertical lane open.
 	var room=g.FIELD.grow(-rules.inset)
 	var depth=_rng.randf_range(rules.distance[0],rules.distance[1])
 	var side=1 if _rng.randi_range(0,1) else -1
-	var x=g.hero.x+side*depth
-	if x<room.position.x or x>room.end.x: x=g.hero.x-side*depth
-	var center=clampf(g.hero.y+_rng.randf_range(-rules.lane,rules.lane),room.position.y+2*rules.spacing,room.end.y-2*rules.spacing)
+	if follow: side=-side
+	var lane=_rng.randf_range(-rules.lane,rules.lane)
 	g.encounter_rng.state=_rng.state
-	for offset in [0,-1,1,-2,2]:
-		var p=Vector2(x,center+offset*rules.spacing)
-		if not room.has_point(p) or not d._layout._free(g,p,0): continue
-		var foe=d.reinforce(g,"runner",p)
-		foe.reinforcement=true
-		foe.contact_after=g.elapsed+rules.contact_grace
-		count-=1
-		if count==0: break
+	var wings=2 if count>=rules.split_at else 1
+	# Keep the normal reward budget of a small refill, even when it fans
+	# out across two sides. Authored raid troops keep all their drops.
+	var drops=rules.follow_drops if follow else rules.drops
+	var budget={"left":int(drops)} if count>drops and not d.raids.busy() else null
+	for wing in wings:
+		var dir=side if wing==0 else -side
+		var x=g.hero.x+dir*depth
+		if x<room.position.x or x>=room.end.x:
+			x=g.hero.x-dir*(depth+rules.spacing)
+		var center=clampf(g.hero.y+lane,room.position.y+2*rules.spacing,room.end.y-2*rules.spacing-1)
+		var left=ceili(float(count)/(wings-wing))
+		for offset in [0,-1,1,-2,2]:
+			var p=Vector2(x,center+offset*rules.spacing)
+			if not room.has_point(p) or not d._layout._free(g,p,0): continue
+			var foe=d.reinforce(g,"runner",p)
+			foe.reinforcement=true
+			if budget!=null: foe.rank_drops=budget
+			foe.contact_after=g.elapsed+rules.contact_grace
+			count-=1
+			left-=1
+			if left==0: break
+		lane=-lane
 	g.encounter_rng.state=state
 
+# Use actual population rather than weapon damage or the chosen hunter.
+# Long opening gaps can fit a second, staggered approach. It expires at
+# the next scheduled pack, even when a warning prevented the follow-up.
 func tick(g,dt):
-	if not g.enemies.is_empty() or not _scheduled(g) or g.next_spawn-g.elapsed<=rules.pack_lead or _filled==g.next_spawn:
+	var band=_band(g.elapsed)
+	var follow=_filled==g.next_spawn
+	var remaining=rules.follow_remaining if follow else band.remaining
+	if g.enemies.size()>remaining or g.next_spawn-g.elapsed<=rules.pack_lead or not _scheduled(g):
 		_wait=0.0
 		return
-	var band=_band(g.elapsed)
+	if follow:
+		if _follow_at>0 and g.elapsed>=_follow_at and not _warning(g):
+			_follow_at=0.0
+			_add(g,int(band.follow),int(band.cap),true,true)
+		return
 	_wait=minf(_wait+dt,band.delay)
 	if _wait<band.delay or _warning(g): return
-	# One refill per gap, even if an evolved weapon clears it immediately.
 	_filled=g.next_spawn
 	_wait=0.0
+	_follow_at=0.0
+	if band.follow>0 and g.elapsed+rules.follow_delay+rules.pack_lead<g.next_spawn:
+		_follow_at=g.elapsed+rules.follow_delay
 	_add(g,int(band.fill),int(band.cap),true)
 
 func after_pack(g,first):

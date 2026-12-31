@@ -1,15 +1,18 @@
 {
   "inset": 32, "distance": [262, 318], "lane": 108, "spacing": 50,
   "contact_grace": 0.55, "pack_lead": 0.65, "warning_lead": 1.4,
-  "reserve": 8,
+  "reserve": 8, "follow_delay": 1.65, "follow_remaining": 2, "split_at": 5,
+  "drops": 2, "follow_drops": 1,
   "bands": [
-    {"at": 0,    "delay": 0.62, "fill": 2, "cap": 16, "extra": [0]},
-    {"at": 60,   "delay": 0.58, "fill": 2, "cap": 20, "extra": [0]},
-    {"at": 120,  "delay": 0.55, "fill": 3, "cap": 24, "extra": [0]},
-    {"at": 300,  "delay": 0.60, "fill": 3, "cap": 26, "extra": [1, 1, 2, 1]},
-    {"at": 480,  "delay": 0.58, "fill": 3, "cap": 29, "extra": [2, 1, 2, 1]},
-    {"at": 720,  "delay": 0.55, "fill": 3, "cap": 32, "extra": [2, 2, 1, 2]},
-    {"at": 960,  "delay": 0.55, "fill": 3, "cap": 34, "extra": [2, 2, 2, 2]},
-    {"at": 1080, "delay": 0.55, "fill": 3, "cap": 36, "extra": [2, 2, 3, 2]}
+    {"at": 0,    "remaining": 1,  "delay": 0.62, "fill": 2, "follow": 0, "cap": 4,  "extra": [0]},
+    {"at": 12,   "remaining": 2,  "delay": 0.54, "fill": 3, "follow": 0, "cap": 5,  "extra": [0]},
+    {"at": 60,   "remaining": 3,  "delay": 0.52, "fill": 4, "follow": 3, "cap": 7,  "extra": [0]},
+    {"at": 120,  "remaining": 3,  "delay": 0.50, "fill": 6, "follow": 4, "cap": 9,  "extra": [0]},
+    {"at": 180,  "remaining": 4,  "delay": 0.48, "fill": 7, "follow": 5, "cap": 11, "extra": [0]},
+    {"at": 300,  "remaining": 5,  "delay": 0.48, "fill": 6, "follow": 0, "cap": 12, "extra": [4, 3, 5, 2]},
+    {"at": 480,  "remaining": 7,  "delay": 0.46, "fill": 7, "follow": 0, "cap": 15, "extra": [5, 4, 6, 3]},
+    {"at": 720,  "remaining": 9,  "delay": 0.44, "fill": 8, "follow": 0, "cap": 18, "extra": [6, 5, 7, 4]},
+    {"at": 960,  "remaining": 11, "delay": 0.42, "fill": 9, "follow": 0, "cap": 21, "extra": [7, 6, 9, 5]},
+    {"at": 1080, "remaining": 13, "delay": 0.40, "fill": 10, "follow": 0, "cap": 24, "extra": [9, 8, 10, 6]}
   ]
 }
