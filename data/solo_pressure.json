@@ -3,6 +3,7 @@
   "contact_grace": 0.55, "pack_lead": 0.65, "warning_lead": 1.4,
   "reserve": 8, "follow_delay": 1.65, "follow_remaining": 2, "split_at": 5,
   "drops": 2, "follow_drops": 1,
+  "return_after": 1.35, "return_limit": 6,
   "bands": [
     {"at": 0,    "remaining": 1,  "delay": 0.62, "fill": 2, "follow": 0, "cap": 4,  "extra": [0]},
     {"at": 12,   "remaining": 2,  "delay": 0.54, "fill": 3, "follow": 0, "cap": 5,  "extra": [0]},

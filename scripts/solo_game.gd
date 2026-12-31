@@ -38,7 +38,7 @@ class SoloLoot extends "res://scripts/night_loot.gd":
 
 	func drop(g,e):
 		if e.has("surge") and e.surge==g.night.director.surge.index:
-			g.night.director.surge.kills+=1
+			g.night.director.surge.on_kill(g,e)
 		# Only the first kills in a bonus rank advance drop counters. All
 		# its pursuers still count as kills, whichever side dies first.
 		if e.has("rank_drops") and not e.get("night_elite",false):
@@ -227,7 +227,9 @@ func manual_input():
 	return aim_mouse or super.manual_input()
 
 func auto_target(p,_mask):
-	return nearest(p)
+	# A marked beast just outside the firing radius must not steal a shot.
+	var target=firearm.target_in_range(self,p,firearm.auto_reach()+firearm.EPS)
+	return target if target!=null else nearest(p)
 
 func next_weapon():
 	return firearm.profile

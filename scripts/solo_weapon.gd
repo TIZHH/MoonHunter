@@ -288,7 +288,7 @@ func _repeat(g):
 	if bullets.size()+profile.arrow_slots>rules.capacity: return
 	var axis=g.aim
 	if not _repeat_manual:
-		var foe=g.nearest(g.hero,profile.reach+EPS)
+		var foe=target_in_range(g,g.hero,profile.reach+EPS)
 		if foe==null: return
 		axis=g.hero.direction_to(foe.p)
 	_arrows(g,Vector2.RIGHT if axis.is_zero_approx() else axis.normalized())
@@ -333,11 +333,24 @@ func auto_reach() -> float:
 	if ammo>0 and ammo<capacity: return profile.reach
 	return profile.trigger_reach
 
+# Break close ties in the front rank without drawing fire away from a
+# point-blank threat. Ricochets and mouse aim still use their own rules.
+func target_in_range(g,p,reach):
+	var first=g.nearest(p,reach)
+	if first==null or not first.has("surge") or first.get("leader",false): return first
+	var distance=p.distance_to(first.p)
+	if distance<2*(g.PLAYER_RADIUS+first.r): return first
+	var limit=minf(distance+rules.leader_bias,reach)
+	for e in g.enemies:
+		if e.hp>0 and e.get("leader",false) and p.distance_squared_to(e.p)<limit*limit:
+			return e
+	return first
+
 func shoot(g,controlled) -> float:
 	g.attack_fired=false
 	_sync_reload(g)
 	if reload_left>0: return reload_left
-	var target=null if controlled else g.nearest(g.hero,auto_reach()+EPS)
+	var target=null if controlled else target_in_range(g,g.hero,auto_reach()+EPS)
 	if not controlled and target==null: return rules.retry
 	var cost=0
 	if g.solo_id==1:

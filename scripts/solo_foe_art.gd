@@ -75,6 +75,43 @@ const PACK=[
 		"....###..###...."
 	]
 ]
+# The blue horns frame a pale mask. Keep the swept gold tail and the two
+# strides of the rest of the pack, even when reduced effects are enabled.
+const HORN=[
+	[
+		".........s.......s...",
+		"....y....sc.....sc...",
+		"..oy....#ict#..sct#..",
+		"...royyw#dcti#ictd#..",
+		"y..jywyg#idissiib#...",
+		".oyyog#un#bbiisib##..",
+		"..jh#ibbun#ssb#csw##.",
+		"..#ubbauun#cct##nns#.",
+		".#aainnuab#ddiisssi##",
+		"#aab#u##uuiib#wn##s#.",
+		"#bu#...#ubbbc#s#..#..",
+		"##.....#nu##tuub##...",
+		"......#ai#..##bbbi#..",
+		".....#bi#.....####...",
+		".....###............."
+	],[
+		".....................",
+		".........s.......s...",
+		"......y..sc.....sc...",
+		"....oy..#ict#..sct#..",
+		".yo.oyyw#dcti#ictd#..",
+		"..ryywyg#idissiib#...",
+		"..jrog#un#bbiisib##..",
+		"...h#ibbun#ssb#csw##.",
+		"...#bauuun#cct##nns#.",
+		"....#nnuab#ddiisssi##",
+		"....#u##uuiib#wn##s#.",
+		".....#b#ubbbc#s#..#..",
+		".....#bi##u#t#.......",
+		".....#bi#..#bb#......",
+		".....###...####......"
+	]
+]
 const RAGE=[
 	[
 		"..r....y......o..",
@@ -253,6 +290,7 @@ const ROLES=["pup","rage","ward","captain"]
 const Swarm=preload("res://scripts/solo_swarm.gd")
 var pups=[]
 var pack=[]
+var horns=[]
 var pursuers=[]
 var beetles=[]
 var capes=[]
@@ -274,6 +312,7 @@ func _texture(rows):
 
 func _prepare():
 	for rows in PACK: pack.append(_texture(rows))
+	for rows in HORN: horns.append(_texture(rows))
 	for rows in PUP: pups.append(_texture(rows))
 	for rows in RAGE: pursuers.append(_texture(rows))
 	for rows in WARD: beetles.append(_texture(rows))
@@ -306,9 +345,18 @@ func monster(g,e):
 	match e.open_role:
 		"pup":
 			if e.has("surge"):
-				if e.contact_after>g.elapsed and not g.subtle:
+				var scattered=e.get("scatter_until",0.0)>g.elapsed
+				if scattered:
+					# A muted body and a split mint trail indicate lost contact.
+					if e.hurt<=0: tint=Color("87daddb0")
+					var scatter=g.night.director.surge.rules.scatter
+					if not g.subtle and e.scatter_until-g.elapsed>scatter.time-scatter.move_time:
+						var away=Vector2(0,e.scatter_dir)
+						g.draw_line(p-away*12,p-away*24,Color(g.MINT,0.65),3)
+						g.draw_rect(Rect2(p-away*30-Vector2(1,1),Vector2(3,3)),g.MINT)
+				elif e.contact_after>g.elapsed and not g.subtle:
 					g.draw_line(p-e.dir*12,p-e.dir*25,Color(HOT,0.55),2)
-				g.sprite(pack[pose],p,2,tint,flip)
+				g.sprite(horns[pose] if e.get("leader",false) else pack[pose],p,2,tint,flip)
 			else: g.sprite(pups[pose],p,2,tint,flip)
 		"rage":
 			var lunging=e.windup>0 or e.charge>0
@@ -320,6 +368,7 @@ func monster(g,e):
 	if e.hp<e.maxhp:
 		var w=e.r*2
 		var at=e.p.round()+Vector2(-e.r,-e.r-13)
+		if e.get("leader",false): at.y=p.y+(17 if p.y<g.FIELD.end.y-12 else -43)
 		g.draw_rect(Rect2(at-Vector2.ONE,Vector2(w+2,5)),INK)
 		g.draw_rect(Rect2(at,Vector2(ceilf(w*e.hp/e.maxhp),3)),BLOOD)
 

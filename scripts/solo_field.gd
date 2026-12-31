@@ -87,10 +87,13 @@ func draw(g):
 				g.diamond(g.hero+Vector2.from_angle(edge)*w.trigger_reach,3,g.GOLD)
 
 	var healer=null
+	var leader=null
 	for e in g.enemies:
 		if e.hp<=0: continue
 		if e.has("fire_origin"): g.creature_cues.fire_charge(g,e)
-		if opening_art.handles(e):
+		if e.get("leader",false):
+			leader=e
+		elif opening_art.handles(e):
 			opening_art.monster(g,e)
 		else:
 			g.draw_monster(e)
@@ -98,11 +101,14 @@ func draw(g):
 				opening_art.broken(g,e)
 		if web_live and n.web.catches(g,e): g.creature_cues.web_feet(g,e.p,e.r,false)
 		if e.windup>0 and e.has("patient"): healer=e
+	# Keep the single marked beast visible when the wedge closes in.
+	if leader!=null: opening_art.monster(g,leader)
 	if n.director.raids.act!=null: n.director.raids.act.draw(g,n.director.raids)
 	for f in g.effects:
 		if f.k!="chain_label": g.draw_effect(f)
 	g.solo_art.draw_shots(g)
 	g.feedback.draw_hits(g)
+	if leader!=null: g.ui.surge_art.mark(g,leader)
 	_warnings(g,healer)
 	g.solo_art.draw_player(g)
 	if web_live and n.web.contains(g.hero): g.creature_cues.web_feet(g,g.hero,g.PLAYER_RADIUS,true)

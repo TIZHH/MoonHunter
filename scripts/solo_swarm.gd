@@ -100,6 +100,7 @@ func tick(g,e,dt):
 		var shift=e.push*minf(1,dt*24)
 		e.p=g.bound(e.p+shift)
 		e.push-=shift
+	if e.has("surge") and g.night.director.surge.scatter_step(g,e,dt): return
 	if e.rest>0:
 		e.rest=maxf(0,e.rest-dt)
 		return

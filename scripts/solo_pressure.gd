@@ -72,7 +72,20 @@ func _warning(g):
 			if (e.get("night_elite",false) or e.has("species")) and (e.windup>0 or e.charge>0): return true
 	return false
 
-func _add(g,count,cap,fill,follow=false):
+func can_return(g) -> bool:
+	return g.enemies.is_empty() and _scheduled(g) and not g.night.director.raids.reserves(g) and not _warning(g)
+
+# A fast clear earns one small, non-paying pursuit. Check once, so even
+# a single survivor or an imminent special gives the full respite instead.
+func return_after_surge(g,s,dt):
+	var rest=s.age-s.row.span+0.000001
+	if rest<rules.return_after or rest>=rules.return_after+dt: return false
+	if not can_return(g): return false
+	var band=_band(g.elapsed)
+	_add(g,mini(int(band.fill),int(rules.return_limit)),int(band.cap),true,false,true)
+	return not g.enemies.is_empty()
+
+func _add(g,count,cap,fill,follow=false,no_loot=false):
 	var d=g.night.director
 	var limit=mini(cap,g.MOB_LIMIT-int(d.rules.reserved)-int(rules.reserve))
 	count=mini(count,limit-g.enemies.size())
@@ -92,6 +105,7 @@ func _add(g,count,cap,fill,follow=false):
 	# out across two sides. Authored raid troops keep all their drops.
 	var drops=rules.follow_drops if follow else rules.drops
 	var budget={"left":int(drops)} if count>drops and not d.raids.busy() else null
+	if no_loot: budget={"left":0}
 	for wing in wings:
 		var dir=side if wing==0 else -side
 		var x=g.hero.x+dir*depth

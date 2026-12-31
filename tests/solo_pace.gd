@@ -35,6 +35,13 @@ func run():
 	var total=0
 	var injuries=0
 	var entry_kills=0
+	var idle={"preview":0,"waves":0,"recovery":0,"raid":0,"regular":0}
+	var longest=0
+	var streak=0
+	var returns=0
+	var returning=false
+	var picks_total=0
+	var director=g.night.director
 	for minute in minutes:
 		var start=g.kills
 		var population=0
@@ -92,13 +99,29 @@ func run():
 					injuries=0
 			population+=count
 			peak=maxi(count,peak)
-			if count==0: empty+=1
+			var surge=director.surge
+			var early=director.get("early_returns")==true
+			if early and not returning: returns+=1
+			returning=early
+			if count==0:
+				empty+=1
+				streak+=1
+				longest=maxi(longest,streak)
+				var phase="regular"
+				if surge.row!=null:
+					phase="preview" if surge.age<0 else ("waves" if surge.busy() else "recovery")
+				elif director.raids.reserves(g): phase="raid"
+				idle[phase]+=1
+			else: streak=0
 			if count<=2: sparse+=1
 			for e in g.enemies:
 				if g.hero.distance_squared_to(e.p)<160*160:
 					near+=1
 					break
+		picks_total+=picks
 		print("SAMPLE ",JSON.stringify({"minute":minute+1,"seed":run_seed,"hunter":hunter,"mean":population/float(MINUTE),"peak":peak,"empty":empty*DT,"sparse":sparse*DT,"near":near*DT,"kills":g.kills-start,"hits":hits,"picks":picks,"level":g.night.level,"form_at":first_form,"form":selected}))
+	for phase in idle: idle[phase]=snappedf(idle[phase]*DT,0.01)
+	print("IDLE ",JSON.stringify({"hunter":hunter,"seed":run_seed,"seconds":idle,"longest":longest*DT,"returns":returns,"picks":picks_total,"form":selected}))
 	g.queue_free()
 	await process_frame
 	quit()

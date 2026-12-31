@@ -5,6 +5,7 @@ var opening=preload("res://scripts/solo_opening.gd").new(roster)
 var raids=preload("res://scripts/solo_raids.gd").new()
 var surge=preload("res://scripts/solo_surge.gd").new()
 var pressure=preload("res://scripts/solo_pressure.gd").new()
+var early_returns=false
 const ROLES=["runner","charger","archer","armor"]
 
 func _role(e):
@@ -37,6 +38,7 @@ func resume(g):
 	super.resume(g)
 	opening.reset(g)
 	pressure.reset(g)
+	early_returns=false
 	raids.reset(g)
 	surge.reset(g)
 
@@ -77,6 +79,10 @@ func _elite(g):
 
 func tick(g,dt):
 	surge.tick(g,dt)
+	if surge.row==null:
+		early_returns=false
+	elif not surge.busy() and not early_returns:
+		early_returns=pressure.return_after_surge(g,surge,dt)
 	if opening.active:
 		opening.tick(g)
 		if opening.active:

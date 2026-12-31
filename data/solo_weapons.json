@@ -3,6 +3,7 @@
   "crit_bonus": 1.5,
   "capacity": 256,
   "retry": 0.04,
+  "leader_bias": 18,
   "weapons": [
     {
       "name": "猎弩", "skill": "速射",
