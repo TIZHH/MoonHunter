@@ -3,6 +3,7 @@ extends "res://scripts/night_director.gd"
 static var roster=JSON.parse_string(FileAccess.get_file_as_string("res://data/solo_enemies.json"))
 var opening=preload("res://scripts/solo_opening.gd").new(roster)
 var raids=preload("res://scripts/solo_raids.gd").new()
+var surge=preload("res://scripts/solo_surge.gd").new()
 var pressure=preload("res://scripts/solo_pressure.gd").new()
 const ROLES=["runner","charger","archer","armor"]
 
@@ -37,6 +38,7 @@ func resume(g):
 	opening.reset(g)
 	pressure.reset(g)
 	raids.reset(g)
+	surge.reset(g)
 
 func restore_clock(g,saved):
 	resume(g)
@@ -60,7 +62,7 @@ func reinforce(g,role,p):
 
 func _panther(g):
 	# Don't begin a second aiming line across a marked formation.
-	if not raids.busy(): super._panther(g)
+	if not raids.busy() and surge.row==null: super._panther(g)
 
 func _elite(g):
 	var first=g.enemies.size()
@@ -74,10 +76,11 @@ func _elite(g):
 		if g.enemies.size()>first+1: e.star_group=group
 
 func tick(g,dt):
+	surge.tick(g,dt)
 	if opening.active:
 		opening.tick(g)
 		if opening.active:
-			pressure.tick(g,dt)
+			if surge.row==null: pressure.tick(g,dt)
 			return
 		# Seek the original clock without resetting live creature states.
 		_seek_pack(g)
@@ -85,12 +88,20 @@ func tick(g,dt):
 		next_panther=_next_panther(g,g.elapsed-EPS)
 	super.tick(g,dt)
 	raids.tick(g,dt)
-	if not raids.reserves(g): pressure.tick(g,dt)
+	if surge.row==null and not raids.reserves(g): pressure.tick(g,dt)
 
 func pincer_active(g) -> bool:
 	return not opening.active and super.pincer_active(g)
 
 func pack(g,reaver_from_left=false):
+	# Consume each replaced slot once. No catch-up spawns during the respite.
+	if surge.row!=null and pressure._scheduled(g):
+		if g.elapsed+EPS<g.next_spawn: return
+		if opening.active:
+			opening.index+=1
+			opening._schedule(g)
+		else: _advance(g)
+		return
 	if opening.active:
 		opening.pack(g)
 		return

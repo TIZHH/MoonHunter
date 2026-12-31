@@ -1,0 +1,15 @@
+{
+  "preview": 2.0, "breath": 3.0, "grace": 0.7, "reserve": 8,
+  "inset": 26, "distance": 270, "pitch": 40, "bend": 6, "rows": 11, "depth": 6,
+  "events": [
+    {"at": 107, "span": 6.6, "hp": 9,  "speed": 131, "cap": 36, "drops": 5, "waves": [[0,"left",30],[2.2,"right",18],[4.4,"left",18]]},
+    {"at": 207, "span": 5.6, "hp": 13, "speed": 136, "cap": 40, "drops": 5, "waves": [[0,"both",34],[1.8,"left",22],[3.6,"right",22]]},
+    {"at": 376, "span": 6.8, "hp": 18, "speed": 143, "cap": 44, "drops": 5, "waves": [[0,"right",36],[1.6,"left",24],[3.2,"both",26],[4.8,"both",28]]},
+    {"at": 530, "span": 8.4, "hp": 27, "speed": 147, "cap": 48, "drops": 5, "waves": [[0,"both",38],[1.4,"right",24],[2.8,"left",24],[4.2,"both",28],[5.6,"both",30],[7,"both",30]]},
+    {"at": 670, "span": 8.4, "hp": 34, "speed": 151, "cap": 52, "drops": 5, "waves": [[0,"left",40],[1.2,"right",28],[2.4,"left",30],[3.6,"both",30],[4.8,"right",30],[6,"left",30],[7.2,"both",36]]},
+    {"at": 740, "span": 8.0, "hp": 40, "speed": 155, "cap": 56, "drops": 5, "waves": [[0,"both",44],[1.1,"right",28],[2.2,"left",28],[3.3,"both",32],[4.4,"right",32],[5.5,"left",32],[6.6,"both",38]]},
+    {"at": 861, "span": 8.0, "hp": 46, "speed": 159, "cap": 58, "drops": 5, "waves": [[0,"right",44],[1.1,"left",32],[2.2,"both",32],[3.3,"right",34],[4.4,"left",34],[5.5,"both",36],[6.6,"both",40]]},
+    {"at": 983, "span": 8.2, "hp": 54, "speed": 163, "cap": 62, "drops": 5, "waves": [[0,"both",50],[1,"left",32],[2,"right",32],[3,"both",36],[4,"left",36],[5,"right",36],[6,"both",40],[7,"both",44]]},
+    {"at": 1044, "span": 7.8, "hp": 60, "speed": 167, "cap": 64, "drops": 5, "waves": [[0,"both",56],[0.9,"right",34],[1.8,"left",34],[2.7,"both",38],[3.6,"right",38],[4.5,"left",38],[5.4,"both",42],[6.3,"both",46]]}
+  ]
+}

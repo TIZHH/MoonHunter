@@ -44,6 +44,37 @@ const PUP=[
 		"..##....###"
 	]
 ]
+# Wind-swept gold mane, tucked and extended stride. Their silhouette must
+# stay distinct from the purple pups marked by an opening trial.
+const PACK=[
+	[
+		".........y...o..",
+		"....o...oy..oo..",
+		"..oj..ojyooog#..",
+		"...jroyh#rjjj##.",
+		"y...ojhnn#nnnn#.",
+		".ooygjnvvn#wyy##",
+		"..jhnvlvnnnnnng#",
+		"..#nvnvnn#n##w#.",
+		".#vvn###nn##....",
+		"#vn##..#vn#vnn#.",
+		"###.....#nn####.",
+		".........###...."
+	],[
+		"................",
+		".......o.y...o..",
+		"...o..ojry..oo..",
+		"..ojrojyyoogj#..",
+		"...ojh#n#rjjj##.",
+		".yojhnvvn#nnnn#.",
+		"..gjvvlvnn#wyy##",
+		"...#nvnnnnnnnng#",
+		"...#vn#nn#n##w#.",
+		"....#vv#n#v#....",
+		"....#nn#.#vn#...",
+		"....###..###...."
+	]
+]
 const RAGE=[
 	[
 		"..r....y......o..",
@@ -221,6 +252,7 @@ const HAMMER=[
 const ROLES=["pup","rage","ward","captain"]
 const Swarm=preload("res://scripts/solo_swarm.gd")
 var pups=[]
+var pack=[]
 var pursuers=[]
 var beetles=[]
 var capes=[]
@@ -241,6 +273,7 @@ func _texture(rows):
 	return ImageTexture.create_from_image(image)
 
 func _prepare():
+	for rows in PACK: pack.append(_texture(rows))
 	for rows in PUP: pups.append(_texture(rows))
 	for rows in RAGE: pursuers.append(_texture(rows))
 	for rows in WARD: beetles.append(_texture(rows))
@@ -271,7 +304,12 @@ func monster(g,e):
 	elif e.windup>0:
 		p-=e.dir*roundf(4*(1-e.windup/e.windup_total))
 	match e.open_role:
-		"pup": g.sprite(pups[pose],p,2,tint,flip)
+		"pup":
+			if e.has("surge"):
+				if e.contact_after>g.elapsed and not g.subtle:
+					g.draw_line(p-e.dir*12,p-e.dir*25,Color(HOT,0.55),2)
+				g.sprite(pack[pose],p,2,tint,flip)
+			else: g.sprite(pups[pose],p,2,tint,flip)
 		"rage":
 			var lunging=e.windup>0 or e.charge>0
 			g.sprite(pursuers[2 if lunging else pose],p,2,tint,flip)

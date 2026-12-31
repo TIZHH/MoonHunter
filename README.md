@@ -1,6 +1,6 @@
 # 月影猎手
 
-**0.177.1 单人狩猎 · Godot 4.6.1 · Windows x64 / Linux x86_64**
+**0.178.0 单人狩猎 · Godot 4.6.1 · Windows x64 / Linux x86_64**
 
 [操作说明](试玩说明.txt) · [猎手与成长](面具与循环牌.md) · [数值与构筑](数值与构筑.md) · [逐版更新](迭代记录.md) · [开发交接](项目交接.md) · [后续计划](后续制作计划.md)
 
@@ -20,6 +20,8 @@
 **看战斗界面**　左下固定显示攻击、攻速、暴击和移速。按 I 或点击图标可以暂停，查看 18 项属性。鼠标悬停或用方向键查看数值和升级效果。右上角是 E 的冷却环与秒数，绿色表示就绪。精英头像旁显示剩余血量和当前动作，红色提示躲避，绿色提示反击。
 
 **看卡面选强化**　蓝晶标记代表属性提升，卡底显示数值变化。绿色双箭头代表小强化，例如多重箭从 1 支变成 3 支。金色皇冠和双层框代表大强化，改变武器形态与 E。前两颗金星选小强化，第三颗必选大强化。烬狼第六颗金星起可能同时看到两类卡。白色角标表示当前选中，按 Esc 可分组回看。
+
+**九场兽潮**　第一场在开局 1 分 47 秒，屏幕倒计时 18:13。听到钟声先看两边的金色箭头。金鬃影兽会分批冲过来，第一场最多三批，最后两场各八批。两侧都亮时，往上或下走，把两群引到身后再转身开 E。底栏提示下一批从哪边来，记录本场击杀。结束后蓝晶飞回来，普通追兵停 3 秒，残敌还会追。见[九场兽潮时刻表](数值与构筑.md#九场兽潮)。
 
 **追兵增援**　场上只剩几只怪时就可能有追兵赶到。从第二分钟起，清得快还会有第二队跟进。左右两侧都来敌时，先往上或下走，再转身集中火力。积怪时暂停补兵，给玩家留出喘息时间。
 
@@ -47,8 +49,8 @@
 
 | 平台 | 启动 | 离线包 |
 | --- | --- | --- |
-| Windows x64 | `dist/MoonHunter.exe` | `MoonHunter-0.177.1-Win64.zip` |
-| Linux x86_64 | `./dist/MoonHunter.x86_64` | `MoonHunter-0.177.1-Linux-x86_64.tar.gz` |
+| Windows x64 | `dist/MoonHunter.exe` | `MoonHunter-0.178.0-Win64.zip` |
+| Linux x86_64 | `./dist/MoonHunter.x86_64` | `MoonHunter-0.178.0-Linux-x86_64.tar.gz` |
 
 Linux 玩家完整解压，在解压目录执行 `./MoonHunter.x86_64`。F11 切换全屏。若启动日志显示 `llvmpipe`，表示正在用 CPU 绘图。Wayland 桌面可改用 `./MoonHunter.x86_64 --display-driver wayland`，看 `Using Device` 后面是否出现显卡型号。Hyprland 平铺窗口下原生 Wayland 的 F11 可能无效，可去掉这个参数试用 XWayland。
 
@@ -165,7 +167,7 @@ WASD 移动，自动普攻。按住左键瞄准，空格冲刺。Q 换面具，E
 
 ## 开发与验证
 
-用 Godot 4.6.1 加 `--resolution 960x540 --audio-driver Dummy -s tests/solo_tiers.gd` 检查强化分类、数值预览、混合抽取与战斗提示。加 `--headless -s tests/solo_swarm.gd` 或 `--headless -s tests/solo_captain.gd` 检查冲撞、拆甲和首领阶段。加 `--resolution 960x540 --audio-driver Dummy -s tests/solo_enemies.gd` 检查完整排程、窗口表现与读档。设置环境变量 `SOLO_CAPTURE=1` 时截图写入 `.build`。猎手回归见 `tests/solo_build.gd`、`solo_weapon.gd`、`solo_sound.gd`、`solo_crossbows.gd`、`solo_forms.gd`、`solo_play.gd`。Windows 先将 APPDATA 指向项目的 `.build` 测试子目录。旧版场景及其测试仍用于共用功能的回归。
+用 Godot 4.6.1 加 `--resolution 960x540 --audio-driver Dummy -s tests/solo_tiers.gd` 检查强化分类、数值预览、混合抽取与战斗提示。加 `--headless -s tests/solo_swarm.gd` 或 `--headless -s tests/solo_captain.gd` 检查冲撞、拆甲和首领阶段。加 `--resolution 960x540 --audio-driver Dummy -s tests/solo_enemies.gd` 检查完整排程、窗口表现与读档。加 `--headless -s tests/solo_surge.gd` 检查九场兽潮、出生距离、掉落与读档。去掉 `--headless` 可检查方向箭头、低特效和满场画面。设置环境变量 `SOLO_CAPTURE=1` 时截图写入 `.build`。猎手回归见 `tests/solo_build.gd`、`solo_weapon.gd`、`solo_sound.gd`、`solo_crossbows.gd`、`solo_forms.gd`、`solo_play.gd`。Windows 先将 APPDATA 指向项目的 `.build` 测试子目录。旧版场景及其测试仍用于共用功能的回归。
 
 ### Linux 验证与导出
 

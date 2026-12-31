@@ -69,6 +69,7 @@ func draw(g):
 	if web_live: g.creature_cues.web_floor(g,n.web)
 	if g.glade.active: g.glade_art.floor_art(g)
 	if n.king.active: g.king_art.ground(g)
+	g.ui.surge_art.edges(g,n.director.surge)
 	if g.shake_on:
 		var offset=g.feedback.offset()
 		if g.shaken>0: offset+=Vector2(3*sin(g.elapsed*187),3*cos(g.elapsed*129))

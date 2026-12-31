@@ -104,6 +104,9 @@ func schedule():
 		g.elapsed=g.next_spawn
 		d.tick(g,DT)
 		d.pack(g)
+		if int(row.at) in [106,110,114,208,212]:
+			check(d.surge.row!=null and g.enemies.is_empty(),"surge takes this slot without a backlog at "+str(row.at))
+			continue
 		var expected=0
 		for n in row.units.values(): expected+=int(n)
 		check(expected==g.enemies.size(),"formation count at "+str(row.at))
@@ -117,7 +120,7 @@ func schedule():
 				check(g.hero.distance_to(e.p)>210 and g.bound(e.p)==e.p,"safe approach")
 			if row.at==157: sample.append([role,e.p,e.hp])
 		counts[floori(g.elapsed/60)]+=g.enemies.size()
-	check(counts==[44,55,65,76,64],"available spawns per minute "+str(counts))
+	check(counts==[44,40,65,66,64],"regular spawns outside surges "+str(counts))
 	check(checks=={"group":3,"focus":2,"rate":3},"different checks on one clock")
 	check(seen.has_all(["bat","panther","archer","beetle","spider","lantern","mouse","rage","guard","ward","pup","captain"]),"roster")
 	check(old==g.encounter_rng.state,"isolated opening formation RNG")

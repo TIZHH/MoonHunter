@@ -10,6 +10,7 @@ class SoloNight extends "res://scripts/night.gd":
 
 	func resolve(g):
 		if g.mode!="fight" or (pending<=0 and gold<=0): return
+		if director.surge.busy(): return
 		if g.elapsed<g.next_pick or defer_choices(g) or director.opening.busy(g) or director.raids.busy(): return
 		g.options=g.build.offer(gold>0)
 		g.ui.choice.prepare(g)
@@ -36,6 +37,8 @@ class SoloLoot extends "res://scripts/night_loot.gd":
 		return rules.gold
 
 	func drop(g,e):
+		if e.has("surge") and e.surge==g.night.director.surge.index:
+			g.night.director.surge.kills+=1
 		# Only the first kills in a bonus rank advance drop counters. All
 		# its pursuers still count as kills, whichever side dies first.
 		if e.has("rank_drops") and not e.get("night_elite",false):

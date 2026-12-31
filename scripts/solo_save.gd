@@ -20,6 +20,8 @@ static func valid(g,d) -> bool:
 	for k in TIMERS+["elapsed","card_cd","attack_cd"]:
 		if not (d[k] is float or d[k] is int) or not is_finite(d[k]) or d[k]<0 or d[k]>g.night.rules.duration: return false
 	if d.elapsed>=g.night.rules.duration: return false
+	if d.has("surge"):
+		if d.has("raid") or not g.night.director.surge.valid(g,d.elapsed,d.surge): return false
 	if d.has("raid") and not g.night.director.raids.valid(g,d.elapsed,d.raid): return false
 	if d.has("pressure") and not g.night.director.pressure.valid(d.pressure): return false
 	if d.has("opening") and not g.night.director.opening.valid(g,d.elapsed,d.opening): return false
@@ -45,6 +47,7 @@ static func write(g) -> bool:
 	d.attack_cd=maxf(0,d.attack_cd)
 	d.pick_wait=maxf(0,g.next_pick-g.elapsed)
 	d.pressure=g.night.director.pressure.snapshot()
+	if g.night.director.surge.row!=null: d.surge=g.night.director.surge.snapshot(g)
 	if g.night.director.raids.act!=null: d.raid=g.night.director.raids.snapshot()
 	if not valid(g,d) or not Files.write_payload(g.save_path,d): return false
 	g.checkpoint=d
@@ -74,6 +77,7 @@ static func resume(g,d):
 		g.invul=g.night.rules.resume_grace
 		g.night.director.restore_clock(g,d.get("opening",{}))
 		g.night.director.raids.restore(g,d.get("raid",{}))
+		if d.has("surge"): g.night.director.surge.restore(g,d.surge)
 	if d.has("pressure"): g.night.director.pressure.restore(d.pressure)
 	g.night.loot.restore(d.loot)
 	g.autosave_at=(floori(g.elapsed/g.night.rules.interval)+1)*g.night.rules.interval

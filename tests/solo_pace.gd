@@ -27,6 +27,14 @@ func run():
 	g.begin_run(hunter,run_seed)
 	var first_form=-1.0
 	var selected=""
+	# Use the same absolute intervals on both sides of a balance comparison.
+	var events=JSON.parse_string(FileAccess.get_file_as_string("res://data/solo_surge.json")).events
+	var current=0
+	var crest=0
+	var samples=0
+	var total=0
+	var injuries=0
+	var entry_kills=0
 	for minute in minutes:
 		var start=g.kills
 		var population=0
@@ -66,6 +74,22 @@ func run():
 			g.step(DT)
 			if g.hp<g.max_life: hits+=1
 			var count=g.enemies.size()
+			if current<events.size():
+				var event=events[current]
+				if g.elapsed+0.000001<event.at:
+					entry_kills=g.kills
+				elif g.elapsed<event.at+event.span:
+					crest=maxi(crest,count)
+					total+=count
+					samples+=1
+					if g.hp<g.max_life: injuries+=1
+				else:
+					print("SURGE ",JSON.stringify({"at":event.at,"peak":crest,"mean":float(total)/samples,"hits":injuries,"kills":g.kills-entry_kills}))
+					current+=1
+					crest=0
+					total=0
+					samples=0
+					injuries=0
 			population+=count
 			peak=maxi(count,peak)
 			if count==0: empty+=1
