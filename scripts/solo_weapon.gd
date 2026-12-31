@@ -18,8 +18,17 @@ var rapid_left:float=0.0
 var _count=0
 var _repeat_left=0.0
 var _repeat_manual=false
+var pin_foe=null
+var pin_count=0
+var _pin_left=0.0
+
+func _clear_pin():
+	pin_foe=null
+	pin_count=0
+	_pin_left=0.0
 
 func reset(g):
+	_clear_pin()
 	for b in bullets: _recycle(b)
 	bullets.clear()
 	ammo=0
@@ -53,6 +62,10 @@ func _crossbow(build,w,m):
 	w.volley=build.rank("volley")>0
 	w.star=build.rank("star")>0
 	w.moon=build.rank("moon")>0
+	w.pin=w.volley and build.rank("pin")>0
+	w.relay=w.volley and build.rank("relay")>0
+	w.crescent=w.moon and build.rank("crescent")>0
+	w.lance=w.moon and build.rank("lance")>0
 	w.arrow_slots=w.count*(2 if w.dual else 1)
 	if w.heavy:
 		w.damage*=m.heavy.damage
@@ -112,6 +125,10 @@ func refresh(g):
 	w.volley=false
 	w.star=false
 	w.moon=false
+	w.pin=false
+	w.relay=false
+	w.crescent=false
+	w.lance=false
 	w.return_damage=1.0
 	w.count=int(w.count)
 	if g.solo_id==0:
@@ -231,6 +248,16 @@ func _flight_flags(b,source):
 	b.return_damage=source.return_damage
 	b.returning=false
 	b.fork=false
+	# Only the main string earns a branch. Fans, secondary strings and
+	# recycled fragments must never build marks or multiply kill chains.
+	b.pin=false
+	b.relay=false
+	b.crescent=false
+	b.lance=false
+	b.charged=false
+	b.rapid=false
+	b.hops=0
+	b.charge_at=0.0
 
 func _launch(origin,dir,w,amount,skill,blast=null,barrel=0):
 	if bullets.size()>=rules.capacity: return
@@ -270,11 +297,18 @@ func _arrows(g,axis):
 	for i in (2 if profile.dual else 1):
 		var origin=g.hero+axis.orthogonal()*m.dual.offset*i
 		var amount=profile.damage*(m.dual.damage if i else 1.0)
-		_launch(origin,axis,profile,amount,false,null,i)
+		var main=_launch(origin,axis,profile,amount,false,null,i)
+		if i==0:
+			main.pin=profile.pin
+			main.relay=profile.relay
+			main.crescent=profile.crescent
+			main.lance=profile.lance
+			main.rapid=rapid_left>0
+			if main.lance: main.charge_at=profile.reach*m.lance.threshold
 		for pair in int(profile.count/2.0):
 			for side in [-1,1]:
 				var dir=axis.rotated(deg_to_rad((1+pair)*side*m.twin.spacing))
-				_launch(origin,dir,profile,amount*m.twin.side_damage,false,null,i)
+				_launch(origin,dir,profile,amount*m.twin.side_damage[pair],false,null,i)
 	g.solo_fire("shot",axis)
 
 func _bow_gap() -> float:
@@ -337,7 +371,13 @@ func auto_reach() -> float:
 # point-blank threat. Ricochets and mouse aim still use their own rules.
 func target_in_range(g,p,reach):
 	var first=g.nearest(p,reach)
-	if first==null or not first.has("surge") or first.get("leader",false): return first
+	if first==null or first.get("leader",false): return first
+	if pin_foe!=null and pin_foe.hp>0 and not is_same(pin_foe,first):
+		var lock=rules.mods.pin
+		var near=p.distance_to(first.p)
+		if near>lock.danger and p.distance_to(pin_foe.p)<minf(reach,near+lock.aim_margin):
+			return pin_foe
+	if not first.has("surge"): return first
 	var distance=p.distance_to(first.p)
 	if distance<2*(g.PLAYER_RADIUS+first.r): return first
 	var limit=minf(distance+rules.leader_bias,reach)
@@ -384,7 +424,7 @@ func cast(g) -> bool:
 	if g.solo_id==0:
 		if profile.moon:
 			for b in bullets:
-				if not b.returning: _recall(g,b)
+				if not b.returning: _recall(g,b,true)
 		if rapid_left<=0 and g.attack_cd>0:
 			if profile.volley: g.attack_cd=minf(g.attack_cd,profile.interval/profile.rapid_rate)
 			else: g.attack_cd/=profile.rapid_rate
@@ -487,7 +527,7 @@ func _fork(g,at,b):
 		var child=_child(at,b,dir,m.bounce.reach,b.r*m.split.radius,b.speed,b.damage*m.star.fork_damage,false)
 		child.bounce=int(m.star.fork_jumps)
 
-func _recall(g,b):
+func _recall(g,b,manual=false):
 	b.moon=true
 	b.returning=true
 	b.prev_pivot=b.pivot
@@ -497,7 +537,44 @@ func _recall(g,b):
 	b.speed*=rules.mods.moon.return_speed
 	b.left=b.p.distance_to(g.hero)*rules.mods.moon.return_limit
 	b.dir=b.p.direction_to(g.hero)
-	g.solo_fire("return",b.p)
+	if b.crescent:
+		var r=rules.mods.crescent
+		var strong=manual or b.rapid
+		b.r+=r.rapid_radius if strong else r.radius
+		b.push+=r.rapid_push if strong else r.push
+		g.solo_fire("crescent",b.p)
+	elif b.lance and b.charged:
+		b.r+=rules.mods.lance.radius
+		b.damage*=rules.mods.lance.recall_damage if manual else rules.mods.lance.damage
+		g.solo_fire("lance",b.p)
+	else: g.solo_fire("return",b.p)
+
+func _pin(g,b,foe) -> float:
+	var r=rules.mods.pin
+	if not is_same(foe,pin_foe):
+		pin_foe=foe
+		pin_count=0
+	pin_count+=1
+	_pin_left=r.window
+	if pin_count<(r.rapid_hits if b.rapid else r.hits): return 1.0
+	_clear_pin()
+	g.solo_fire("pin",foe.p)
+	return r.damage
+
+func _transfer(g,b,at) -> bool:
+	var r=rules.mods.relay
+	if b.hops>=(r.rapid_hops if b.rapid else r.hops): return false
+	var next=g.nearest(at,r.reach,b.seen)
+	if next==null: return false
+	if b.hops==0: b.damage*=r.damage
+	b.hops+=1
+	b.prev_pivot=b.pivot
+	b.pivot=at
+	b.p=at
+	if next.p!=at: b.dir=at.direction_to(next.p)
+	b.left=r.reach
+	g.solo_fire("relay",at)
+	return true
 
 func _contact(g,b,foe) -> bool:
 	var at=foe.p
@@ -508,11 +585,22 @@ func _contact(g,b,foe) -> bool:
 	if b.close and at.distance_squared_to(b.origin)<=rules.mods.sawed.near**2:
 		amount*=rules.mods.sawed.damage
 	var source="shard" if b.shard else ("skill" if b.skill else "shot")
-	g.solo_hit(foe,amount,crit,b.dir,b.push,source)
+	if b.pin and b.seen.size()==1: amount*=_pin(g,b,foe)
+	var impact=b.dir
+	if b.crescent and b.returning:
+		# A defensive sweep knocks enemies away from the hunter, even
+		# after a sidestep has changed the direction of the return path.
+		impact=g.hero.direction_to(at) if at!=g.hero else -b.dir
+	g.solo_hit(foe,amount,crit,impact,b.push,source)
+	if pin_foe!=null and pin_foe.hp<=0: _clear_pin()
 	if b.explosive and not b.blast.spent: _blast(g,b,at)
 	if b.fork: _fork(g,at,b)
 	if b.split: _fragment(at,b)
-	if b.moon: return true
+	if b.moon:
+		if b.crescent and not b.returning and b.seen.size()==1:
+			b.left=minf(b.left,rules.mods.crescent.overrun)
+		return true
+	if b.relay and foe.hp<=0 and _transfer(g,b,at): return true
 	if b.star and b.pierce>0 and not b.fragment:
 		# Let the original arrow bounce immediately. One straight remnant
 		# inherits the unused flight distance and all piercing ranks.
@@ -542,7 +630,9 @@ func _advance(g,b,dt) -> bool:
 	if not b.moon: return _fly(g,b,dt)
 	if not b.returning:
 		var outward=minf(dt,b.left/b.speed)
+		var start=b.p
 		if _fly(g,b,outward): return true
+		if b.crescent: outward=minf(outward,start.distance_to(b.p)/b.speed)
 		_recall(g,b)
 		dt-=outward
 	# Follow the hunter's moving position without crossing through it.
@@ -571,6 +661,8 @@ func _fly(g,b,dt) -> bool:
 				first=enemy
 		var step=length if first==null else maxf(0,depth)
 		b.p+=b.dir*step
+		if b.lance and not b.charged and not b.returning:
+			b.charged=b.origin.distance_squared_to(b.p)+EPS>=b.charge_at*b.charge_at
 		b.left-=step
 		travel-=step
 		if first==null: break
@@ -578,6 +670,9 @@ func _fly(g,b,dt) -> bool:
 	return b.left>EPS
 
 func tick(g,dt):
+	if pin_foe!=null:
+		_pin_left-=dt
+		if _pin_left<=0 or pin_foe.hp<=0: _clear_pin()
 	if rapid_left>0:
 		rapid_left=maxf(0,rapid_left-dt)
 		if rapid_left<=EPS:

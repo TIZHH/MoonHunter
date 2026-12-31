@@ -487,6 +487,11 @@ func preview_bow(g,w,center:Vector2):
 func preview_arrow(g,b,p:Vector2,trail:float):
 	_bows.arrow(g,b,p,clampf(b.r*0.76,2,6),trail,true)
 
+func preview_branch(g,weapon,origin,scale_px,kind,at,age):
+	if weapon.pin_foe!=null:
+		_bows.focus(g,weapon,(origin+weapon.pin_foe.p*scale_px).round(),13)
+	if age<1: _bows.branch_hit(g,kind,(origin+at*scale_px).round(),age)
+
 func reset():
 	_pool.append_array(_live)
 	_live.clear()
@@ -501,7 +506,7 @@ func reset():
 
 func _emit(kind,p,dir,life):
 	if _live.size()>=LIMIT:
-		if kind not in ["critical","headshot","burst","shock","rapid"]: return null
+		if kind not in ["critical","headshot","burst","shock","rapid","pin"]: return null
 		_pool.append(_live.pop_front())
 	var f=_pool.pop_back() if not _pool.is_empty() else {}
 	f.kind=kind
@@ -551,6 +556,9 @@ func shoot(g,kind:String,dir:Vector2):
 			var f=_emit("rapid",g.hero,Vector2.ZERO,0.38)
 			f.hue=_bows.hue(w)
 			f.strength=-1.0 if w.moon else 1.0
+		"pin","relay","crescent","lance":
+			if kind=="pin" or not g.subtle:
+				_emit(kind,dir,Vector2.ZERO,0.22 if kind=="pin" else 0.16)
 		"ricochet","return":
 			# For turns the event carries a contact point, not an aim vector.
 			if g.subtle: return
@@ -731,6 +739,8 @@ func _particle(g,f):
 	var t=f.age/f.life
 	var p:Vector2=f.p
 	match f.kind:
+		"pin","relay","crescent","lance":
+			_bows.branch_hit(g,f.kind,p,t)
 		"burst":
 			_burst(g,p,f.strength,t)
 		"restore":
@@ -867,3 +877,6 @@ func draw_shots(g):
 			continue
 		_bows.arrow(g,bullet,bullet.p.round(),r,bullet.p.distance_to(bullet.pivot))
 	for f in _live: _particle(g,f)
+	var marked=g.firearm.pin_foe
+	if marked!=null and marked.hp>0:
+		_bows.focus(g,g.firearm,marked.p.round(),marked.r)

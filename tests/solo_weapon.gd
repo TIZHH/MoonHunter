@@ -408,7 +408,42 @@ func moon():
 	gun.shoot(self,true)
 	check(gun.bullets.all(func(b):return not b.moon and not b.returning and not b.star and not b.volley and b.pivot==hero and b.seen.is_empty()),"no arrow state in reused shells")
 
+# Opt-in fixed range. Four gold picks per loadout, no crit, E or blue
+# upgrades. Allow shots already fired to finish after the firing window.
+func range_report():
+	for form in ["volley","moon","star"]:
+		var paths=["pin","relay"] if form=="volley" else ["crescent","lance"]
+		var kits=[{form:1,"twin":3}]
+		if form!="star":
+			for branch in paths:
+				kits.append({form:1,branch:1,"twin":2})
+				kits.append({form:1,branch:1,"heavy":1,"repeater":1})
+		for kit in kits:
+			setup(0,kit)
+			var boss=target(240)
+			cadence(240)
+			for i in 120: advance(DT)
+			var single=1000-boss.hp
+			setup(0,kit)
+			for x in [140,230,320]:
+				for y in [0,-56,56,-112,112]:
+					target(x,y).hp=18.0
+			for frame in 240:
+				attack_cd-=DT
+				if attack_cd<=0:
+					var next=nearest(hero,gun.auto_reach())
+					if next!=null: aim=hero.direction_to(next.p)
+					attack_cd=gun.shoot(self,false)+maxf(-DT,attack_cd)
+				gun.tick(self,DT)
+			for i in 120: advance(DT)
+			var dead=enemies.filter(func(e): return e.hp<=0).size()
+			print("RANGE ",kit,"  single ",snappedf(single,0.1),"  group ",dead,"/15")
+
 func _initialize():
+	if "range" in OS.get_cmdline_user_args():
+		range_report()
+		quit()
+		return
 	timing()
 	shotgun()
 	extended_magazine()

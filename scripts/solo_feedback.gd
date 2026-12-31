@@ -6,6 +6,7 @@ const LIMIT=14
 const LIFE=0.46
 const MERGE=0.065
 const TINT={"storm":Color("71eeff"),"slug":Color("ffdb72"),"blast":Color("ff955b"),
+	"pin":Color("ff9151"),"relay":Color("70ffab"),"crescent":Color("54f6ed"),"lance":Color("ca91ff"),
 	"volley":Color("ffce54"),"star":Color("63dfff"),"moon":Color("dbcaff")}
 const TIER_NAMES={"stat":"属性提升","mod":"小强化","form":"大强化"}
 const TIER_COLORS={"stat":Color("7cdcff"),"mod":Color("65edbf"),"form":Color("ffca63")}
@@ -18,6 +19,7 @@ var tier=""
 var _message=""
 var _detail=""
 var _icon=""
+var _branch=false
 
 func _free(i):
 	var entry=_live[i]
@@ -102,6 +104,7 @@ func draw_hits(g):
 
 func upgrade(g,card):
 	tier=g.build.tier(card)
+	_branch=card.get("branch",false)
 	_icon=card.id
 	_message=card.name
 	_detail=""
@@ -110,7 +113,8 @@ func upgrade(g,card):
 			notice=1.25
 			_detail="→  "+g.stat_value(card.id)
 		"mod":
-			notice=1.5
+			notice=2.1 if _branch else 1.5
+			if _branch: _detail=g.ui.choice.ModValue.describe(g,card,g.firearm.profile)
 			if card.limit>1: _message+="   %d / %d"%[g.build.rank(card.id),card.limit]
 		"form":
 			notice=2.1
@@ -120,6 +124,12 @@ func upgrade(g,card):
 # 22×18 pixel silhouettes also distinguish the tiers without relying on hue.
 static func badge(g,key,p,tint):
 	match key:
+		"branch":
+			for side in [-1,1]:
+				for step in 4:
+					g.draw_rect(Rect2(p.x-2+side*step*3,p.y-step*3,4,5),tint)
+				g.diamond(p+Vector2(side*9,-8),5,tint)
+			g.draw_rect(Rect2(p.x-2,p.y+3,4,8),tint)
 		"stat":
 			for i in range(-4,5):
 				var half=9-absi(i)*2
@@ -141,7 +151,7 @@ func draw_notice(g,center=640,compact=false):
 	if tier=="": return
 	# Keep the short variant in the right gutter during a timed objective.
 	var fade=minf(1.0,notice*4.0)
-	var hue=Color(TIER_COLORS[tier],fade)
+	var hue=Color(TINT[_icon] if _branch else TIER_COLORS[tier],fade)
 	var detail="" if compact else _detail
 	var title_w=ceilf(g.heavy.get_string_size(_message,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x)
 	var extra=0.0 if detail=="" else 16+ceilf(g.heavy.get_string_size(detail,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x)
@@ -154,8 +164,8 @@ func draw_notice(g,center=640,compact=false):
 		g.draw_rect(Rect2(left,650,width,2),hue)
 		g.draw_rect(Rect2(left,696,width,2),hue)
 		g.draw_rect(Rect2(left+width-4,650,4,48),hue)
-	badge(g,tier,Vector2(left+28,674),hue)
-	g.label(TIER_NAMES[tier],left+49,680,17,hue,true)
+	badge(g,"branch" if _branch else tier,Vector2(left+28,674),hue)
+	g.label("武器专精" if _branch else TIER_NAMES[tier],left+49,680,17,hue,true)
 	g.sprite(g.ui.choice._stamp(_icon),Vector2(left+164,674),2,Color(1,1,1,fade))
 	g.label(_message,left+191,681,19,Color(g.WHITE,fade),true)
 	if detail!="": g.label(detail,left+207+title_w,680,17,hue,true)

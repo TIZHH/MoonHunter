@@ -49,6 +49,10 @@ func _weapon_name(g):
 	var forms=[]
 	for id in g.build.path_rules().forms:
 		if g.build.rank(id)>0: forms.append(g.build.catalog[id].name)
+	if g.solo_id==0:
+		for key in g.build.ranks:
+			if g.build.catalog[key].get("branch",false):
+				return forms[0]+" · "+g.build.catalog[key].name
 	return g.firearm.profile.name if forms.is_empty() else " + ".join(forms)
 
 func _title(g):
@@ -103,13 +107,15 @@ func _hud(g):
 	elif objective: return
 	elif g.elapsed<9 and n.level==1:
 		g.draw_rect(Rect2(384,651,512,42),DARK)
-		g.mid("WASD  移动      E / 右键  "+g.firearm.profile.skill+"      I  属性",640,679,17,g.WHITE)
+		var skill=status.SKILLS.get(status.skill_icon(g),g.firearm.profile.skill)
+		g.mid("WASD  移动      E / 右键  "+skill+"      I  属性",640,679,17,g.WHITE)
 	elif n.pending+n.gold>0: g.mid("稍后选择强化",640,681,18,g.GOLD,true)
 
 func _recap(g):
 	var gun=g.firearm.profile
 	g.solo_art.draw_portrait(g,g.solo_id,Vector2(395,197),3)
-	g.mid(g.run_rules.hunters[g.solo_id]+"    "+gun.name,395,319,24,g.WHITE,true)
+	var name=_weapon_name(g) if g.solo_id==0 else gun.name
+	g.mid(g.run_rules.hunters[g.solo_id]+"    "+name,395,319,24,g.WHITE,true)
 	var rate="%.1f × %d    /    %.2f 秒"%[gun.damage,gun.count,gun.interval]
 	if g.solo_id==1: rate+="    装弹 %.2f 秒"%gun.reload
 	else:
@@ -119,8 +125,12 @@ func _recap(g):
 	g.mid("等级 %d     击杀 %d     %s"%[g.night.level,g.kills,g.night_art._clock(g.elapsed)],395,381,17,g.PALE)
 	var forms=[]
 	var mods=[]
+	var branch=null
 	for k in g.build.ranks:
 		var card=g.build.catalog[k]
+		if card.get("branch",false):
+			branch=card
+			continue
 		match g.build.tier(card):
 			"form": forms.append(card)
 			"mod": mods.append(card.name+(" ×%d"%g.build.rank(k) if g.build.rank(k)>1 else ""))
@@ -136,7 +146,12 @@ func _recap(g):
 			var width=g.heavy.get_string_size(card.name,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x
 			g.sprite(choice._stamp(card.id),Vector2(x-width/2-7,450),2)
 			g.mid(card.name,x+17,456,18,g.WHITE,true)
-		if g.solo_id==0: g.mid(forms[0].skill,395,483,16,choice.COLORS[forms[0].id])
+		if branch!=null:
+			var tint=choice.COLORS[branch.id]
+			var value=choice.ModValue.describe(g,branch,gun)
+			choice.Feedback.badge(g,"branch",Vector2(219,478),tint)
+			g.mid(branch.name+"    "+value,407,483,16,tint,true)
+		elif g.solo_id==0: g.mid(forms[0].skill,395,483,16,choice.COLORS[forms[0].id])
 	_recap_band(g,"mod",510)
 	if mods.is_empty(): g.mid("拾取金星改装武器",395,553,17,g.PALE)
 	for row in ceili(mods.size()/3.0):

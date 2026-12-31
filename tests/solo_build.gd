@@ -105,6 +105,43 @@ func _ranger():
 	for i in 17: _check(critical.apply("crit"),"raise crit chance")
 	_check(not critical.apply("crit"),"no wasted pick after 100%")
 
+func _branches():
+	var paths={"volley":["pin","relay"],"moon":["crescent","lance"]}
+	for form in paths:
+		var pair=paths[form]
+		var b=Build.new()
+		b.reset(0,180)
+		for key in ["headshot","heavy",form]: _check(b.apply(key),"prepare "+form)
+		var legacy=b.snapshot()
+		var ids=_ids(b.offer(true))
+		var plain=ids.filter(func(key): return not b.catalog[key].get("branch",false))
+		_check(pair.all(func(key): return key in ids) and plain.size()==1,"two paths and one ordinary mod")
+		if plain.is_empty(): continue
+		var draft=b.snapshot()
+		for key in pair:
+			var copy=Build.new()
+			_check(copy.restore(0,draft) and _ids(copy.offer(true))==ids,"same fourth star on resume")
+			var other=pair[1-pair.find(key)]
+			_check(copy.apply(key) and not copy.apply(other),"commit to one branch")
+			_check(_ids(copy.offer(true)).all(func(k): return not copy.catalog[k].get("branch",false)),"no further branches")
+			var bad=copy.snapshot()
+			bad.ranks.erase(form)
+			bad.ranks.star=1
+			_check(not b.restore(0,bad),"reject branch on another bow")
+			bad=copy.snapshot()
+			bad.ranks[other]=1
+			bad.deals[1]+=1
+			_check(not b.restore(0,bad),"reject conflicting branches")
+		_check(b.apply(plain[0]),"postpone specialization")
+		var again=_ids(b.offer(true))
+		_check(pair.any(func(key): return key in again),"skipping cannot lose both branches")
+		# A 0.179 loadout past the fourth star has no branch deal history.
+		legacy.ranks.twin=1
+		legacy.deals[1]+=1
+		_check(b.restore(0,legacy),"old evolved bow")
+		var catch_up=_ids(b.offer(true))
+		_check(pair.all(func(key): return key in catch_up),"old save gets both choices")
+
 func _wolf():
 	var w=Build.rules.wolf
 	for seed_id in 6:
@@ -151,6 +188,7 @@ func _initialize():
 	_weapon(0)
 	_weapon(1)
 	_ranger()
+	_branches()
 	_wolf()
 	_limits()
 	print("solo build failures: ",failures)

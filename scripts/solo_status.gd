@@ -46,21 +46,19 @@ func _meter(g,x,tint,ratio):
 	for i in range(1,5):
 		g.draw_rect(Rect2(x+roundf(i*width/5.0),40,2,10),Color(INK,0.43))
 
+const SKILLS={"pin":"重击连射","relay":"逐猎连射","crescent":"月刃召回","lance":"远月召回",
+	"volley":"连续射击","star":"星跃速射","moon":"召回速射"}
+
+func skill_icon(g):
+	if g.solo_id==1: return "shock"
+	for id in SKILLS:
+		if g.firearm.profile[id]: return id
+	return "rush"
+
 func _skill(g):
 	var weapon=g.firearm.profile
-	var icon="shock"
-	var title=weapon.skill
-	if g.solo_id==0:
-		icon="rush"
-		if weapon.volley:
-			icon="volley"
-			title="连续射击"
-		elif weapon.star:
-			icon="star"
-			title="星跃速射"
-		elif weapon.moon:
-			icon="moon"
-			title="召回速射"
+	var icon=skill_icon(g)
+	var title=SKILLS.get(icon,weapon.skill)
 	var at=Vector2(958,34)
 	var ready=g.card_cd<=0
 	var hue=g.MINT if ready else CYAN
@@ -84,6 +82,9 @@ func _skill(g):
 	g.mid("E",1025,42,20,INK if ready else g.PALE,true)
 	g.label(title,1056,29,17,g.WHITE,true)
 	var state="就绪" if ready else "%.1fs"%(ceilf(g.card_cd*10)/10.0)
+	if ready and weapon.lance and g.firearm.bullets.any(func(b): return b.charged and not b.returning):
+		state="蓄满"
+		hue=g.GOLD
 	g.label(state,1056,55,19,hue,true)
 
 func hud(g):

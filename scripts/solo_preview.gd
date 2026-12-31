@@ -1,6 +1,6 @@
 extends RefCounted
 
-# Silent tabletop range. The real simulator runs against immortal dummies
+# Silent tabletop range. The real simulator runs against independent dummies
 # with a copy of the pending build. No calls reach the player's RNG or loot.
 const STEP=1.0/60
 var build=preload("res://scripts/solo_build.gd").new()
@@ -24,6 +24,10 @@ var _still=false
 var _time=0.0
 var _crossing=0.0
 var _show_crit=false
+var _effect=""
+var _point=Vector2.ZERO
+var _age=1.0
+var _relay_targets=false
 
 func setup(g,card):
 	solo_id=g.solo_id
@@ -52,7 +56,8 @@ func setup(g,card):
 
 func _bow_setup(card):
 	var w=firearm.profile
-	var span=minf(w.reach,540.0) if w.star else w.reach
+	_relay_targets=card.id=="relay"
+	var span=minf(w.reach,540.0) if w.star or _relay_targets else w.reach
 	_scale=198.0/span
 	_crossing=span/w.speed
 	_speed=0.72
@@ -60,7 +65,15 @@ func _bow_setup(card):
 	var pose=0.54
 	if card.id=="repeater": firearm._count=int(firearm.rules.mods.repeater.every)-1
 	_show_crit=card.id=="headshot"
-	if w.star:
+	if card.id=="pin":
+		sites=[Vector2(0.62,0)]
+	elif _relay_targets:
+		sites=[Vector2(0.34,0),Vector2(0.56,-0.16),Vector2(0.87,0.065)]
+	elif card.id=="crescent":
+		sites=[Vector2(0.45,0),Vector2(0.25,0.068)]
+	elif card.id=="lance":
+		sites=[Vector2(0.34,0),Vector2(0.55,0),Vector2(0.74,0.065)]
+	elif w.star:
 		sites=[Vector2(0.34,0),Vector2(0.52,-0.155),Vector2(0.72,0.14),Vector2(0.93,-0.11)]
 		pose=0.95
 	elif w.moon:
@@ -81,29 +94,53 @@ func _bow_setup(card):
 				break
 		pose=0.8 if not w.star and not w.moon else 0.43
 	for site in sites:
-		enemies.append({"p":site*span,"hp":999,"r":13.0,"hit":0.0})
+		enemies.append({"p":site*span,"hp":1 if _relay_targets else 999,"r":13.0,"hit":0.0})
+	if card.id in ["pin","relay","crescent","lance"]:
+		# Pick the representative frame from actual contact or turn events.
+		# Heavy bolts, haste and feathers can all change the timing.
+		for i in ceili((_crossing+w.interval+0.15)/STEP):
+			_step()
+			if w.pin and firearm.pin_count>=int(firearm.rules.mods.pin.hits)-1:
+				# Two lit notches and the third incoming bolt explain the
+				# trigger better than freezing on an unmarked explosion.
+				return
+			if _effect==card.id: break
+		var pause=_crossing*(0.135 if _relay_targets else (0.20 if w.lance else 0.10))
+		for i in maxi(1,roundi(pause/STEP)): _step()
+		return
 	for i in maxi(1,roundi(pose*_crossing/STEP)): _step()
 
 func nearest(p,limit,skip=[]):
 	var found=null
 	for e in enemies:
-		if e in skip: continue
+		if e.hp<=0 or e in skip: continue
 		var distance=p.distance_to(e.p)
 		if distance<limit:
 			found=e
 			limit=distance
 	return found
 
-func solo_fire(kind,_dir):
+func solo_fire(kind,dir):
 	if kind=="shot": _flash=0.10
+	if kind in ["pin","relay","crescent","lance"]:
+		_effect=kind
+		_point=dir
+		_age=0.0
 
 func solo_blast(at,radius):
 	_at=at
 	_blast=0.22
 	_blast_size=radius
 
-func solo_hit(foe,_amount,crit,_dir,_push,_source):
+func solo_hit(foe,amount,crit,dir,push,_source):
 	foe.hit=0.16
+	if firearm.profile.crescent and push>0:
+		# The full-size sweep pushes away from the hunter. Show the same
+		# direction on a spring-mounted target within the preview frame.
+		foe.kick=dir*minf(22,push*_scale)
+	if _relay_targets:
+		foe.hp-=amount
+		if foe.hp<=0: foe.revive=0.46
 	if _show_crit and crit: foe.flash=0.21
 
 func _step():
@@ -111,11 +148,17 @@ func _step():
 		# Shift the shooter sideways during flight so the return visibly
 		# sweeps a second lane. Subsequent shots keep their original aim.
 		_time+=STEP
-		hero.y=(1.0-cos(_time/_crossing*PI))*12.5/_scale
+		var shift=5.0 if firearm.profile.crescent else 12.5
+		hero.y=(1.0-cos(_time/_crossing*PI))*shift/_scale
 	_flash=maxf(0,_flash-STEP)
 	_blast=maxf(0,_blast-STEP)
+	_age+=STEP/0.22
 	for e in enemies:
 		e.hit=maxf(0,e.hit-STEP)
+		if e.has("kick") and e.hit==0: e.erase("kick")
+		if _relay_targets and e.hp<=0:
+			e.revive-=STEP
+			if e.revive<=0: e.hp=1
 		if e.has("flash"): e.flash=maxf(0,e.flash-STEP)
 	if _restart>=0:
 		_restart-=STEP
@@ -144,6 +187,10 @@ func draw(g,x,tint):
 	g.draw_dashed_line(origin+Vector2(0,3),origin+Vector2(208,3),Color(tint,0.16),2,5)
 	for e in enemies:
 		var p=(origin+e.p*_scale).round()
+		if _relay_targets and e.hp<=0:
+			g.sprite(g.mobs[0],p,2,Color(0.7,1,0.86,0.23))
+			continue
+		if e.has("kick"): p+=(e.kick*sin(PI*e.hit/0.16)).round()
 		g.sprite(g.mobs[0],p+Vector2.RIGHT*roundf(32*e.hit),2,Color.WHITE if e.hit<=0 else Color(1,0.48,0.31))
 		if e.hit>0: g.draw_arc(p,17-e.hit*30,-1.25,1.25,7,Color(tint,e.hit*5),3)
 		if e.get("flash",0)>0:
@@ -167,6 +214,9 @@ func draw(g,x,tint):
 			if b.star and b.pivot!=b.origin:
 				g.draw_line(origin+b.prev_pivot*_scale,pivot,Color("68cfffad"),2)
 				g.draw_line(pivot,pos,Color("68cfffad"),2)
+			elif b.relay and b.hops>0:
+				g.draw_line(origin+b.prev_pivot*_scale,pivot,Color("70ffabbb"),3)
+				g.draw_line(pivot,pos,Color("70ffabbb"),3)
 			g.solo_art.preview_arrow(g,b,pos,minf(30.0,pos.distance_to(pivot)))
 			continue
 		var p=(origin+delta).round()+Vector2(0,b.barrel*3)
@@ -176,6 +226,7 @@ func draw(g,x,tint):
 		g.draw_line(p-b.dir*length,p,Color(color,0.66),width+1)
 		g.diamond(p,width+1,color)
 		g.diamond(p,maxf(1,width-1),g.WHITE)
+	if solo_id==0: g.solo_art.preview_branch(g,firearm,origin,_scale,_effect,_point,_age)
 	origin+=hero*_scale
 	var muzzle=(origin-Vector2(39+_flash*60,0)).round()
 	if solo_id==0: g.solo_art.preview_bow(g,w,muzzle)

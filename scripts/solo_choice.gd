@@ -5,6 +5,7 @@ const Feedback=preload("res://scripts/solo_feedback.gd")
 const ModValue=preload("res://scripts/solo_mod_value.gd")
 const Build=preload("res://scripts/solo_build.gd")
 const COLORS=Feedback.TINT
+const BRANCH=Color("c7adff")
 var previews={}
 var changes={}
 
@@ -36,7 +37,17 @@ func advance(dt):
 func _mod_tip(g,card,original):
 	if g.solo_id==0:
 		var w=g.firearm.profile
+		var m=Build.Weapon.rules.mods
 		match card.id:
+			"twin":
+				var pair=g.build.rank("twin")
+				return original+"，新箭每支造成 %d%% 伤害"%roundi(100*m.twin.side_damage[pair])
+			"pin":
+				return original+"，间隔不超 %.2f 秒   重击 ×%.1f"%[m.pin.window,m.pin.damage]
+			"relay":
+				return original+"，转向后伤害 ×%.2f"%m.relay.damage
+			"lance":
+				return original+"，自动回程变宽   伤害 ×%.1f"%m.lance.damage
 			"pierce":
 				if w.moon: return "箭矢已经穿透，回程伤害提高 20%"
 				if w.star: return "弹射时留下直行箭，向前再打 %d 名敌人"%(g.build.rank("pierce")+1)
@@ -75,6 +86,26 @@ const PAL={
 const GROUPS={"进攻":Color("ff9c8c"),"专精":Color("7cdcff"),"生存":Color("7ce3bf")}
 
 const ICONS={
+	"pin":[
+		"......oooooo....","....ooyyyyyyoo..","...oyyo....oyyo.","..oyy..oooo..oyo",
+		"..oy..oyyyyo..yo",".oyo.oyowwoy.ooy","oryoooywwwiyo.oy",".rywwwiwwwiyo.oy",
+		"oryoooywwwiyo.oy",".oyo.oyowwoy.ooy","..oy..oyyyyo..yo","..oyy..oooo..oyo",
+		"...oyyo....oyyo.","....ooyyyyyyoo..","......oooooo...."],
+	"relay":[
+		"..........mmmmmm","...........miwmm","..........miiwwm","....i....miim.mm",
+		"...imi..miim...m","..imimmiimm.....","...imiiimm......","....igmmm.......",
+		"......gmm.......",".......gmmg.....",".......gimmg....","......gmiimm....",
+		".....gmiimg.....","m...gmiimg......","mgggmiimg.......",".mmimgg........."],
+	"crescent":[
+		"..........ttii..",".......ttiii....",".....ttiwwt.....","....tiwwii......",
+		"...tiwwit.......","..tiwwit...mm...",".tiwwit...mm....",".tiwwi...mmmmmmm",
+		".tiwwi...mmmmmmm",".tiwwit...mm....","..tiwwit...mm...","...tiwwit.......",
+		"....tiwwii......",".....ttiwwt.....",".......ttiii....","..........ttii.."],
+	"lance":[
+		"...............w",".........jjjjjwy","...........jjwiy",".......j..jjwiiy",
+		"........jjjwiijy","......j.jjwiijj.",".......jjwiijjj.",".....jjjwiij.j..",
+		"...j..jwiij.....",".....jwiijj.....","..j.jwiij..j....","...jwiij........",
+		"..jwiij..j......",".jwiij..........",".iiij...........",".kj............."],
 	"volley":[
 		".....y..........",".....wy.........","....owy...y.....","....owyyo.wy....",
 		"...oowwyo.wwy...","..oywyyyo..wwy..",".oywyyyo..oywwy.","oywyyyo..oyyywwy",
@@ -320,16 +351,17 @@ func _flare(g,x,y,c):
 	g.draw_rect(Rect2(x-1,y-6,2,12),c)
 	g.draw_rect(Rect2(x-2,y-2,4,4),c)
 
-func _frame(g,r,tier,lit):
-	var hue=Feedback.TIER_COLORS[tier]
+func _frame(g,r,tier,lit,branch):
+	var hue=BRANCH if branch else Feedback.TIER_COLORS[tier]
 	var gold=tier=="form"
 	var x=r.get_center().x
 	var y=r.position.y
 	var bottom=r.end.y
 	var face={"stat":Color("101e39"),"mod":Color("0c2534"),"form":Color("251d36")}[tier]
+	if branch: face=Color("211d40")
 	if lit: face=face.lightened(0.045)
 	_plate(g,Rect2(r.position+Vector2(0,8),r.size),INK)
-	_plate(g,r,hue if gold or lit else hue.darkened(0.43))
+	_plate(g,r,hue if gold or branch or lit else hue.darkened(0.43))
 	_plate(g,r.grow(-3),face)
 	# The silhouette and badge stay the same whether the card has focus or
 	# not. White brackets always denote the current keyboard choice.
@@ -344,6 +376,11 @@ func _frame(g,r,tier,lit):
 				var v=Vector2(x+side*(81+j*16),y+15-j*4)
 				g.draw_rect(Rect2(v.x-6,v.y-2,12,4),hue)
 				g.diamond(v+Vector2(side*5,-2),3,hue)
+	elif branch:
+		for side in [-1,1]:
+			var at=Vector2(x+side*161,290)
+			g.diamond(at,8,hue)
+			g.diamond(at,4,face)
 	elif tier=="mod":
 		for side in [-1,1]:
 			for j in 3:
@@ -365,6 +402,11 @@ func _badge(g,x,card,tier,i,lit):
 	var keycap=g.WHITE if lit else INK
 	_plate(g,Rect2(x-150,y-17,34,34),keycap)
 	g.mid(str(i+1),x-133,y+7,20,INK if lit else g.PALE,true)
+	if card.get("branch",false):
+		Feedback.badge(g,"branch",Vector2(x-30,y),BRANCH)
+		g.mid("专精",x+12,y+7,20,BRANCH,true)
+		g.mid(card.style,x+120,y+6,17,COLORS[card.id],true)
+		return
 	if tier=="stat":
 		Feedback.badge(g,tier,Vector2(x-43,y),hue)
 		g.mid(label,x+13,y+6,17,hue,true)
@@ -437,15 +479,16 @@ func _card(g,i):
 	if tier=="form": r=Rect2(x-172,160,344,410)
 	g.click_area(r,"pick",i)
 	var lit=g.night.focus==i
-	var hue=Feedback.TIER_COLORS[tier]
+	var branch=card.get("branch",false)
+	var hue=BRANCH if branch else Feedback.TIER_COLORS[tier]
 	var accent=COLORS.get(card.id,hue)
-	_frame(g,r,tier,lit)
+	_frame(g,r,tier,lit,branch)
 	_badge(g,x,card,tier,i,lit)
 	_art(g,x,card,tier,accent)
 	if previews.has(card.id):
 		var width=g.heavy.get_string_size(card.name,HORIZONTAL_ALIGNMENT_LEFT,-1,29).x
 		g.sprite(_stamp(card.id),Vector2(x-width/2-6,377),2)
-		g.mid(card.name,x+24,388,29,accent if tier=="form" else g.WHITE,true)
+		g.mid(card.name,x+24,388,29,accent if tier=="form" or branch else g.WHITE,true)
 	else:
 		g.mid(card.name,x,388,29,g.WHITE,true)
 	match tier:
@@ -484,6 +527,10 @@ func _header(g):
 			title=hunter+" · 选择强化"
 			var has_form=g.options.any(func(c): return Build.tier(c)=="form")
 			sub="选大强化可叠加形态并立即重置 E" if has_form else "选择武器改装或属性提升"
+	if g.options.any(func(c): return c.get("branch",false)):
+		title=g.ui._weapon_name(g)+" · 专精"
+		sub="本局只能选一种专精    先选其他强化，下次仍可选"
+		tint=BRANCH
 	var edge=g.heavy.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,37).x*0.5+36
 	for side in [-1,1]:
 		var start=Vector2(640+side*edge,84)

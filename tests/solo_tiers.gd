@@ -82,7 +82,7 @@ func fallback():
 	# Fill the bow except for one feather. Gold now offers a mod and two
 	# stat cards, then three stat cards even though the pickup is still gold.
 	g.begin_run(0,176)
-	for key in ["twin","twin","volley"]: check(g.build.apply(key),"setup "+key)
+	for key in ["twin","twin","volley","pin"]: check(g.build.apply(key),"setup "+key)
 	for card in g.build.catalog.values():
 		if card.has("step") or card.get("legacy",false) or card.get("evolution",false) or card.has("requires"): continue
 		var limit=card.limit-int(card.id=="feather")
@@ -98,7 +98,7 @@ func fallback():
 	check(g.night.gold==0 and g.night.pending==0,"consumed one gold reward")
 
 func comparisons():
-	for setup in [[],["twin","heavy","moon"],["twin","heavy","star"],["clip","quick_reload","slug","storm","blast"]]:
+	for setup in [[],["twin","heavy","volley"],["twin","heavy","moon"],["twin","heavy","star"],["clip","quick_reload","slug","storm","blast"]]:
 		for hunter in 2:
 			if not setup.is_empty() and (hunter==1)!=("slug" in setup): continue
 			g.begin_run(hunter,1751)

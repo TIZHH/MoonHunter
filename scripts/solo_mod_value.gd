@@ -21,6 +21,15 @@ static func describe(g,card,after=null) -> String:
 	var w=g.firearm.profile
 	var m=Weapon.rules.mods
 	match card.id:
+		"pin":
+			return "重击所需   %d 箭 → E 时 %d 箭"%[m.pin.hits,m.pin.rapid_hits]
+		"relay":
+			return "最多转向   %d 次 → E 时 %d 次"%[m.relay.hops,m.relay.rapid_hops]
+		"crescent":
+			return "E  刃更宽   击退 %d → %d"%[m.crescent.push,m.crescent.rapid_push]
+		"lance":
+			var hit=w.damage*w.return_damage
+			return "E 早收 %.1f → 蓄满 %.1f"%[hit,hit*m.lance.recall_damage]
 		"twin","dual":
 			return _change("每次齐射",w.arrow_slots,after.arrow_slots,"%d 支")
 		"repeater":

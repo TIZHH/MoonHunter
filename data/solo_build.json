@@ -39,7 +39,7 @@
   ],
   "weapons": [
     [
-      {"id":"twin", "name":"多重箭", "tip":"两侧各多射 1 支箭，每支造成 45% 伤害", "limit":3, "weight":13},
+      {"id":"twin", "name":"多重箭", "tip":"两侧各多射 1 支箭", "limit":3, "weight":13},
       {"id":"repeater", "name":"连发机构", "tip":"每射 3 轮，额外连射 1 轮", "limit":1, "weight":11},
       {"id":"heavy", "name":"巨箭", "tip":"箭矢变大，伤害 +80%  间隔 +30%", "limit":1, "weight":10},
       {"id":"pierce", "name":"穿甲箭", "tip":"箭矢可再穿过 1 名敌人", "limit":3, "weight":10, "after":2},
@@ -50,6 +50,10 @@
       {"id":"volley", "name":"追猎连弩", "tip":"连续射出 3 箭，自动追猎", "trade":"每箭伤害减半   间隔 -10%", "skill":"E  三连射变持续连射", "limit":1, "weight":9, "after":2, "evolution":true},
       {"id":"star", "name":"星跃弩", "tip":"命中后向附近弹射 3 次", "trade":"弹射伤害为原来的 75%", "skill":"E  首次命中分出 2 支弹射箭", "limit":1, "weight":9, "after":2, "evolution":true},
       {"id":"moon", "name":"回月弩", "tip":"穿透敌人，飞回你的位置", "trade":"去回各造成 80% 伤害", "skill":"E  立即收回所有箭并速射", "limit":1, "weight":9, "after":2, "evolution":true},
+      {"id":"pin", "name":"定点重击", "tip":"主箭连续命中同一目标", "branch":true, "style":"集火", "requires":"volley", "excludes":"relay", "after":3, "limit":1, "weight":10},
+      {"id":"relay", "name":"逐猎箭", "tip":"主箭击杀后转向附近敌人", "branch":true, "style":"追杀", "requires":"volley", "excludes":"pin", "after":3, "limit":1, "weight":10},
+      {"id":"crescent", "name":"近月刃", "tip":"主箭首次命中后提前折返，回程变宽并推开敌人", "branch":true, "style":"近身", "requires":"moon", "excludes":"lance", "after":3, "limit":1, "weight":10},
+      {"id":"lance", "name":"远月枪", "tip":"主箭飞到 2/3 射程时蓄满", "branch":true, "style":"远射", "requires":"moon", "excludes":"crescent", "after":3, "limit":1, "weight":10},
       {"id":"bounce", "name":"弹射箭", "tip":"向附近敌人多弹射 1 次", "limit":2, "weight":9, "after":3, "requires":"star"},
       {"id":"rush", "name":"速射延长", "tip":"E 速射时间 +1 秒", "limit":3, "weight":8, "legacy":true}
     ],

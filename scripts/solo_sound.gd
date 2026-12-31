@@ -126,6 +126,10 @@ func _bow_fire(g,kind):
 				elif w.dual: g.play_fx("bow_dual")
 				else: g.play_fx("bow_feather")
 		"rapid": g.play_fx("bow_rapid")
+		"pin","relay","crescent","lance":
+			# One accent per turn group at any game speed. The unmodified
+			# side arrows must not all add a second return on top of it.
+			if _ready_for(g,"bow_turn"): g.play_fx("bow_"+kind)
 		"ricochet":
 			if _ready_for(g,"bow_turn"): g.play_fx("bow_ricochet")
 		"return":

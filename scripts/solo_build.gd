@@ -85,7 +85,15 @@ func _weapon_draft(mods:Array):
 			_offered.append(key)
 			mods.erase(key)
 	elif not w.has("mix_at"):
-		return
+		# Offer both specialisations on the first eligible star, including
+		# a bow evolved before this update. Skipping one cannot lock it out.
+		var branches=mods.filter(func(id): return catalog[id].get("branch",false))
+		if branches.is_empty(): return
+		if mods.size()<=3 or branches.all(func(id): return not _seen[1].has(id)):
+			_offered.append_array(branches)
+		else:
+			_offered.append(_pick(branches))
+		for key in branches: mods.erase(key)
 	elif turn<w.mix_at:
 		for key in w.forms: mods.erase(key)
 	else:
@@ -196,6 +204,7 @@ func restore(id:int,saved:Dictionary) -> bool:
 		if not book.has(key): return false
 		var row=book[key]
 		if saved.ranks.has(row.get("excludes","")): return false
+		if row.get("branch",false) and not saved.ranks.has(row.requires): return false
 		var n=saved.ranks[key]
 		if not _integer(n,1,row.limit if row.limit>0 else 1000000): return false
 		learned[key]=int(n)
