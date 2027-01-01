@@ -30,6 +30,12 @@ static func describe(g,card,after=null) -> String:
 		"lance":
 			var hit=w.damage*w.return_damage
 			return "E 早收 %.1f → 蓄满 %.1f"%[hit,hit*m.lance.recall_damage]
+		"breach":
+			return "E 轰击 → 下一枪破门"
+		"focus":
+			return "E 收束远射 → 满压 %.1f 秒"%m.focus.hold
+		"crossfire":
+			return "E 引爆弹壳 → 击退代替补射"
 		"twin","dual":
 			return _change("每次齐射",w.arrow_slots,after.arrow_slots,"%d 支")
 		"repeater":
@@ -53,8 +59,14 @@ static func describe(g,card,after=null) -> String:
 			return _change("速射时间",w.rapid,after.rapid,"%d 秒")
 		"clip":
 			return _change("装弹上限",w.capacity,after.capacity,"%d 发")
-		"quick_reload":
+		"quick_reload","compact":
 			return _change("装弹时间",w.reload,after.reload,"%.2fs")
+		"evade":
+			var walk=g.run_rules.move*(1.0+g.build.stat("move"))
+			return _change("装弹移速",roundi(walk),roundi(walk*(1.0+m.evade.move)))
+		"sunder":
+			if w.cannon: return _change("首击伤害",w.damage,w.damage*(1.0+m.sunder.slug),"%.1f")
+			return _change("追加伤害",0.0,w.damage*m.sunder.damage,"%.1f")
 		"pellets":
 			if w.cannon: return _change("重弹伤害",w.damage,after.damage,"%.1f")
 			return _change("每发弹丸",w.count,after.count,"%d 枚")

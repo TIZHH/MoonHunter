@@ -356,6 +356,7 @@ const AQUA=Color("6bfff2")
 var _portraits=[]
 var _bodies=[]
 var _bows=preload("res://scripts/solo_bow_art.gd").new()
+var wolf=preload("res://scripts/solo_wolf_art.gd").new()
 var _flashes=[]
 var _guns={}
 var _flame
@@ -449,7 +450,8 @@ func _tint(w):
 
 # The preview and combat use the same gun. Combine a main silhouette with
 # coloured receiver bands and a thicker collar for large-calibre builds.
-func _gun(g,w,center,angle,px,tint):
+func _gun(g,gun,center,angle,px,tint):
+	var w=gun.profile
 	var model=2 if w.cannon else (3 if w.demolition else (1 if w.storm else 0))
 	if not _guns.has(model):
 		var rows=[GUN,STORM,CANNON,DEMOLITION][model]
@@ -476,10 +478,11 @@ func _gun(g,w,center,angle,px,tint):
 		g.draw_line((end-rim).round(),(end+rim).round(),PAL.u*tint,px*2)
 		g.draw_line(end.round(),(end+rim).round(),PAL.w*tint,px)
 		end+=axis*px
+	wolf.attachment(g,gun,end,axis,n,px,tint)
 	return end
 
-func preview_gun(g,w,center:Vector2):
-	_gun(g,w,center,0,3,Color.WHITE)
+func preview_gun(g,gun,center:Vector2):
+	_gun(g,gun,center,0,3,Color.WHITE)
 
 func preview_bow(g,w,center:Vector2):
 	_bows.preview(self,g,w,center)
@@ -506,7 +509,7 @@ func reset():
 
 func _emit(kind,p,dir,life):
 	if _live.size()>=LIMIT:
-		if kind not in ["critical","headshot","burst","shock","rapid","pin"]: return null
+		if kind not in ["critical","headshot","burst","shock","rapid","pin","breach","crossfire","detonate"]: return null
 		_pool.append(_live.pop_front())
 	var f=_pool.pop_back() if not _pool.is_empty() else {}
 	f.kind=kind
@@ -559,6 +562,11 @@ func shoot(g,kind:String,dir:Vector2):
 		"pin","relay","crescent","lance":
 			if kind=="pin" or not g.subtle:
 				_emit(kind,dir,Vector2.ZERO,0.22 if kind=="pin" else 0.16)
+		"breach": _emit(kind,g.firearm.wave_point,dir,0.24)
+		"focus":
+			if not g.subtle: _emit(kind,g.hero,dir,0.12)
+		"crossfire","detonate","sunder":
+			_emit(kind,dir,Vector2.ZERO,0.32 if kind=="detonate" else 0.22)
 		"ricochet","return":
 			# For turns the event carries a contact point, not an aim vector.
 			if g.subtle: return
@@ -638,11 +646,18 @@ func _ammo(g):
 			var cap=_tint(w) if w.storm or w.cannon or w.demolition else PAL.p
 			g.draw_rect(Rect2(shell.position+Vector2(2,3),Vector2(4,4)),cap if _snap<=0 else PAL.i)
 			if i==0 and w.last: g.diamond(shell.position+Vector2(4,5),4,PAL.i)
+			if i==gun.ammo-1 and gun.breach_ready():
+				var tip=shell.position+Vector2(4,-2)
+				g.diamond(tip,6,PAL["#"])
+				g.diamond(tip,5,PAL.g)
+				g.diamond(tip,3,PAL.w)
 	if gun.reload_left>0:
 		var progress=clampf(1.0-gun.reload_left/gun.reload_time,0,1)
 		var width=maxi(38,count*10-2)
 		g.draw_rect(Rect2(p.x-width*0.5,p.y+9,width,6),PAL["#"])
-		g.draw_rect(Rect2(p.x-width*0.5+2,p.y+11,ceilf((width-4)*progress),2),PAL.y)
+		var fill=ceilf((width-4)*progress)
+		g.draw_rect(Rect2(p.x-width*0.5+2,p.y+11,fill,2),COLD if w.evade else PAL.y)
+		if w.compact: g.diamond(Vector2(p.x-width*0.5+2+fill,p.y+12),3,PAL.w)
 
 func _flash(g,w,muzzle,axis):
 	var n=axis.orthogonal()
@@ -679,6 +694,8 @@ func draw_player(g):
 	var tint=Color(1,1,1,0.62) if g.invul>0 and not g.subtle and int(g.elapsed*11)%2 else Color.WHITE
 	g.draw_circle(p+Vector2(0,18),15,Color("0508199d"))
 	if running:
+		if id==1 and g.firearm.profile.evade and g.firearm.reload_left>0 and not g.subtle:
+			wolf.sprint(g,p+Vector2(0,12),-g.look,fposmod(g.stride_distance/32.0,1.0))
 		if frame%2==0: p.y-=2
 		p.x+=roundf(g.look.x*2)
 	elif not g.subtle: p.y+=roundf(sin(g.elapsed*4.1))
@@ -704,8 +721,7 @@ func draw_player(g):
 	if id==0:
 		_bows.bow(self,g,g.firearm.profile,center,angle,tint,_recoil)
 	else:
-		var w=g.firearm.profile
-		muzzle=_gun(g,w,center,angle,2,tint)
+		muzzle=_gun(g,g.firearm,center,angle,2,tint)
 		if _snap>0 and not g.subtle:
 			g.diamond((center+rotated*6).round(),5,Color(PAL.i,_snap/0.18))
 	g.draw_rect(Rect2(center+Vector2(-5,3),Vector2(6,5)),PAL.l*tint)
@@ -741,6 +757,8 @@ func _particle(g,f):
 	match f.kind:
 		"pin","relay","crescent","lance":
 			_bows.branch_hit(g,f.kind,p,t)
+		"breach","focus","crossfire","detonate","sunder":
+			wolf.effect(self,g,f.kind,p,f.dir,t)
 		"burst":
 			_burst(g,p,f.strength,t)
 		"restore":
@@ -825,6 +843,9 @@ func _particle(g,f):
 
 func _round(g,b,p,dir,r):
 	var flight=b.p.distance_to(b.origin)
+	if b.breach or b.focused or b.echo:
+		wolf.tracer(g,b,p,r,flight)
+		return
 	var hue=AQUA if b.storm else WARM
 	if b.skill: hue=PAL.y
 	if b.explosive: hue=FIRE
@@ -865,6 +886,8 @@ func _round(g,b,p,dir,r):
 
 func draw_shots(g):
 	_prepare()
+	if g.firearm.casing!=null:
+		wolf.casing(self,g,g.firearm.casing.round())
 	for bullet in g.firearm.bullets:
 		var dir:Vector2=bullet.dir
 		var r=clampf(bullet.r,2,12)

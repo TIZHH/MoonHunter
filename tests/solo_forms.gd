@@ -2,6 +2,7 @@ extends SceneTree
 
 var g
 var failures=0
+const STEP=1.0/60
 
 func check(ok,what):
 	if not ok:
@@ -23,6 +24,8 @@ func run():
 	g=load("res://solo.tscn").instantiate()
 	root.add_child(g)
 	g.set_process(false)
+	g.set_process_input(false)
+	g.sound_on=false
 	g.save_path="user://solo-forms-test.dat"
 	g.begin_run(1,175)
 	g.night.add_gold(g)
@@ -30,6 +33,10 @@ func run():
 	check(not g.ui.choice.previews.is_empty(),"first star shows gun change")
 	await frame("first-star")
 	for id in ["storm","slug","blast"]: await exercise(id)
+	await specialize("storm","breach")
+	await specialize("slug","focus")
+	await specialize("blast","crossfire")
+	await ordinary_mods()
 	await hybrid()
 	for hunter in [0,1]:
 		g.begin_run(hunter,173)
@@ -95,6 +102,111 @@ func exercise(id):
 	check(not saved.is_empty(),"form saves")
 	g.SoloSave.resume(g,saved)
 	check(g.build.rank(id)==1 and g.card_cd>0 and g.feedback.notice==0,"form resumes")
+
+func specialize(form,branch):
+	g.begin_run(1,181)
+	line_up()
+	for id in ["evade","sunder",form]: check(g.build.apply(id),"loadout "+id)
+	var gun=g.firearm
+	gun.refresh(g)
+	g.card_cd=4.0
+	g.subtle=branch=="focus"
+	g.night.add_gold(g)
+	g.night.resolve(g)
+	var menu=g.ui.choice
+	var ids=g.options.map(func(card): return card.id)
+	check(ids.size()==3 and menu.previews.has_all(["breach","focus","crossfire"]),"three specialisations after "+form)
+	if branch not in ids or not menu.previews.has(branch): return
+	var preview=menu.previews[branch]
+	var before=[g.solo_rng.state,g.build.snapshot(),gun.ammo,g.elapsed]
+	var clock=preview.attack_cd
+	await frame("wolf-"+form+"-choices")
+	for i in 10: menu.advance(0.05)
+	check(before==[g.solo_rng.state,g.build.snapshot(),gun.ammo,g.elapsed],"independent gun range "+branch)
+	if g.subtle: check(clock==preview.attack_cd,"low effects freeze the range")
+	g.pick(ids.find(branch))
+	check(g.mode=="fight" and gun.profile[branch] and g.card_cd==4,"specialisation preserves E cooldown")
+	check(preview.firearm.profile==gun.profile,"specialisation preview "+branch)
+	g.subtle=false
+	g.feedback.tick(g.run_rules.pick_gap)
+	g.manual=true
+	g.attack_cd=0.0
+	g.card_cd=0.0
+	gun.profile.crit=0.0
+	if branch=="breach":
+		g.enemies[0].p=g.hero+Vector2(72,0)
+		for side in [-1,1]:
+			var e=g.spawn(0,g.hero+Vector2(80,side*26))
+			e.hp=350
+			e.maxhp=350
+			e.speed=0
+		for i in 10: g.step(STEP)
+		await frame("wolf-breach")
+		g._trigger()
+		check(gun.breach_ready() and gun.ammo<gun.capacity,"E readies another breach")
+	elif branch=="focus":
+		g._trigger()
+		for i in 8: g.step(STEP)
+		check(gun.focus_level==2 and gun.bullets.any(func(b): return b.focused and b.cannon),"focused slug after E")
+		await frame("wolf-focus")
+	else:
+		for i in 22: g.step(STEP)
+		var origin=g.hero
+		check(gun.casing==origin and gun.ammo==0,"casing left at last shot")
+		g.walking=Vector2.DOWN
+		for i in 24: g.step(STEP)
+		g.walking=Vector2.ZERO
+		check(absf(g.hero.y-origin.y-24*STEP*g.run_rules.move*1.35)<0.01,"faster movement during reload")
+		await frame("wolf-casing")
+		g._action("pause")
+		await frame("wolf-pause")
+		g._action("play")
+	var state=[gun.ammo,gun.reload_left,gun.casing,gun.focus_level,gun.focus_left,gun.breach_ready(),maxf(0,g.card_cd)]
+	g.save_boundary()
+	var saved=g.SoloSave.read(g)
+	check(not g.save_failed and not saved.is_empty(),"checkpoint "+branch)
+	if saved.is_empty(): return
+	if branch=="crossfire":
+		g._trigger()
+		for i in 5: g.step(STEP)
+		await frame("wolf-detonate")
+	g.SoloSave.resume(g,saved)
+	check(gun.profile[branch] and gun.bullets.is_empty(),"resume build without transient shots "+branch)
+	check(state==[gun.ammo,gun.reload_left,gun.casing,gun.focus_level,gun.focus_left,gun.breach_ready(),g.card_cd],"resume gun state "+branch)
+	if branch=="crossfire":
+		line_up()
+		var at=gun.casing
+		g.cursor=g.enemies[0].p
+		for i in ceili(gun.reload_left/STEP)+6: g.step(STEP)
+		check(gun.casing==null and gun.bullets.any(func(b): return b.echo and b.origin==at and b.dir.is_equal_approx(at.direction_to(g.cursor))),"restored casing fires at mouse point")
+		await frame("wolf-crossfire")
+		var start=g.hero
+		g.walking=Vector2.UP
+		g.step(STEP)
+		g.walking=Vector2.ZERO
+		check(absf(start.y-g.hero.y-STEP*g.run_rules.move)<0.01,"reload speed bonus ends after refill")
+	elif branch=="breach":
+		line_up()
+		for i in ceili(g.attack_cd/STEP)+1: g.step(STEP)
+		g.save_boundary()
+		var spent=g.SoloSave.read(g)
+		check(not g.save_failed and not spent.is_empty() and not gun.breach_ready(),"spent the primed shot")
+		g.SoloSave.resume(g,spent)
+		check(not gun.breach_ready() and gun.ammo==2,"resuming mid-clip does not grant a free breach")
+
+func ordinary_mods():
+	# Put the three small upgrades side by side for the visual check.
+	g.begin_run(1,181)
+	for id in ["clip","pellets","storm","focus"]: check(g.build.apply(id),"ordinary mods setup "+id)
+	g.firearm.refresh(g)
+	g.night.add_gold(g)
+	g.mode="improve"
+	for id in ["evade","compact","sunder"]: g.options.append(g.build.catalog[id])
+	g.ui.choice.prepare(g)
+	check(g.ui.choice.previews.has_all(["evade","compact","sunder"]),"three small upgrade previews")
+	await frame("wolf-mods")
+	g.pick(1)
+	check(g.firearm.profile.focus and g.firearm.capacity==4 and g.firearm.ammo==4,"shorter magazine retains specialisation")
 
 func hybrid():
 	g.begin_run(1,173)

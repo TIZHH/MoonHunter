@@ -2,6 +2,7 @@
   "rate": 22050,
   "gaps": {
     "shot": 0.057, "impact": 0.095, "critical": 0.125, "blast": 0.125, "mechanism": 0.085,
+    "wolf_accent": 0.15,
     "bow_volley": 0.032, "bow_shot": 0.049, "bow_accent": 0.088, "bow_turn": 0.106
   },
   "large_radius": 6.0,

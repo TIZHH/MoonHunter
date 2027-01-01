@@ -72,7 +72,11 @@ class SoloDirector extends "res://scripts/solo_enemies.gd":
 class SoloStats extends "res://scripts/free_build.gd":
 	var walk=1.0
 	var magnet_scale=1.0
-	func speed() -> float: return walk
+	var weapon
+	func speed() -> float:
+		if weapon.reload_left>0 and weapon.profile.evade:
+			return walk*(1.0+weapon.rules.mods.evade.move)
+		return walk
 	func pickup() -> float: return magnet_scale
 
 const SoloSave=preload("res://scripts/solo_save.gd")
@@ -106,6 +110,7 @@ func _ready():
 	night.loot.curve=run_rules
 	night.director=SoloDirector.new()
 	free_build=SoloStats.new()
+	free_build.weapon=firearm
 	hunter=hunter.duplicate()
 	hunter.walk_speed=run_rules.move
 	prepare_view()
@@ -293,7 +298,7 @@ func solo_hit(foe,amount,crit,dir,push,source):
 	amount*=1.0+bonus
 	if source=="shot": push+=build.stat("knockback")
 	var before=foe.hp
-	damage(foe,amount,source!="blast",current(),at-dir*40)
+	damage(foe,amount,source not in ["blast","breach"],current(),at-dir*40)
 	var dealt_now=before-foe.hp
 	if dealt_now<=0: return
 	if push>0 and foe.hp>0 and foe.k!=BOSS and not foe.has("king") and not foe.has("panther"):

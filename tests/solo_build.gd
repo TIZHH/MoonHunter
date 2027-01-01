@@ -42,7 +42,7 @@ func _weapon(hunter:int):
 	var b=Build.new()
 	b.reset(hunter,9007199254740993)
 	var exhausted=false
-	for i in 24:
+	for i in 30:
 		var cards=b.offer(true)
 		var ids=_ids(cards)
 		var fresh=Build.new()
@@ -66,6 +66,8 @@ func _weapon(hunter:int):
 		_check(b.rank("split")==1 and b.rank("pierce")==3,"bow evolution")
 	else:
 		_check(b.rank("choke")+b.rank("sawed")==1 and b.rank("blast")==1,"one barrel, late blast")
+		for key in ["evade","compact","sunder"]:
+			_check(b.rank(key)==1,"wolf mod remains available "+key)
 
 func _ranger():
 	var w=Build.rules.ranger
@@ -144,13 +146,20 @@ func _branches():
 
 func _wolf():
 	var w=Build.rules.wolf
+	var paths=["breach","focus","crossfire"]
 	for seed_id in 6:
 		var b=Build.new()
 		b.reset(1,seed_id+173)
 		var forms=0
+		var path=""
 		for turn in range(1,19):
 			var ids=_ids(b.offer(true))
 			var picks=ids.filter(func(id): return id in w.forms)
+			if turn==4:
+				_check(paths.all(func(key): return key in ids),"all three specialisations after evolution")
+				path=ids[0]
+			else:
+				_check(ids.all(func(key): return key not in paths),"no early or repeat specialisation")
 			if turn<3:
 				_check(picks.is_empty() and ids.any(func(id): return id in w.visible),"visible first mods")
 			elif turn==3:
@@ -164,10 +173,39 @@ func _wolf():
 			_check(b.apply(chosen),"accept wolf offer")
 			if forms==3: break
 		_check(forms==3,"all three forms can coexist")
+		_check(b.rank(path)==1,"hybrid keeps its specialisation")
 	var legacy=Build.new()
 	legacy.reset(1,172)
 	for k in ["clip","choke","pierce","quick_reload"]: legacy.apply(k)
 	_check(_ids(legacy.offer(true)).all(func(key): return key in w.forms),"old wolf gets catch-up choice")
+	_check(legacy.apply("slug"),"catch up to heavy shot")
+	var old=legacy.snapshot()
+	old.pending=1
+	var catch_up=_ids(legacy.offer(true))
+	_check(paths.all(func(key): return key in catch_up),"old sixth star gets a full choice before hybrids")
+	for key in paths:
+		var copy=Build.new()
+		_check(copy.restore(1,old) and _ids(copy.offer(true))==catch_up,"resume specialisation offer")
+		var other=paths[(paths.find(key)+1)%paths.size()]
+		_check(copy.apply(key) and not copy.apply(other),"one specialisation per hunt")
+		var bad=copy.snapshot()
+		bad.ranks[other]=1
+		bad.deals[1]+=1
+		_check(not copy.restore(1,bad),"reject two wolf specialisations")
+		bad=copy.snapshot()
+		bad.ranks.erase("slug")
+		bad.ranks.last=1
+		_check(not copy.restore(1,bad),"reject specialisation without a gun form")
+	legacy.reset(1,181)
+	_check(legacy.apply("evade") and not legacy.apply("compact"),"keep both starter shells")
+	_check(legacy.apply("clip") and legacy.apply("compact"),"shorten an extended clip")
+	var malformed=legacy.snapshot()
+	malformed.ranks.erase("clip")
+	malformed.ranks.bore=1
+	_check(not legacy.restore(1,malformed),"short tube needs extra capacity on load too")
+	legacy.reset(1,181)
+	for key in ["evade","sunder","storm","focus","compact"]:
+		_check(legacy.apply(key),"storm allows a short tube "+key)
 
 func _limits():
 	var b=Build.new()

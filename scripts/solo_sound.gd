@@ -3,6 +3,9 @@ extends RefCounted
 # Cache mono PCM at boot. Only the existing AudioStreamPlayer pool is used
 # during combat. Noise must not advance the loot, aim or critical-hit RNG.
 static var rules=JSON.parse_string(FileAccess.get_file_as_string("res://data/solo_sound.json"))
+# Layer the existing short metallic and pressure transients over the gun's
+# own report, sharing one accent slot even if a double shot breaks armour.
+const ACCENTS={"breach":"bow_heavy","focus":"bow_lance","crossfire":"bow_dual","sunder":"bow_ricochet"}
 var _next={}
 
 func reset():
@@ -147,6 +150,9 @@ func fire(g,kind,_dir):
 			if g.firearm.barrels==2: g.play_fx("wolf_second")
 		"skill":
 			g.play_fx("wolf_shock")
+		"breach","focus","crossfire","sunder":
+			if _ready_for(g,"wolf_accent"): g.play_fx(ACCENTS[kind])
+		"detonate": blast(g)
 		"reload":
 			if _ready_for(g,"mechanism"): g.play_fx("wolf_eject")
 		"loaded":

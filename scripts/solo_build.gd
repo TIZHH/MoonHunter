@@ -60,6 +60,18 @@ func path_rules():
 func evolution_pending() -> bool:
 	return not path_rules().forms.any(func(id): return rank(id)>0)
 
+# A hybrid can gain more forms later, but only one specialisation. Apply
+# the same exclusions to a restored build, independent of save key order.
+func _compatible(card,owned,book,forms) -> bool:
+	if owned.has(card.get("excludes","")): return false
+	if card.has("requires_any") and not card.requires_any.any(func(key): return owned.has(key)): return false
+	if not card.get("branch",false): return true
+	if card.has("requires") and not owned.has(card.requires): return false
+	if not forms.any(func(key): return owned.has(key)): return false
+	for key in owned:
+		if key!=card.id and book[key].get("branch",false): return false
+	return true
+
 func _available(card:Dictionary) -> bool:
 	if card.get("legacy",false): return false
 	if card.has("requires") and rank(card.requires)==0: return false
@@ -68,7 +80,7 @@ func _available(card:Dictionary) -> bool:
 	if _hunter==0 and card.id in rules.ranger.forms and not evolution_pending(): return false
 	if card.limit>0 and rank(card.id)>=card.limit: return false
 	if card.get("after",0)>_deals[1]: return false
-	return not ranks.has(card.get("excludes",""))
+	return _compatible(card,ranks,catalog,path_rules().forms)
 
 func _weapon_draft(mods:Array):
 	var w=path_rules()
@@ -84,17 +96,21 @@ func _weapon_draft(mods:Array):
 			var key=_pick(visible)
 			_offered.append(key)
 			mods.erase(key)
-	elif not w.has("mix_at"):
-		# Offer both specialisations on the first eligible star, including
-		# a bow evolved before this update. Skipping one cannot lock it out.
-		var branches=mods.filter(func(id): return catalog[id].get("branch",false))
-		if branches.is_empty(): return
+		return
+	# Wolves get all three options before a hybrid can compete for a slot,
+	# even in pre-specialisation saves. Bows can still defer the choice.
+	var branches=mods.filter(func(id): return catalog[id].get("branch",false))
+	if not branches.is_empty():
+		if w.has("mix_at"):
+			_offered.assign(branches)
+			return
 		if mods.size()<=3 or branches.all(func(id): return not _seen[1].has(id)):
 			_offered.append_array(branches)
 		else:
 			_offered.append(_pick(branches))
 		for key in branches: mods.erase(key)
-	elif turn<w.mix_at:
+	if not w.has("mix_at"): return
+	if turn<w.mix_at:
 		for key in w.forms: mods.erase(key)
 	else:
 		# Never replace all the ordinary choices by alternate forms.
@@ -203,8 +219,6 @@ func restore(id:int,saved:Dictionary) -> bool:
 	for key in saved.ranks:
 		if not book.has(key): return false
 		var row=book[key]
-		if saved.ranks.has(row.get("excludes","")): return false
-		if row.get("branch",false) and not saved.ranks.has(row.requires): return false
 		var n=saved.ranks[key]
 		if not _integer(n,1,row.limit if row.limit>0 else 1000000): return false
 		learned[key]=int(n)
@@ -213,8 +227,10 @@ func restore(id:int,saved:Dictionary) -> bool:
 	if total!=deals[0]+deals[1] or mods>deals[1]: return false
 	# The old bow could roll bounce and rush independently. Keep those
 	# ranks, but never accept a save with two different new crossbows.
-	if id==0 and rules.ranger.forms.filter(func(key): return learned.has(key)).size()>1: return false
+	var forms=rules.ranger.forms if id==0 else rules.wolf.forms
+	if id==0 and forms.filter(func(key): return learned.has(key)).size()>1: return false
 	for key in learned:
+		if not _compatible(book[key],learned,book,forms): return false
 		var gate=book[key].get("after",0)
 		if gate<=0: continue
 		var earlier=0

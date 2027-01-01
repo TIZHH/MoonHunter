@@ -68,9 +68,15 @@
       {"id":"pierce", "name":"穿甲弹", "tip":"弹丸可再穿过 1 名敌人", "limit":2, "weight":9, "after":2},
       {"id":"bore", "name":"大口径", "tip":"弹体 +50%，伤害 +25%  击退 +12", "limit":1, "weight":11},
       {"id":"double", "name":"双管齐射", "tip":"一次同时打出 2 发子弹，最后只剩 1 发时单发", "limit":1, "weight":9, "after":2},
+      {"id":"evade", "name":"快步退壳", "tip":"装弹时提高移动速度", "limit":1, "weight":9},
+      {"id":"compact", "name":"短弹管", "tip":"减少装弹上限，缩短装弹时间", "limit":1, "weight":8, "after":1, "requires_any":["clip","storm"]},
+      {"id":"sunder", "name":"碎甲弹", "tip":"一枪多枚弹丸打中同一目标，追加一次伤害", "limit":1, "weight":10},
       {"id":"storm", "name":"散弹风暴", "tip":"射速翻倍，装弹上限 +2", "trade":"弹丸 +2   单枚伤害 -38%", "skill":"E  扇面加宽至 105 度", "limit":1, "weight":9, "after":2, "evolution":true},
       {"id":"slug", "name":"独头重炮", "tip":"合为重弹，额外穿透 3 次", "trade":"射程 +70%   间隔 +50%", "skill":"E  中心追加一枚重弹", "limit":1, "weight":9, "after":2, "evolution":true},
-      {"id":"blast", "name":"爆破猎手", "tip":"每次开火首次命中爆炸", "trade":"向四周射出 6 枚破片", "skill":"E  引发更大爆炸", "limit":1, "weight":9, "after":2, "evolution":true}
+      {"id":"blast", "name":"爆破猎手", "tip":"每次开火首次命中爆炸", "trade":"向四周射出 6 枚破片", "skill":"E  引发更大爆炸", "limit":1, "weight":9, "after":2, "evolution":true},
+      {"id":"breach", "name":"破门弹", "tip":"首发宽扇推开两侧近敌", "branch":true, "style":"开路", "limit":1, "weight":10, "after":3},
+      {"id":"focus", "name":"压枪射击", "tip":"连射逐发收束并延长射程，第 3 发起中心穿透", "branch":true, "style":"集火", "limit":1, "weight":10, "after":3},
+      {"id":"crossfire", "name":"交叉火力", "tip":"打空时原地留下弹壳，下次开火从弹壳补射同一目标", "branch":true, "style":"夹击", "limit":1, "weight":10, "after":3}
     ]
   ]
 }

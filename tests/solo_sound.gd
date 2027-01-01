@@ -92,6 +92,12 @@ func routing():
 	bank.impact(self,true,"shot",true)
 	check(played==["wolf_break"],"muted")
 	sound_on=true
+	bank.reset()
+	played.clear()
+	for kind in ["breach","focus","crossfire","sunder","detonate"]:
+		elapsed+=1
+		for i in 2: bank.fire(self,kind,Vector2.RIGHT)
+	check(played==["bow_heavy","bow_lance","bow_dual","bow_ricochet","wolf_blast"],"one accent per wolf event")
 
 func bow_routing():
 	bank.reset()

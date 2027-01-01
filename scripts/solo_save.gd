@@ -6,6 +6,22 @@ const PLAYER=["hp","kills","elapsed","hero","card_cd","attack_cd"]
 const TIMERS=["reload_left","rapid_left"]
 const LEVEL=["level","xp","pending","gold"]
 
+static func _wolf_state(g,d,build) -> bool:
+	var primed=d.get("breach_primed",false)
+	if not primed is bool or (primed and build.rank("breach")==0): return false
+	var shell=d.get("casing")
+	if shell!=null:
+		if build.rank("crossfire")==0 or not shell is Vector2: return false
+		if not shell.is_finite() or g.bound(shell)!=shell: return false
+	var level=d.get("focus_level",0)
+	var left=d.get("focus_left",0.0)
+	if not level is int or level<0 or level>2: return false
+	if not (left is int or left is float) or not is_finite(left) or left<0: return false
+	if level==0: return left==0
+	var r=g.firearm.rules
+	var limit=maxf(r.mods.focus.hold,r.mods.focus.window+r.weapons[1].reload)
+	return build.rank("focus")>0 and left>0 and left<=limit
+
 static func valid(g,d) -> bool:
 	if not d is Dictionary or d.get("format")!="solo-1": return false
 	if not d.has_all(PLAYER) or not d.has_all(LEVEL) or not d.has_all(TIMERS): return false
@@ -32,6 +48,7 @@ static func valid(g,d) -> bool:
 	if d.has("opening") and not g.night.director.opening.valid(g,d.elapsed,d.opening): return false
 	var wait=d.get("pick_wait",0.0)
 	if not (wait is int or wait is float) or not is_finite(wait) or wait<0 or wait>g.run_rules.pick_gap+0.001: return false
+	if not _wolf_state(g,d,build): return false
 	if d.id==0: return d.ammo==0 and d.reload_left==0
 	var cap=g.firearm.magazine_size(build)
 	return d.ammo<=cap and (d.ammo==0)==(d.reload_left>0) and d.rapid_left==0
@@ -47,6 +64,11 @@ static func write(g) -> bool:
 	for k in PLAYER: d[k]=g.get(k)
 	for k in LEVEL: d[k]=g.night.get(k)
 	for k in TIMERS: d[k]=w.get(k)
+	if w.breach_primed: d.breach_primed=true
+	if w.casing!=null: d.casing=w.casing
+	if w.focus_level>0:
+		d.focus_level=w.focus_level
+		d.focus_left=w.focus_left
 	if g.night.director.opening.active: d.opening=g.night.director.opening.snapshot(g)
 	d.card_cd=maxf(0,d.card_cd)
 	d.attack_cd=maxf(0,d.attack_cd)
@@ -75,6 +97,10 @@ static func resume(g,d):
 	for k in TIMERS: g.firearm.set(k,d[k])
 	g.firearm.ammo=d.ammo
 	g.firearm._count=d.count
+	g.firearm.breach_primed=d.get("breach_primed",false)
+	g.firearm.casing=d.get("casing")
+	g.firearm.focus_level=d.get("focus_level",0)
+	g.firearm.focus_left=d.get("focus_left",0.0)
 	g.solo_rng.state=d.rng
 	g.survived=g.elapsed
 	g.next_pick=g.elapsed+d.get("pick_wait",0.0)

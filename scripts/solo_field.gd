@@ -78,13 +78,14 @@ func draw(g):
 	if g.manual and not g.subtle: _sight(g)
 	elif g.solo_id==1 and not g.subtle and g.firearm.ammo==g.firearm.capacity:
 		var w=g.firearm.profile
-		if w.spread>0 and g.nearest(g.hero,w.reach)!=null:
-			var half=deg_to_rad(w.spread)*0.5
+		var distance=g.firearm.auto_reach()
+		if w.spread>0 and g.nearest(g.hero,maxf(w.reach,distance))!=null:
+			var half=deg_to_rad(g.firearm.shot_spread())*0.5
 			var angle=g.aim.angle()
 			for side in [-1,1]:
 				var edge=angle+side*half
-				g.draw_arc(g.hero,w.trigger_reach,minf(edge,angle),maxf(edge,angle),8,Color(g.GOLD,0.36),2)
-				g.diamond(g.hero+Vector2.from_angle(edge)*w.trigger_reach,3,g.GOLD)
+				g.draw_arc(g.hero,distance,minf(edge,angle),maxf(edge,angle),8,Color(g.GOLD,0.36),2)
+				g.diamond(g.hero+Vector2.from_angle(edge)*distance,3,g.GOLD)
 
 	var healer=null
 	var leader=null
@@ -181,7 +182,7 @@ func _sight(g):
 	var hue=Color(g.WHITE,0.42)
 	if g.solo_id==1 and w.spread>0:
 		for side in [-1,1]:
-			var axis=g.aim.rotated(side*deg_to_rad(w.spread)*0.5)
+			var axis=g.aim.rotated(side*deg_to_rad(g.firearm.shot_spread())*0.5)
 			g.draw_dashed_line(g.hero+axis*50,g.hero+axis*length,hue,2,6)
 	else:
 		g.draw_dashed_line(g.hero+g.aim*50,g.hero+g.aim*length,hue,2,6)

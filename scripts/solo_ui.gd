@@ -49,11 +49,12 @@ func _weapon_name(g):
 	var forms=[]
 	for id in g.build.path_rules().forms:
 		if g.build.rank(id)>0: forms.append(g.build.catalog[id].name)
-	if g.solo_id==0:
-		for key in g.build.ranks:
-			if g.build.catalog[key].get("branch",false):
-				return forms[0]+" · "+g.build.catalog[key].name
-	return g.firearm.profile.name if forms.is_empty() else " + ".join(forms)
+	if forms.is_empty(): return g.firearm.profile.name
+	var title=" + ".join(forms)
+	for key in g.build.ranks:
+		if g.build.catalog[key].get("branch",false):
+			return title+" · "+g.build.catalog[key].name
+	return title
 
 func _title(g):
 	g.menu_back()
@@ -152,6 +153,7 @@ func _recap(g):
 			choice.Feedback.badge(g,"branch",Vector2(219,478),tint)
 			g.mid(branch.name+"    "+value,407,483,16,tint,true)
 		elif g.solo_id==0: g.mid(forms[0].skill,395,483,16,choice.COLORS[forms[0].id])
+		else: g.mid("下一颗金星选择专精",395,483,16,choice.BRANCH)
 	_recap_band(g,"mod",510)
 	if mods.is_empty(): g.mid("拾取金星改装武器",395,553,17,g.PALE)
 	for row in ceili(mods.size()/3.0):

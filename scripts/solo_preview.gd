@@ -9,6 +9,7 @@ var solo_id=1
 var solo_rng=RandomNumberGenerator.new()
 var hero=Vector2.ZERO
 var aim=Vector2.RIGHT
+var cursor=Vector2.ZERO
 var attack_cd=0.0
 var attack_fired=false
 var enemies=[]
@@ -28,6 +29,8 @@ var _effect=""
 var _point=Vector2.ZERO
 var _age=1.0
 var _relay_targets=false
+var _demo=""
+var _lane=0
 
 func setup(g,card):
 	solo_id=g.solo_id
@@ -38,19 +41,47 @@ func setup(g,card):
 	if solo_id==0:
 		_bow_setup(card)
 		return true
+	_demo=card.id
 	var w=firearm.profile
 	var span=clampf(w.reach,260,475)
 	_scale=205.0/span
 	_speed=clampf(0.62*span/260.0*630.0/w.speed,0.3,0.95)
+	_crossing=span/w.speed
 	var sites=[Vector2(0.41,0),Vector2(0.65,0),Vector2(0.89,0)]
-	if card.id=="blast":
+	if _demo=="breach":
+		var near=firearm.rules.mods.breach.reach/span
+		# The centre dummy triggers the wave before the flanking pair,
+		# including with a slug which only breaches on direct contact.
+		sites=[Vector2(0.45,0)*near,Vector2(0.86,-0.22)*near,
+			Vector2(0.86,0.22)*near,Vector2(0.84,0)]
+	elif _demo in ["evade","crossfire"]:
+		_lane=-1
+		hero.y=_lane*18.0/_scale
+		cursor=Vector2(span*0.78,0)
+		sites=[cursor/span]
+	elif _demo=="sunder":
+		sites=[Vector2(70.0/span,0)]
+	elif _demo=="blast":
 		sites=[Vector2(0.53,0),Vector2(0.76,-0.17),Vector2(0.82,0.16)]
-	elif not w.cannon and card.id!="pierce":
+	elif not w.cannon and _demo not in ["pierce","focus"]:
 		sites=[Vector2(0.65,0),Vector2(0.77,-0.19),Vector2(0.77,0.19)]
 	for site in sites:
 		enemies.append({"p":site*span,"hp":999,"r":13.0,"hit":0.0})
-	# Start with a representative frame even when motion is reduced.
-	var time=span/w.speed*(0.73 if card.id=="blast" else (0.7 if w.cannon or w.storm else 0.53))
+	# Open on the actual special shot or reload even in still mode. For
+	# crossfire, start with one shell and let normal firing leave the casing.
+	var time=_crossing*(0.73 if _demo=="blast" else (0.7 if w.cannon or w.storm else 0.53))
+	if _demo in ["compact","evade","crossfire"]: firearm.ammo=1
+	if _demo in ["compact","evade"]:
+		time=w.reload*0.52
+	elif _demo in ["breach","focus","crossfire","sunder"]:
+		for i in ceili((2*w.interval+w.reload+_crossing+0.1)/STEP):
+			_step()
+			if _effect==_demo: break
+		match _demo:
+			"focus": time=_crossing*0.55/(firearm.rules.mods.focus.speed if w.cannon else 1.0)
+			"crossfire": time=_crossing*0.40
+			"breach": time=minf(0.085,_crossing*0.43)
+			"sunder": time=0.056
 	for i in maxi(1,roundi(time/STEP)): _step()
 	return true
 
@@ -122,9 +153,13 @@ func nearest(p,limit,skip=[]):
 
 func solo_fire(kind,dir):
 	if kind=="shot": _flash=0.10
-	if kind in ["pin","relay","crescent","lance"]:
+	if kind=="reload": _lane=-_lane
+	if kind in ["pin","relay","crescent","lance"] or (kind==_demo and kind in ["breach","focus","crossfire","sunder"]):
 		_effect=kind
-		_point=dir
+		match kind:
+			"breach": _point=firearm.wave_point
+			"focus": _point=hero
+			_: _point=dir
 		_age=0.0
 
 func solo_blast(at,radius):
@@ -132,9 +167,9 @@ func solo_blast(at,radius):
 	_blast=0.22
 	_blast_size=radius
 
-func solo_hit(foe,amount,crit,dir,push,_source):
+func solo_hit(foe,amount,crit,dir,push,source):
 	foe.hit=0.16
-	if firearm.profile.crescent and push>0:
+	if (firearm.profile.crescent or source=="breach") and push>0:
 		# The full-size sweep pushes away from the hunter. Show the same
 		# direction on a spring-mounted target within the preview frame.
 		foe.kick=dir*minf(22,push*_scale)
@@ -152,7 +187,7 @@ func _step():
 		hero.y=(1.0-cos(_time/_crossing*PI))*shift/_scale
 	_flash=maxf(0,_flash-STEP)
 	_blast=maxf(0,_blast-STEP)
-	_age+=STEP/0.22
+	_age+=STEP/(maxf(0.25,_crossing*0.75) if _effect=="crossfire" else 0.22)
 	for e in enemies:
 		e.hit=maxf(0,e.hit-STEP)
 		if e.has("kick") and e.hit==0: e.erase("kick")
@@ -165,12 +200,21 @@ func _step():
 		if _restart<=0:
 			_restart=-1.0
 			attack_cd=0.0
+			_effect=""
 			firearm.reset(self)
 	else:
 		attack_cd-=STEP
+		if _lane!=0:
+			# Move only while reloading. Aim from both sides of the shooting
+			# lane at a single point, just like a held mouse target.
+			if firearm.reload_left>0:
+				var progress=clampf(1.0-attack_cd/firearm.reload_time,0,1)
+				hero.y=_lane*lerpf(-18,18,progress)/_scale
+			aim=hero.direction_to(cursor)
 		if attack_cd<=0:
 			attack_cd=firearm.shoot(self,true)+maxf(attack_cd,-STEP)
-			if solo_id==1 and firearm.ammo==0:
+			var cycle=_lane!=0 or _demo=="compact" or (_demo=="focus" and _effect!="focus")
+			if solo_id==1 and firearm.ammo==0 and not cycle:
 				_restart=minf(0.85,firearm.profile.reach/firearm.profile.speed+0.19)
 	firearm.tick(self,STEP)
 
@@ -183,14 +227,17 @@ func advance(dt):
 
 func draw(g,x,tint):
 	var origin=Vector2(x-70,290)
-	var w=firearm.profile
 	g.draw_dashed_line(origin+Vector2(0,3),origin+Vector2(208,3),Color(tint,0.16),2,5)
+	if firearm.casing!=null:
+		g.solo_art.wolf.casing(g.solo_art,g,(origin+firearm.casing*_scale).round(),true)
 	for e in enemies:
 		var p=(origin+e.p*_scale).round()
 		if _relay_targets and e.hp<=0:
 			g.sprite(g.mobs[0],p,2,Color(0.7,1,0.86,0.23))
 			continue
 		if e.has("kick"): p+=(e.kick*sin(PI*e.hit/0.16)).round()
+		# Keep pushed dummies and blast rings inside the 302 x 106 panel.
+		if solo_id==1: p.y=clampf(p.y,origin.y-34,origin.y+34)
 		g.sprite(g.mobs[0],p+Vector2.RIGHT*roundf(32*e.hit),2,Color.WHITE if e.hit<=0 else Color(1,0.48,0.31))
 		if e.hit>0: g.draw_arc(p,17-e.hit*30,-1.25,1.25,7,Color(tint,e.hit*5),3)
 		if e.get("flash",0)>0:
@@ -201,7 +248,8 @@ func draw(g,x,tint):
 	if _blast>0:
 		var f=_blast/0.22
 		var pos=origin+_at*_scale
-		var r=minf(42,_blast_size*_scale)*(1.0-f*f)
+		var room=minf(50-absf(pos.y-origin.y),148-absf(pos.x-x))
+		var r=minf(room,minf(42,_blast_size*_scale))*(1.0-f*f)
 		g.draw_circle(pos,r,Color("ff77333f"))
 		g.draw_arc(pos,r,0,TAU,16,Color("ffad59",f),4)
 		g.diamond(pos,12*f,Color.WHITE)
@@ -220,19 +268,35 @@ func draw(g,x,tint):
 			g.solo_art.preview_arrow(g,b,pos,minf(30.0,pos.distance_to(pivot)))
 			continue
 		var p=(origin+delta).round()+Vector2(0,b.barrel*3)
-		var color=Color("ffda80") if b.shard else tint
 		var width=clampf(b.r*_scale,2,6)
-		var length=minf(delta.length(),30 if b.cannon else 10)
+		var flight=b.p.distance_to(b.origin)*_scale
+		if _demo=="crossfire" and not b.shard and b.dir.dot(b.origin.direction_to(cursor))>0.99999:
+			g.draw_line(origin+b.origin*_scale,p,Color(tint if b.echo else g.GOLD,0.75),2)
+		if b.breach or b.focused or b.echo:
+			g.solo_art.wolf.tracer(g,b,p,width,flight)
+			continue
+		var color=Color("ffda80") if b.shard or _demo=="crossfire" else tint
+		var length=minf(flight,30 if b.cannon else 10)
 		g.draw_line(p-b.dir*length,p,Color(color,0.66),width+1)
 		g.diamond(p,width+1,color)
 		g.diamond(p,maxf(1,width-1),g.WHITE)
 	if solo_id==0: g.solo_art.preview_branch(g,firearm,origin,_scale,_effect,_point,_age)
+	elif _age<1:
+		g.solo_art.wolf.effect(g.solo_art,g,_effect,(origin+_point*_scale).round(),aim,_age,minf(0.62,_scale))
 	origin+=hero*_scale
 	var muzzle=(origin-Vector2(39+_flash*60,0)).round()
-	if solo_id==0: g.solo_art.preview_bow(g,w,muzzle)
-	else: g.solo_art.preview_gun(g,w,muzzle)
+	if solo_id==0: g.solo_art.preview_bow(g,firearm.profile,muzzle)
+	else:
+		g.solo_art.preview_gun(g,firearm,muzzle)
+		if firearm.reload_left>0 and _demo in ["compact","evade"]:
+			var progress=1.0-firearm.reload_left/firearm.reload_time
+			g.draw_rect(Rect2(x-47,327,108,4),g.BLUE)
+			g.draw_rect(Rect2(x-47,327,108*progress,4),tint)
+			g.diamond(Vector2(x-47+108*progress,329),4,g.WHITE)
+			if _demo=="evade":
+				g.solo_art.wolf.sprint(g,muzzle,Vector2(0,-_lane),progress)
 	if _flash>0:
 		g.diamond(origin,9*_flash*10,tint)
 		g.diamond(origin,5*_flash*10,g.WHITE)
 	for i in firearm.capacity:
-		g.draw_rect(Rect2(x-112+i*9,322,6,9),tint if i<firearm.ammo else g.BLUE)
+		g.draw_rect(Rect2(x-120+i*9,325,6,9),tint if i<firearm.ammo else g.BLUE)

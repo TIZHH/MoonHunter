@@ -24,7 +24,8 @@ func prepare(g):
 	for card in g.options:
 		var tier=Build.tier(card)
 		if tier=="stat": continue
-		if g.solo_id==0 or tier=="form" or card.id in g.build.rules.wolf.visible or card.id in ["double","pierce"]:
+		var trial=tier=="form" or card.get("branch",false) or card.id in ["double","pierce","evade","compact","sunder"]
+		if g.solo_id==0 or trial or card.id in g.build.rules.wolf.visible:
 			var demo=Preview.new()
 			if demo.setup(g,card): previews[card.id]=demo
 		if tier=="mod":
@@ -35,9 +36,9 @@ func advance(dt):
 	for key in previews: previews[key].advance(dt)
 
 func _mod_tip(g,card,original):
+	var w=g.firearm.profile
+	var m=Build.Weapon.rules.mods
 	if g.solo_id==0:
-		var w=g.firearm.profile
-		var m=Build.Weapon.rules.mods
 		match card.id:
 			"twin":
 				var pair=g.build.rank("twin")
@@ -61,7 +62,20 @@ func _mod_tip(g,card,original):
 			"star":
 				if g.build.rank("pierce")>0: return "穿甲箭继续直线飞行"
 		return original
-	if not g.firearm.profile.cannon: return original
+	match card.id:
+		"breach":
+			if w.cannon: return "首发重弹命中推开两侧敌人，额外穿透 %d 次"%m.breach.pierce
+			return original+"，中心额外穿透 %d 次"%m.breach.pierce
+		"focus":
+			if w.cannon: return "连射提高弹速和射程，第 3 发起额外穿透 %d 次"%m.focus.pierce
+		"evade":
+			return "装弹时移速 +%d%%"%roundi(100*m.evade.move)
+		"compact":
+			return "装弹上限减少 %d 发，装弹时间 -%d%%"%[m.compact.cost,roundi(100*(1-m.compact.reload))]
+		"sunder":
+			if w.cannon: return "重弹击中首个敌人，追加 %d%% 伤害"%roundi(100*m.sunder.slug)
+			return "一枪内 %d 枚打中同一目标，追加 %d 枚弹丸的伤害"%[m.sunder.hits,m.sunder.damage]
+	if not w.cannon: return original
 	match card.id:
 		"choke": return "重弹射程 +30%"
 		"sawed": return "重弹近距离伤害 +50%"
@@ -136,6 +150,36 @@ const ICONS={
 		"..r....o....r...",".o....rrr....o..",".....rywyr......","ywwyorywyroywwy.",
 		".....rywyr......",".o....rrr....o..","..r....o....r...","..rp...y...pr...",
 		"...rr..w..rr....",".....o.w.o......",".......y........","................"],
+	"breach":[
+		".....ll..ll.....","....oyl..lyo....","...oywl..lwyo...","...olll..lllo...",
+		"..oo..y..y..oo..","..o..oy..yo..o..",".o..oyw..wyo..o.","lyyyyywwwwyyyyyl",
+		"oywwwyyyyyywwwyo",".o..oyw..wyo..o.","..o..oy..yo..o..","..oo..y..y..oo..",
+		"...olll..lllo...","...oywl..lwyo...","....oyl..lyo....",".....ll..ll....."],
+	"focus":[
+		".........p......","..pr......p.....","...prr.....p....","p....pr.....p...",
+		".pp...ppr....r..","..rppr..ppp.....",".....rppppwwy...","rrpppppwwwwwwwwy",
+		"rrpppppwwwwwwwwy",".....rppppwwy...","..rppr..ppp.....",".pp...ppr....r..",
+		"p....pr.....p...","...prr.....p....","..pr......p.....",".........p......"],
+	"crossfire":[
+		"mmmmmm....mmmmmm","mwwim......miwwm","miwwm......mwwim","miiwwm....mwwiim",
+		"mg.miim..miim.gm","m...miimmiim...m",".....miwiim.....","......miim......",
+		"......giwm......",".....gimmim.....","....gim..mim....","...gim....mim...",
+		"..gim......mim..",".gim........mim.","gm............mg","g..............g"],
+	"evade":[
+		"..........iitti.",".........iiitbb.","....tt....iittb.","..iit....iittb..",
+		"........iitttb..","..iiit..iitttb..","iiitt..iitttb...",".......ittttb...",
+		".bb...ittttttb..",".....ibbbtttttb.",".it..bb..bbbbttb","....ibbb...bbbbt",
+		"....byyyo...bbbt",".....oyyyyyyyyo.",".......ooooooo..","................"],
+	"compact":[
+		"......yyyy......",".....ywwwwy.....",".....wyyyyw.....",".....yooooy.....",
+		".....ollllo.....",".y...llllll...y.",".oy..yooool..yo.","..wy.yooool.yw..",
+		"..wy.yooool.yw..",".oy..yooool..yo.",".y...yooool...y.",".....yooool.....",
+		".....iyyyyo.....","....wyyyyyyo....","....oooooool....","................"],
+	"sunder":[
+		".......iit...ww.",".....iiwtt..wy..","...iiwwtt..yy.t.",".iwwwiitt.ww.ttb",
+		".itwiitt.ww.ttbb",".itiiit.wy.tttbb",".itttt.yyyyiitbb",".ittt.yyyww.itbb",
+		"..itt...yw.ittb.","..ittb.yy.ittbb.","...itb.w.itbbb..","....tb.y.ttbb...",
+		".....by.ttbb....",".....y..bbb.....","....y...bb......","...y............"],
 	"bore":[
 		".......ww.......",".....wwyyww.....","....wyyyyyyw....","...wyyyyooyow...",
 		"...yyyooolloy...","...yooolllloy...","...##########...","...wiittttbbd...",
@@ -529,7 +573,7 @@ func _header(g):
 			sub="选大强化可叠加形态并立即重置 E" if has_form else "选择武器改装或属性提升"
 	if g.options.any(func(c): return c.get("branch",false)):
 		title=g.ui._weapon_name(g)+" · 专精"
-		sub="本局只能选一种专精    先选其他强化，下次仍可选"
+		sub="本局只能选一种专精    叠加其他形态时保留" if g.solo_id==1 else "本局只能选一种专精    先选其他强化，下次仍可选"
 		tint=BRANCH
 	var edge=g.heavy.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,37).x*0.5+36
 	for side in [-1,1]:

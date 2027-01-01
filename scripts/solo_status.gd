@@ -47,13 +47,13 @@ func _meter(g,x,tint,ratio):
 		g.draw_rect(Rect2(x+roundf(i*width/5.0),40,2,10),Color(INK,0.43))
 
 const SKILLS={"pin":"重击连射","relay":"逐猎连射","crescent":"月刃召回","lance":"远月召回",
+	"breach":"破门轰击","focus":"压枪轰击","crossfire":"交叉轰击",
 	"volley":"连续射击","star":"星跃速射","moon":"召回速射"}
 
 func skill_icon(g):
-	if g.solo_id==1: return "shock"
 	for id in SKILLS:
 		if g.firearm.profile[id]: return id
-	return "rush"
+	return "shock" if g.solo_id==1 else "rush"
 
 func _skill(g):
 	var weapon=g.firearm.profile
@@ -85,6 +85,9 @@ func _skill(g):
 	if ready and weapon.lance and g.firearm.bullets.any(func(b): return b.charged and not b.returning):
 		state="蓄满"
 		hue=g.GOLD
+	elif ready and g.firearm.casing!=null:
+		state="引爆弹壳"
+		hue=g.feedback.TINT.crossfire
 	g.label(state,1056,55,19,hue,true)
 
 func hud(g):

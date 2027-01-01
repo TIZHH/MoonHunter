@@ -7,6 +7,7 @@ static var rules=JSON.parse_string(FileAccess.get_file_as_string("res://data/sol
 var bullets:Array=[]
 var _pool:Array=[]
 var _blast_pool:Array=[]
+var _volley_pool:Array=[]
 var _reserved_shards=0
 var profile:Dictionary={}
 var ammo:int=0
@@ -21,6 +22,11 @@ var _repeat_manual=false
 var pin_foe=null
 var pin_count=0
 var _pin_left=0.0
+var breach_primed=false
+var wave_point=Vector2.ZERO
+var focus_level=0
+var focus_left=0.0
+var casing=null
 
 func _clear_pin():
 	pin_foe=null
@@ -29,6 +35,11 @@ func _clear_pin():
 
 func reset(g):
 	_clear_pin()
+	breach_primed=false
+	wave_point=Vector2.ZERO
+	focus_left=0.0
+	focus_level=0
+	casing=null
 	for b in bullets: _recycle(b)
 	bullets.clear()
 	ammo=0
@@ -46,7 +57,9 @@ func reset(g):
 
 func magazine_size(build) -> int:
 	var m=rules.mods
-	return int(rules.weapons[1].capacity+m.clip.extra*build.rank("clip")+m.storm.capacity*build.rank("storm"))
+	var base=int(rules.weapons[1].capacity)
+	var extra=m.clip.extra*build.rank("clip")+m.storm.capacity*build.rank("storm")
+	return maxi(base,base+int(extra-m.compact.cost*build.rank("compact")))
 
 func _crossbow(build,w,m):
 	w.count+=2*build.rank("twin")
@@ -129,6 +142,8 @@ func refresh(g):
 	w.relay=false
 	w.crescent=false
 	w.lance=false
+	for key in ["breach","focus","crossfire","sunder","evade","compact"]:
+		w[key]=g.solo_id==1 and build.rank(key)>0
 	w.return_damage=1.0
 	w.count=int(w.count)
 	if g.solo_id==0:
@@ -140,11 +155,15 @@ func refresh(g):
 		w.demolition=build.rank("blast")>0
 		w.bore=build.rank("bore")
 		w.reload/=haste*(1.0+m.quick_reload.rate*build.rank("quick_reload"))
+		if w.compact: w.reload*=m.compact.reload
+		if w.breach and (profile.is_empty() or not profile.breach): breach_primed=true
+		w.breach_damage=m.breach.damage*power
 		w.double_shot=build.rank("double")>0
 		w.last=build.rank("last")>0
 		var skill_power=power*(1.0+m.shock.bonus*build.rank("shock"))
 		w.shock.damage*=skill_power
 		w.shock.reach*=1.0+build.stat("reach")
+		w.casing_damage=m.crossfire.blast*skill_power
 		w.shock.radius=w.radius
 		var extra=build.rank("pellets")
 		w.count+=int(extra*m.pellets.extra)
@@ -164,6 +183,9 @@ func refresh(g):
 			w.shock.count+=int(m.storm.shock.extra)
 			w.shock.spread*=m.storm.shock.spread
 			w.shock.damage*=m.storm.shock.damage
+		if w.focus:
+			w.shock.spread*=m.focus.shock_spread
+			w.shock.reach*=m.focus.shock_reach
 		if w.cannon:
 			w.heavy=true
 			w.damage*=w.count*m.slug.damage
@@ -194,7 +216,9 @@ func refresh(g):
 			g.attack_cd*=w.reload/reload_time
 			reload_left=g.attack_cd
 		else:
-			ammo=clampi(ammo+w.capacity-capacity,0,w.capacity)
+			# A shorter tube removes empty space first. Never discard a
+			# remaining shot or start a reload just by picking an upgrade.
+			ammo=mini(ammo+maxi(0,w.capacity-capacity),w.capacity)
 		capacity=w.capacity
 		reload_time=w.reload
 	if reload_left<=0 and not profile.is_empty() and g.attack_cd>0:
@@ -224,6 +248,14 @@ func _fuse(skill):
 
 func _recycle(b):
 	b.seen.clear()
+	if b.group!=null:
+		var group=b.group
+		b.group=null
+		group.refs-=1
+		if group.refs==0:
+			group.foes.clear()
+			group.hits.clear()
+			_volley_pool.append(group)
 	if b.blast!=null:
 		var f=b.blast
 		f.refs-=1
@@ -238,6 +270,12 @@ func _recycle(b):
 # The projectile pool is shared across hunters and previews. Every launch,
 # including secondary arrows and shrapnel, overwrites all trajectory flags.
 func _flight_flags(b,source):
+	b.breach=false
+	b.wave_damage=0.0
+	b.focused=false
+	b.echo=false
+	b.core=false
+	b.group=null
 	b.pivot=b.origin
 	b.prev_pivot=b.origin
 	b.volley=source.volley
@@ -327,27 +365,126 @@ func _repeat(g):
 		axis=g.hero.direction_to(foe.p)
 	_arrows(g,Vector2.RIGHT if axis.is_zero_approx() else axis.normalized())
 
-func _fan(g,axis,w,amount,skill,blast=null,barrel=0):
-	var count=int(w.count)
-	var half=deg_to_rad(w.spread)/2
+func breach_ready() -> bool:
+	return profile.breach and reload_left<=0 and breach_primed
+
+func shot_spread() -> float:
+	if breach_ready(): return profile.spread*rules.mods.breach.spread
+	return profile.spread*lerpf(1.0,rules.mods.focus.spread,focus_level*0.5)
+
+func _focus_reach() -> float:
+	return profile.reach*lerpf(1.0,rules.mods.focus.reach,focus_level*0.5)
+
+# This ledger belongs to a single trigger, even with both barrels firing.
+# Its references live only as long as the main pellets, never the fragments.
+func _volley():
+	if not profile.sunder: return null
+	var group={"foes":[],"hits":[]} if _volley_pool.is_empty() else _volley_pool.pop_back()
+	group.refs=0
+	group.bonus=profile.damage*(rules.mods.sunder.slug if profile.cannon else rules.mods.sunder.damage)
+	return group
+
+func _fan(origin,axis,w,amount,skill,blast=null,barrel=0,group=null,echo_reach=0.0):
+	var echo=echo_reach>0
+	var count=mini(int(w.count),int(rules.mods.crossfire.count)) if echo else int(w.count)
+	var primary=not skill and not echo
+	var opening=primary and barrel<=0 and breach_ready()
+	var focused=primary and focus_level==2
+	var spread=shot_spread() if opening or (primary and profile.focus) else w.spread
+	if echo: spread*=rules.mods.crossfire.spread*w.reach/echo_reach
+	var half=deg_to_rad(spread)/2
 	for i in count:
 		# Two outer pellets cover the flanks. The central group can land on
 		# one moving target. The rescue blast deliberately stays uniform.
 		var lane=2.0*i/maxi(1,count-1)-1.0
 		if not skill: lane=signf(lane)*pow(absf(lane),w.cluster)
 		var dir=axis.rotated(lane*half)
-		_launch(g.hero,dir,w,amount,skill,blast,barrel)
+		var b=_launch(origin,dir,w,amount,skill,blast,barrel)
+		b.echo=echo
+		if echo:
+			b.left=echo_reach
+			b.speed=maxf(b.speed,echo_reach/rules.mods.crossfire.max_time)
+		b.breach=opening
+		b.focused=focused
+		if group!=null:
+			b.group=group
+			group.refs+=1
+		if primary and profile.focus:
+			b.left=_focus_reach()
+			if b.cannon: b.speed*=lerpf(1.0,rules.mods.focus.speed,focus_level*0.5)
+		if (opening or focused) and i*2==count-1:
+			b.core=true
+			if opening: b.wave_damage=profile.breach_damage
+			b.pierce+=int(rules.mods.breach.pierce if opening else rules.mods.focus.pierce)
 
-func _shotgun(g,axis,cost) -> float:
+func _breach(g,b,at):
+	var r=rules.mods.breach
+	var axis=b.dir
+	var damage=b.wave_damage
+	b.wave_damage=0.0
+	wave_point=b.origin
+	if b.cannon:
+		# Catch both shoulders of the pack even at rifle range.
+		wave_point+=axis*maxf(0,(at-b.origin).dot(axis)-r.slug_offset)
+	var edge=cos(deg_to_rad(r.angle*0.5))
+	var side=axis.orthogonal()
+	g.solo_fire("breach",axis)
+	for e in g.enemies:
+		var delta=e.p-wave_point
+		if e.hp<=0 or delta.length_squared()>(r.reach+e.r)**2: continue
+		if not delta.is_zero_approx() and delta.normalized().dot(axis)<edge: continue
+		# Separate the front rank to open a lane instead of pushing a wall
+		# straight ahead. The central projectile can still pierce that lane.
+		var out=side if delta.dot(side)>=0 else -side
+		g.solo_hit(e,damage,false,out,r.push,"breach")
+
+func _crossfire(g,axis,target):
+	var at=casing
+	casing=null
+	var mark=g.hero+axis*profile.reach
+	if target!=null: mark=target.p
+	elif "cursor" in g and g.cursor.distance_to(g.hero)>4: mark=g.cursor
+	# Running during a full reload can put the casing farther from the
+	# target than the gun's range. Cover the move, never extra range
+	# beyond the player's shot just because the mouse is far away.
+	mark=g.hero.move_toward(mark,profile.reach)
+	var dir=at.direction_to(mark) if mark!=at else axis
+	var distance=maxf(profile.reach,at.distance_to(mark))
+	_fan(at,dir,profile,profile.damage*rules.mods.crossfire.damage,false,null,0,null,distance)
+	g.solo_fire("crossfire",at)
+
+func _detonate(g,axis):
+	var at=casing
+	casing=null
+	var r=rules.mods.crossfire
+	g.solo_fire("detonate",at)
+	for e in g.enemies:
+		if e.hp<=0 or at.distance_squared_to(e.p)>(r.radius+e.r)**2: continue
+		var out=at.direction_to(e.p) if e.p!=at else -axis
+		g.solo_hit(e,profile.casing_damage,false,out,r.push,"blast")
+
+func _shotgun(g,axis,cost,target) -> float:
 	var blast=_fuse(false)
+	var group=_volley()
+	var focused=false
 	barrels=cost
 	for i in cost:
-		ammo-=1
-		var last=rules.mods.last.damage if profile.last and ammo==0 else 1.0
+		var last=rules.mods.last.damage if profile.last and ammo==1 else 1.0
 		# Only the drawing is offset. Both barrels still use the same aim.
-		_fan(g,axis,profile,profile.damage*last,false,blast,2*i-1 if cost==2 else 0)
+		_fan(g.hero,axis,profile,profile.damage*last,false,blast,2*i-1 if cost==2 else 0,group)
+		ammo-=1
+		if profile.focus:
+			focused=focus_level==2
+			focus_level=mini(2,focus_level+1)
 	g.solo_fire("shot",axis)
+	if profile.breach: breach_primed=false
+	elif profile.focus:
+		if focused: g.solo_fire("focus",axis)
+		var window=rules.mods.focus.window+(reload_time if ammo==0 else 0.0)
+		focus_left=maxf(focus_left,window)
+	elif casing!=null: _crossfire(g,axis,target)
 	if ammo>0: return profile.interval
+	if profile.crossfire: casing=g.hero
 	reload_left=reload_time
 	g.solo_fire("reload",axis)
 	return reload_time
@@ -359,12 +496,18 @@ func _sync_reload(g):
 	reload_left=maxf(0,g.attack_cd)
 	if reload_left==0:
 		ammo=capacity
+		if profile.breach: breach_primed=true
 		g.solo_fire("loaded",g.aim)
 
 func auto_reach() -> float:
 	# Only the opening shot waits for an effective spread. Once fired, keep
 	# tracking enemies pushed outside that arc until the magazine is empty.
+	if profile.focus and focus_level>0:
+		var reach_now=_focus_reach()
+		if (ammo>0 and ammo<capacity) or profile.cannon: return reach_now
+		return minf(reach_now,profile.trigger_reach*profile.spread/shot_spread())
 	if ammo>0 and ammo<capacity: return profile.reach
+	if breach_ready() and not profile.cannon: return minf(profile.trigger_reach,rules.mods.breach.reach)
 	return profile.trigger_reach
 
 # Break close ties in the front rank without drawing fire away from a
@@ -398,17 +541,18 @@ func shoot(g,controlled) -> float:
 		# Reserve room for a rescue blast even in a very fast build. Never
 		# spend a shell for a partial volley at the projectile pool ceiling.
 		var slots=cost*profile.count+profile.shard_slots+profile.skill_slots
+		if casing!=null: slots+=mini(profile.count,int(rules.mods.crossfire.count))
 		if bullets.size()+_reserved_shards+slots>rules.capacity: return rules.retry
 	elif bullets.size()+profile.arrow_slots>rules.capacity:
 		return rules.retry
 	var axis=Vector2.RIGHT if g.aim==Vector2.ZERO else g.aim.normalized()
-	if target!=null and profile.volley and target.p!=g.hero:
+	if target!=null and (profile.volley or profile.crossfire) and target.p!=g.hero:
 		axis=g.hero.direction_to(target.p)
 	g.attack_fired=true
 	_count+=1
 	# combat.step carries sub-frame overshoot. Avoid rounding a 21-tick
 	# interval up to 22 ticks when a subtraction leaves a tiny residue.
-	if g.solo_id==1: return maxf(0,_shotgun(g,axis,cost)-EPS)
+	if g.solo_id==1: return maxf(0,_shotgun(g,axis,cost,target)-EPS)
 	_arrows(g,axis)
 	var gap=_bow_gap()
 	if profile.repeater and _count%int(rules.mods.repeater.every)==0:
@@ -439,8 +583,13 @@ func cast(g) -> bool:
 			core.heavy=true
 			core.push=profile.shock.push
 			core.pierce=profile.pierce
-		_fan(g,axis,profile.shock,profile.shock.damage,true,blast)
+		_fan(g.hero,axis,profile.shock,profile.shock.damage,true,blast)
 		g.solo_fire("skill",axis)
+		if profile.breach: breach_primed=true
+		elif profile.focus:
+			focus_level=2
+			focus_left=rules.mods.focus.hold
+		elif casing!=null: _detonate(g,axis)
 	return true
 
 func _seen(b,foe) -> bool:
@@ -576,6 +725,22 @@ func _transfer(g,b,at) -> bool:
 	g.solo_fire("relay",at)
 	return true
 
+func _sunder(g,b,foe) -> float:
+	var group=b.group
+	if b.cannon:
+		if not group.foes.is_empty(): return 0.0
+		group.foes.append(foe)
+	else:
+		var index=0
+		while index<group.foes.size() and not is_same(foe,group.foes[index]): index+=1
+		if index==group.foes.size():
+			group.foes.append(foe)
+			group.hits.append(0)
+		group.hits[index]+=1
+		if group.hits[index]!=rules.mods.sunder.hits: return 0.0
+	g.solo_fire("sunder",foe.p)
+	return group.bonus
+
 func _contact(g,b,foe) -> bool:
 	var at=foe.p
 	b.seen.append(foe)
@@ -585,6 +750,7 @@ func _contact(g,b,foe) -> bool:
 	if b.close and at.distance_squared_to(b.origin)<=rules.mods.sawed.near**2:
 		amount*=rules.mods.sawed.damage
 	var source="shard" if b.shard else ("skill" if b.skill else "shot")
+	if b.group!=null: amount+=_sunder(g,b,foe)
 	if b.pin and b.seen.size()==1: amount*=_pin(g,b,foe)
 	var impact=b.dir
 	if b.crescent and b.returning:
@@ -594,6 +760,9 @@ func _contact(g,b,foe) -> bool:
 	g.solo_hit(foe,amount,crit,impact,b.push,source)
 	if pin_foe!=null and pin_foe.hp<=0: _clear_pin()
 	if b.explosive and not b.blast.spent: _blast(g,b,at)
+	# Apply the opening impulse after the centre hit so the weapon
+	# cannot push its own target out of the path of the first round.
+	if b.wave_damage>0: _breach(g,b,at)
 	if b.fork: _fork(g,at,b)
 	if b.split: _fragment(at,b)
 	if b.moon:
@@ -627,7 +796,11 @@ func _contact(g,b,foe) -> bool:
 	return false
 
 func _advance(g,b,dt) -> bool:
-	if not b.moon: return _fly(g,b,dt)
+	if not b.moon:
+		var live=_fly(g,b,dt)
+		if b.wave_damage>0 and not b.cannon and b.origin.distance_squared_to(b.p)>=rules.mods.breach.reach**2:
+			_breach(g,b,b.p)
+		return live
 	if not b.returning:
 		var outward=minf(dt,b.left/b.speed)
 		var start=b.p
@@ -670,6 +843,9 @@ func _fly(g,b,dt) -> bool:
 	return b.left>EPS
 
 func tick(g,dt):
+	if focus_left>0:
+		focus_left=maxf(0,focus_left-dt)
+		if focus_left==0: focus_level=0
 	if pin_foe!=null:
 		_pin_left-=dt
 		if _pin_left<=0 or pin_foe.hp<=0: _clear_pin()

@@ -6,6 +6,8 @@ const LIMIT=14
 const LIFE=0.46
 const MERGE=0.065
 const TINT={"storm":Color("71eeff"),"slug":Color("ffdb72"),"blast":Color("ff955b"),
+	"breach":Color("ffb34d"),"focus":Color("ffa4b8"),"crossfire":Color("6bfff2"),
+	"evade":Color("9fe8ff"),"compact":Color("ffe56e"),"sunder":Color("d9e8ff"),
 	"pin":Color("ff9151"),"relay":Color("70ffab"),"crescent":Color("54f6ed"),"lance":Color("ca91ff"),
 	"volley":Color("ffce54"),"star":Color("63dfff"),"moon":Color("dbcaff")}
 const TIER_NAMES={"stat":"属性提升","mod":"小强化","form":"大强化"}

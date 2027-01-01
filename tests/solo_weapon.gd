@@ -236,6 +236,137 @@ func wolf_forms():
 	attack_cd=gun.shoot(self,true)
 	check(gun.bullets.all(func(b):return b.r==6 and b.damage==6.875 and b.push==24),"large bore size, damage and impulse")
 
+func breach():
+	setup(1,{"storm":1,"breach":1,"double":1})
+	target(90)
+	target(76,-26)
+	target(76,26)
+	var rear=target(-50)
+	attack_cd=gun.shoot(self,true)
+	var first=gun.bullets.filter(func(b): return b.breach)
+	check(first.size()==gun.profile.count and first.filter(func(b): return b.core and b.pierce>0).size()==1,"breach only on first barrel")
+	check(absf(first.front().dir.angle())>deg_to_rad(gun.profile.spread/2),"wider opening fan")
+	advance(attack_cd)
+	for side in [-1,1]:
+		check(hits.any(func(h): return h[0].y*side>0 and h[3].y*side>0 and h[4]>gun.profile.push),"breach clears flank "+str(side))
+	check(rear.hp==1000 and not gun.breach_ready(),"no back blast or second charge")
+	check(gun.cast(self) and gun.breach_ready() and gun.ammo==2,"E primes the next trigger mid-clip")
+	attack_cd=gun.shoot(self,true)
+	check(events.count("breach")==1,"wait for impact before pushing a target out of the shot")
+	advance(0.2)
+	check(events.count("breach")==2 and gun.ammo==0 and not gun.breach_ready(),"one fresh wave despite two barrels")
+	advance(attack_cd)
+	check(gun.breach_ready(),"first shell primed on refill")
+	setup(1,{"slug":1,"breach":1})
+	var front=target(306)
+	var side=target(290,51)
+	gun.shoot(self,false)
+	advance(0.4)
+	check(front.hp<1000-gun.profile.damage and side.hp<1000 and events.count("breach")==1,"distant slug splits the pack on first contact")
+	setup(1,{"clip":1,"breach":1})
+	gun.shoot(self,true)
+	build.ranks.compact=1
+	gun.refresh(self)
+	check(gun.ammo==2 and not gun.breach_ready(),"a shorter tube does not refresh breach")
+
+func focus_fire():
+	setup(1,{"storm":1,"focus":1})
+	var angle=PI
+	var distance=0.0
+	for i in 3:
+		check(gun.focus_level==i,"focus advances once per shell")
+		attack_cd=gun.shoot(self,true)
+		var edge=gun.bullets.back()
+		check(absf(edge.dir.angle())<angle and edge.left>distance,"spread contracts and reach grows")
+		angle=absf(edge.dir.angle())
+		distance=edge.left
+		advance(attack_cd)
+	check(events.count("focus")==1,"first two shots warm up the gun")
+	advance(1.2)
+	check(gun.focus_level==0,"stopped firing loses focus")
+	check(gun.cast(self) and gun.focus_level==2,"E jumps to full focus")
+	var shock=gun.bullets.back()
+	var base=gun.rules.weapons[1].shock
+	var wide=base.spread*gun.rules.mods.storm.shock.spread
+	check(shock.left>base.reach and absf(shock.dir.angle())<deg_to_rad(wide/2),"long narrow shock")
+	advance(1.2)
+	check(gun.focus_level==2,"E holds focus longer")
+
+	setup(1,{"slug":1,"focus":1,"double":1})
+	attack_cd=gun.shoot(self,true)
+	advance(attack_cd)
+	check(gun.focus_level==2 and gun.ammo==2,"two-shell focus survives full reload")
+	gun.shoot(self,true)
+	check(gun.bullets.size()==2 and gun.bullets.all(func(b): return b.core and b.focused and b.speed>gun.profile.speed and b.pierce==gun.profile.pierce+2),"both full-pressure slugs pierce and accelerate")
+
+func crossfire():
+	setup(1,{"crossfire":1,"evade":1,"blast":1})
+	cadence(22)
+	hero=Vector2(0,360)
+	advance(attack_cd)
+	var flank=target(120,360)
+	gun.shoot(self,false)
+	var line=gun.bullets.filter(func(b): return b.echo and b.dir.is_equal_approx(Vector2.ZERO.direction_to(flank.p)))
+	check(line.size()==1 and line[0].left>=flank.p.length(),"a full reload sprint still gets a crossing shot")
+	setup(1,{"blast":1,"crossfire":1,"double":1})
+	attack_cd=gun.shoot(self,true)
+	var origin=hero
+	hero=Vector2(0,80)
+	advance(attack_cd)
+	gun.shoot(self,false)
+	check(not attack_fired and gun.casing==origin,"no target keeps the casing")
+	# Leave room for both barrels, the shock and shrapnel, but not the extra fan.
+	var slots=2*gun.profile.count+gun.profile.shard_slots+gun.profile.skill_slots
+	for i in int(gun.rules.capacity-slots): gun._launch(Vector2(-1000,0),aim,gun.profile,1,false)
+	gun.shoot(self,true)
+	check(not attack_fired and gun.casing==origin and gun.ammo==2,"no partial crossfire when the pool is full")
+	advance(1)
+	var foe=target(116,80)
+	attack_cd=gun.shoot(self,false)
+	var echo=gun.bullets.filter(func(b): return b.echo)
+	check(echo.size() in range(1,6) and echo.all(func(b): return b.origin==origin and not b.explosive),"one bounded fan from the previous position")
+	check(echo.any(func(b): return b.dir.is_equal_approx(origin.direction_to(foe.p))),"secondary aims at the same auto target")
+	check(gun.casing==hero and events.count("crossfire")==1,"double shot spends old casing before dropping a new one")
+	advance(0.4)
+	check(bursts.size()==1,"only the main volley explodes")
+	var close=target(-40,80)
+	hero=Vector2(0,-90)
+	var wait=gun.reload_left
+	check(gun.cast(self) and gun.casing==null and close.hp<1000,"E bursts behind the player")
+	check(wait==gun.reload_left and events.count("detonate")==1,"detonation does not refill")
+	advance(attack_cd)
+	gun.shoot(self,true)
+	check(events.count("crossfire")==1 and gun.bullets.all(func(b): return not b.echo),"detonated casing cannot also shoot")
+
+func wolf_mods():
+	setup(1,{"clip":1,"double":1})
+	attack_cd=gun.shoot(self,true)
+	build.ranks.compact=1
+	gun.refresh(self)
+	check(gun.capacity==2 and gun.ammo==1 and is_equal_approx(gun.reload_time,0.9),"shortening a magazine never eats the final round")
+	advance(attack_cd)
+	attack_cd=gun.shoot(self,true)
+	check(gun.barrels==1 and gun.reload_left>0,"single last shot still starts reload")
+	setup(1,{"sunder":1,"double":1})
+	var close=target(26)
+	attack_cd=gun.shoot(self,true)
+	advance(0.1)
+	check(events.count("sunder")==1 and is_equal_approx(1000-close.hp,gun.profile.damage*12),"ten pellets pay one two-pellet bonus")
+	check(not gun._volley_pool.is_empty() and gun._volley_pool.all(func(v): return v.refs==0 and v.foes.is_empty() and v.hits.is_empty()),"spent salvos release victim references")
+	gun.cast(self)
+	advance(0.1)
+	check(events.count("sunder")==1,"E cannot trigger sunder")
+	setup(1,{"sunder":1,"slug":1})
+	var front=target(65)
+	var back=target(166)
+	attack_cd=gun.shoot(self,true)
+	advance(0.4)
+	check(is_equal_approx(1000-front.hp,1.3*gun.profile.damage) and is_equal_approx(1000-back.hp,gun.profile.damage),"only the first pierced target earns the slug bonus")
+	setup(0)
+	gun.shoot(self,true)
+	var b=gun.bullets.front()
+	check(gun.casing==null and gun.focus_level==0 and not (b.breach or b.focused or b.core or b.echo),"bow never inherits wolf flags")
+
 func blast_ring():
 	setup(1,{"blast":1})
 	var victim=target(45)
@@ -439,7 +570,28 @@ func range_report():
 			var dead=enemies.filter(func(e): return e.hp<=0).size()
 			print("RANGE ",kit,"  single ",snappedf(single,0.1),"  group ",dead,"/15")
 
+# Same four stars, same five targets. Stationary dummies do not move when
+# pushed, so report the lateral impulses separately from damage.
+func wolf_range():
+	for form in ["storm","slug","blast"]:
+		for path in ["breach","focus","crossfire"]:
+			setup(1,{"quick_reload":1,"evade":1,form:1,path:1})
+			var front=target(110)
+			for point in [Vector2(94,51),Vector2(94,-51),Vector2(205,0),Vector2(315,0)]:
+				target(point.x,point.y)
+			cadence(240)
+			for i in 60: advance(DT)
+			var total=0.0
+			for e in enemies: total+=1000-e.hp
+			var pushes=hits.filter(func(h): return h[5]=="breach" and h[0].y!=0).size()
+			print("WOLF ",form," ",path,"  front ",snappedf(1000-front.hp,0.1),
+				"  all ",snappedf(total,0.1),"  flanks ",pushes)
+
 func _initialize():
+	if "wolf-range" in OS.get_cmdline_user_args():
+		wolf_range()
+		quit()
+		return
 	if "range" in OS.get_cmdline_user_args():
 		range_report()
 		quit()
@@ -451,6 +603,10 @@ func _initialize():
 	wolf_forms()
 	blast_ring()
 	hybrid()
+	breach()
+	focus_fire()
+	crossfire()
+	wolf_mods()
 	arrows()
 	bow_parts()
 	volley()

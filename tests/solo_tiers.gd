@@ -107,9 +107,7 @@ func comparisons():
 			var before=g.build.snapshot()
 			var state=g.solo_rng.state
 			for card in g.build.catalog.values():
-				if g.build.tier(card)!="mod" or card.get("legacy",false): continue
-				if card.has("requires") and g.build.rank(card.requires)==0: continue
-				if card.get("after",0)>=g.build.gold_turn() or g.build.rank(card.id)>=card.limit: continue
+				if g.build.tier(card)!="mod" or not g.build._available(card): continue
 				var text=g.ui.choice.ModValue.describe(g,card)
 				check(text.contains("→"),"comparison "+card.id)
 				check(g.heavy.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x<=288,"fits "+text)
